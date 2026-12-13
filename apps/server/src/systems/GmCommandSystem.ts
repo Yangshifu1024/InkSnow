@@ -3,6 +3,7 @@ import {
   MAX_ENHANCE_LEVEL,
   MAX_LEVEL,
   WORLD_MAPS,
+  clampToMap,
   totalQigongPointsForLevel,
   type EquipmentSlot,
   type ItemRarity,
@@ -212,7 +213,23 @@ export function executeGmCommand(params: {
         return {
           handled: true,
           ok: false,
-          message: '用法: /gm tp <starter_village|taoxi_road>',
+          message: '用法: /gm tp <starter_village|taoxi_road> [x] [z]',
+        };
+      }
+      const hasCoords =
+        parts[3] !== undefined &&
+        parts[4] !== undefined &&
+        Number.isFinite(Number(parts[3])) &&
+        Number.isFinite(Number(parts[4]));
+      if (hasCoords && targetMap === player.mapId) {
+        const clamped = clampToMap(targetMap, Number(parts[3]), Number(parts[4]));
+        player.x = clamped.x;
+        player.z = clamped.z;
+        persistFullPlayer(repo, player);
+        return {
+          handled: true,
+          ok: true,
+          message: `[GM] 已瞬移至 ${WORLD_MAPS[targetMap].name} (${Math.round(clamped.x)}, ${Math.round(clamped.z)})`,
         };
       }
       return {

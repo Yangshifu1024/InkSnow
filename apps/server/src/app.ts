@@ -12,6 +12,8 @@ import { loadServerConfig, type ServerConfig } from './config.js';
 import { createDatabase, type DatabaseContext } from './db/client.js';
 import { GameRepository } from './db/repository.js';
 import { createAuthRouter } from './auth/routes.js';
+import { ChatBus } from './services/chatBus.js';
+import { PartyManager } from './services/partyManager.js';
 import { SessionRegistry } from './services/sessionRegistry.js';
 import { bindZoneRoomDeps, ZoneRoom } from './rooms/ZoneRoom.js';
 
@@ -23,6 +25,8 @@ export interface GameServerHandle {
   dbContext: DatabaseContext;
   repo: GameRepository;
   sessions: SessionRegistry;
+  parties: PartyManager;
+  chat: ChatBus;
   app: express.Express;
   httpServer: http.Server;
   colyseusServer: Server;
@@ -64,6 +68,8 @@ export function createGameServer(
   const dbContext = createDatabase(config.databasePath);
   const repo = new GameRepository(dbContext);
   const sessions = new SessionRegistry();
+  const parties = new PartyManager();
+  const chat = new ChatBus();
 
   const roomMetrics = new Map<string, { avgTickMs: number; players: number }>();
 
@@ -71,6 +77,8 @@ export function createGameServer(
     repo,
     jwtSecret: config.jwtSecret,
     sessions,
+    parties,
+    chat,
     enableGmCommands: config.enableGmCommands,
     onRoomTickSample: (roomId, tickMs, playerCount) => {
       const prev = roomMetrics.get(roomId);
@@ -155,6 +163,8 @@ export function createGameServer(
     dbContext,
     repo,
     sessions,
+    parties,
+    chat,
     app,
     httpServer,
     colyseusServer,

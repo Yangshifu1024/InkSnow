@@ -7,6 +7,7 @@ import {
   clampToMap,
   distance2D,
   isInsideSafeZone,
+  scalePvpHealOrShield,
   type BladeSkillId,
   type MonsterTemplate,
 } from '@inksnow/shared';
@@ -453,6 +454,28 @@ function applySingleHitToPlayer(params: {
 
   target.hp = Math.max(0, target.hp - res.damage);
   target.dirty = true;
+
+  let pvpRawHeal = 0;
+  if (attacker.stats.lifestealPct > 0) {
+    pvpRawHeal += Math.max(1, Math.round(res.damage * attacker.stats.lifestealPct));
+  }
+  if (skillOverride.id === 'blade_moxue_xuanfengzhan' && attacker.isRageActive) {
+    pvpRawHeal += Math.max(1, Math.round(attacker.stats.maxHp * 0.02));
+  }
+  if (pvpRawHeal > 0 && attacker.hp < attacker.stats.maxHp) {
+    const healed = scalePvpHealOrShield(pvpRawHeal, true);
+    attacker.hp = Math.min(attacker.stats.maxHp, attacker.hp + healed);
+    ctx.emitCombatEvent({
+      id: crypto.randomUUID(),
+      mapId: ctx.mapId,
+      kind: 'heal',
+      sourceId: attacker.characterId,
+      targetId: attacker.characterId,
+      x: attacker.x,
+      z: attacker.z,
+      amount: healed,
+    });
+  }
 
   ctx.emitCombatEvent({
     id: crypto.randomUUID(),

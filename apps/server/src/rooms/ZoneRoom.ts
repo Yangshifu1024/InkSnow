@@ -18,9 +18,6 @@ import {
   expToNextLevel,
   isInsideSafeZone,
   isLevelLockedByTier,
-  isZeroRewardDelta,
-  levelDeltaExpMultiplier,
-  rollItemAffixes,
   type AttackRequestMessage,
   type BladeQigongId,
   type BladeSkillId,
@@ -29,7 +26,6 @@ import {
   type EquipmentSlot,
   type Faction,
   type ItemInstance,
-  type ItemRarity,
   type MapId,
   type MoveInputMessage,
   type ParagonAllocation,
@@ -39,6 +35,8 @@ import {
 import { verifyToken } from '../auth/jwt.js';
 import type { GameRepository } from '../db/repository.js';
 import { LootSchema, MonsterSchema, PlayerSchema, ZoneState } from '../schema/ZoneState.js';
+import type { ChatBus } from '../services/chatBus.js';
+import type { PartyManager } from '../services/partyManager.js';
 import type { SessionRegistry } from '../services/sessionRegistry.js';
 import {
   activatePlayerRage,
@@ -56,12 +54,14 @@ import {
   salvageEquipment,
 } from '../systems/ForgeSystem.js';
 import { executeGmCommand } from '../systems/GmCommandSystem.js';
-import { addInventoryById, createItemInstance } from '../systems/InventoryHelper.js';
+import { addInventoryById } from '../systems/InventoryHelper.js';
+import { distributeMonsterKillRewards } from '../systems/LootSystem.js';
 import {
   killMonster,
   spawnMonstersForMap,
   tickMonsters,
 } from '../systems/MonsterAISystem.js';
+import { togglePkMode } from '../systems/PkSystem.js';
 import {
   allocateParagon,
   recalculatePlayerStats,
@@ -69,11 +69,9 @@ import {
   resetQigong,
   respawnPlayerAtSafeZone,
   upgradeQigong,
-  grantPlayerExp,
 } from '../systems/ProgressionSystem.js';
 import {
   acceptQuest,
-  advanceKillQuest,
   advanceTalkQuest,
   chooseFaction,
   completeQuest,
@@ -101,6 +99,8 @@ export interface ZoneRoomDeps {
   repo: GameRepository;
   jwtSecret: string;
   sessions: SessionRegistry;
+  parties: PartyManager;
+  chat: ChatBus;
   enableGmCommands?: boolean;
   onRoomTickSample?: (roomId: string, tickMs: number, playerCount: number) => void;
   onRoomDisposed?: (roomId: string) => void;
@@ -262,6 +262,24 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       },
     });
 
+    this.deps.chat.registerClient(runtime.characterId, client);
+    this.deps.parties.registerOnlinePlayer({
+      characterId: runtime.characterId,
+      name: runtime.name,
+      level: runtime.level,
+      paragonLevel: runtime.paragonLevel,
+      faction: runtime.faction,
+      mapId: runtime.mapId,
+      hp: runtime.hp,
+      maxHp: runtime.stats.maxHp,
+      client,
+      onPartyChanged: (pid) => {
+        runtime.partyId = pid;
+        const playerSchema = this.state.players.get(client.sessionId);
+        if (playerSchema) playerSchema.partyId = pid ?? '';
+      },
+    });
+
     const schema = new PlayerSchema();
     this.applyRuntimeToPlayerSchema(runtime, schema);
 
@@ -284,6 +302,8 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
     const runtime = this.runtimes.get(client.sessionId);
     if (runtime) {
       this.grid.remove(runtime.characterId);
+      this.deps.chat.unregisterClient(runtime.characterId);
+      this.deps.parties.unregisterOnlinePlayer(runtime.characterId);
     }
     this.flushSingleRuntime(client.sessionId);
     this.deps.sessions.unregister(client.sessionId);
@@ -322,6 +342,14 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       syncPlayerState: (player, flushImmediate) => {
         const schema = this.state.players.get(player.sessionId);
         if (schema) this.applyRuntimeToPlayerSchema(player, schema);
+        this.deps.parties.updateMemberStats(player.characterId, {
+          level: player.level,
+          paragonLevel: player.paragonLevel,
+          faction: player.faction,
+          mapId: player.mapId,
+          hp: player.hp,
+          maxHp: player.stats.maxHp,
+        });
         this.sendSelfSnapshot(player);
         if (flushImmediate) {
           persistFullPlayer(this.deps.repo, player);
@@ -713,26 +741,105 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
           if (gmRes.switchMapTo) {
             this.performMapTransfer(player, gmRes.switchMapTo);
           } else {
+            this.grid.upsert({
+              id: player.characterId,
+              kind: 'player',
+              x: player.x,
+              z: player.z,
+            });
             ctx.syncPlayerState(player);
+            this.refreshAoiForAllClients();
           }
           if (gmRes.ok) ctx.sendNotice(player, gmRes.message);
           else ctx.sendError(player, gmRes.message);
           return;
         }
 
-        this.broadcast('chat_message', {
-          message: {
-            id: crypto.randomUUID(),
-            channel: payload?.channel === 'party' ? 'party' : 'world',
+        const safeText = text.slice(0, 200);
+        if (payload?.channel === 'party') {
+          const partyRes = this.deps.chat.sendParty({
+            parties: this.deps.parties,
+            partyId: player.partyId,
             senderId: player.characterId,
             senderName: player.name,
             faction: player.faction,
-            content: text.slice(0, 200),
-            timestamp: Date.now(),
-          },
-        });
+            content: safeText,
+          });
+          if (!partyRes.ok && partyRes.error) {
+            ctx.sendError(player, partyRes.error);
+          }
+        } else {
+          this.deps.chat.sendWorld({
+            senderId: player.characterId,
+            senderName: player.name,
+            faction: player.faction,
+            content: safeText,
+          });
+        }
       },
     );
+
+    handle<{ enable: boolean }>('toggle_pk', (player, payload, ctx) => {
+      const res = togglePkMode({
+        repo: this.deps.repo,
+        player,
+        enable: Boolean(payload?.enable),
+        now: ctx.now(),
+      });
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle('party_create', (player, _p, ctx) => {
+      const res = this.deps.parties.createParty(player.characterId);
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle<{ target: string }>('party_invite', (player, payload, ctx) => {
+      const res = this.deps.parties.invitePlayer(
+        player.characterId,
+        String(payload?.target ?? '').trim(),
+      );
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle<{ partyId?: string }>('party_accept', (player, payload, ctx) => {
+      const res = this.deps.parties.acceptInvite(player.characterId, payload?.partyId);
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle('party_decline', (player, _p, ctx) => {
+      const res = this.deps.parties.declineInvite(player.characterId);
+      ctx.sendNotice(player, res.message);
+    });
+
+    handle('party_leave', (player, _p, ctx) => {
+      const res = this.deps.parties.leaveParty(player.characterId);
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle<{ characterId: string }>('party_kick', (player, payload, ctx) => {
+      const res = this.deps.parties.kickMember(player.characterId, payload?.characterId);
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle<{ characterId: string }>('party_transfer', (player, payload, ctx) => {
+      const res = this.deps.parties.transferLeader(player.characterId, payload?.characterId);
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
   }
 
   private performMapTransfer(player: ServerPlayerRuntime, targetMapId: MapId): void {
@@ -765,103 +872,15 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
     }
     killMonster(monster, schema, ctx.now(), aliveCount);
 
-    // 确定归属伤害最高者
-    let topCharId = killer.characterId;
-    let topDmg = -1;
-    for (const [charId, dmg] of monster.damageByPlayerId.entries()) {
-      if (dmg > topDmg) {
-        topDmg = dmg;
-        topCharId = charId;
-      }
-    }
-    const ownerPlayer =
-      Array.from(this.runtimes.values()).find((p) => p.characterId === topCharId) ??
-      killer;
-
-    // 推进击杀任务进度
-    advanceKillQuest(ownerPlayer, tpl.id);
-
-    // Δ > 10 红线与 PK 模式加成
-    if (!isZeroRewardDelta(ownerPlayer.level, tpl.level)) {
-      const pkExpBonus = ownerPlayer.pkMode ? 1.5 : 1.0;
-      const expGain = Math.max(
-        1,
-        Math.round(tpl.exp * levelDeltaExpMultiplier(ownerPlayer.level, tpl.level) * pkExpBonus),
-      );
-      grantPlayerExp(ownerPlayer, expGain, (lv, isParagon) => {
-        ctx.emitCombatEvent({
-          id: crypto.randomUUID(),
-          mapId: this.mapId,
-          kind: 'levelup',
-          sourceId: ownerPlayer.characterId,
-          x: ownerPlayer.x,
-          z: ownerPlayer.z,
-          label: isParagon ? `巅峰 Lv.${lv}` : `Lv.${lv}!`,
-        });
-      });
-
-      const goldRoll =
-        tpl.goldMin + Math.floor(Math.random() * Math.max(1, tpl.goldMax - tpl.goldMin + 1));
-      const goldGain = Math.round(goldRoll * (1 + ownerPlayer.stats.goldBonusPct));
-      this.spawnLootDrop({
-        x: monster.x + (Math.random() - 0.5) * 1.5,
-        z: monster.z + (Math.random() - 0.5) * 1.5,
-        gold: goldGain,
-        itemInstance: null,
-        ownerIds: [ownerPlayer.characterId],
-      });
-
-      const dropMult =
-        (ownerPlayer.pkMode ? 1.2 : 1.0) * (1 + ownerPlayer.stats.dropBonusPct);
-      for (const d of tpl.drops) {
-        if (Math.random() <= d.chance * dropMult) {
-          const itemTpl = ITEM_TEMPLATES[d.itemId];
-          if (!itemTpl) continue;
-          const qty =
-            d.minQty && d.maxQty
-              ? d.minQty + Math.floor(Math.random() * (d.maxQty - d.minQty + 1))
-              : 1;
-          const rarity = this.rollDropRarity(itemTpl.rarity, d.rarityRoll, tpl.isBoss);
-          const inst = createItemInstance({
-            itemId: itemTpl.id,
-            quantity: qty,
-            rarity,
-          });
-          this.spawnLootDrop({
-            x: monster.x + (Math.random() - 0.5) * 2.2,
-            z: monster.z + (Math.random() - 0.5) * 2.2,
-            gold: 0,
-            itemInstance: inst,
-            ownerIds: [ownerPlayer.characterId],
-          });
-        }
-      }
-    }
-
-    persistFullPlayer(this.deps.repo, ownerPlayer);
-    ctx.syncPlayerState(ownerPlayer);
-  }
-
-  private rollDropRarity(
-    base: ItemRarity,
-    rollMode?: 'monster_default' | 'rare_or_epic' | 'epic_or_legendary',
-    isBoss?: boolean,
-  ): ItemRarity {
-    if (rollMode === 'epic_or_legendary') {
-      return Math.random() < 0.25 ? 'legendary' : 'epic';
-    }
-    if (rollMode === 'rare_or_epic') {
-      return Math.random() < 0.35 ? 'epic' : 'rare';
-    }
-    if (isBoss) {
-      return Math.random() < 0.3 ? 'epic' : 'rare';
-    }
-    if (rollMode === 'monster_default') {
-      const r = Math.random();
-      if (r < 0.1) return 'rare';
-      if (r < 0.45) return 'uncommon';
-    }
-    return base;
+    distributeMonsterKillRewards({
+      ctx,
+      repo: this.deps.repo,
+      parties: this.deps.parties,
+      monster,
+      tpl,
+      killer,
+      spawnLootDrop: (drop) => this.spawnLootDrop(drop),
+    });
   }
 
   private spawnLootDrop(params: {
@@ -1199,7 +1218,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       cooldowns: player.cooldowns,
       stats: player.stats,
       autoSettings: player.autoSettings,
-      party: null,
+      party: this.deps.parties.getPartyDTOForCharacter(player.characterId),
     };
     player.client.send('player_self', snapshot);
   }
