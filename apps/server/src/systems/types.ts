@@ -58,8 +58,9 @@ export interface ServerPlayerRuntime {
   autoTargetMonsterId: string | null;
   lastAutoAttackAt: number;
   lastAutoPotionAt: number;
+  lastAutoLootFullAt?: number;
   partyId: string | null;
-  pendingMove: { dx: number; dz: number; yaw: number } | null;
+  pendingMove: { dx: number; dz: number; yaw: number; updatedAt: number } | null;
   dirty: boolean;
   isDead: boolean;
 }

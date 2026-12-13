@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { matchMaker } from '@colyseus/core';
 import { Client } from 'colyseus.js';
 import {
   MAX_BLESSING,
@@ -348,6 +349,116 @@ describe('M2 authoritative progression, combat, quests, forging, auto-hunt & GM'
     room.send('chat', { channel: 'world', content: '/gm gold 5000' });
     await new Promise((r) => setTimeout(r, 100));
     expect(latestSnapshot!.gold).toBeGreaterThanOrEqual(5000);
+
+    await room.leave();
+  });
+
+  it('sweeps all nearby loot in one pickup and auto-collects loot during auto-hunt', async () => {
+    const { server, token, charId } = await bootServer();
+    const wsClient = new Client(`ws://127.0.0.1:${server.port}`);
+
+    let latestSnapshot: PlayerSelfSnapshot | null = null;
+    const room = await wsClient.joinOrCreate('zone', {
+      token,
+      characterId: charId,
+      mapId: 'starter_village',
+    });
+
+    await new Promise<void>((resolve) => {
+      room.onMessage('player_self', (snap: PlayerSelfSnapshot) => {
+        latestSnapshot = snap;
+        resolve();
+      });
+    });
+
+    // Teleport outside safe zone
+    room.send('chat', { channel: 'world', content: '/gm tp starter_village 0 -145' });
+    await new Promise((r) => setTimeout(r, 120));
+    expect(latestSnapshot!.z).toBeCloseTo(-145, 0);
+
+    const serverRoom = matchMaker.getLocalRoomById(room.roomId) as unknown as {
+      spawnLootDrop: (drop: {
+        x: number;
+        z: number;
+        gold: number;
+        itemInstance: {
+          uid: string;
+          itemId: string;
+          name: string;
+          slot: string;
+          rarity: 'common' | 'rare' | 'epic' | 'legendary';
+          quantity: number;
+          enhanceLevel: number;
+          blessing: number;
+          affixes: [];
+          lockedRerollIndex: null;
+        } | null;
+        ownerIds: string[];
+      }) => void;
+    };
+
+    const goldBefore = latestSnapshot!.gold;
+    const stoneQty = (snap: PlayerSelfSnapshot) =>
+      snap.inventory
+        .filter((i) => i.itemId === 'enhance_stone')
+        .reduce((acc, i) => acc + i.quantity, 0);
+    const stonesBefore = stoneQty(latestSnapshot!);
+
+    // Spawn 3 loots within 8m and 1 loot 20m away (out of single sweep radius)
+    serverRoom.spawnLootDrop({ x: 1, z: -145, gold: 42, itemInstance: null, ownerIds: [charId] });
+    serverRoom.spawnLootDrop({
+      x: -2,
+      z: -146,
+      gold: 0,
+      itemInstance: {
+        uid: 'test-stone-1',
+        itemId: 'enhance_stone',
+        name: '强化石',
+        slot: 'material',
+        rarity: 'common',
+        quantity: 2,
+        enhanceLevel: 0,
+        blessing: 0,
+        affixes: [],
+        lockedRerollIndex: null,
+      },
+      ownerIds: [charId],
+    });
+    serverRoom.spawnLootDrop({
+      x: 3,
+      z: -143,
+      gold: 0,
+      itemInstance: {
+        uid: 'test-pot-1',
+        itemId: 'hp_potion_small',
+        name: '金疮药·小',
+        slot: 'consumable',
+        rarity: 'common',
+        quantity: 3,
+        enhanceLevel: 0,
+        blessing: 0,
+        affixes: [],
+        lockedRerollIndex: null,
+      },
+      ownerIds: [charId],
+    });
+    serverRoom.spawnLootDrop({ x: 0, z: -165, gold: 88, itemInstance: null, ownerIds: [charId] });
+    await new Promise((r) => setTimeout(r, 100));
+
+    // One pickup_loot collects all 3 nearby drops at once while leaving distant loot untouched
+    room.send('pickup_loot', {});
+    await new Promise((r) => setTimeout(r, 150));
+
+    expect(latestSnapshot!.gold).toBe(goldBefore + 42);
+    expect(stoneQty(latestSnapshot!)).toBe(stonesBefore + 2);
+    expect((room.state as unknown as { loots: Map<string, unknown> }).loots.size).toBe(1);
+
+    // Move player within 14m of the remaining loot and enable auto-hunt to verify auto walk & pickup
+    serverRoom.spawnLootDrop({ x: 2, z: -157, gold: 33, itemInstance: null, ownerIds: [charId] });
+    room.send('update_auto_settings', { autoHunt: true });
+    await new Promise((r) => setTimeout(r, 1800));
+
+    expect(latestSnapshot!.gold).toBeGreaterThanOrEqual(goldBefore + 42 + 33);
 
     await room.leave();
   });

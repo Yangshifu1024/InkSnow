@@ -1,11 +1,11 @@
 import {
   Color3,
   Color4,
+  DynamicTexture,
   GlowLayer,
   MeshBuilder,
   ParticleSystem,
   StandardMaterial,
-  Texture,
   Vector3,
   Matrix,
   type Scene,
@@ -33,7 +33,7 @@ export class VfxPipeline {
   private readonly mapIdGetter: () => MapId;
   private readonly overlayContainer: HTMLDivElement;
   private readonly glow: GlowLayer;
-  private readonly particleTex: Texture;
+  private readonly particleTex: DynamicTexture;
   private readonly floatPool: ActiveFloatingText[] = [];
   private readonly meshFxList: ActiveMeshFx[] = [];
   private disposed = false;
@@ -45,14 +45,18 @@ export class VfxPipeline {
     this.glow = new GlowLayer('inksnowGlow', scene);
     this.glow.intensity = 0.45;
 
-    // 使用内联 1x1 柔光 SVG 作为粒子贴图，无需外部贴图请求
-    this.particleTex = new Texture(
-      'data:image/svg+xml;utf8,' +
-        encodeURIComponent(
-          '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><radialGradient id="g"><stop offset="0" stop-color="white" stop-opacity="1"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient><circle cx="16" cy="16" r="16" fill="url(#g)"/></svg>',
-        ),
-      scene,
-    );
+    // 使用同步 Canvas 2D DynamicTexture 作为粒子贴图，避免 data:image/svg+xml 长期挂起 scene._pendingData 导致全场景动画时钟冻结
+    const particleTex = new DynamicTexture('vfx_particle_tex', { width: 32, height: 32 }, scene, false);
+    particleTex.hasAlpha = true;
+    const texCtx = particleTex.getContext() as unknown as CanvasRenderingContext2D;
+    const grad = texCtx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    texCtx.clearRect(0, 0, 32, 32);
+    texCtx.fillStyle = grad;
+    texCtx.fillRect(0, 0, 32, 32);
+    particleTex.update();
+    this.particleTex = particleTex;
 
     this.overlayContainer = document.createElement('div');
     this.overlayContainer.style.cssText =
@@ -80,6 +84,38 @@ export class VfxPipeline {
     } else if (ev.kind === 'levelup') {
       this.spawnPillarFx(ev.x, terrainY, ev.z, new Color3(1.0, 0.85, 0.28), 950);
     }
+  }
+
+  spawnMoveIndicator(x: number, z: number): void {
+    if (this.disposed) return;
+    const terrainY = getTerrainHeight(this.mapIdGetter(), x, z);
+    const ring = MeshBuilder.CreateTorus(
+      `fx_move_${Date.now()}_${Math.random()}`,
+      { diameter: 1.35, thickness: 0.1, tessellation: 24 },
+      this.scene,
+    );
+    ring.position.set(x, terrainY + 0.08, z);
+    ring.isPickable = false;
+    const mat = new StandardMaterial(`fx_move_mat_${ring.uniqueId}`, this.scene);
+    const c = new Color3(0.38, 0.86, 1.0);
+    mat.emissiveColor = c;
+    mat.diffuseColor = c;
+    mat.alpha = 0.9;
+    ring.material = mat;
+
+    this.meshFxList.push({
+      createdAt: performance.now(),
+      durationMs: 420,
+      update: (p) => {
+        const s = Math.max(0.2, 1.0 - p * 0.72);
+        ring.scaling.set(s, 1, s);
+        mat.alpha = Math.max(0, 0.9 * (1 - p));
+      },
+      dispose: () => {
+        ring.dispose();
+        mat.dispose();
+      },
+    });
   }
 
   private spawnFloatingText(ev: CombatEvent, terrainY: number): void {

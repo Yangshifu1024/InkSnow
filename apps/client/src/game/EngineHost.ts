@@ -4,6 +4,7 @@ import {
   PointerEventTypes,
   Scene,
   Vector3,
+  type ArcRotateCameraPointersInput,
   type PointerInfo,
 } from '@babylonjs/core';
 import {
@@ -82,7 +83,6 @@ export class EngineHost {
   private localSessionId: string;
   private readonly callbacks: EngineHostParams;
 
-  private readonly keys = new Set<string>();
   private readonly visuals: EntityVisualAdapter;
   private readonly vfx: VfxPipeline;
   private disposeWorld: (() => void) | null = null;
@@ -94,11 +94,25 @@ export class EngineHost {
     skillId: BladeSkillId;
     range: number;
   } | null = null;
+  private moveTarget: {
+    x: number;
+    z: number;
+    stopDist: number;
+    onArrive?: () => void;
+  } | null = null;
+  private isLeftGroundHeld = false;
+  private lastHoldPickAt = 0;
+  private autoAttackTarget: { targetType: 'monster'; targetId: string } | null = null;
+  private lastAutoBasicAttackAt = 0;
+  private wasAutoMoving = false;
 
   private moveSpeed = BASE_MOVE_SPEED;
   private isAutoHuntActive = false;
   private localDead = false;
   private latestState: ZoneStateLike | null = null;
+  private serverTargetX = 0;
+  private serverTargetZ = 0;
+  private hasServerPos = false;
 
   private inputSeq = 0;
   private lastInputSentAt = 0;
@@ -128,11 +142,26 @@ export class EngineHost {
       new Vector3(params.initialX, spawnY + 1.4, params.initialZ),
       this.scene,
     );
-    this.camera.lowerRadiusLimit = 8;
-    this.camera.upperRadiusLimit = 46;
-    this.camera.lowerBetaLimit = 0.35;
-    this.camera.upperBetaLimit = Math.PI / 2.15;
+    this.camera.lowerRadiusLimit = 5;
+    this.camera.upperRadiusLimit = 70;
+    this.camera.lowerBetaLimit = 0.08;
+    this.camera.upperBetaLimit = Math.PI / 2 - 0.03;
+    // 消除 Babylon 默认 0.9 惯性滑行，保留大范围高响应右键拖拽旋转体验
+    this.camera.inertia = 0;
+    this.camera.panningInertia = 0;
+    this.camera.panningSensibility = 0;
+    this.camera.angularSensibilityX = 165;
+    this.camera.angularSensibilityY = 185;
+    this.camera.wheelDeltaPercentage = 0.1;
     this.camera.attachControl(this.canvas, true);
+    this.camera.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
+    const pointers = this.camera.inputs.attached.pointers as
+      | ArcRotateCameraPointersInput
+      | undefined;
+    if (pointers) {
+      // 左键留给点击地面移动与开始自动攻击，右键专用于拖拽旋转视角
+      pointers.buttons = [2];
+    }
 
     this.vfx = new VfxPipeline(
       this.scene,
@@ -144,9 +173,10 @@ export class EngineHost {
     this.disposeWorld = buildZoneWorld(this.scene, this.mapId);
     this.visuals.buildNpcs(this.mapId);
 
+    this.canvas.addEventListener('contextmenu', this.handleContextMenu);
     this.scene.onPointerObservable.add(this.handlePointer);
     window.addEventListener('keydown', this.handleKeyDown);
-    window.addEventListener('keyup', this.handleKeyUp);
+    window.addEventListener('blur', this.handleWindowBlur);
     window.addEventListener('resize', this.handleResize);
 
     this.engine.runRenderLoop(() => {
@@ -164,6 +194,12 @@ export class EngineHost {
     }
     this.selectedTarget = null;
     this.pursueRequest = null;
+    this.moveTarget = null;
+    this.isLeftGroundHeld = false;
+    this.autoAttackTarget = null;
+    this.wasAutoMoving = false;
+    this.hasServerPos = false;
+    this.lastInputSentAt = 0;
 
     this.disposeWorld?.();
     this.visuals.clearDynamicEntities();
@@ -183,15 +219,19 @@ export class EngineHost {
     this.latestState = state;
     this.visuals.syncState(state, this.mapId, this.localSessionId);
 
-    // 服务器权威位置校正（例如挂机移动或惊雪突刺位移）
+    // 服务器权威位置协调：小偏差平滑吸收，仅在挂机/死亡/严重脱节(>8m)时强制纠偏，避免走路回退抖动
     const serverSelf = state.players?.get(this.localSessionId);
     const localVis = this.visuals.players.get(this.localSessionId);
     if (serverSelf && localVis) {
+      this.serverTargetX = serverSelf.x;
+      this.serverTargetZ = serverSelf.z;
+      this.hasServerPos = true;
       const drift = Math.hypot(serverSelf.x - localVis.x, serverSelf.z - localVis.z);
-      if (this.isAutoHuntActive || this.localDead || drift > 2.4) {
+      if (this.isAutoHuntActive || this.localDead || drift > 8.0) {
         localVis.x = serverSelf.x;
         localVis.z = serverSelf.z;
         localVis.yaw = serverSelf.yaw;
+        this.moveTarget = null;
       }
     }
   }
@@ -200,6 +240,10 @@ export class EngineHost {
     this.moveSpeed = meta.moveSpeed;
     this.isAutoHuntActive = meta.isAutoHunt;
     this.localDead = meta.isDead;
+    if (meta.isDead) {
+      this.autoAttackTarget = null;
+      this.moveTarget = null;
+    }
   }
 
   handleCombatEvents(events: CombatEvent[]): void {
@@ -252,6 +296,7 @@ export class EngineHost {
       targetId = nearest.id;
     }
 
+    this.moveTarget = null;
     this.pursueRequest = {
       targetType,
       targetId,
@@ -278,32 +323,145 @@ export class EngineHost {
   }
 
   private handlePointer = (pointerInfo: PointerInfo): void => {
-    if (pointerInfo.type !== PointerEventTypes.POINTERTAP) return;
     const ev = pointerInfo.event as PointerEvent;
-    if (ev.button !== 0) return;
 
-    const pick = pointerInfo.pickInfo;
-    const meta = pick?.pickedMesh?.metadata as
+    if (pointerInfo.type === PointerEventTypes.POINTERUP) {
+      if (ev.button === 0) {
+        this.isLeftGroundHeld = false;
+      } else if (ev.button === 2) {
+        this.camera.inertialAlphaOffset = 0;
+        this.camera.inertialBetaOffset = 0;
+      }
+      return;
+    }
+
+    if (pointerInfo.type === PointerEventTypes.POINTERMOVE) {
+      if (!this.isLeftGroundHeld || this.localDead) return;
+      const now = performance.now();
+      if (now - this.lastHoldPickAt < 80) return;
+      this.lastHoldPickAt = now;
+      const pick = this.scene.pick(
+        this.scene.pointerX,
+        this.scene.pointerY,
+        (mesh) => mesh.isPickable && !mesh.metadata?.kind,
+      );
+      if (pick?.hit && pick.pickedPoint) {
+        const dest = clampToMap(this.mapId, pick.pickedPoint.x, pick.pickedPoint.z);
+        this.pursueRequest = null;
+        this.autoAttackTarget = null;
+        this.moveTarget = { x: dest.x, z: dest.z, stopDist: 0.45 };
+        this.lastInputSentAt = 0;
+      }
+      return;
+    }
+
+    if (pointerInfo.type !== PointerEventTypes.POINTERDOWN || ev.button !== 0) return;
+    if (this.localDead) return;
+
+    const entityPick = this.scene.pick(
+      this.scene.pointerX,
+      this.scene.pointerY,
+      (mesh) => Boolean(mesh.isPickable && mesh.isEnabled() && mesh.metadata?.kind),
+    );
+    const meta = (entityPick?.hit ? entityPick.pickedMesh?.metadata : undefined) as
       | { kind?: 'npc' | 'monster' | 'player' | 'loot'; id?: string }
       | undefined;
-    if (!meta?.kind || !meta.id) return;
 
-    if (meta.kind === 'npc') {
-      this.selectedTarget = { kind: 'npc', id: meta.id };
-      this.callbacks.onNpcInteract?.(meta.id);
-      return;
+    if (meta?.kind && meta.id) {
+      this.isLeftGroundHeld = false;
+      const local = this.visuals.players.get(this.localSessionId);
+
+      if (meta.kind === 'npc') {
+        const npcId = meta.id;
+        this.autoAttackTarget = null;
+        this.selectedTarget = { kind: 'npc', id: npcId };
+        const npc = this.visuals.npcs.get(npcId);
+        if (local && npc && Math.hypot(npc.x - local.x, npc.z - local.z) > 6.0) {
+          this.pursueRequest = null;
+          this.moveTarget = {
+            x: npc.x,
+            z: npc.z,
+            stopDist: 4.5,
+            onArrive: () => this.callbacks.onNpcInteract?.(npcId),
+          };
+          this.lastInputSentAt = 0;
+        } else {
+          this.moveTarget = null;
+          this.callbacks.onNpcInteract?.(npcId);
+        }
+        return;
+      }
+      if (meta.kind === 'loot') {
+        const lootId = meta.id;
+        this.autoAttackTarget = null;
+        const loot = this.visuals.loots.get(lootId);
+        if (local && loot && Math.hypot(loot.x - local.x, loot.z - local.z) > 7.5) {
+          this.pursueRequest = null;
+          this.moveTarget = {
+            x: loot.x,
+            z: loot.z,
+            stopDist: 5.5,
+            onArrive: () => this.callbacks.onPickupLoot?.(lootId),
+          };
+          this.lastInputSentAt = 0;
+        } else {
+          this.moveTarget = null;
+          this.callbacks.onPickupLoot?.(lootId);
+        }
+        return;
+      }
+      if (meta.kind === 'monster') {
+        this.moveTarget = null;
+        this.pursueRequest = null;
+        this.selectedTarget = { kind: 'monster', id: meta.id };
+        this.autoAttackTarget = { targetType: 'monster', targetId: meta.id };
+        this.lastAutoBasicAttackAt = 0;
+        this.wasAutoMoving = false;
+        this.lastInputSentAt = 0;
+        return;
+      }
+      if (meta.kind === 'player') {
+        this.selectedTarget = { kind: 'player', id: meta.id };
+        return;
+      }
     }
-    if (meta.kind === 'loot') {
-      this.callbacks.onPickupLoot?.(meta.id);
-      return;
-    }
-    if (meta.kind === 'monster') {
-      this.selectedTarget = { kind: 'monster', id: meta.id };
-      this.triggerSkillHotkey('blade_putong_zhanji');
-      return;
-    }
-    if (meta.kind === 'player') {
-      this.selectedTarget = { kind: 'player', id: meta.id };
+
+    const groundPick = this.scene.pick(
+      this.scene.pointerX,
+      this.scene.pointerY,
+      (mesh) => mesh.isPickable && !mesh.metadata?.kind,
+    );
+    if (groundPick?.hit && groundPick.pickedPoint) {
+      let nearMonsterId: string | null = null;
+      let nearDist = 1.25;
+      for (const m of this.visuals.monsters.values()) {
+        if (m.state === 'dead' || m.hp <= 0) continue;
+        const d = Math.hypot(m.x - groundPick.pickedPoint.x, m.z - groundPick.pickedPoint.z);
+        if (d < nearDist) {
+          nearDist = d;
+          nearMonsterId = m.id;
+        }
+      }
+      if (nearMonsterId) {
+        this.isLeftGroundHeld = false;
+        this.moveTarget = null;
+        this.pursueRequest = null;
+        this.selectedTarget = { kind: 'monster', id: nearMonsterId };
+        this.autoAttackTarget = { targetType: 'monster', targetId: nearMonsterId };
+        this.lastAutoBasicAttackAt = 0;
+        this.wasAutoMoving = false;
+        this.lastInputSentAt = 0;
+        return;
+      }
+
+      const dest = clampToMap(this.mapId, groundPick.pickedPoint.x, groundPick.pickedPoint.z);
+      this.pursueRequest = null;
+      this.autoAttackTarget = null;
+      this.moveTarget = { x: dest.x, z: dest.z, stopDist: 0.45 };
+      this.isLeftGroundHeld = true;
+      this.lastHoldPickAt = performance.now();
+      this.lastInputSentAt = 0;
+      this.vfx.spawnMoveIndicator(dest.x, dest.z);
     }
   };
 
@@ -312,42 +470,10 @@ export class EngineHost {
     const now = performance.now();
 
     if (local) {
-      let forward = 0;
-      let strafe = 0;
-      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) forward += 1;
-      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) forward -= 1;
-      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) strafe -= 1;
-      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) strafe += 1;
-
-      const hasInput = !this.localDead && (forward !== 0 || strafe !== 0);
       let moveDx = 0;
       let moveDz = 0;
 
-      if (hasInput) {
-        this.pursueRequest = null;
-        const camForward = this.camera.target.subtract(this.camera.position);
-        camForward.y = 0;
-        if (camForward.lengthSquared() < 0.0001) {
-          camForward.set(0, 0, -1);
-        } else {
-          camForward.normalize();
-        }
-        const camRight = new Vector3(-camForward.z, 0, camForward.x);
-        const dir = camForward.scale(forward).add(camRight.scale(strafe));
-        if (dir.lengthSquared() > 0.0001) {
-          dir.normalize();
-          moveDx = dir.x;
-          moveDz = dir.z;
-          local.yaw = Math.atan2(moveDx, moveDz);
-          const next = clampToMap(
-            this.mapId,
-            local.x + moveDx * this.moveSpeed * dt,
-            local.z + moveDz * this.moveSpeed * dt,
-          );
-          local.x = next.x;
-          local.z = next.z;
-        }
-      } else if (this.pursueRequest && !this.localDead) {
+      if (this.pursueRequest && !this.localDead) {
         const req = this.pursueRequest;
         let tx: number | null = null;
         let tz: number | null = null;
@@ -394,6 +520,102 @@ export class EngineHost {
             local.z = next.z;
           }
         }
+      } else if (this.moveTarget && !this.localDead) {
+        const dx = this.moveTarget.x - local.x;
+        const dz = this.moveTarget.z - local.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist <= this.moveTarget.stopDist) {
+          const onArrive = this.moveTarget.onArrive;
+          this.moveTarget = null;
+          this.callbacks.onMoveInput({
+            dx: 0,
+            dz: 0,
+            yaw: local.yaw,
+            seq: ++this.inputSeq,
+          });
+          onArrive?.();
+        } else {
+          moveDx = dx / dist;
+          moveDz = dz / dist;
+          local.yaw = Math.atan2(moveDx, moveDz);
+          const step = Math.min(dist, this.moveSpeed * dt);
+          const next = clampToMap(
+            this.mapId,
+            local.x + moveDx * step,
+            local.z + moveDz * step,
+          );
+          local.x = next.x;
+          local.z = next.z;
+        }
+      } else if (this.autoAttackTarget && !this.localDead) {
+        const m = this.visuals.monsters.get(this.autoAttackTarget.targetId);
+        if (!m || m.state === 'dead' || m.hp <= 0) {
+          this.autoAttackTarget = null;
+          if (this.wasAutoMoving) {
+            this.wasAutoMoving = false;
+            this.callbacks.onMoveInput({
+              dx: 0,
+              dz: 0,
+              yaw: local.yaw,
+              seq: ++this.inputSeq,
+            });
+          }
+        } else {
+          const dx = m.x - local.x;
+          const dz = m.z - local.z;
+          const dist = Math.hypot(dx, dz);
+          local.yaw = Math.atan2(dx, dz);
+          const attackRange = BLADE_SKILLS.blade_putong_zhanji.range;
+          const stopRange = Math.max(1.8, attackRange - 0.6);
+          if (dist > stopRange && dist > 0.001) {
+            moveDx = dx / dist;
+            moveDz = dz / dist;
+            const step = Math.min(
+              Math.max(0, dist - Math.max(1.5, attackRange - 0.8)),
+              this.moveSpeed * dt,
+            );
+            const next = clampToMap(
+              this.mapId,
+              local.x + moveDx * step,
+              local.z + moveDz * step,
+            );
+            local.x = next.x;
+            local.z = next.z;
+            this.wasAutoMoving = true;
+          } else {
+            if (this.wasAutoMoving) {
+              this.wasAutoMoving = false;
+              this.callbacks.onMoveInput({
+                dx: 0,
+                dz: 0,
+                yaw: local.yaw,
+                seq: ++this.inputSeq,
+              });
+            }
+            if (now - this.lastAutoBasicAttackAt >= 820) {
+              this.lastAutoBasicAttackAt = now;
+              this.callbacks.onAttackRequest?.({
+                targetType: 'monster',
+                targetId: m.id,
+                skillId: 'blade_putong_zhanji',
+              });
+              this.visuals.triggerPlayerSlashAnim(this.localSessionId);
+            }
+          }
+        }
+      }
+
+      const isMovingLocal = Math.abs(moveDx) > 0.01 || Math.abs(moveDz) > 0.01;
+      if (this.hasServerPos && !this.isAutoHuntActive && !this.localDead) {
+        const driftX = this.serverTargetX - local.x;
+        const driftZ = this.serverTargetZ - local.z;
+        const drift = Math.hypot(driftX, driftZ);
+        const softThreshold = isMovingLocal ? 1.25 : 0.14;
+        if (drift > softThreshold) {
+          const pull = Math.min(1, dt * (isMovingLocal ? 3.5 : 8));
+          local.x += driftX * pull;
+          local.z += driftZ * pull;
+        }
       }
 
       if (now - this.lastInputSentAt >= 50) {
@@ -410,7 +632,7 @@ export class EngineHost {
       local.root.position.set(local.x, y, local.z);
       local.root.rotation.y = local.yaw;
       this.camera.target.set(local.x, y + 1.4, local.z);
-      this.playPlayerLocomotion(local, Math.abs(moveDx) > 0.01 || Math.abs(moveDz) > 0.01, now);
+      this.playPlayerLocomotion(local, isMovingLocal, now);
 
       if (now - this.lastHudSyncAt >= 100) {
         this.lastHudSyncAt = now;
@@ -476,7 +698,7 @@ export class EngineHost {
     }
 
     let nearestLootId: string | null = null;
-    let nearestLootDist = 6.5;
+    let nearestLootDist = 8.0;
     for (const l of this.visuals.loots.values()) {
       const d = Math.hypot(l.x - local.x, l.z - local.z);
       if (d <= nearestLootDist) {
@@ -531,32 +753,50 @@ export class EngineHost {
     isMoving: boolean,
     now: number,
   ): void {
-    if (vis.activeAnim === 'slash' && now < vis.slashUntil) {
+    if (!vis.modelAttached) return;
+
+    let desired: 'idle' | 'run' | 'sit' | 'fall';
+    if (vis.isDead) {
+      desired = 'fall';
+    } else if (vis.activeAnim === 'slash' && now < vis.slashUntil) {
       return;
+    } else if (isMoving) {
+      desired = 'run';
+    } else if (vis.isMeditating) {
+      desired = 'sit';
+    } else {
+      desired = 'idle';
     }
-    const desired: 'idle' | 'run' = isMoving ? 'run' : 'idle';
+
     if (vis.activeAnim === desired) return;
     vis.activeAnim = desired;
+
+    const targetAg =
+      desired === 'fall'
+        ? vis.namedAnims.fall ?? vis.namedAnims.idle
+        : desired === 'run'
+          ? vis.namedAnims.run ?? vis.namedAnims.walk ?? vis.namedAnims.idle
+          : desired === 'sit'
+            ? vis.namedAnims.sit ?? vis.namedAnims.idle
+            : vis.namedAnims.idle;
+
     for (const ag of vis.animGroups) {
-      const lower = ag.name.toLowerCase();
-      if (desired === 'run' && (lower.includes('run') || lower.includes('walk'))) {
-        ag.start(true);
-      } else if (desired === 'idle' && lower.includes('idle')) {
-        ag.start(true);
-      } else {
-        ag.stop();
-      }
+      if (ag !== targetAg) ag.stop();
     }
+    for (const sg of Object.values(vis.slashGroups)) {
+      if (sg && sg !== targetAg) sg.stop();
+    }
+    targetAg?.start(true);
   }
 
   private handleKeyDown = (e: KeyboardEvent): void => {
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-    this.keys.add(e.code);
 
     if (e.repeat) return;
     switch (e.code) {
       case 'Space':
+      case 'KeyA':
         e.preventDefault();
         this.triggerSkillHotkey('blade_putong_zhanji');
         break;
@@ -591,7 +831,7 @@ export class EngineHost {
         const local = this.visuals.players.get(this.localSessionId);
         if (local) {
           const snap = this.buildHudSnapshot(local);
-          if (snap.nearestLootId) this.callbacks.onPickupLoot?.(snap.nearestLootId);
+          this.callbacks.onPickupLoot?.(snap.nearestLootId ?? '');
         }
         break;
       }
@@ -627,10 +867,6 @@ export class EngineHost {
     }
   };
 
-  private handleKeyUp = (e: KeyboardEvent): void => {
-    this.keys.delete(e.code);
-  };
-
   private handleResize = (): void => {
     this.engine.resize();
   };
@@ -639,12 +875,23 @@ export class EngineHost {
     return this.latestState;
   }
 
+  private handleContextMenu = (e: MouseEvent): void => {
+    e.preventDefault();
+  };
+
+  private handleWindowBlur = (): void => {
+    this.isLeftGroundHeld = false;
+    this.camera.inertialAlphaOffset = 0;
+    this.camera.inertialBetaOffset = 0;
+  };
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.canvas.removeEventListener('contextmenu', this.handleContextMenu);
     this.scene.onPointerObservable.removeCallback(this.handlePointer);
     window.removeEventListener('keydown', this.handleKeyDown);
-    window.removeEventListener('keyup', this.handleKeyUp);
+    window.removeEventListener('blur', this.handleWindowBlur);
     window.removeEventListener('resize', this.handleResize);
     this.disposeWorld?.();
     this.visuals.dispose();

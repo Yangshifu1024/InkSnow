@@ -278,8 +278,8 @@ export class ColyseusZoneClient {
   sendRespawn(): void {
     this.room?.send('respawn', {});
   }
-  sendPickupLoot(lootId: string): void {
-    this.room?.send('pickup_loot', { lootId });
+  sendPickupLoot(lootId?: string): void {
+    this.room?.send('pickup_loot', lootId ? { lootId } : {});
   }
   sendUpdateAutoSettings(patch: {
     autoPotionHpPct?: number;

@@ -684,8 +684,13 @@ export function tickPlayerBuffsAndAuto(params: {
   now: number;
   hooks: CombatHooks;
   onSyncSelf?: () => void;
+  autoLoot?: {
+    sweepInRange: () => void;
+    findNearbyLoot: (maxRadius: number) => { id: string; x: number; z: number } | undefined;
+    onPlayerMoved: () => void;
+  };
 }): void {
-  const { ctx, repo, monsterSchemas, player, dt, now, hooks } = params;
+  const { ctx, repo, monsterSchemas, player, dt, now, hooks, autoLoot } = params;
 
   let statsDirty = false;
   if (player.isRageActive && now >= player.rageEndsAt) {
@@ -749,10 +754,39 @@ export function tickPlayerBuffsAndAuto(params: {
       activatePlayerRage(ctx, player);
     }
 
+    // 挂机期间随时一键扫拾周围 8m 战利品
+    autoLoot?.sweepInRange();
+
     let target = player.autoTargetMonsterId
       ? ctx.monsters.get(player.autoTargetMonsterId)
       : undefined;
     if (!target || target.state === 'dead') {
+      const lootTarget = autoLoot?.findNearbyLoot(18);
+      if (lootTarget) {
+        const lDist = distance2D(player, lootTarget);
+        if (lDist > 8.0) {
+          const dx = lootTarget.x - player.x;
+          const dz = lootTarget.z - player.z;
+          const step = Math.min(Math.max(0, lDist - 4.0), player.stats.moveSpeed * dt);
+          if (step > 0 && lDist > 0.001) {
+            const next = clampToMap(
+              ctx.mapId,
+              player.x + (dx / lDist) * step,
+              player.z + (dz / lDist) * step,
+            );
+            player.x = next.x;
+            player.z = next.z;
+            player.yaw = Math.atan2(dx, dz);
+            player.dirty = true;
+            autoLoot?.onPlayerMoved();
+          }
+        }
+        if (distance2D(player, lootTarget) <= 8.0) {
+          autoLoot?.sweepInRange();
+        }
+        return;
+      }
+
       target = findNearestAliveMonster(ctx.monsters, player.x, player.z, 35);
       player.autoTargetMonsterId = target?.id ?? null;
     }
@@ -772,6 +806,8 @@ export function tickPlayerBuffsAndAuto(params: {
           player.x = next.x;
           player.z = next.z;
           player.yaw = Math.atan2(dx, dz);
+          player.dirty = true;
+          autoLoot?.onPlayerMoved();
         }
       } else if (now - player.lastAutoAttackAt >= 650) {
         player.lastAutoAttackAt = now;

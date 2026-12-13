@@ -26,6 +26,7 @@
 | [docs/sect-skills.md](./docs/sect-skills.md) | 全 6 门派 7 键技能数值、双盟光效色系（青云晴雪蓝 vs 赤霄墨焰红）、PVP `0.45×` 系数与 `72` 项气功 |
 | [docs/sect-equipment.md](./docs/sect-equipment.md) | 精简 `6` 槽全百级兵器/衣甲/护腕/战靴/护心玉/披风数值、`24` 条绝世词缀与披风染坊配色 |
 | [docs/forging-and-enhancement.md](./docs/forging-and-enhancement.md) | `+1~+15` 淬锋概率/材料、永不碎装、`100` 祝福保底、`0` 碎银全阶段免费无损继承、`7` 阶神兵流光 |
+| [docs/pitfalls-and-fixes.md](./docs/pitfalls-and-fixes.md) | **实战踩坑与根因手册**：Babylon 8 动画时钟冻结、白模共享材质销毁、`Hip` 水平根位移剥离、20Hz 移动同步防回退与挂机全拾要点 |
 
 ---
 
@@ -71,6 +72,11 @@ InkSnow/
    - 涉及金币、材料扣减、装备词条变更、转职或角色删除的操作，必须走 `better-sqlite3` 同步事务（`sqlite.transaction(...)`）立即落盘，私有背包/任务/属性数据通过 `client.send('player_self', ...)` 单播，禁止放进公开 `@colyseus/schema` 广播。
 6. **修改共享包后必须构建**：
    - `@inksnow/server` 与 `@inksnow/client` 读取 `@inksnow/shared` 编译产物 `./dist/index.js`；修改 `packages/shared` 后需运行 `pnpm build:shared`（或 `pnpm dev` 自动 watch 编译）。
+7. **Babylon 8 / glTF 动画与同步避坑红线（详见 [docs/pitfalls-and-fixes.md](./docs/pitfalls-and-fixes.md)）**：
+   - **严禁**向 `new Texture()` 传入 `data:image/svg+xml`（必须使用同步 Canvas `DynamicTexture`），以免永久卡住 `scene._pendingData` 冻结全场景动画；
+   - **严禁**对 `AssetContainer.instantiateModelsToScene()` 创建的玩家根节点调用 `dispose(false, true)`，必须使用 `dispose(false, false)` 保留共享 `PBRMaterial` 与贴图防止白模；加载容器后须立即 `stop()` 容器动画；
+   - Tripo/Mixamo 动作若带 `Hip.position` 水平 Root Motion，必须在 `BoneRoot` 骨架空间清零 `X/Z` 并保留 `Y` 轴起伏，防止跑动漂移或下沉；
+   - 服务端 `pendingMove` 须按 `updatedAt` 续帧（收到停止包或 `>180ms` 超时才清空），禁止在 20Hz `simulationTick` 中每帧无条件置空导致走路回退。
 
 ---
 

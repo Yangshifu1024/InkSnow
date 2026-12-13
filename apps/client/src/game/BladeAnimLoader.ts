@@ -56,12 +56,16 @@ export function buildBladeSlashGroups(params: {
   root: TransformNode;
   skeleton: Skeleton | null;
   clips: Record<BladeClipName, RawAnimationClip | null>;
+  namePrefix?: string;
 }): Partial<Record<BladeClipName, AnimationGroup>> {
-  const { scene, root, skeleton, clips } = params;
+  const { scene, root, skeleton, clips, namePrefix } = params;
   const nodeByName = new Map<string, TransformNode>();
 
   for (const tn of root.getChildTransformNodes(false)) {
-    const clean = tn.name.replace(/^clone_/, '');
+    let clean = tn.name.replace(/^clone_/, '');
+    if (namePrefix && clean.startsWith(namePrefix)) {
+      clean = clean.slice(namePrefix.length);
+    }
     nodeByName.set(clean, tn);
     nodeByName.set(tn.name, tn);
   }

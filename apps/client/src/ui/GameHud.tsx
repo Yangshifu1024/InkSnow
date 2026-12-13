@@ -569,7 +569,7 @@ export function GameHud({ onLeaveWorld, onCastSkill }: GameHudProps) {
                 onClick={() => zoneClient.sendPickupLoot(nearestLootId)}
                 className="h-12 rounded-xl border border-amber-400 bg-amber-500/25 px-2.5 text-[10px] font-bold text-amber-200"
               >
-                [G] 拾取
+                一键拾取附近 (G)
               </button>
             )}
 

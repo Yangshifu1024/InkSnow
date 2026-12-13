@@ -383,10 +383,18 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       if (len > 0.05) {
         player.isMeditating = false;
       }
+      if (len <= 0.001) {
+        player.pendingMove = null;
+        if (Number.isFinite(payload.yaw)) {
+          player.yaw = payload.yaw;
+        }
+        return;
+      }
       player.pendingMove = {
         dx: len > 1 ? dx / len : dx,
         dz: len > 1 ? dz / len : dz,
         yaw: Number.isFinite(payload.yaw) ? payload.yaw : player.yaw,
+        updatedAt: Date.now(),
       };
     });
 
@@ -692,8 +700,8 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       this.refreshAoiForAllClients();
     });
 
-    handle<{ lootId: string }>('pickup_loot', (player, payload, ctx) => {
-      const res = this.pickupLoot(player, payload?.lootId);
+    handle<{ lootId?: string }>('pickup_loot', (player, payload, ctx) => {
+      const res = this.pickupNearbyLoot(player, payload?.lootId);
       if (res.ok) {
         ctx.syncPlayerState(player, true);
         if (res.message) ctx.sendNotice(player, res.message);
@@ -928,43 +936,136 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
     this.refreshAoiForAllClients();
   }
 
-  private pickupLoot(
+  private static readonly LOOT_PICKUP_RADIUS = 8.0;
+
+  private canPlayerClaimLoot(
     player: ServerPlayerRuntime,
-    lootId: string,
-  ): { ok: boolean; message?: string } {
-    const loot = this.loots.get(lootId);
-    if (!loot) return { ok: false, message: '战利品已消失或已被拾取' };
-    if (distance2D(player, loot) > 6.5) {
-      return { ok: false, message: '距离太远，请走近再拾取' };
-    }
-    const now = Date.now();
-    if (!loot.isPublic && now < loot.protectUntil && !loot.ownerIds.includes(player.characterId)) {
-      return { ok: false, message: '该战利品仍在归属保护期内' };
-    }
+    loot: ServerLootRuntime,
+    now: number,
+  ): boolean {
+    return loot.isPublic || now >= loot.protectUntil || loot.ownerIds.includes(player.characterId);
+  }
 
-    if (loot.gold > 0) {
-      player.gold += loot.gold;
-    }
-    let label = loot.gold > 0 ? `${loot.gold}两碎银` : '';
-    if (loot.itemInstance) {
-      const tpl = ITEM_TEMPLATES[loot.itemInstance.itemId];
-      const added = addInventoryById(
-        player,
-        loot.itemInstance.itemId,
-        loot.itemInstance.quantity,
-        loot.itemInstance.rarity,
-      );
-      if (!added) {
-        return { ok: false, message: '背包已满，无法拾取物品' };
+  private findNearestAutoLoot(
+    player: ServerPlayerRuntime,
+    now: number,
+    maxRadius: number,
+  ): ServerLootRuntime | undefined {
+    const skipItemsForFullBag =
+      typeof player.lastAutoLootFullAt === 'number' && now - player.lastAutoLootFullAt < 5000;
+    let best: ServerLootRuntime | undefined;
+    let bestDist = maxRadius;
+    for (const loot of this.loots.values()) {
+      if (!this.canPlayerClaimLoot(player, loot, now)) continue;
+      if (skipItemsForFullBag && loot.itemInstance) continue;
+      const d = distance2D(player, loot);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = loot;
       }
-      label = tpl ? `${tpl.name}×${loot.itemInstance.quantity}` : loot.itemInstance.itemId;
+    }
+    return best;
+  }
+
+  private pickupNearbyLoot(
+    player: ServerPlayerRuntime,
+    targetLootId?: string,
+    radius = ZoneRoom.LOOT_PICKUP_RADIUS,
+  ): { ok: boolean; pickedCount: number; bagFull: boolean; message?: string } {
+    const now = Date.now();
+    const candidates: Array<{ loot: ServerLootRuntime; dist: number; isTarget: boolean }> = [];
+    for (const loot of this.loots.values()) {
+      const d = distance2D(player, loot);
+      if (d <= radius) {
+        candidates.push({
+          loot,
+          dist: d,
+          isTarget: Boolean(targetLootId && loot.id === targetLootId),
+        });
+      }
     }
 
-    this.loots.delete(lootId);
-    this.state.loots.delete(lootId);
-    this.grid.remove(lootId);
-    this.refreshAoiForAllClients();
-    return { ok: true, message: label ? `拾取「${label}」` : undefined };
+    if (candidates.length === 0) {
+      if (targetLootId) {
+        return {
+          ok: false,
+          pickedCount: 0,
+          bagFull: false,
+          message: this.loots.has(targetLootId)
+            ? '距离太远，请走近再拾取'
+            : '战利品已消失或已被拾取',
+        };
+      }
+      return { ok: false, pickedCount: 0, bagFull: false, message: '附近没有可拾取的战利品' };
+    }
+
+    candidates.sort((a, b) => {
+      if (a.isTarget !== b.isTarget) return a.isTarget ? -1 : 1;
+      return a.dist - b.dist;
+    });
+
+    const targetCandidate = candidates.find((c) => c.isTarget);
+    const anyClaimable = candidates.some((c) => this.canPlayerClaimLoot(player, c.loot, now));
+    if (targetCandidate && !this.canPlayerClaimLoot(player, targetCandidate.loot, now) && !anyClaimable) {
+      return { ok: false, pickedCount: 0, bagFull: false, message: '该战利品仍在归属保护期内' };
+    }
+
+    let pickedCount = 0;
+    let totalGold = 0;
+    let bagFull = false;
+    const itemCounts = new Map<string, number>();
+
+    for (const { loot } of candidates) {
+      if (!this.canPlayerClaimLoot(player, loot, now)) continue;
+      if (loot.itemInstance) {
+        const tpl = ITEM_TEMPLATES[loot.itemInstance.itemId];
+        const added = addInventoryById(
+          player,
+          loot.itemInstance.itemId,
+          loot.itemInstance.quantity,
+          loot.itemInstance.rarity,
+        );
+        if (!added) {
+          bagFull = true;
+          continue;
+        }
+        const label = tpl ? tpl.name : loot.itemInstance.itemId;
+        itemCounts.set(label, (itemCounts.get(label) ?? 0) + loot.itemInstance.quantity);
+      }
+      if (loot.gold > 0) {
+        player.gold += loot.gold;
+        totalGold += loot.gold;
+      }
+
+      this.loots.delete(loot.id);
+      this.state.loots.delete(loot.id);
+      this.grid.remove(loot.id);
+      pickedCount++;
+    }
+
+    if (pickedCount > 0) {
+      player.dirty = true;
+      this.refreshAoiForAllClients();
+      const parts: string[] = [];
+      if (totalGold > 0) parts.push(`${totalGold}两碎银`);
+      const entries = Array.from(itemCounts.entries());
+      for (const [name, qty] of entries.slice(0, 3)) {
+        parts.push(`${name}×${qty}`);
+      }
+      if (entries.length > 3) {
+        parts.push(`等${entries.length}项物品`);
+      }
+      let msg = parts.length > 0 ? `拾取「${parts.join('、')}」` : `拾取 ${pickedCount} 份战利品`;
+      if (bagFull) {
+        msg += '（背包已满，部分物品未拾取）';
+      }
+      return { ok: true, pickedCount, bagFull, message: msg };
+    }
+
+    if (bagFull) {
+      return { ok: false, pickedCount: 0, bagFull: true, message: '背包已满，无法拾取物品' };
+    }
+    return { ok: false, pickedCount: 0, bagFull: false, message: '附近没有可拾取的战利品' };
   }
 
   private simulationTick(deltaTimeMs: number): void {
@@ -999,7 +1100,10 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
             z: player.z,
           });
         }
-        player.pendingMove = null;
+        // 保持移动意图直到客户端发送停止包或超过 180ms 未续帧，消除 20Hz tick 空洞导致的回退抖动
+        if (Date.now() - player.pendingMove.updatedAt > 180) {
+          player.pendingMove = null;
+        }
       }
 
       tickMeditationAndSafeRegen(player, now);
@@ -1012,6 +1116,28 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
         now,
         hooks: {
           onMonsterKilled: (m, killer) => this.handleMonsterKilled(m, killer, ctx),
+        },
+        autoLoot: {
+          sweepInRange: () => {
+            if (!this.findNearestAutoLoot(player, now, ZoneRoom.LOOT_PICKUP_RADIUS)) return;
+            const res = this.pickupNearbyLoot(player);
+            if (res.bagFull && res.pickedCount === 0) {
+              player.lastAutoLootFullAt = now;
+            }
+            if (res.ok) {
+              ctx.syncPlayerState(player, true);
+              if (res.message) ctx.sendNotice(player, res.message);
+            }
+          },
+          findNearbyLoot: (maxRadius) => this.findNearestAutoLoot(player, now, maxRadius),
+          onPlayerMoved: () => {
+            this.grid.upsert({
+              id: player.characterId,
+              kind: 'player',
+              x: player.x,
+              z: player.z,
+            });
+          },
         },
       });
 
