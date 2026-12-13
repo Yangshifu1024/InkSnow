@@ -20,8 +20,47 @@ export interface ZoneStateLike {
       hp: number;
       maxHp: number;
       pkMode: boolean;
+      cloakId: string;
       cloakDye: string;
+      weaponItemId: string;
       weaponEnhance: number;
+      isQinggong: boolean;
+      isRage: boolean;
+      isMeditating: boolean;
+      partyId: string;
+      activeTitle: string;
+    }
+  >;
+  monsters?: Map<
+    string,
+    {
+      id: string;
+      templateId: string;
+      name: string;
+      level: number;
+      x: number;
+      z: number;
+      yaw: number;
+      hp: number;
+      maxHp: number;
+      isBoss: boolean;
+      isAggressive: boolean;
+      state: string;
+      targetId: string;
+    }
+  >;
+  loots?: Map<
+    string,
+    {
+      id: string;
+      itemId: string;
+      quantity: number;
+      gold: number;
+      rarity: string;
+      x: number;
+      z: number;
+      isPublic: boolean;
+      ownerIdsJson: string;
     }
   >;
 }

@@ -1,0 +1,308 @@
+import {
+  Color3,
+  Color4,
+  GlowLayer,
+  MeshBuilder,
+  ParticleSystem,
+  StandardMaterial,
+  Texture,
+  Vector3,
+  Matrix,
+  type Scene,
+} from '@babylonjs/core';
+import { getTerrainHeight, type CombatEvent, type Faction, type MapId } from '@inksnow/shared';
+
+interface ActiveFloatingText {
+  el: HTMLDivElement;
+  x: number;
+  y: number;
+  z: number;
+  createdAt: number;
+  durationMs: number;
+}
+
+interface ActiveMeshFx {
+  dispose: () => void;
+  update: (progress: number) => void;
+  createdAt: number;
+  durationMs: number;
+}
+
+export class VfxPipeline {
+  private readonly scene: Scene;
+  private readonly mapIdGetter: () => MapId;
+  private readonly overlayContainer: HTMLDivElement;
+  private readonly glow: GlowLayer;
+  private readonly particleTex: Texture;
+  private readonly floatPool: ActiveFloatingText[] = [];
+  private readonly meshFxList: ActiveMeshFx[] = [];
+  private disposed = false;
+
+  constructor(scene: Scene, mapIdGetter: () => MapId, hostParent: HTMLElement) {
+    this.scene = scene;
+    this.mapIdGetter = mapIdGetter;
+
+    this.glow = new GlowLayer('inksnowGlow', scene);
+    this.glow.intensity = 0.72;
+
+    // 使用内联 1x1 柔光 SVG 作为粒子贴图，无需外部贴图请求
+    this.particleTex = new Texture(
+      'data:image/svg+xml;utf8,' +
+        encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><radialGradient id="g"><stop offset="0" stop-color="white" stop-opacity="1"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient><circle cx="16" cy="16" r="16" fill="url(#g)"/></svg>',
+        ),
+      scene,
+    );
+
+    this.overlayContainer = document.createElement('div');
+    this.overlayContainer.style.cssText =
+      'position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:15;';
+    hostParent.appendChild(this.overlayContainer);
+  }
+
+  private getFactionColor(faction?: Faction): Color3 {
+    if (faction === 'righteous') return new Color3(0.42, 0.84, 1.0); // 青云晴雪蓝
+    if (faction === 'evil') return new Color3(1.0, 0.34, 0.14); // 赤霄墨焰红
+    return new Color3(0.88, 0.92, 0.98);
+  }
+
+  playCombatEvent(ev: CombatEvent): void {
+    if (this.disposed) return;
+    const mapId = this.mapIdGetter();
+    const terrainY = getTerrainHeight(mapId, ev.x, ev.z);
+
+    if (ev.kind === 'damage' || ev.kind === 'heal' || ev.kind === 'levelup') {
+      this.spawnFloatingText(ev, terrainY);
+    }
+
+    if (ev.kind === 'skill') {
+      this.spawnSkillVfx(ev, terrainY);
+    } else if (ev.kind === 'levelup') {
+      this.spawnPillarFx(ev.x, terrainY, ev.z, new Color3(1.0, 0.85, 0.28), 950);
+    }
+  }
+
+  private spawnFloatingText(ev: CombatEvent, terrainY: number): void {
+    if (this.floatPool.length >= 28) {
+      const oldest = this.floatPool.shift();
+      oldest?.el.remove();
+    }
+
+    const el = document.createElement('div');
+    el.style.cssText =
+      'position:absolute;left:0;top:0;font-weight:800;text-shadow:0 2px 4px rgba(0,0,0,0.85);white-space:nowrap;will-change:transform,opacity;user-select:none;';
+
+    if (ev.kind === 'heal') {
+      el.textContent = `+${ev.amount ?? 0}`;
+      el.style.color = '#4ade80';
+      el.style.fontSize = '15px';
+    } else if (ev.kind === 'levelup') {
+      el.textContent = ev.label ?? '境界突破！';
+      el.style.color = '#fde047';
+      el.style.fontSize = '22px';
+    } else if (ev.isMiss) {
+      el.textContent = '闪避';
+      el.style.color = '#cbd5e1';
+      el.style.fontSize = '14px';
+    } else if (ev.isCrit) {
+      el.textContent = `暴击 -${ev.amount ?? 0}${ev.label ? ` (${ev.label})` : ''}`;
+      el.style.color = '#fbbf24';
+      el.style.fontSize = '20px';
+    } else {
+      el.textContent = `-${ev.amount ?? 0}${ev.label ? ` ${ev.label}` : ''}`;
+      el.style.color = '#ffffff';
+      el.style.fontSize = '15px';
+    }
+
+    this.overlayContainer.appendChild(el);
+    this.floatPool.push({
+      el,
+      x: ev.x + (Math.random() - 0.5) * 0.7,
+      y: terrainY + 2.2,
+      z: ev.z + (Math.random() - 0.5) * 0.7,
+      createdAt: performance.now(),
+      durationMs: ev.kind === 'levelup' ? 1450 : 850,
+    });
+  }
+
+  private spawnSkillVfx(ev: CombatEvent, terrainY: number): void {
+    const c = this.getFactionColor(ev.faction);
+    if (ev.skillId === 'blade_moxue_xuanfengzhan') {
+      this.spawnExpandingRing(ev.x, terrainY + 1.0, ev.z, 5.8, c, 460);
+      this.spawnBurstParticles(ev.x, terrainY + 1.0, ev.z, c, 28);
+    } else if (ev.skillId === 'blade_duanxue_liedizhan') {
+      this.spawnExpandingRing(ev.x, terrainY + 0.35, ev.z, 7.6, c, 520);
+      this.spawnBurstParticles(ev.x, terrainY + 0.5, ev.z, new Color3(1.0, 0.76, 0.25), 36);
+    } else if (ev.skillId === 'blade_moyan_feixue') {
+      this.spawnPillarFx(ev.x, terrainY, ev.z, c, 750);
+      this.spawnBurstParticles(ev.x, terrainY + 1.2, ev.z, c, 40);
+    } else if (ev.skillId === 'blade_zhenyue_zhanhou') {
+      this.spawnExpandingRing(ev.x, terrainY + 0.6, ev.z, 6.0, new Color3(1.0, 0.7, 0.2), 420);
+    } else {
+      this.spawnBurstParticles(ev.x, terrainY + 1.1, ev.z, c, 14);
+    }
+  }
+
+  private spawnExpandingRing(
+    x: number,
+    y: number,
+    z: number,
+    maxRadius: number,
+    color: Color3,
+    durationMs: number,
+  ): void {
+    const ring = MeshBuilder.CreateTorus(
+      `fx_ring_${Date.now()}_${Math.random()}`,
+      { diameter: 2, thickness: 0.22, tessellation: 32 },
+      this.scene,
+    );
+    ring.position.set(x, y, z);
+    const mat = new StandardMaterial(`fx_ring_mat_${ring.uniqueId}`, this.scene);
+    mat.emissiveColor = color;
+    mat.diffuseColor = color;
+    mat.alpha = 0.85;
+    ring.material = mat;
+
+    this.meshFxList.push({
+      createdAt: performance.now(),
+      durationMs,
+      update: (p) => {
+        const scale = 0.4 + p * maxRadius;
+        ring.scaling.set(scale, 1, scale);
+        mat.alpha = Math.max(0, 0.85 * (1 - p));
+      },
+      dispose: () => {
+        ring.dispose();
+        mat.dispose();
+      },
+    });
+  }
+
+  private spawnPillarFx(
+    x: number,
+    y: number,
+    z: number,
+    color: Color3,
+    durationMs: number,
+  ): void {
+    const cyl = MeshBuilder.CreateCylinder(
+      `fx_pillar_${Date.now()}`,
+      { diameter: 2.2, height: 10, tessellation: 16 },
+      this.scene,
+    );
+    cyl.position.set(x, y + 5, z);
+    const mat = new StandardMaterial(`fx_pillar_mat_${cyl.uniqueId}`, this.scene);
+    mat.emissiveColor = color;
+    mat.diffuseColor = color;
+    mat.alpha = 0.65;
+    cyl.material = mat;
+
+    this.meshFxList.push({
+      createdAt: performance.now(),
+      durationMs,
+      update: (p) => {
+        const s = 1 + p * 0.6;
+        cyl.scaling.set(s, 1 + p * 0.4, s);
+        mat.alpha = Math.max(0, 0.65 * (1 - p));
+      },
+      dispose: () => {
+        cyl.dispose();
+        mat.dispose();
+      },
+    });
+  }
+
+  private spawnBurstParticles(
+    x: number,
+    y: number,
+    z: number,
+    color: Color3,
+    count: number,
+  ): void {
+    const ps = new ParticleSystem(`fx_ps_${Date.now()}`, count, this.scene);
+    ps.particleTexture = this.particleTex;
+    ps.emitter = new Vector3(x, y, z);
+    ps.minEmitBox = new Vector3(-0.4, -0.2, -0.4);
+    ps.maxEmitBox = new Vector3(0.4, 0.5, 0.4);
+    ps.color1 = new Color4(color.r, color.g, color.b, 1.0);
+    ps.color2 = new Color4(1, 0.96, 0.85, 0.9);
+    ps.colorDead = new Color4(color.r, color.g, color.b, 0.0);
+    ps.minSize = 0.16;
+    ps.maxSize = 0.45;
+    ps.minLifeTime = 0.18;
+    ps.maxLifeTime = 0.42;
+    ps.emitRate = count * 12;
+    ps.manualEmitCount = count;
+    ps.minEmitPower = 2.5;
+    ps.maxEmitPower = 6.5;
+    ps.direction1 = new Vector3(-1, 0.4, -1);
+    ps.direction2 = new Vector3(1, 1.4, 1);
+    ps.gravity = new Vector3(0, -6, 0);
+    ps.disposeOnStop = true;
+    ps.start();
+    window.setTimeout(() => {
+      if (!this.disposed) ps.stop();
+    }, 120);
+  }
+
+  updateFrame(): void {
+    if (this.disposed) return;
+    const now = performance.now();
+
+    for (let i = this.meshFxList.length - 1; i >= 0; i--) {
+      const fx = this.meshFxList[i];
+      const p = Math.min(1, (now - fx.createdAt) / fx.durationMs);
+      fx.update(p);
+      if (p >= 1) {
+        fx.dispose();
+        this.meshFxList.splice(i, 1);
+      }
+    }
+
+    const camera = this.scene.activeCamera;
+    if (!camera) return;
+    const engine = this.scene.getEngine();
+    const viewport = camera.viewport.toGlobal(
+      engine.getRenderWidth(true),
+      engine.getRenderHeight(true),
+    );
+    const dpr = engine.getHardwareScalingLevel();
+
+    for (let i = this.floatPool.length - 1; i >= 0; i--) {
+      const item = this.floatPool[i];
+      const p = Math.min(1, (now - item.createdAt) / item.durationMs);
+      if (p >= 1) {
+        item.el.remove();
+        this.floatPool.splice(i, 1);
+        continue;
+      }
+
+      const worldPos = new Vector3(item.x, item.y + p * 1.45, item.z);
+      const projected = Vector3.Project(
+        worldPos,
+        Matrix.IdentityReadOnly,
+        this.scene.getTransformMatrix(),
+        viewport,
+      );
+      if (projected.z < 0 || projected.z > 1) {
+        item.el.style.opacity = '0';
+      } else {
+        const sx = projected.x * dpr;
+        const sy = projected.y * dpr;
+        item.el.style.transform = `translate3d(${sx.toFixed(0)}px, ${sy.toFixed(0)}px, 0) translate(-50%, -50%)`;
+        item.el.style.opacity = String(p < 0.7 ? 1 : Math.max(0, (1 - p) / 0.3));
+      }
+    }
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    for (const fx of this.meshFxList) fx.dispose();
+    this.meshFxList.length = 0;
+    for (const item of this.floatPool) item.el.remove();
+    this.floatPool.length = 0;
+    this.overlayContainer.remove();
+    this.particleTex.dispose();
+    this.glow.dispose();
+  }
+}
