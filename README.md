@@ -1,0 +1,32 @@
+# 《墨雪江湖（InkSnow）》
+
+阳光青野、桃花酒肆、少年豪气、轻松幽默的 Q 版武侠 3D 网页 MMORPG。
+
+## 全栈技术架构
+
+- **工程工作区**：`pnpm` Monorepo + TypeScript 5.7（`@inksnow/*`）
+- **共享层**（[packages/shared](./packages/shared)）：`@inksnow/shared` — 核心类型、配表常数、战斗/成长公式、2D 碰撞与地形高度函数、协议契约
+- **服务端**（[apps/server](./apps/server)）：`@inksnow/server` — **Colyseus 0.16** 权威地图房间（`20Hz` 仿真 / `15Hz` 二进制增量同步 / `StateView` 视野裁剪）+ **Express + JWT** 认证 + **SQLite (WAL) + Drizzle ORM**
+- **客户端**（[apps/client](./apps/client)）：`@inksnow/client` — **Babylon.js 8** 3D 引擎 + **React 19 + Zustand + Tailwind CSS**
+
+## 快速启动
+
+```bash
+# 1. 安装依赖
+pnpm install
+
+# 2. 开发模式（同时启动 shared 监听、服务端 3001 与客户端 5173）
+pnpm dev
+
+# 3. 类型检查与全量测试
+pnpm typecheck
+pnpm test
+
+# 4. 生产构建并单端口启动（http://localhost:3001 同时提供前后端与 WebSocket）
+pnpm build
+pnpm start
+```
+
+## 文档中心
+
+全部世界观、成长数值、MVP 开发规格、全栈技术架构及美术资产规范见 [docs/README.md](./docs/README.md)。

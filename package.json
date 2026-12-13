@@ -1,0 +1,21 @@
+{
+  "name": "inksnow-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:shared": "pnpm --filter @inksnow/shared build",
+    "dev": "pnpm build:shared && concurrently -n shared,server,client -c cyan,green,yellow \"pnpm --filter @inksnow/shared dev\" \"pnpm --filter @inksnow/server dev\" \"pnpm --filter @inksnow/client dev\"",
+    "build": "pnpm --filter @inksnow/shared build && pnpm --filter @inksnow/server build && pnpm --filter @inksnow/client build",
+    "start": "pnpm --filter @inksnow/server start",
+    "typecheck": "pnpm --filter @inksnow/shared typecheck && pnpm --filter @inksnow/server typecheck && pnpm --filter @inksnow/client typecheck",
+    "test": "pnpm --filter @inksnow/shared test && pnpm --filter @inksnow/server test"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "three": "^0.174.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.9"
+  }
+}

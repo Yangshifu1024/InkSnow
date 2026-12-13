@@ -1,0 +1,158 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import cors from 'cors';
+import { Server } from '@colyseus/core';
+import { WebSocketTransport } from '@colyseus/ws-transport';
+import { monitor } from '@colyseus/monitor';
+import { DEFAULT_MAP_ID, type HealthStatus } from '@inksnow/shared';
+import { loadServerConfig, type ServerConfig } from './config.js';
+import { createDatabase, type DatabaseContext } from './db/client.js';
+import { GameRepository } from './db/repository.js';
+import { createAuthRouter } from './auth/routes.js';
+import { SessionRegistry } from './services/sessionRegistry.js';
+import { bindZoneRoomDeps, ZoneRoom } from './rooms/ZoneRoom.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_CLIENT_DIST = path.resolve(__dirname, '../../client/dist');
+
+export interface GameServerHandle {
+  config: ServerConfig;
+  dbContext: DatabaseContext;
+  repo: GameRepository;
+  sessions: SessionRegistry;
+  app: express.Express;
+  httpServer: http.Server;
+  colyseusServer: Server;
+  port: number;
+  start: (portOverride?: number) => Promise<number>;
+  stop: () => Promise<void>;
+}
+
+function createBasicAuthMiddleware(user: string, pass: string) {
+  return (
+    req: express.Request,
+    res: express.Response,
+    next: express.NextFunction,
+  ): void => {
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Basic ')) {
+      const decoded = Buffer.from(authHeader.slice(6), 'base64').toString(
+        'utf8',
+      );
+      const sep = decoded.indexOf(':');
+      if (sep !== -1) {
+        const u = decoded.slice(0, sep);
+        const p = decoded.slice(sep + 1);
+        if (u === user && p === pass) {
+          next();
+          return;
+        }
+      }
+    }
+    res.setHeader('WWW-Authenticate', 'Basic realm="InkSnow Monitor"');
+    res.status(401).send('Authentication required');
+  };
+}
+
+export function createGameServer(
+  overrides: Partial<ServerConfig> = {},
+): GameServerHandle {
+  const config = loadServerConfig(overrides);
+  const dbContext = createDatabase(config.databasePath);
+  const repo = new GameRepository(dbContext);
+  const sessions = new SessionRegistry();
+
+  bindZoneRoomDeps({
+    repo,
+    jwtSecret: config.jwtSecret,
+    sessions,
+  });
+
+  const app = express();
+  app.use(cors());
+  app.use(express.json());
+
+  app.get('/api/health', (_req, res) => {
+    const payload: HealthStatus = {
+      ok: true,
+      playersOnline: sessions.onlineCount,
+      roomsActive: 1,
+      uptime: Math.floor(process.uptime()),
+    };
+    res.json(payload);
+  });
+
+  app.use(
+    '/api',
+    createAuthRouter({
+      repo,
+      jwtSecret: config.jwtSecret,
+      sessions,
+    }),
+  );
+
+  app.use(
+    '/colyseus',
+    createBasicAuthMiddleware(config.monitorUser, config.monitorPass),
+    monitor(),
+  );
+
+  if (fs.existsSync(DEFAULT_CLIENT_DIST)) {
+    app.use(express.static(DEFAULT_CLIENT_DIST));
+    app.get('*', (req, res, next) => {
+      if (
+        req.path.startsWith('/api') ||
+        req.path.startsWith('/colyseus') ||
+        req.path.startsWith('/ws')
+      ) {
+        next();
+        return;
+      }
+      res.sendFile(path.join(DEFAULT_CLIENT_DIST, 'index.html'));
+    });
+  }
+
+  const httpServer = http.createServer(app);
+  const colyseusServer = new Server({
+    greet: false,
+    gracefullyShutdown: false,
+    transport: new WebSocketTransport({
+      server: httpServer,
+    }),
+  });
+
+  colyseusServer
+    .define('zone', ZoneRoom, { mapId: DEFAULT_MAP_ID })
+    .filterBy(['mapId']);
+
+  let boundPort = config.port;
+
+  return {
+    config,
+    dbContext,
+    repo,
+    sessions,
+    app,
+    httpServer,
+    colyseusServer,
+    get port() {
+      return boundPort;
+    },
+    async start(portOverride?: number): Promise<number> {
+      const targetPort = portOverride ?? config.port;
+      await colyseusServer.listen(targetPort);
+      const addr = httpServer.address();
+      if (addr && typeof addr === 'object') {
+        boundPort = addr.port;
+      }
+      return boundPort;
+    },
+    async stop(): Promise<void> {
+      await colyseusServer.gracefullyShutdown(false);
+      dbContext.sqlite.close();
+    },
+  };
+}

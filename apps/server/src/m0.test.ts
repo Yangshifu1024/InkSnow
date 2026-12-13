@@ -1,0 +1,175 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { Client } from 'colyseus.js';
+import { MAX_CHARACTERS_PER_ACCOUNT } from '@inksnow/shared';
+import { createGameServer, type GameServerHandle } from './app.js';
+
+describe('M0 foundation (Auth, SQLite WAL, 4-char limit, Colyseus ZoneRoom)', () => {
+  const handles: GameServerHandle[] = [];
+
+  afterEach(async () => {
+    while (handles.length > 0) {
+      const handle = handles.pop();
+      if (handle) {
+        await handle.stop();
+      }
+    }
+  });
+
+  async function bootTestServer(): Promise<GameServerHandle> {
+    const handle = createGameServer({
+      port: 0,
+      databasePath: ':memory:',
+      jwtSecret: 'test-secret',
+    });
+    await handle.start(0);
+    handles.push(handle);
+    return handle;
+  }
+
+  it('registers, logs in, and enforces 4-character limit per account', async () => {
+    const server = await bootTestServer();
+    const baseUrl = `http://127.0.0.1:${server.port}`;
+
+    const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'qingmo_tester', password: 'secret123' }),
+    });
+    expect(regRes.status).toBe(201);
+    const regBody = (await regRes.json()) as {
+      token: string;
+      account: { id: string; username: string };
+    };
+    expect(regBody.token).toBeTruthy();
+    expect(regBody.account.username).toBe('qingmo_tester');
+
+    // Duplicate registration should fail with 409
+    const dupRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'qingmo_tester', password: 'secret123' }),
+    });
+    expect(dupRes.status).toBe(409);
+
+    // Wrong password rejected
+    const badLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'qingmo_tester', password: 'wrongpass' }),
+    });
+    expect(badLogin.status).toBe(401);
+
+    // Create up to 4 characters; 5th should be rejected
+    for (let i = 1; i <= MAX_CHARACTERS_PER_ACCOUNT; i++) {
+      const createRes = await fetch(`${baseUrl}/api/characters`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${regBody.token}`,
+        },
+        body: JSON.stringify({ name: `墨雪刀客${i}` }),
+      });
+      expect(createRes.status).toBe(201);
+    }
+
+    const fifthRes = await fetch(`${baseUrl}/api/characters`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${regBody.token}`,
+      },
+      body: JSON.stringify({ name: '墨雪刀客5' }),
+    });
+    expect(fifthRes.status).toBe(400);
+
+    const listRes = await fetch(`${baseUrl}/api/characters`, {
+      headers: { Authorization: `Bearer ${regBody.token}` },
+    });
+    const listBody = (await listRes.json()) as { characters: Array<{ id: string }> };
+    expect(listBody.characters).toHaveLength(4);
+  });
+
+  it('authenticates ZoneRoom connections, syncs movement, and kicks duplicate logins', async () => {
+    const server = await bootTestServer();
+    const baseUrl = `http://127.0.0.1:${server.port}`;
+
+    const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'blade_hero', password: 'password123' }),
+    });
+    const { token } = (await regRes.json()) as { token: string };
+
+    const charRes = await fetch(`${baseUrl}/api/characters`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ name: '青墨少侠' }),
+    });
+    const { character } = (await charRes.json()) as {
+      character: { id: string; name: string };
+    };
+
+    const sdk = new Client(`ws://127.0.0.1:${server.port}`);
+
+    // Invalid token must fail
+    await expect(
+      sdk.joinOrCreate('zone', {
+        token: 'invalid-jwt',
+        characterId: character.id,
+        mapId: 'starter_village',
+      }),
+    ).rejects.toThrow();
+
+    // Valid join
+    const room1 = await sdk.joinOrCreate('zone', {
+      token,
+      characterId: character.id,
+      mapId: 'starter_village',
+    });
+
+    let selfReceived = false;
+    room1.onMessage('player_self', (snap: { name: string }) => {
+      if (snap.name === '青墨少侠') selfReceived = true;
+    });
+
+    // Send movement input and verify server updates position
+    room1.send('move_input', { dx: 1, dz: 0, yaw: 1.57, seq: 1 });
+    await new Promise((r) => setTimeout(r, 150));
+
+    const playerState = room1.state.players.get(room1.sessionId);
+    expect(playerState).toBeDefined();
+    expect(playerState.x).toBeGreaterThan(0);
+    expect(selfReceived).toBe(true);
+
+    // Health endpoint reports 1 player online
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    const health = (await healthRes.json()) as { ok: boolean; playersOnline: number };
+    expect(health.ok).toBe(true);
+    expect(health.playersOnline).toBe(1);
+
+    // Duplicate login from another socket should kick room1 with 4001
+    let kickedCode = 0;
+    room1.onLeave((code) => {
+      kickedCode = code;
+    });
+
+    const room2 = await sdk.joinOrCreate('zone', {
+      token,
+      characterId: character.id,
+      mapId: 'starter_village',
+    });
+    await new Promise((r) => setTimeout(r, 150));
+    expect(kickedCode).toBe(4001);
+
+    // Character moved position should persist on leave
+    await room2.leave(true);
+    await new Promise((r) => setTimeout(r, 100));
+
+    const saved = server.repo.findCharacterById(character.id);
+    expect(saved).toBeDefined();
+    expect(saved!.x).toBeGreaterThan(0);
+  });
+});

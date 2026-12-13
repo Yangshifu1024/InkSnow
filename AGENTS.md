@@ -1,0 +1,144 @@
+# 《墨雪江湖（InkSnow）》工程协作与开发规范
+
+本文件为仓库内所有代码贡献者与 AI Agent 的最高工程指引，反映 M0 里程碑落地后的实际技术栈、目录边界与不可违背的业务/性能铁律。
+
+---
+
+## 1. 项目定位与命名红线
+
+- **项目名称**：《墨雪江湖（InkSnow）》——阳光青野、桃花酒肆、少年豪气、轻松幽默的 Q 版武侠 3D 网页 MMORPG。
+- **包命名空间**：全工作区统一使用 `@inksnow/*`（`@inksnow/shared`、`@inksnow/server`、`@inksnow/client`）。
+- **严格禁用词**：代码、配表、UI、测试与日常文档中**严禁使用**暗黑血腥、末世废土或修真术语，坚持明快阳光的武侠风格。
+- **全字完整拼音 ID 规则**：重刀技能、气功、绝世词缀与新增标识符必须与中文名称 1:1 全拼对应（如 `blade_duanshan_zhongpi`、`bl_liba_qianjun`、`kuanglan_juanxue`），禁止缩写黑话。
+
+---
+
+## 2. 设计真值源（修改玩法/数值前必读）
+
+任何新增功能、配表修改或 UI 文案调整，必须先核对 `docs/` 已定稿文档，严禁凭记忆修改数值：
+
+| 文档 | 真值范围 |
+| :--- | --- |
+| [docs/mvp-spec.md](./docs/mvp-spec.md) | **MVP 施工总纲**：`01 青墨镇` + `02 桃溪古道` + 重刀百级完整功能、任务线 `Q1–Q10`/`T1–T5`/`B1`、PK/组队/拆解重铸、`M0–M6` 里程碑 |
+| [docs/tech-architecture.md](./docs/tech-architecture.md) | **全栈技术架构**：Babylon.js 8 + React/Zustand、Colyseus `20Hz/15Hz` + 网格 AOI、SQLite WAL + Drizzle、账号认证、部署及资产规范 |
+| [docs/progression.md](./docs/progression.md) | `Lv.100` 封顶曲线、`10/20/40/60/80` 卡级、`1/2/3/4/5/6` 气功点、`Δ>10` 零奖励、死亡扣 `1%` 经验、线性巅峰星盘 |
+| [docs/world-roster-and-spawns.md](./docs/world-roster-and-spawns.md) | NPC 精确坐标与怪物分片刷怪表（青墨镇 `8` NPC / `159` 怪；桃溪古道 `5` NPC / `118` 怪） |
+| [docs/sect-skills.md](./docs/sect-skills.md) | 全 6 门派 7 键技能数值、双盟光效色系（青云晴雪蓝 vs 赤霄墨焰红）、PVP `0.45×` 系数与 `72` 项气功 |
+| [docs/sect-equipment.md](./docs/sect-equipment.md) | 精简 `6` 槽全百级兵器/衣甲/护腕/战靴/护心玉/披风数值、`24` 条绝世词缀与披风染坊配色 |
+| [docs/forging-and-enhancement.md](./docs/forging-and-enhancement.md) | `+1~+15` 淬锋概率/材料、永不碎装、`100` 祝福保底、`0` 碎银全阶段免费无损继承、`7` 阶神兵流光 |
+
+---
+
+## 3. Monorepo 结构与技术栈
+
+```text
+InkSnow/
+├── packages/shared/       # @inksnow/shared: 全栈共享类型、静态配表、公式、2D 碰撞与地形高度函数
+├── apps/server/           # @inksnow/server: Node 22 + Express + Colyseus 0.16 + Drizzle + better-sqlite3 (WAL)
+│   └── src/
+│       ├── auth/          # scrypt 加盐哈希、HS256 JWT、4 角色槽位 REST API
+│       ├── db/            # Drizzle Schema、SQLite WAL 初始化、Repository 事务接口
+│       ├── rooms/         # ZoneRoom (20Hz 权威仿真 / 15Hz 同步 / StateView AOI)
+│       ├── schema/        # @colyseus/schema v3 状态建模 (@view() 视野隔离)
+│       └── services/      # SessionRegistry (4001 防顶号) 等跨房间进程服务
+├── apps/client/           # @inksnow/client: Vite 6 + Babylon.js 8 + React 19 + Zustand 5 + Tailwind v4
+│   ├── public/assets/     # 下游运行时压缩资源 (仅放模型/动作 JSON/音效)
+│   └── src/
+│       ├── game/          # EngineHost (纯 TS + Babylon.js 8，严禁耦合 React)
+│       ├── net/           # apiClient + colyseusClient
+│       ├── state/         # hudStore (Zustand 低频 HUD 状态)
+│       └── ui/            # React 19 + Tailwind 游戏面板与登录界面
+├── assets/                # 上游制作源文件库 (2D 概念图、静模、Mixamo 绑骨/动作 FBX，绝不进构建)
+└── scripts/               # import-mixamo-anim.mjs 等离线资产管线脚本
+```
+
+---
+
+## 4. 关键工程约束与避坑铁律
+
+1. **60fps 渲染与 React 状态严格解耦**：
+   - Babylon.js 8 渲染循环（`apps/client/src/game/`）不得引入 React；坐标、朝向、插值、骨骼动画与粒子必须直接操作 Babylon TransformNode/Mesh 与本地 `Map`，**禁止以 60fps 写入 Zustand / React State**；HUD 展示坐标等数据必须按 `≤10Hz` 节流同步。
+2. **glTF 右手坐标系约定**：
+   - `EngineHost` 必须保持 `scene.useRightHandedSystem = true`，确保加载 `blade.glb` 与 Mixamo 导出的动作 JSON 时手性与骨骼朝向一致。
+3. **Colyseus 装饰器 TypeScript 配置**：
+   - `apps/server/tsconfig.json` 必须保留 `"experimentalDecorators": true` 与 `"useDefineForClassFields": false`，否则 ES2022 类字段初始化会覆盖 `@colyseus/schema` v3 的 `@type` / `@view()` 装饰器。
+4. **`pnpm` 依赖约束**：
+   - 服务端直接依赖 `@colyseus/core` + `@colyseus/ws-transport` + `@colyseus/schema` + `@colyseus/monitor`（测试使用 `colyseus.js`）；**禁止引入**依赖 `uWebSockets.js` Git URL 的包（触发 pnpm `ERR_PNPM_EXOTIC_SUBDEP`）。
+   - `pnpm-workspace.yaml` 保持 `autoInstallPeers: false` 及 `better-sqlite3` / `esbuild` / `msgpackr-extract` 的 `allowBuilds: true`。
+   - `three` 仅存在于根目录 `devDependencies` 供 `scripts/import-mixamo-anim.mjs` 离线脚本使用，**严禁向 `apps/client` 重新引入 `three`**。
+5. **服务端权威与数据库防刷装铁律**：
+   - 移动、战斗判定、掉落、经验、`Δ>10` 红线、强化/继承/拆解/重铸全部以服务端为唯一权威，**绝不信任客户端传入的结果数值**。
+   - 涉及金币、材料扣减、装备词条变更、转职或角色删除的操作，必须走 `better-sqlite3` 同步事务（`sqlite.transaction(...)`）立即落盘，私有背包/任务/属性数据通过 `client.send('player_self', ...)` 单播，禁止放进公开 `@colyseus/schema` 广播。
+6. **修改共享包后必须构建**：
+   - `@inksnow/server` 与 `@inksnow/client` 读取 `@inksnow/shared` 编译产物 `./dist/index.js`；修改 `packages/shared` 后需运行 `pnpm build:shared`（或 `pnpm dev` 自动 watch 编译）。
+
+---
+
+## 5. 不可妥协的核心玩法红线
+
+- **新手村绝对安全**：`starter_village`（青墨镇）全图怪物强制 `aggroRange = 0` 被动反击，安全区半径 `110m`，严禁任何形式 PK。
+- **高怪 10 级零奖励**：`player.level - monster.level > 10` 时，经验、碎银与所有物品掉落严格归 `0`。
+- **死亡无痛苦保障**：阵亡固定扣除当前升级经验槽 `1%`（最低至 `0`），绝不掉级、绝不掉装。
+- **百炼护肝承诺**：强化上限 `+15` 永不碎装、`+1~+5` 不降级、祝福满 `100` 必成、**同部位继承永远 `0` 碎银且 `100%` 无损**。
+- **自愿 PK 矩阵**：仅允许在非安全区、已完成一转分宗、非同队、且双方均开启 PK 模式的 **青云 vs 赤霄** 敌对玩家之间交手；PVP 最终伤害 `×0.45`，盾疗 `×0.60`。
+
+---
+
+## 6. 美术资产存放与命名规范
+
+- **源/产彻底分离**：
+  - 上游源文件放 `assets/`（按角色/实体聚合，如 `assets/characters/blade/blade_mixamo_rig.fbx`、`assets/animations/mixamo/blade_slash_01_outward.fbx`），绝不进入前端构建；
+  - 运行时压缩资源放 `apps/client/public/assets/`（`models/`、`anims/`、`audio/`），未引用的文件严禁留存在 `public/` 下。
+- **1:1 业务 ID 命名（全小写 `snake_case`，禁用空格与中文）**：
+  - 主角：`models/characters/<sect>.glb`
+  - 兵器：`models/weapons/<sect>/<itemId>.glb`
+  - 怪物：`models/monsters/<monsterId>.glb`
+  - NPC：`models/npcs/<npcId>.glb`
+  - 动画：`anims/humanoid/shared/*.json` 与 `anims/humanoid/<sect>/*.json`
+
+---
+
+## 7. 常用命令与提交前验收门槛
+
+```bash
+# 安装依赖（含原生模块编译）
+pnpm install
+
+# 本地零依赖一键起服（shared watch + server 3001 + client 5173）
+pnpm dev
+
+# 生产全量构建与单端口启动
+pnpm build
+pnpm start
+```
+
+**任何代码改动合并或交付前，必须完整跑通以下验证链且保持零错误：**
+
+```bash
+pnpm build:shared && pnpm typecheck && pnpm test && pnpm build
+```
+
+- **测试隔离约定**：所有 `apps/server` 自动化测试必须使用 `databasePath: ':memory:'` 与 `port: 0`，禁止向 `apps/server/data/` 写入真实数据库文件污染工作区。
+
+---
+
+## 8. Git 版本管理与提交规范
+
+1. **分支命名约定**：
+   - `main`：可随时构建与运行的稳定主干分支；
+   - 开发分支按职责前缀命名：`feat/<topic>`（新功能/里程碑）、`fix/<topic>`（缺陷修复）、`docs/<topic>`（设定与文档更新）、`refactor/<topic>`（重构）、`assets/<topic>`（美术资源入库）。
+2. **提交信息规范（Conventional Commits）**：
+   - 格式：`<type>(<scope>): <简明中文或英文摘要>`；
+   - 常用 `type`：`feat`、`fix`、`docs`、`refactor`、`test`、`chore`、`assets`；
+   - 常用 `scope`：`shared`、`server`、`client`、`assets`、`docs`、`m0`~`m6`、`deps`；
+   - 若由 AI Agent 协助提交，提交信息末尾须空一行附带协作声明：
+     ```text
+     Co-authored-by: Antigravity <antigravity@google.com>
+     ```
+3. **禁止入库与体积红线**：
+   - 严禁提交 `node_modules/`、`dist/`、`.env` / `.env.*`、`apps/server/data/`、`*.db` / `*.db-wal` / `*.db-shm` 与 `.DS_Store`；
+   - 提交新美术资产前，确认源文件在 `assets/`、压缩运行时产物在 `apps/client/public/assets/` 且体积符合 `docs/tech-architecture.md` 第 9.4 节上限预算。
+4. **提交前门槛与安全操作铁律**：
+   - **代码类提交前**必须先执行 `pnpm build:shared && pnpm typecheck && pnpm test && pnpm build` 且全部通过；
+   - **禁止**在未明确确认的情况下执行 `git push --force`、`git reset --hard` 或修改远端已推送历史；每次提交保持单一职责、粒度清晰（如按里程碑 `M0`/`M1` 或独立特性提交）。
+

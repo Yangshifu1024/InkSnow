@@ -1,0 +1,103 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import Database from 'better-sqlite3';
+import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
+import * as schema from './schema.js';
+
+export interface DatabaseContext {
+  sqlite: Database.Database;
+  db: BetterSQLite3Database<typeof schema>;
+}
+
+const INIT_SQL = `
+CREATE TABLE IF NOT EXISTS accounts (
+  id TEXT PRIMARY KEY NOT NULL,
+  username TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS characters (
+  id TEXT PRIMARY KEY NOT NULL,
+  account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  name TEXT NOT NULL UNIQUE,
+  sect TEXT NOT NULL,
+  faction TEXT NOT NULL,
+  job_tier INTEGER NOT NULL,
+  level INTEGER NOT NULL,
+  exp INTEGER NOT NULL,
+  paragon_level INTEGER NOT NULL,
+  paragon_exp INTEGER NOT NULL,
+  paragon_points INTEGER NOT NULL,
+  paragon_json TEXT NOT NULL,
+  qigong_points INTEGER NOT NULL,
+  qigong_json TEXT NOT NULL,
+  gold INTEGER NOT NULL,
+  map_id TEXT NOT NULL,
+  x REAL NOT NULL,
+  z REAL NOT NULL,
+  hp INTEGER NOT NULL,
+  mp INTEGER NOT NULL,
+  rage INTEGER NOT NULL,
+  pk_mode INTEGER NOT NULL,
+  pk_enabled_at INTEGER NOT NULL,
+  cloak_dye TEXT NOT NULL,
+  active_title TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_characters_account_id ON characters(account_id);
+
+CREATE TABLE IF NOT EXISTS character_items (
+  uid TEXT PRIMARY KEY NOT NULL,
+  character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+  item_id TEXT NOT NULL,
+  slot_type TEXT NOT NULL,
+  equipped_slot TEXT,
+  quantity INTEGER NOT NULL,
+  rarity TEXT NOT NULL,
+  enhance_level INTEGER NOT NULL,
+  blessing INTEGER NOT NULL,
+  affixes_json TEXT NOT NULL,
+  legendary_affix_id TEXT,
+  locked_reroll_index INTEGER,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_character_items_char_id ON character_items(character_id);
+
+CREATE TABLE IF NOT EXISTS character_quests (
+  character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+  quest_id TEXT NOT NULL,
+  status TEXT NOT NULL,
+  progress_json TEXT NOT NULL,
+  completed_count INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (character_id, quest_id)
+);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id TEXT PRIMARY KEY NOT NULL,
+  character_id TEXT NOT NULL,
+  action TEXT NOT NULL,
+  payload_json TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+`;
+
+export function createDatabase(databasePath: string): DatabaseContext {
+  if (databasePath !== ':memory:') {
+    fs.mkdirSync(path.dirname(path.resolve(databasePath)), { recursive: true });
+  }
+
+  const sqlite = new Database(databasePath);
+  sqlite.pragma('journal_mode = WAL');
+  sqlite.pragma('synchronous = NORMAL');
+  sqlite.pragma('busy_timeout = 5000');
+  sqlite.pragma('foreign_keys = ON');
+  sqlite.exec(INIT_SQL);
+
+  const db = drizzle(sqlite, { schema });
+  return { sqlite, db };
+}
