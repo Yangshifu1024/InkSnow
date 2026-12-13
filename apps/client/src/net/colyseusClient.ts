@@ -1,8 +1,8 @@
 import { Client, type Room } from 'colyseus.js';
 import type {
+  AnyQigongId,
+  AnySkillId,
   AttackRequestMessage,
-  BladeQigongId,
-  BladeSkillId,
   ChatMessageDTO,
   CloakDye,
   CombatEvent,
@@ -210,8 +210,8 @@ export class ColyseusZoneClient {
   sendAttack(req: AttackRequestMessage): void {
     this.room?.send('attack', req);
   }
-  sendToggleQinggong(): void {
-    this.room?.send('toggle_skill', { skillId: 'blade_taxue_qinggong' as BladeSkillId });
+  sendToggleQinggong(skillId?: AnySkillId): void {
+    this.room?.send('toggle_skill', skillId ? { skillId } : {});
   }
   sendActivateRage(): void {
     this.room?.send('activate_rage', {});
@@ -231,7 +231,7 @@ export class ColyseusZoneClient {
   sendChooseFaction(faction: 'righteous' | 'evil'): void {
     this.room?.send('choose_faction', { faction });
   }
-  sendUpgradeQigong(qigongId: BladeQigongId): void {
+  sendUpgradeQigong(qigongId: AnyQigongId): void {
     this.room?.send('upgrade_qigong', { qigongId });
   }
   sendResetQigong(): void {

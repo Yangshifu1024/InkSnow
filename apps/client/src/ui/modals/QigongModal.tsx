@@ -1,17 +1,24 @@
-import { BLADE_QIGONG_ORDER, BLADE_QIGONGS } from '@inksnow/shared';
+import {
+  ALL_QIGONGS,
+  QIGONG_ORDER_BY_SECT,
+  SECT_LABELS,
+} from '@inksnow/shared';
 import { zoneClient } from '../../net/colyseusClient.js';
 import { useHudStore } from '../../state/hudStore.js';
 
 export function QigongModal() {
   const { self, setActiveModal } = useHudStore();
   if (!self) return null;
+  const order = QIGONG_ORDER_BY_SECT[self.sect];
 
   return (
     <div className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm">
       <div className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-sky-500/40 bg-slate-900/95 text-slate-100 shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
           <div>
-            <h2 className="text-lg font-bold text-sky-300">重刀武学气功谱（十二重境）</h2>
+            <h2 className="text-lg font-bold text-sky-300">
+              {SECT_LABELS[self.sect]}武学气功谱（十二重境）
+            </h2>
             <p className="text-xs text-slate-400">
               剩余可用气功点：
               <span className="ml-1 font-bold text-amber-300">
@@ -19,7 +26,7 @@ export function QigongModal() {
               </span>
               {self.stats.extraQigongLevels > 0 && (
                 <span className="ml-2 text-orange-300">
-                  （绝世「刀魂入圣」全已点气功 +{self.stats.extraQigongLevels} 级）
+                  （绝世神兵全已点气功 +{self.stats.extraQigongLevels} 级）
                 </span>
               )}
             </p>
@@ -43,8 +50,9 @@ export function QigongModal() {
         </div>
 
         <div className="grid flex-1 gap-3 overflow-y-auto p-5 sm:grid-cols-2 lg:grid-cols-3">
-          {BLADE_QIGONG_ORDER.map((qId) => {
-            const def = BLADE_QIGONGS[qId];
+          {order.map((qId) => {
+            const def = ALL_QIGONGS[qId];
+            if (!def) return null;
             const cur = self.qigong[qId] ?? 0;
             const unlocked =
               self.level >= def.unlockLevel && self.jobTier >= def.requiredJobTier;

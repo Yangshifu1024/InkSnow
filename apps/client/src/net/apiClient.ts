@@ -3,6 +3,7 @@ import type {
   CharactersListResponse,
   CharacterSummary,
   CreateCharacterResponse,
+  SectId,
 } from '@inksnow/shared';
 
 const TOKEN_STORAGE_KEY = 'inksnow_auth_token';
@@ -80,12 +81,13 @@ export async function fetchCharacters(
 export async function createCharacter(
   token: string,
   name: string,
+  sect: SectId = 'blade',
 ): Promise<CharacterSummary> {
   const data = await requestJson<CreateCharacterResponse>(
     '/api/characters',
     {
       method: 'POST',
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({ name, sect }),
     },
     token,
   );

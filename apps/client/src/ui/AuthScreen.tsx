@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import {
+  ALL_SECT_IDS,
   FACTION_LABELS,
   GAME_TITLE,
   MAX_CHARACTERS_PER_ACCOUNT,
+  SECT_CONFIGS,
   SECT_LABELS,
   WORLD_MAPS,
   type CharacterSummary,
+  type SectId,
 } from '@inksnow/shared';
 import {
   createCharacter,
@@ -28,6 +31,7 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [newCharName, setNewCharName] = useState('');
+  const [selectedSect, setSelectedSect] = useState<SectId>('blade');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(notice);
 
@@ -55,7 +59,7 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
     setError(null);
     setBusy(true);
     try {
-      await createCharacter(token, newCharName);
+      await createCharacter(token, newCharName, selectedSect);
       setNewCharName('');
       const list = await fetchCharacters(token);
       setCharacters(list);
@@ -243,23 +247,60 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
             {characters.length < MAX_CHARACTERS_PER_ACCOUNT && (
               <form
                 onSubmit={handleCreateCharacter}
-                className="flex gap-2 border-t border-slate-800 pt-4"
+                className="space-y-3 border-t border-slate-800 pt-4"
               >
-                <input
-                  type="text"
-                  required
-                  value={newCharName}
-                  onChange={(e) => setNewCharName(e.target.value)}
-                  placeholder="输入新角色名（2–10位，默认重刀侠客）"
-                  className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-amber-400"
-                />
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
-                >
-                  创建重刀侠客
-                </button>
+                <div>
+                  <div className="mb-1.5 text-xs font-semibold text-slate-300">
+                    选择拜入门派（六大门派各有专精 · Lv.10 一转分青云/赤霄）
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {ALL_SECT_IDS.map((sectId) => {
+                      const cfg = SECT_CONFIGS[sectId];
+                      const active = selectedSect === sectId;
+                      return (
+                        <button
+                          key={sectId}
+                          type="button"
+                          onClick={() => setSelectedSect(sectId)}
+                          className={`rounded-xl border p-2.5 text-left transition ${
+                            active
+                              ? 'border-amber-400 bg-amber-500/15 shadow-sm'
+                              : 'border-slate-700/80 bg-slate-950/70 hover:border-slate-500'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-xs font-bold">
+                            <span className={active ? 'text-amber-200' : 'text-slate-100'}>
+                              {cfg.name}
+                            </span>
+                            <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-sky-300">
+                              {cfg.weaponLabel}
+                            </span>
+                          </div>
+                          <p className="mt-1 line-clamp-2 text-[10px] leading-snug text-slate-400">
+                            {cfg.summary}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={newCharName}
+                    onChange={(e) => setNewCharName(e.target.value)}
+                    placeholder={`输入新角色名（2–10位 · ${SECT_LABELS[selectedSect]}）`}
+                    className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-amber-400"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+                  >
+                    创建{SECT_LABELS[selectedSect]}
+                  </button>
+                </div>
               </form>
             )}
           </div>

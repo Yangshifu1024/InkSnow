@@ -8,15 +8,17 @@ import {
   type PointerInfo,
 } from '@babylonjs/core';
 import {
+  ALL_SKILLS,
   BASE_MOVE_SPEED,
-  BLADE_SKILLS,
+  SKILL_ORDER_BY_SECT,
   clampToMap,
   getTerrainHeight,
+  type AnySkillId,
   type AttackRequestMessage,
-  type BladeSkillId,
   type CombatEvent,
   type MapId,
   type MoveInputMessage,
+  type SectId,
 } from '@inksnow/shared';
 import type { ZoneStateLike } from '../net/colyseusClient.js';
 import {
@@ -92,7 +94,7 @@ export class EngineHost {
   private pursueRequest: {
     targetType: 'monster' | 'player';
     targetId: string;
-    skillId: BladeSkillId;
+    skillId: AnySkillId;
     range: number;
   } | null = null;
   private moveTarget: {
@@ -107,6 +109,7 @@ export class EngineHost {
   private lastAutoBasicAttackAt = 0;
   private wasAutoMoving = false;
 
+  private localSect: SectId = 'blade';
   private moveSpeed = BASE_MOVE_SPEED;
   private isAutoHuntActive = false;
   private isStalling = false;
@@ -239,11 +242,15 @@ export class EngineHost {
   }
 
   setSelfMeta(meta: {
+    sect?: SectId;
     moveSpeed: number;
     isAutoHunt: boolean;
     isDead: boolean;
     isStalling?: boolean;
   }): void {
+    if (meta.sect) {
+      this.localSect = meta.sect;
+    }
     this.moveSpeed = meta.moveSpeed;
     this.isAutoHuntActive = meta.isAutoHunt;
     this.localDead = meta.isDead;
@@ -280,18 +287,17 @@ export class EngineHost {
     }
   }
 
-  triggerSkillHotkey(skillId: BladeSkillId): void {
-    if (skillId === 'blade_taxue_qinggong') {
+  triggerSkillHotkey(skillId: AnySkillId): void {
+    const skill = ALL_SKILLS[skillId];
+    if (!skill) return;
+    if (skill.isToggle) {
       this.callbacks.onToggleQinggong?.();
       return;
     }
-    if (skillId === 'blade_moyan_feixue') {
+    if (skill.isBurst) {
       this.callbacks.onActivateRage?.();
       return;
     }
-
-    const skill = BLADE_SKILLS[skillId];
-    if (!skill) return;
 
     let targetType: 'monster' | 'player' = 'monster';
     let targetId = '';
@@ -622,7 +628,9 @@ export class EngineHost {
           const dz = m.z - local.z;
           const dist = Math.hypot(dx, dz);
           local.yaw = Math.atan2(dx, dz);
-          const attackRange = BLADE_SKILLS.blade_putong_zhanji.range;
+          const basicId = SKILL_ORDER_BY_SECT[this.localSect][0];
+          const basicSkill = ALL_SKILLS[basicId];
+          const attackRange = basicSkill?.range ?? 3.2;
           const stopRange = Math.max(1.8, attackRange - 0.6);
           if (dist > stopRange && dist > 0.001) {
             moveDx = dx / dist;
@@ -649,12 +657,13 @@ export class EngineHost {
                 seq: ++this.inputSeq,
               });
             }
-            if (now - this.lastAutoBasicAttackAt >= 820) {
+            const cooldownMs = Math.max(450, Math.round((basicSkill?.cooldownSec ?? 0.8) * 1000));
+            if (now - this.lastAutoBasicAttackAt >= cooldownMs) {
               this.lastAutoBasicAttackAt = now;
               this.callbacks.onAttackRequest?.({
                 targetType: 'monster',
                 targetId: m.id,
-                skillId: 'blade_putong_zhanji',
+                skillId: basicId,
               });
               this.visuals.triggerPlayerSlashAnim(this.localSessionId);
             }
@@ -846,6 +855,14 @@ export class EngineHost {
     targetAg?.start(true);
   }
 
+  private castSkillByHotkey(hotkey: string): void {
+    const order = SKILL_ORDER_BY_SECT[this.localSect];
+    const matched = order.find((id) => ALL_SKILLS[id]?.hotkey === hotkey);
+    if (matched) {
+      this.triggerSkillHotkey(matched);
+    }
+  }
+
   private handleKeyDown = (e: KeyboardEvent): void => {
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -855,31 +872,31 @@ export class EngineHost {
       case 'Space':
       case 'KeyA':
         e.preventDefault();
-        this.triggerSkillHotkey('blade_putong_zhanji');
+        this.castSkillByHotkey('A');
         break;
       case 'Digit1':
-        this.triggerSkillHotkey('blade_duanshan_zhongpi');
+        this.castSkillByHotkey('1');
         break;
       case 'Digit2':
-        this.triggerSkillHotkey('blade_jifeng_sanlianzhan');
+        this.castSkillByHotkey('2');
         break;
       case 'KeyR':
-        this.triggerSkillHotkey('blade_jingxue_tucizhan');
+        this.castSkillByHotkey('R');
         break;
       case 'Digit3':
-        this.triggerSkillHotkey('blade_zhenyue_zhanhou');
+        this.castSkillByHotkey('3');
         break;
       case 'Digit4':
-        this.triggerSkillHotkey('blade_moxue_xuanfengzhan');
+        this.castSkillByHotkey('4');
         break;
       case 'Digit5':
-        this.triggerSkillHotkey('blade_duanxue_liedizhan');
+        this.castSkillByHotkey('5');
         break;
       case 'Digit6':
-        this.triggerSkillHotkey('blade_taxue_qinggong');
+        this.castSkillByHotkey('6');
         break;
       case 'KeyF':
-        this.triggerSkillHotkey('blade_moyan_feixue');
+        this.castSkillByHotkey('F');
         break;
       case 'KeyZ':
         this.callbacks.onToggleMeditate?.();

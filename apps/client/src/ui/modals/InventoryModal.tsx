@@ -5,6 +5,7 @@ import {
   MAX_INVENTORY_SLOTS,
   RARITY_COLORS,
   RARITY_LABELS,
+  SECT_CONFIGS,
   type EquipmentSlot,
   type ItemInstance,
 } from '@inksnow/shared';
@@ -87,6 +88,10 @@ export function InventoryModal() {
             <div className="text-xs font-semibold text-slate-300">已穿戴六槽</div>
             <div className="grid grid-cols-2 gap-2">
               {SLOT_LABELS.map(({ slot, label }) => {
+                const displayLabel =
+                  slot === 'weapon'
+                    ? `主手${SECT_CONFIGS[self.sect]?.weaponLabel ?? '兵器'}`
+                    : label;
                 const eq = self.equipped[slot];
                 const tpl = eq ? ITEM_TEMPLATES[eq.itemId] : null;
                 const active = eq && selectedItem?.uid === eq.uid;
@@ -101,7 +106,7 @@ export function InventoryModal() {
                         : 'border-slate-700/80 bg-slate-950/70 hover:border-slate-500'
                     }`}
                   >
-                    <div className="text-[11px] text-slate-400">{label}</div>
+                    <div className="text-[11px] text-slate-400">{displayLabel}</div>
                     {eq && tpl ? (
                       <div
                         className="mt-1 truncate text-xs font-semibold"

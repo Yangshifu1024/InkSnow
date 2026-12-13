@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { BladeSkillId, CharacterSummary, MapId } from '@inksnow/shared';
+import type { AnySkillId, CharacterSummary, MapId } from '@inksnow/shared';
 import { audioEngine } from './audio/AudioEngine.js';
 import { EngineHost } from './game/EngineHost.js';
 import { fetchCharacters, getStoredToken, setStoredToken } from './net/apiClient.js';
@@ -65,6 +65,7 @@ export function App() {
       const callbacks: JoinZoneCallbacks = {
         onSelfSnapshot: (snap) => {
           hostRef.current?.setSelfMeta({
+            sect: snap.sect,
             moveSpeed: snap.stats.moveSpeed,
             isAutoHunt: snap.autoSettings.autoHunt,
             isDead: snap.hp <= 0,
@@ -204,7 +205,7 @@ export function App() {
     leaveWorld(null);
   }
 
-  const handleCastSkill = useCallback((skillId: BladeSkillId) => {
+  const handleCastSkill = useCallback((skillId: AnySkillId) => {
     hostRef.current?.triggerSkillHotkey(skillId);
   }, []);
 
@@ -243,6 +244,7 @@ export function App() {
       onHotkeyPanel: (panel) => toggleModal(panel),
     });
     host.setSelfMeta({
+      sect: self.sect,
       moveSpeed: self.stats.moveSpeed,
       isAutoHunt: self.autoSettings.autoHunt,
       isDead: self.hp <= 0,

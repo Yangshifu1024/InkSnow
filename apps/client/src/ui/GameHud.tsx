@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
-  BLADE_SKILLS,
-  BLADE_SKILL_ORDER,
+  ALL_SKILLS,
   FACTION_LABELS,
   QUEST_DEFS,
   SECT_LABELS,
+  SKILL_ORDER_BY_SECT,
   WORLD_MAPS,
-  type BladeSkillId,
+  type AnySkillId,
 } from '@inksnow/shared';
 import { zoneClient } from '../net/colyseusClient.js';
 import { audioEngine, type AudioSettings } from '../audio/AudioEngine.js';
@@ -23,7 +23,7 @@ import { WorldMapModal } from './modals/WorldMapModal.js';
 
 interface GameHudProps {
   onLeaveWorld: () => Promise<void>;
-  onCastSkill: (skillId: BladeSkillId) => void;
+  onCastSkill: (skillId: AnySkillId) => void;
   onMinimapMove?: (x: number, z: number) => void;
 }
 
@@ -107,7 +107,14 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
           <div className="mt-2 space-y-1.5 text-[11px]">
             <div>
               <div className="mb-0.5 flex justify-between text-rose-200">
-                <span>气血</span>
+                <span>
+                  气血
+                  {(self.shieldHp ?? 0) > 0 && (
+                    <span className="ml-1.5 rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] text-cyan-200">
+                      护盾 +{self.shieldHp}
+                    </span>
+                  )}
+                </span>
                 <span>
                   {self.hp} / {self.maxHp}
                 </span>
@@ -555,14 +562,15 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
           )}
 
           <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-slate-700/80 bg-slate-950/85 p-2 shadow-xl backdrop-blur-md">
-            {BLADE_SKILL_ORDER.map((skillId) => {
-              const sk = BLADE_SKILLS[skillId];
+            {SKILL_ORDER_BY_SECT[self.sect].map((skillId) => {
+              const sk = ALL_SKILLS[skillId];
+              if (!sk) return null;
               const unlocked =
                 self.level >= sk.unlockLevel && self.jobTier >= sk.requiredJobTier;
               const cdRemain = Math.max(0, (self.cooldowns[skillId] ?? 0) - nowMs);
               const isToggleActive =
-                (skillId === 'blade_taxue_qinggong' && self.isQinggongActive) ||
-                (skillId === 'blade_moyan_feixue' && self.isRageActive);
+                (sk.isToggle && self.isQinggongActive) ||
+                (sk.isBurst && self.isRageActive);
 
               return (
                 <button

@@ -10,7 +10,15 @@ import {
   Matrix,
   type Scene,
 } from '@babylonjs/core';
-import { getTerrainHeight, type CombatEvent, type Faction, type MapId } from '@inksnow/shared';
+import {
+  ALL_SKILLS,
+  SECT_CONFIGS,
+  getTerrainHeight,
+  type CombatEvent,
+  type Faction,
+  type MapId,
+  type SectId,
+} from '@inksnow/shared';
 
 interface ActiveFloatingText {
   el: HTMLDivElement;
@@ -65,9 +73,10 @@ export class VfxPipeline {
     hostParent.appendChild(this.overlayContainer);
   }
 
-  private getFactionColor(faction?: Faction): Color3 {
-    if (faction === 'righteous') return new Color3(0.42, 0.84, 1.0); // 青云晴雪蓝
-    if (faction === 'evil') return new Color3(1.0, 0.34, 0.14); // 赤霄墨焰红
+  private getFactionColor(faction?: Faction, sect?: SectId): Color3 {
+    const cfg = SECT_CONFIGS[sect ?? 'blade'] ?? SECT_CONFIGS.blade;
+    if (faction === 'righteous') return Color3.FromHexString(cfg.vfxRighteous[0]);
+    if (faction === 'evil') return Color3.FromHexString(cfg.vfxEvil[0]);
     return new Color3(0.88, 0.92, 0.98);
   }
 
@@ -170,20 +179,19 @@ export class VfxPipeline {
   }
 
   private spawnSkillVfx(ev: CombatEvent, terrainY: number): void {
-    const c = this.getFactionColor(ev.faction);
-    if (ev.skillId === 'blade_moxue_xuanfengzhan') {
-      this.spawnExpandingRing(ev.x, terrainY + 1.0, ev.z, 5.8, c, 460);
-      this.spawnBurstParticles(ev.x, terrainY + 1.0, ev.z, c, 28);
-    } else if (ev.skillId === 'blade_duanxue_liedizhan') {
-      this.spawnExpandingRing(ev.x, terrainY + 0.35, ev.z, 7.6, c, 520);
-      this.spawnBurstParticles(ev.x, terrainY + 0.5, ev.z, new Color3(1.0, 0.76, 0.25), 36);
-    } else if (ev.skillId === 'blade_moyan_feixue') {
+    const c = this.getFactionColor(ev.faction, ev.sect);
+    const sk = ev.skillId ? ALL_SKILLS[ev.skillId] : undefined;
+    if (sk?.isBurst) {
       this.spawnPillarFx(ev.x, terrainY, ev.z, c, 750);
       this.spawnBurstParticles(ev.x, terrainY + 1.2, ev.z, c, 40);
-    } else if (ev.skillId === 'blade_zhenyue_zhanhou') {
-      this.spawnExpandingRing(ev.x, terrainY + 0.6, ev.z, 6.0, new Color3(1.0, 0.7, 0.2), 420);
+    } else if (ev.skillId === 'blade_zhenyue_zhanhou' || ev.skillId === 'medic_lingdun') {
+      this.spawnExpandingRing(ev.x, terrainY + 0.6, ev.z, sk?.aoeRadius || 6.0, new Color3(1.0, 0.7, 0.2), 420);
+      this.spawnBurstParticles(ev.x, terrainY + 1.0, ev.z, c, 24);
+    } else if (sk && sk.aoeRadius > 0) {
+      this.spawnExpandingRing(ev.x, terrainY + 0.8, ev.z, sk.aoeRadius + 0.5, c, 480);
+      this.spawnBurstParticles(ev.x, terrainY + 0.9, ev.z, c, 32);
     } else {
-      this.spawnBurstParticles(ev.x, terrainY + 1.1, ev.z, c, 14);
+      this.spawnBurstParticles(ev.x, terrainY + 1.1, ev.z, c, 16);
     }
   }
 
