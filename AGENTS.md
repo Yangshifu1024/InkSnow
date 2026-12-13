@@ -27,6 +27,7 @@
 | [docs/sect-equipment.md](./docs/sect-equipment.md) | 精简 `6` 槽全百级兵器/衣甲/护腕/战靴/护心玉/披风数值、`24` 条绝世词缀与披风染坊配色 |
 | [docs/forging-and-enhancement.md](./docs/forging-and-enhancement.md) | `+1~+15` 淬锋概率/材料、永不碎装、`100` 祝福保底、`0` 碎银全阶段免费无损继承、`7` 阶神兵流光 |
 | [docs/pitfalls-and-fixes.md](./docs/pitfalls-and-fixes.md) | **实战踩坑与根因手册**：Babylon 8 动画时钟冻结、白模共享材质销毁、`Hip` 水平根位移剥离、20Hz 移动同步防回退与挂机全拾要点 |
+| [docs/post-mvp-roadmap.md](./docs/post-mvp-roadmap.md) | **MVP 后续研发任务拆解蓝图**：`P1–P6` 里程碑规划（摆摊/音效/五大门派/`03–10` 大域/无极雪境/美术管线/帮派社交/压测部署） |
 
 ---
 

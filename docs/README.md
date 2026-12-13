@@ -11,6 +11,8 @@
 | 文档 | 状态 | 涵盖内容 |
 | --- | :---: | --- |
 | [mvp-spec.md](./mvp-spec.md) | **已定稿 · MVP 施工总纲** | **首版 MVP 开发规格**：`01 青墨镇` + `02 桃溪古道` + 重刀侠客百级/巅峰全功能、转职与桃溪任务、自愿 PK、组队赏格、拆解重铸、GM 指令及 `M0–M6` 里程碑 |
+| [post-mvp-roadmap.md](./post-mvp-roadmap.md) | **已定稿 · 后续拆解蓝图** | **MVP 之后续开发计划（`P1–P6`）**：摆摊经济与音效手感、其余 5 大门派、`03–10` 大域与无极雪境、3D 美术量产替换、帮派社交与百人压测部署 |
+| [pitfalls-and-fixes.md](./pitfalls-and-fixes.md) | **实战避坑手册** | **客户端与全栈实战踩坑总结**：Babylon 8 动画时钟冻结、白模共享材质销毁、`Hip` 水平 Root Motion 剥离、20Hz 防回退与范围全拾规范 |
 | [tech-architecture.md](./tech-architecture.md) | **已定稿 · 技术架构总纲** | **前后端全栈技术底座**：`Babylon.js 8 + React/Tailwind`、`Colyseus + 20Hz/15Hz + 网格 AOI`、`SQLite WAL + Drizzle`、JWT 四角色账号、防丢档与 Docker/Caddy 部署 |
 | [worldview.md](./worldview.md) | 设定基石 | **世界观总纲**：「墨雪」核心意象、盛世武林背景、「墨雪六绝器」与十年论剑、正邪双盟哲学与《墨雪盟约》 |
 | [progression.md](./progression.md) | **已定稿** | **1. 等级与经验**：`Lv.100` 封顶（新手半小时 / 满级 1 个月）、五段严格卡级转职、`10` 级正邪分宗、`1/2/3/4/5/6` 分段气功点、自愿 PK 加成与「墨雪巅峰」无上限线性成长 |
