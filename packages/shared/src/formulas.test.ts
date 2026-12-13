@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   BLADE_QIGONGS,
   BLADE_SKILLS,
+  HUMANOID_MOUNT_CALIBRATION,
   MAX_LEVEL,
+  OPTIONAL_ASSET_MANIFEST,
   SPAWN_ZONES,
   WORLD_MAPS,
   calculateDamage,
@@ -212,5 +214,8 @@ describe('@inksnow/shared formulas & tables', () => {
     expect(salvage.fragments).toBe(6 + 5 * 2);
     expect(salvage.rerollStones).toBe(2);
     expect(createDefaultParagon()).toEqual({ vitality: 0, might: 0, fortune: 0 });
+    expect(HUMANOID_MOUNT_CALIBRATION.blade.weapon.boneName).toBe('R_Hand');
+    expect(HUMANOID_MOUNT_CALIBRATION.blade.cloak.boneName).toBe('Spine02');
+    expect(OPTIONAL_ASSET_MANIFEST).toEqual({ weapons: {}, cloaks: {} });
   });
 });

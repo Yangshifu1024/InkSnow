@@ -6,6 +6,7 @@ export * from './constants/skills.js';
 export * from './constants/items.js';
 export * from './constants/quests.js';
 export * from './constants/forging.js';
+export * from './constants/assets.js';
 export * from './collision.js';
 export * from './formulas.js';
 export * from './protocol.js';

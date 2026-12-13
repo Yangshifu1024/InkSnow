@@ -16,7 +16,9 @@ import {
 import '@babylonjs/loaders/glTF';
 import {
   ASSET_PATHS,
+  HUMANOID_MOUNT_CALIBRATION,
   MONSTER_TEMPLATES,
+  OPTIONAL_ASSET_MANIFEST,
   RARITY_COLORS,
   getNpcsForMap,
   getTerrainHeight,
@@ -49,10 +51,18 @@ export interface PlayerVisualEntity {
   fallbackNode: TransformNode;
   nameplate: Mesh | null;
   modelAttached: boolean;
+  weaponItemId: string;
   weaponEnhance: number;
+  cloakId: string;
   cloakDye: string;
   auraRing: Mesh | null;
   auraRingMat: StandardMaterial | null;
+  weaponMountNode: TransformNode | null;
+  cloakMountNode: TransformNode | null;
+  attachedWeaponNode: TransformNode | null;
+  attachedCloakNode: TransformNode | null;
+  weaponGlowMesh: Mesh | null;
+  weaponGlowMat: StandardMaterial | null;
   animGroups: AnimationGroup[];
   namedAnims: PlayerNamedAnims;
   builtinSlashAnims: AnimationGroup[];
@@ -185,6 +195,7 @@ export class EntityVisualAdapter {
   private readonly scene: Scene;
   private bladeContainer: AssetContainer | null = null;
   private bladeClips: Awaited<ReturnType<typeof loadBladeSlashClips>> | null = null;
+  private optionalContainers = new Map<string, AssetContainer | null>();
 
   readonly players = new Map<string, PlayerVisualEntity>();
   readonly monsters = new Map<string, MonsterVisualEntity>();
@@ -306,10 +317,22 @@ export class EntityVisualAdapter {
       if (vis.stallTitle !== nextStallTitle) {
         this.updatePlayerStallVisual(vis, nextStallTitle);
       }
-      if (vis.weaponEnhance !== p.weaponEnhance || vis.cloakDye !== (p.cloakDye || 'default')) {
+      const nextWeaponId = p.weaponItemId || 'wood_blade';
+      const nextCloakId = p.cloakId || '';
+      if (
+        vis.weaponEnhance !== p.weaponEnhance ||
+        vis.cloakDye !== (p.cloakDye || 'default') ||
+        vis.weaponItemId !== nextWeaponId ||
+        vis.cloakId !== nextCloakId
+      ) {
         vis.weaponEnhance = p.weaponEnhance;
         vis.cloakDye = p.cloakDye || 'default';
+        vis.weaponItemId = nextWeaponId;
+        vis.cloakId = nextCloakId;
         this.updatePlayerAura(vis);
+        if (vis.modelAttached) {
+          void this.syncPlayerEquipmentVisuals(vis);
+        }
       }
     });
 
@@ -408,7 +431,9 @@ export class EntityVisualAdapter {
       hp: number;
       maxHp: number;
       cloakDye: string;
+      weaponItemId?: string;
       weaponEnhance: number;
+      cloakId?: string;
       stallTitle?: string;
     },
     mapId: MapId,
@@ -460,10 +485,18 @@ export class EntityVisualAdapter {
       fallbackNode: fallback,
       nameplate,
       modelAttached: false,
+      weaponItemId: data.weaponItemId || 'wood_blade',
       weaponEnhance: data.weaponEnhance,
+      cloakId: data.cloakId || '',
       cloakDye: data.cloakDye || 'default',
       auraRing: null,
       auraRingMat: null,
+      weaponMountNode: null,
+      cloakMountNode: null,
+      attachedWeaponNode: null,
+      attachedCloakNode: null,
+      weaponGlowMesh: null,
+      weaponGlowMat: null,
       animGroups: [],
       namedAnims: {
         idle: null,
@@ -619,6 +652,8 @@ export class EntityVisualAdapter {
     }
 
     this.updatePlayerAura(vis);
+    this.createBoneMountNodes(vis, modelRoot, prefix);
+    void this.syncPlayerEquipmentVisuals(vis);
 
     const glow = this.scene.getGlowLayerByName('inksnowGlow');
     if (glow instanceof GlowLayer) {
@@ -641,6 +676,128 @@ export class EntityVisualAdapter {
     }
   }
 
+  private createBoneMountNodes(
+    vis: PlayerVisualEntity,
+    modelRoot: TransformNode,
+    prefix: string,
+  ): void {
+    const cal = HUMANOID_MOUNT_CALIBRATION.blade;
+    const nodes = modelRoot.getChildTransformNodes(false);
+    const findBone = (boneName: string) =>
+      nodes.find((n) => n.name === `${prefix}${boneName}` || n.name === boneName) ?? null;
+
+    const rHand = findBone(cal.weapon.boneName);
+    if (rHand) {
+      const mount = new TransformNode(`weapon_mount_${vis.sessionId}`, this.scene);
+      mount.parent = rHand;
+      mount.position.set(...cal.weapon.position);
+      mount.rotation.set(...cal.weapon.rotation);
+      mount.scaling.setAll(cal.weapon.scale);
+      vis.weaponMountNode = mount;
+    }
+
+    const spine02 = findBone(cal.cloak.boneName);
+    if (spine02) {
+      const mount = new TransformNode(`cloak_mount_${vis.sessionId}`, this.scene);
+      mount.parent = spine02;
+      mount.position.set(...cal.cloak.position);
+      mount.rotation.set(...cal.cloak.rotation);
+      mount.scaling.setAll(cal.cloak.scale);
+      vis.cloakMountNode = mount;
+    }
+  }
+
+  private async loadOptionalContainer(url: string): Promise<AssetContainer | null> {
+    if (this.optionalContainers.has(url)) {
+      return this.optionalContainers.get(url) ?? null;
+    }
+    try {
+      const container = await LoadAssetContainerAsync(url, this.scene);
+      for (const ag of container.animationGroups) {
+        ag.stop();
+      }
+      this.optionalContainers.set(url, container);
+      return container;
+    } catch {
+      this.optionalContainers.set(url, null);
+      return null;
+    }
+  }
+
+  private async syncPlayerEquipmentVisuals(vis: PlayerVisualEntity): Promise<void> {
+    if (!vis.modelAttached) return;
+    vis.attachedWeaponNode?.dispose(false, false);
+    vis.attachedWeaponNode = null;
+    vis.attachedCloakNode?.dispose(false, false);
+    vis.attachedCloakNode = null;
+    vis.weaponGlowMesh?.dispose(false, false);
+    vis.weaponGlowMesh = null;
+    vis.weaponGlowMat?.dispose();
+    vis.weaponGlowMat = null;
+
+    const glow = this.scene.getGlowLayerByName('inksnowGlow');
+    const weaponUrl = OPTIONAL_ASSET_MANIFEST.weapons[vis.weaponItemId];
+    if (weaponUrl && vis.weaponMountNode) {
+      const container = await this.loadOptionalContainer(weaponUrl);
+      if (container && this.players.get(vis.sessionId) === vis && !vis.weaponMountNode.isDisposed()) {
+        const inst = container.instantiateModelsToScene(
+          (name) => `${vis.sessionId}_wp_${name}`,
+        );
+        const wNode = new TransformNode(`wp_inst_${vis.sessionId}`, this.scene);
+        wNode.parent = vis.weaponMountNode;
+        for (const n of inst.rootNodes) {
+          n.parent = wNode;
+        }
+        if (glow instanceof GlowLayer) {
+          for (const m of wNode.getChildMeshes()) {
+            if (m instanceof Mesh) glow.addExcludedMesh(m);
+          }
+        }
+        vis.attachedWeaponNode = wNode;
+
+        if (vis.weaponEnhance >= 7) {
+          const strip = MeshBuilder.CreateBox(
+            `wp_glow_${vis.sessionId}`,
+            { width: 0.04, height: 0.95, depth: 0.08 },
+            this.scene,
+          );
+          strip.position.set(0, 0.55, 0);
+          strip.parent = vis.weaponMountNode;
+          strip.isPickable = false;
+          const gMat = new StandardMaterial(`wp_glow_mat_${vis.sessionId}`, this.scene);
+          const col = enhanceGlowColor(vis.weaponEnhance);
+          gMat.emissiveColor = col;
+          gMat.diffuseColor = col;
+          gMat.alpha = 0.55;
+          strip.material = gMat;
+          vis.weaponGlowMesh = strip;
+          vis.weaponGlowMat = gMat;
+        }
+      }
+    }
+
+    const cloakUrl = vis.cloakId ? OPTIONAL_ASSET_MANIFEST.cloaks[vis.cloakId] : undefined;
+    if (cloakUrl && vis.cloakMountNode) {
+      const container = await this.loadOptionalContainer(cloakUrl);
+      if (container && this.players.get(vis.sessionId) === vis && !vis.cloakMountNode.isDisposed()) {
+        const inst = container.instantiateModelsToScene(
+          (name) => `${vis.sessionId}_ck_${name}`,
+        );
+        const cNode = new TransformNode(`ck_inst_${vis.sessionId}`, this.scene);
+        cNode.parent = vis.cloakMountNode;
+        for (const n of inst.rootNodes) {
+          n.parent = cNode;
+        }
+        if (glow instanceof GlowLayer) {
+          for (const m of cNode.getChildMeshes()) {
+            if (m instanceof Mesh) glow.addExcludedMesh(m);
+          }
+        }
+        vis.attachedCloakNode = cNode;
+      }
+    }
+  }
+
   private disposePlayerVisual(vis: PlayerVisualEntity): void {
     for (const ag of vis.animGroups) {
       ag.stop();
@@ -650,6 +807,18 @@ export class EntityVisualAdapter {
       sg?.stop();
       sg?.dispose();
     }
+    vis.attachedWeaponNode?.dispose(false, false);
+    vis.attachedWeaponNode = null;
+    vis.attachedCloakNode?.dispose(false, false);
+    vis.attachedCloakNode = null;
+    vis.weaponGlowMat?.dispose();
+    vis.weaponGlowMat = null;
+    vis.weaponGlowMesh?.dispose(false, false);
+    vis.weaponGlowMesh = null;
+    vis.weaponMountNode?.dispose(false, false);
+    vis.weaponMountNode = null;
+    vis.cloakMountNode?.dispose(false, false);
+    vis.cloakMountNode = null;
     vis.stallNode?.dispose(false, true);
     vis.stallNode = null;
     vis.auraRingMat?.dispose();
@@ -967,5 +1136,9 @@ export class EntityVisualAdapter {
     this.clearNpcs();
     this.bladeContainer?.dispose();
     this.bladeContainer = null;
+    for (const container of this.optionalContainers.values()) {
+      container?.dispose();
+    }
+    this.optionalContainers.clear();
   }
 }

@@ -28,6 +28,7 @@ function parseArgs(argv) {
     end: null,
     target: DEFAULT_TARGET_GLB_PATH,
     ref: DEFAULT_MIXAMO_RIG_PATH,
+    stripRootMotion: true,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -43,6 +44,8 @@ function parseArgs(argv) {
       opts.target = path.resolve(process.cwd(), argv[++i]);
     } else if (a === '--ref' && i + 1 < argv.length) {
       opts.ref = path.resolve(process.cwd(), argv[++i]);
+    } else if (a === '--keep-root-motion') {
+      opts.stripRootMotion = false;
     } else {
       positional.push(a);
     }
@@ -145,7 +148,7 @@ function roundArray(arr, decimals = 4) {
 }
 
 async function main() {
-  const { inputPath, outputPath, name, fps, start, end, target, ref } = parseArgs(process.argv.slice(2));
+  const { inputPath, outputPath, name, fps, start, end, target, ref, stripRootMotion } = parseArgs(process.argv.slice(2));
   await MeshoptDecoder.ready;
 
   // Load target GLB
@@ -309,8 +312,14 @@ async function main() {
   glbBoneRoot.quaternion.copy(boneRootRestQ);
   glbBoneRoot.updateMatrixWorld(true);
 
+  const baseHipX = provisionalHipWorlds[0]?.x ?? 0;
+  const baseHipZ = provisionalHipWorlds[0]?.z ?? 0;
   for (let f = 0; f < numFrames; f++) {
     const adjustedHipWorld = provisionalHipWorlds[f].clone();
+    if (stripRootMotion) {
+      adjustedHipWorld.x = baseHipX;
+      adjustedHipWorld.z = baseHipZ;
+    }
     adjustedHipWorld.y += groundDeltaY;
     pTHipLocal.copy(adjustedHipWorld);
     glbHip.parent.worldToLocal(pTHipLocal);
