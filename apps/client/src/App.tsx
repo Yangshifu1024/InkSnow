@@ -29,6 +29,9 @@ export function App() {
     setSocialState,
     setGuild,
     setGuildList,
+    setLeaderboard,
+    setUnlockedTitles,
+    setMails,
     setActiveModal,
     toggleModal,
   } = useHudStore();
@@ -148,6 +151,15 @@ export function App() {
         onGuildList: (list) => {
           setGuildList(list);
         },
+        onLeaderboardData: (snap) => {
+          setLeaderboard(snap);
+        },
+        onTitlesData: (payload) => {
+          setUnlockedTitles(payload.unlocked);
+        },
+        onMailList: (mails) => {
+          setMails(mails);
+        },
         onMapTransfer: async (payload) => {
           const curSelf = useHudStore.getState().self;
           const curToken = useHudStore.getState().token;
@@ -210,6 +222,9 @@ export function App() {
       setSocialState,
       setGuild,
       setGuildList,
+      setLeaderboard,
+      setUnlockedTitles,
+      setMails,
       setActiveModal,
     ],
   );

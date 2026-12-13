@@ -118,6 +118,21 @@ CREATE TABLE IF NOT EXISTS guild_members (
   joined_at INTEGER NOT NULL,
   PRIMARY KEY (guild_id, character_id)
 );
+
+CREATE TABLE IF NOT EXISTS mails (
+  id TEXT PRIMARY KEY NOT NULL,
+  character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+  sender_name TEXT NOT NULL,
+  title TEXT NOT NULL,
+  content TEXT NOT NULL,
+  gold INTEGER NOT NULL,
+  items_json TEXT NOT NULL,
+  claimed INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_mails_char_id ON mails(character_id, claimed);
 `;
 
 export function createDatabase(databasePath: string): DatabaseContext {

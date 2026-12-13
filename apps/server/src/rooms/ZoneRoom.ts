@@ -28,6 +28,7 @@ import {
   type Faction,
   type GuildRank,
   type ItemInstance,
+  type LeaderboardCategory,
   type MapId,
   type MoveInputMessage,
   type ParagonAllocation,
@@ -41,6 +42,7 @@ import { verifyToken } from '../auth/jwt.js';
 import type { GameRepository } from '../db/repository.js';
 import { LootSchema, MonsterSchema, PlayerSchema, ZoneState } from '../schema/ZoneState.js';
 import type { ChatBus } from '../services/chatBus.js';
+import type { EndgameService } from '../services/endgameService.js';
 import type { PartyManager } from '../services/partyManager.js';
 import type { SessionRegistry } from '../services/sessionRegistry.js';
 import type { SocialService } from '../services/socialService.js';
@@ -117,6 +119,7 @@ export interface ZoneRoomDeps {
   parties: PartyManager;
   chat: ChatBus;
   social: SocialService;
+  endgame: EndgameService;
   enableGmCommands?: boolean;
   onRoomTickSample?: (roomId: string, tickMs: number, playerCount: number) => void;
   onRoomDisposed?: (roomId: string) => void;
@@ -754,8 +757,10 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
     });
 
     handle('client_ready', (player) => {
+      this.deps.endgame.ensureWelcomeMail(player.characterId);
       this.sendSelfSnapshot(player);
       this.pushSocialAndGuildSnapshot(player.characterId);
+      this.pushEndgameSnapshot(player);
       this.refreshAoiForAllClients();
     });
 
@@ -1220,6 +1225,78 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       } else {
         ctx.sendError(player, res.message);
       }
+    });
+
+    // ===== 排行榜、称号图鉴与邮件系统 =====
+    handle<{ category?: LeaderboardCategory; forceRefresh?: boolean }>(
+      'leaderboard_get',
+      (player, payload) => {
+        const cat = payload?.category ?? 'level';
+        const data = this.deps.endgame.getLeaderboard(cat, Boolean(payload?.forceRefresh));
+        player.client.send('leaderboard_data', data);
+      },
+    );
+
+    handle('title_list', (player) => {
+      player.client.send('titles_data', {
+        unlocked: this.deps.endgame.getUnlockedTitles(player),
+        activeTitle: player.activeTitle,
+      });
+    });
+
+    handle<{ title: string }>('title_equip', (player, payload, ctx) => {
+      const res = this.deps.endgame.equipTitle(player, String(payload?.title ?? ''));
+      if (res.ok) {
+        ctx.syncPlayerState(player);
+        ctx.sendNotice(player, res.message);
+        player.client.send('titles_data', {
+          unlocked: this.deps.endgame.getUnlockedTitles(player),
+          activeTitle: player.activeTitle,
+        });
+      } else {
+        ctx.sendError(player, res.message);
+      }
+    });
+
+    handle('mail_list', (player) => {
+      player.client.send('mail_list_data', {
+        mails: this.deps.endgame.listMails(player.characterId),
+      });
+    });
+
+    handle<{ mailId: string }>('mail_claim', (player, payload, ctx) => {
+      const res = this.deps.endgame.claimMail(player, String(payload?.mailId ?? ''));
+      if (res.ok) {
+        ctx.syncPlayerState(player);
+        ctx.sendNotice(player, res.message);
+      } else {
+        ctx.sendError(player, res.message);
+      }
+      player.client.send('mail_list_data', {
+        mails: this.deps.endgame.listMails(player.characterId),
+      });
+    });
+
+    handle<{ mailId: string }>('mail_delete', (player, payload, ctx) => {
+      const res = this.deps.endgame.deleteClaimedMail(
+        player.characterId,
+        String(payload?.mailId ?? ''),
+      );
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+      player.client.send('mail_list_data', {
+        mails: this.deps.endgame.listMails(player.characterId),
+      });
+    });
+  }
+
+  private pushEndgameSnapshot(player: ServerPlayerRuntime): void {
+    player.client.send('titles_data', {
+      unlocked: this.deps.endgame.getUnlockedTitles(player),
+      activeTitle: player.activeTitle,
+    });
+    player.client.send('mail_list_data', {
+      mails: this.deps.endgame.listMails(player.characterId),
     });
   }
 

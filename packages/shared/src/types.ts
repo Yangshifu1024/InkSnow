@@ -680,6 +680,51 @@ export interface GuildSummaryDTO {
   leaderName: string;
 }
 
+export type LeaderboardCategory = 'level' | 'enhance' | 'faction';
+
+export interface LeaderboardEntryDTO {
+  rank: number;
+  characterId: string;
+  name: string;
+  sect: SectId;
+  faction: Faction;
+  level: number;
+  paragonLevel: number;
+  jobTier: number;
+  score: number;
+  detail: string;
+}
+
+export interface LeaderboardSnapshotDTO {
+  category: LeaderboardCategory;
+  updatedAt: number;
+  entries: LeaderboardEntryDTO[];
+}
+
+export interface PlayerTitleDef {
+  id: string;
+  title: string;
+  requirement: string;
+}
+
+export interface MailAttachmentItem {
+  itemId: string;
+  quantity: number;
+  rarity?: ItemRarity;
+}
+
+export interface MailDTO {
+  id: string;
+  senderName: string;
+  title: string;
+  content: string;
+  gold: number;
+  items: MailAttachmentItem[];
+  claimed: boolean;
+  createdAt: number;
+  expiresAt: number;
+}
+
 export interface CombatEvent {
   id: string;
   mapId: MapId;

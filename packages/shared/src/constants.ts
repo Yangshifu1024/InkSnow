@@ -1,4 +1,11 @@
-import type { CloakDye, Faction, ItemRarity, MapId, SectId } from './types.js';
+import type {
+  CloakDye,
+  Faction,
+  ItemRarity,
+  MapId,
+  PlayerTitleDef,
+  SectId,
+} from './types.js';
 
 export const GAME_TITLE = '墨雪江湖';
 export const GAME_SUBTITLE = 'InkSnow';
@@ -43,6 +50,24 @@ export const GUILD_RANK_LABELS: Record<'leader' | 'vice' | 'elder' | 'member', s
   elder: '堂主',
   member: '帮众',
 };
+
+export const MAIL_EXPIRE_MS = 30 * 24 * 60 * 60 * 1000;
+export const LEADERBOARD_CACHE_TTL_MS = 60_000;
+
+export const PLAYER_TITLE_CATALOG: PlayerTitleDef[] = [
+  { id: 'starter', title: '初入青墨', requirement: '初踏江湖即可佩戴' },
+  { id: 'tier1', title: '一转 · 淬脉入宗', requirement: '完成 Lv.10 一转分宗' },
+  { id: 'tier2', title: '二转 · 踏雪凌风', requirement: '完成 Lv.20 二转轻功' },
+  { id: 'tier3', title: '三转 · 横扫八方', requirement: '完成 Lv.40 三转群攻' },
+  { id: 'tier4', title: '四转 · 御风破虚', requirement: '完成 Lv.60 四转轻功升阶' },
+  { id: 'tier5', title: '五转 · 墨雪大宗师', requirement: '完成 Lv.80 五转终极绝学' },
+  { id: 'paragon', title: '无极雪境破界者', requirement: '达到 Lv.100 · 巅峰 1+' },
+  { id: 'enh7', title: '百炼流光侠客', requirement: '任意神兵强化至 +7' },
+  { id: 'enh10', title: '千锤神芒宗匠', requirement: '任意神兵强化至 +10' },
+  { id: 'enh15', title: '十五星无双绝世', requirement: '任意神兵强化至 +15' },
+  { id: 'righteous', title: '青云正盟护法', requirement: '加入「青云正盟」' },
+  { id: 'evil', title: '赤霄豪盟豪杰', requirement: '加入「赤霄豪盟」' },
+];
 
 export const ASSET_PATHS = {
   characters: {

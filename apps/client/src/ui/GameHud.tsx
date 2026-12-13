@@ -11,6 +11,7 @@ import {
 import { zoneClient } from '../net/colyseusClient.js';
 import { audioEngine, type AudioSettings } from '../audio/AudioEngine.js';
 import { useHudStore } from '../state/hudStore.js';
+import { EndgameModal } from './modals/EndgameModal.js';
 import { ForgeModal } from './modals/ForgeModal.js';
 import { InventoryModal } from './modals/InventoryModal.js';
 import { NpcModal } from './modals/NpcModal.js';
@@ -43,6 +44,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
     pendingPartyInvite,
     setPendingPartyInvite,
     chatMessages,
+    mails,
   } = useHudStore();
 
   const [nowMs, setNowMs] = useState(Date.now());
@@ -78,6 +80,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
   const activeQuests = self.quests.filter((q) => q.status === 'active').slice(0, 3);
   const pkRemainSec = Math.ceil(self.pkCooldownRemainingMs / 1000);
   const minimapScale = 112 / Math.max(1, mapCfg.halfExtent * 2);
+  const unclaimedMailCount = mails.filter((m) => !m.claimed).length;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 text-slate-100">
@@ -419,6 +422,18 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                 </button>
                 <button
                   type="button"
+                  onClick={() => toggleModal('endgame')}
+                  className="relative rounded bg-amber-500/20 px-2 py-1 text-amber-200 hover:bg-amber-500/30"
+                >
+                  风云
+                  {unclaimedMailCount > 0 && (
+                    <span className="ml-0.5 rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
+                      {unclaimedMailCount}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
                   onClick={() => toggleModal('map')}
                   className="rounded bg-slate-800 px-2 py-1 hover:bg-slate-700"
                 >
@@ -750,6 +765,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
       {activeModal === 'quests' && <QuestModal />}
       {activeModal === 'party' && <PartyModal />}
       {activeModal === 'social' && <SocialModal />}
+      {activeModal === 'endgame' && <EndgameModal />}
       {activeModal === 'map' && <WorldMapModal />}
       {activeModal === 'npc' && <NpcModal />}
       {activeModal === 'stall' && <StallModal />}

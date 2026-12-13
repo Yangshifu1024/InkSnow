@@ -7,6 +7,9 @@ import type {
   FriendEntryDTO,
   GuildInfoDTO,
   GuildSummaryDTO,
+  LeaderboardCategory,
+  LeaderboardSnapshotDTO,
+  MailDTO,
   PartyStateDTO,
   PlayerSelfSnapshot,
   StallSnapshotDTO,
@@ -31,6 +34,7 @@ export type ActiveModalType =
   | 'quests'
   | 'party'
   | 'social'
+  | 'endgame'
   | 'map'
   | 'npc'
   | 'stall';
@@ -66,6 +70,9 @@ interface HudStoreState {
   blacklist: BlacklistEntryDTO[];
   guild: GuildInfoDTO | null;
   guildList: GuildSummaryDTO[];
+  leaderboards: Partial<Record<LeaderboardCategory, LeaderboardSnapshotDTO>>;
+  unlockedTitles: string[];
+  mails: MailDTO[];
 
   setSession: (
     token: string | null,
@@ -101,6 +108,9 @@ interface HudStoreState {
   }) => void;
   setGuild: (guild: GuildInfoDTO | null) => void;
   setGuildList: (guilds: GuildSummaryDTO[]) => void;
+  setLeaderboard: (snapshot: LeaderboardSnapshotDTO) => void;
+  setUnlockedTitles: (titles: string[]) => void;
+  setMails: (mails: MailDTO[]) => void;
 }
 
 export const useHudStore = create<HudStoreState>((set) => ({
@@ -127,6 +137,9 @@ export const useHudStore = create<HudStoreState>((set) => ({
   blacklist: [],
   guild: null,
   guildList: [],
+  leaderboards: {},
+  unlockedTitles: ['初入青墨'],
+  mails: [],
 
   setSession: (token, account, characters = []) =>
     set({
@@ -162,6 +175,9 @@ export const useHudStore = create<HudStoreState>((set) => ({
       blacklist: [],
       guild: null,
       guildList: [],
+      leaderboards: {},
+      unlockedTitles: ['初入青墨'],
+      mails: [],
     }),
 
   setSelf: (self) => set({ self }),
@@ -225,4 +241,13 @@ export const useHudStore = create<HudStoreState>((set) => ({
   setGuild: (guild) => set({ guild }),
 
   setGuildList: (guildList) => set({ guildList }),
+
+  setLeaderboard: (snapshot) =>
+    set((state) => ({
+      leaderboards: { ...state.leaderboards, [snapshot.category]: snapshot },
+    })),
+
+  setUnlockedTitles: (unlockedTitles) => set({ unlockedTitles }),
+
+  setMails: (mails) => set({ mails }),
 }));

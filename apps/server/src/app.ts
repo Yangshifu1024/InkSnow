@@ -16,6 +16,7 @@ import { createDatabase, type DatabaseContext } from './db/client.js';
 import { GameRepository } from './db/repository.js';
 import { createAuthRouter } from './auth/routes.js';
 import { ChatBus } from './services/chatBus.js';
+import { EndgameService } from './services/endgameService.js';
 import { PartyManager } from './services/partyManager.js';
 import { SessionRegistry } from './services/sessionRegistry.js';
 import { SocialService } from './services/socialService.js';
@@ -32,6 +33,7 @@ export interface GameServerHandle {
   parties: PartyManager;
   chat: ChatBus;
   social: SocialService;
+  endgame: EndgameService;
   app: express.Express;
   httpServer: http.Server;
   colyseusServer: Server;
@@ -76,6 +78,7 @@ export function createGameServer(
   const parties = new PartyManager();
   const chat = new ChatBus();
   const social = new SocialService(dbContext, repo);
+  const endgame = new EndgameService(dbContext, repo);
 
   const roomMetrics = new Map<string, { avgTickMs: number; players: number }>();
 
@@ -86,6 +89,7 @@ export function createGameServer(
     parties,
     chat,
     social,
+    endgame,
     enableGmCommands: config.enableGmCommands,
     onRoomTickSample: (roomId, tickMs, playerCount) => {
       const prev = roomMetrics.get(roomId);
@@ -173,6 +177,7 @@ export function createGameServer(
     parties,
     chat,
     social,
+    endgame,
     app,
     httpServer,
     colyseusServer,

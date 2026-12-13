@@ -12,6 +12,9 @@ import type {
   GuildInfoDTO,
   GuildRank,
   GuildSummaryDTO,
+  LeaderboardCategory,
+  LeaderboardSnapshotDTO,
+  MailDTO,
   MapId,
   MoveInputMessage,
   NpcServiceType,
@@ -127,6 +130,9 @@ export interface JoinZoneCallbacks {
   }) => void;
   onGuildState?: (guild: GuildInfoDTO | null) => void;
   onGuildList?: (guilds: GuildSummaryDTO[]) => void;
+  onLeaderboardData?: (snapshot: LeaderboardSnapshotDTO) => void;
+  onTitlesData?: (payload: { unlocked: string[]; activeTitle: string }) => void;
+  onMailList?: (mails: MailDTO[]) => void;
   onMapTransfer: (payload: { mapId: MapId; x: number; z: number; paragonTier?: number }) => void;
   onDisconnected: (code: number, reason?: string) => void;
 }
@@ -211,6 +217,18 @@ export class ColyseusZoneClient {
     });
     room.onMessage('guild_list_data', (payload: { guilds: GuildSummaryDTO[] }) => {
       params.onGuildList?.(payload?.guilds ?? []);
+    });
+    room.onMessage('leaderboard_data', (payload: LeaderboardSnapshotDTO) => {
+      if (payload?.category) params.onLeaderboardData?.(payload);
+    });
+    room.onMessage(
+      'titles_data',
+      (payload: { unlocked: string[]; activeTitle: string }) => {
+        params.onTitlesData?.(payload ?? { unlocked: [], activeTitle: '' });
+      },
+    );
+    room.onMessage('mail_list_data', (payload: { mails: MailDTO[] }) => {
+      params.onMailList?.(payload?.mails ?? []);
     });
     room.onMessage(
       'map_transfer',
@@ -378,6 +396,24 @@ export class ColyseusZoneClient {
   }
   sendGuildCheckin(): void {
     this.room?.send('guild_checkin', {});
+  }
+  sendGetLeaderboard(category: LeaderboardCategory, forceRefresh = false): void {
+    this.room?.send('leaderboard_get', { category, forceRefresh });
+  }
+  sendTitleList(): void {
+    this.room?.send('title_list', {});
+  }
+  sendEquipTitle(title: string): void {
+    this.room?.send('title_equip', { title });
+  }
+  sendMailList(): void {
+    this.room?.send('mail_list', {});
+  }
+  sendClaimMail(mailId: string): void {
+    this.room?.send('mail_claim', { mailId });
+  }
+  sendDeleteMail(mailId: string): void {
+    this.room?.send('mail_delete', { mailId });
   }
   sendTogglePk(enable: boolean): void {
     this.room?.send('toggle_pk', { enable });

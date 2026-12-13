@@ -120,6 +120,21 @@ export const guildMembers = sqliteTable('guild_members', {
   joinedAt: integer('joined_at').notNull(),
 });
 
+export const mails = sqliteTable('mails', {
+  id: text('id').primaryKey(),
+  characterId: text('character_id')
+    .notNull()
+    .references(() => characters.id, { onDelete: 'cascade' }),
+  senderName: text('sender_name').notNull(),
+  title: text('title').notNull(),
+  content: text('content').notNull(),
+  gold: integer('gold').notNull(),
+  itemsJson: text('items_json').notNull(),
+  claimed: integer('claimed').notNull(),
+  createdAt: integer('created_at').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+});
+
 export type AccountRow = typeof accounts.$inferSelect;
 export type CharacterRow = typeof characters.$inferSelect;
 export type CharacterItemRow = typeof characterItems.$inferSelect;
