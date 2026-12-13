@@ -1,4 +1,5 @@
 import type { MapId, MonsterTemplate, SpawnZoneDef } from '../types.js';
+import { EXTENDED_MONSTER_TEMPLATES, EXTENDED_SPAWN_ZONES } from './monsters_extended.js';
 
 export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
   toad: {
@@ -279,6 +280,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { itemId: 'acc_lv20', chance: 0.15, rarityRoll: 'rare_or_epic' },
     ],
   },
+  ...EXTENDED_MONSTER_TEMPLATES,
 };
 
 export const SPAWN_ZONES: SpawnZoneDef[] = [
@@ -315,8 +317,28 @@ export const SPAWN_ZONES: SpawnZoneDef[] = [
 
   { id: 'tx_boss_nw', name: '青峰寨前哨', mapId: 'taoxi_road', monsterId: 'taoxi_chieftain', xMin: -215, xMax: -155, zMin: -215, zMax: -155, count: 2 },
   { id: 'tx_boss_ne', name: '青峰寨聚义坪', mapId: 'taoxi_road', monsterId: 'taoxi_chieftain', xMin: 155, xMax: 215, zMin: -215, zMax: -155, count: 2 },
+  ...EXTENDED_SPAWN_ZONES,
 ];
 
 export function getSpawnZonesForMap(mapId: MapId): SpawnZoneDef[] {
   return SPAWN_ZONES.filter((z) => z.mapId === mapId);
+}
+
+export function scaleMonsterTemplateForParagonTier(
+  tpl: MonsterTemplate,
+  paragonTier: number,
+): MonsterTemplate {
+  const tier = Math.max(1, Math.floor(paragonTier));
+  if (tier <= 1) return tpl;
+  const delta = tier - 1;
+  return {
+    ...tpl,
+    level: tpl.level + 10 * delta,
+    maxHp: Math.round(tpl.maxHp * (1 + delta * 0.55)),
+    atk: Math.round(tpl.atk * (1 + delta * 0.35)),
+    def: Math.round(tpl.def * (1 + delta * 0.25)),
+    exp: Math.round(tpl.exp * (1 + delta * 0.45)),
+    goldMin: Math.round(tpl.goldMin * (1 + delta * 0.35)),
+    goldMax: Math.round(tpl.goldMax * (1 + delta * 0.35)),
+  };
 }

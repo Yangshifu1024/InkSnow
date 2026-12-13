@@ -1440,6 +1440,67 @@ export const NPC_SHOPS: Record<string, string[]> = {
     'transfer_token_4',
     'transfer_token_5',
   ],
+  song_renbo: [
+    'hp_potion_mid', 'hp_potion_large', 'mp_potion_mid', 'return_scroll',
+    'enhance_stone', 'refined_iron', 'reroll_stone', 'protect_charm_mid', 'luck_charm_small',
+    'blade_wp_lv20', 'sword_wp_lv20', 'spear_wp_lv20', 'medic_wp_lv20', 'bow_wp_lv20', 'blade2_wp_lv20',
+    'blade_wp_lv30', 'sword_wp_lv30', 'spear_wp_lv30', 'medic_wp_lv30', 'bow_wp_lv30', 'blade2_wp_lv30',
+    'acc_lv20', 'cloak_lv20',
+  ],
+  zhu_suanpan: [
+    'hp_potion_large', 'mp_potion_mid', 'return_scroll',
+    'enhance_stone', 'refined_iron', 'reroll_stone', 'protect_charm_mid', 'luck_charm_mid',
+    'blade_wp_lv30', 'sword_wp_lv30', 'spear_wp_lv30', 'medic_wp_lv30', 'bow_wp_lv30', 'blade2_wp_lv30',
+    'blade_wp_lv40', 'sword_wp_lv40', 'spear_wp_lv40', 'medic_wp_lv40', 'bow_wp_lv40', 'blade2_wp_lv40',
+    'acc_lv40', 'cloak_lv40', 'transfer_token_3',
+  ],
+  shui_ruyu: [
+    'hp_potion_large', 'mp_potion_mid', 'return_scroll',
+    'enhance_stone', 'refined_iron', 'cold_crystal', 'reroll_stone', 'protect_charm_mid', 'protect_charm_high',
+    'blade_wp_lv40', 'sword_wp_lv40', 'spear_wp_lv40', 'medic_wp_lv40', 'bow_wp_lv40', 'blade2_wp_lv40',
+    'blade_wp_lv50', 'sword_wp_lv50', 'spear_wp_lv50', 'medic_wp_lv50', 'bow_wp_lv50', 'blade2_wp_lv50',
+    'acc_lv40',
+  ],
+  mo_xiaoqiao: [
+    'hp_potion_large', 'mp_potion_mid', 'return_scroll',
+    'enhance_stone', 'refined_iron', 'cold_crystal', 'reroll_stone', 'protect_charm_high', 'luck_charm_mid',
+    'blade_wp_lv50', 'sword_wp_lv50', 'spear_wp_lv50', 'medic_wp_lv50', 'bow_wp_lv50', 'blade2_wp_lv50',
+    'blade_wp_lv60', 'sword_wp_lv60', 'spear_wp_lv60', 'medic_wp_lv60', 'bow_wp_lv60', 'blade2_wp_lv60',
+    'acc_lv60', 'cloak_lv60', 'transfer_token_4',
+  ],
+  hu_yitie: [
+    'hp_potion_large', 'mp_potion_mid', 'return_scroll',
+    'enhance_stone', 'refined_iron', 'cold_crystal', 'reroll_stone', 'protect_charm_high', 'luck_charm_large',
+    'blade_wp_lv60', 'sword_wp_lv60', 'spear_wp_lv60', 'medic_wp_lv60', 'bow_wp_lv60', 'blade2_wp_lv60',
+    'blade_wp_lv70', 'sword_wp_lv70', 'spear_wp_lv70', 'medic_wp_lv70', 'bow_wp_lv70', 'blade2_wp_lv70',
+    'acc_lv60',
+  ],
+  wanbaolou_xiaoer: [
+    'hp_potion_large', 'mp_potion_mid', 'return_scroll',
+    'enhance_stone', 'refined_iron', 'cold_crystal', 'reroll_stone', 'protect_charm_high', 'luck_charm_large',
+    'blade_wp_lv70', 'sword_wp_lv70', 'spear_wp_lv70', 'medic_wp_lv70', 'bow_wp_lv70', 'blade2_wp_lv70',
+    'blade_wp_lv80', 'sword_wp_lv80', 'spear_wp_lv80', 'medic_wp_lv80', 'bow_wp_lv80', 'blade2_wp_lv80',
+    'acc_lv80', 'cloak_lv80', 'transfer_token_5',
+  ],
+  qian_baiwan: [
+    'hp_potion_large', 'mp_potion_mid', 'return_scroll',
+    'enhance_stone', 'refined_iron', 'cold_crystal', 'reroll_stone', 'protect_charm_high', 'luck_charm_large',
+    'blade_wp_lv80', 'sword_wp_lv80', 'spear_wp_lv80', 'medic_wp_lv80', 'bow_wp_lv80', 'blade2_wp_lv80',
+    'blade_wp_lv90', 'sword_wp_lv90', 'spear_wp_lv90', 'medic_wp_lv90', 'bow_wp_lv90', 'blade2_wp_lv90',
+    'acc_lv80',
+  ],
+  xue_zhongsong: [
+    'hp_potion_large', 'mp_potion_mid', 'return_scroll',
+    'enhance_stone', 'refined_iron', 'cold_crystal', 'reroll_stone', 'protect_charm_high', 'luck_charm_large',
+    'blade_wp_lv90', 'sword_wp_lv90', 'spear_wp_lv90', 'medic_wp_lv90', 'bow_wp_lv90', 'blade2_wp_lv90',
+    'acc_lv80', 'acc_lv100', 'cloak_lv80',
+  ],
+  xuejing_xingshang: [
+    'hp_potion_large', 'mp_potion_mid', 'return_scroll',
+    'enhance_stone', 'refined_iron', 'cold_crystal', 'reroll_stone', 'protect_charm_mid', 'protect_charm_high', 'luck_charm_mid', 'luck_charm_large',
+    'blade_wp_lv100', 'sword_wp_lv100', 'spear_wp_lv100', 'medic_wp_lv100', 'bow_wp_lv100', 'blade2_wp_lv100',
+    'acc_lv100', 'cloak_lv100',
+  ],
 };
 
 export const RARITY_AFFIX_COUNT: Record<ItemRarity, number> = {

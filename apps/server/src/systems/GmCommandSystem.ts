@@ -20,6 +20,7 @@ export interface GmCommandResult {
   ok: boolean;
   message: string;
   switchMapTo?: MapId;
+  switchParagonTier?: number;
 }
 
 export function executeGmCommand(params: {
@@ -213,7 +214,22 @@ export function executeGmCommand(params: {
         return {
           handled: true,
           ok: false,
-          message: '用法: /gm tp <starter_village|taoxi_road> [x] [z]',
+          message: `用法: /gm tp <${Object.keys(WORLD_MAPS).join('|')}> [x|tier] [z]`,
+        };
+      }
+      if (
+        targetMap === 'paragon_realm' &&
+        parts[3] !== undefined &&
+        parts[4] === undefined &&
+        Number.isFinite(Number(parts[3]))
+      ) {
+        const tier = Math.max(1, Math.min(999, Math.floor(Number(parts[3]))));
+        return {
+          handled: true,
+          ok: true,
+          message: `[GM] 正在传送至 ${WORLD_MAPS[targetMap].name}（第 ${tier} 层）`,
+          switchMapTo: targetMap,
+          switchParagonTier: tier,
         };
       }
       const hasCoords =
@@ -237,6 +253,7 @@ export function executeGmCommand(params: {
         ok: true,
         message: `[GM] 正在传送至 ${WORLD_MAPS[targetMap].name}`,
         switchMapTo: targetMap,
+        ...(targetMap === 'paragon_realm' ? { switchParagonTier: 1 } : {}),
       };
     }
 

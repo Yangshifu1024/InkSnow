@@ -1,27 +1,23 @@
 import crypto from 'node:crypto';
 import {
   ITEM_TEMPLATES,
+  LEGENDARY_AFFIXES_BY_SECT,
   MAX_INVENTORY_SLOTS,
   rollItemAffixes,
   type EquipmentSlot,
   type ItemInstance,
   type ItemRarity,
   type LegendaryAffixId,
+  type SectId,
 } from '@inksnow/shared';
 import type { ServerPlayerRuntime } from './types.js';
-
-const LEGENDARY_BLADE_AFFIXES: LegendaryAffixId[] = [
-  'kuanglan_juanxue',
-  'xuezhan_bafang',
-  'yidao_duanyue',
-  'daohun_rusheng',
-];
 
 export function createItemInstance(params: {
   itemId: string;
   quantity?: number;
   rarity?: ItemRarity;
   enhanceLevel?: number;
+  sect?: SectId;
   rng?: () => number;
 }): ItemInstance {
   const tpl = ITEM_TEMPLATES[params.itemId];
@@ -52,10 +48,10 @@ export function createItemInstance(params: {
     (tpl.category === 'weapon' || tpl.category === 'accessory')
   ) {
     const rng = params.rng ?? Math.random;
-    legendaryAffixId =
-      LEGENDARY_BLADE_AFFIXES[
-        Math.floor(rng() * LEGENDARY_BLADE_AFFIXES.length)
-      ];
+    const pool =
+      LEGENDARY_AFFIXES_BY_SECT[tpl.sectReq ?? params.sect ?? 'blade'] ??
+      LEGENDARY_AFFIXES_BY_SECT.blade;
+    legendaryAffixId = pool[Math.floor(rng() * pool.length)];
   }
 
   return {

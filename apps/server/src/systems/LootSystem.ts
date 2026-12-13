@@ -166,6 +166,7 @@ export function distributeMonsterKillRewards(params: {
           itemId: itemTpl.id,
           quantity: qty,
           rarity,
+          sect: killer.sect,
           rng,
         });
         spawnLootDrop({

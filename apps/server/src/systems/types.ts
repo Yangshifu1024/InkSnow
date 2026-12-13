@@ -113,6 +113,7 @@ export interface ServerLootRuntime {
 
 export interface RoomActionContext {
   mapId: MapId;
+  paragonTier: number;
   now: () => number;
   rng?: () => number;
   players: Map<string, ServerPlayerRuntime>;

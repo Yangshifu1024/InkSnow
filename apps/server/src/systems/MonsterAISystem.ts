@@ -5,6 +5,7 @@ import {
   distance2D,
   getSpawnZonesForMap,
   isInsideSafeZone,
+  scaleMonsterTemplateForParagonTier,
   type MapId,
   type MonsterTemplate,
 } from '@inksnow/shared';
@@ -15,6 +16,7 @@ import type { ServerMonsterRuntime, ServerPlayerRuntime } from './types.js';
 export function spawnMonstersForMap(
   mapId: MapId,
   rng: () => number = Math.random,
+  paragonTier = 0,
 ): {
   runtimes: Map<string, ServerMonsterRuntime>;
   schemas: Map<string, MonsterSchema>;
@@ -24,8 +26,12 @@ export function spawnMonstersForMap(
   const zones = getSpawnZonesForMap(mapId);
 
   for (const zone of zones) {
-    const tpl = MONSTER_TEMPLATES[zone.monsterId];
-    if (!tpl) continue;
+    const baseTpl = MONSTER_TEMPLATES[zone.monsterId];
+    if (!baseTpl) continue;
+    const tpl =
+      mapId === 'paragon_realm'
+        ? scaleMonsterTemplateForParagonTier(baseTpl, Math.max(1, paragonTier))
+        : baseTpl;
     const forcePassive = WORLD_MAPS[mapId].allMonstersPassive;
 
     for (let i = 0; i < zone.count; i++) {
@@ -138,6 +144,7 @@ export function killMonster(
 
 export function tickMonsters(params: {
   mapId: MapId;
+  paragonTier?: number;
   dt: number;
   now: number;
   rng?: () => number;
@@ -153,11 +160,16 @@ export function tickMonsters(params: {
 }): void {
   const { mapId, dt, now, players, monsters, monsterSchemas, grid, onMonsterAttackPlayer } =
     params;
+  const paragonTier = params.paragonTier ?? 0;
   const rng = params.rng ?? Math.random;
   const forcePassive = WORLD_MAPS[mapId].allMonstersPassive;
 
   for (const m of monsters.values()) {
-    const tpl = MONSTER_TEMPLATES[m.templateId];
+    const baseTpl = MONSTER_TEMPLATES[m.templateId];
+    const tpl =
+      baseTpl && mapId === 'paragon_realm'
+        ? scaleMonsterTemplateForParagonTier(baseTpl, Math.max(1, paragonTier))
+        : baseTpl;
     const schema = monsterSchemas.get(m.id);
     if (!tpl || !schema) continue;
 

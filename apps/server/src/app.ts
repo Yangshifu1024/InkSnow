@@ -157,7 +157,7 @@ export function createGameServer(
 
   colyseusServer
     .define('zone', ZoneRoom)
-    .filterBy(['mapId']);
+    .filterBy(['mapId', 'paragonTier']);
 
   let boundPort = config.port;
 

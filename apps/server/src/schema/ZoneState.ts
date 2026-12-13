@@ -56,6 +56,7 @@ export class LootSchema extends Schema {
 
 export class ZoneState extends Schema {
   @type('string') mapId = 'starter_village';
+  @type('number') paragonTier = 0;
   @type('number') serverTime = 0;
 
   @view()

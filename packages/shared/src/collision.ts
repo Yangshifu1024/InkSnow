@@ -46,16 +46,33 @@ export function isInsideSafeZone(mapId: MapId, x: number, z: number): boolean {
 
 /**
  * 轻量确定性地形高度函数（前后端共享）：
- * 主城安全区保持绝对平坦，野外近郊带有舒缓草坡起伏，无需加载重型物理引擎。
+ * 主城与野外安全营地保持绝对平坦；
+ * C 类（映雪绝巅）沿南向北盘山阶梯平滑攀升至山巅双论剑台；
+ * 其余野外呈舒缓地形起伏，无需加载重型物理引擎。
  */
 export function getTerrainHeight(mapId: MapId, x: number, z: number): number {
   if (isInsideSafeZone(mapId, x, z)) {
     return 0;
   }
+  const cfg = WORLD_MAPS[mapId];
   const distFromSafe =
-    Math.hypot(x - WORLD_MAPS[mapId].safeZone.x, z - WORLD_MAPS[mapId].safeZone.z) -
-    WORLD_MAPS[mapId].safeZone.radius;
+    Math.hypot(x - cfg.safeZone.x, z - cfg.safeZone.z) - cfg.safeZone.radius;
   const blend = Math.max(0, Math.min(1, distFromSafe / 28));
+
+  if (cfg.terrainParadigm === 'C') {
+    // 映雪绝巅：由南麓大营 (z ≈ 160) 向北巅双论剑台 (z ≈ -200) 平滑上升至 11.5m
+    const t = Math.max(0, Math.min(1, (162 - z) / 340));
+    const smoothSlope = t * t * (3 - 2 * t) * 11.5;
+    const summitPlateau = z <= -165 ? 0 : Math.sin(x * 0.025) * Math.cos(z * 0.022) * 0.45;
+    return Number(((smoothSlope + summitPlateau) * blend).toFixed(3));
+  }
+
+  if (cfg.terrainParadigm === 'paragon') {
+    const radial = Math.max(0, Math.min(1, (Math.hypot(x, z) - cfg.safeZone.radius) / 70));
+    const altarRipple = Math.sin(x * 0.03) * Math.cos(z * 0.03) * 0.35;
+    return Number(((radial * 1.8 + altarRipple) * blend).toFixed(3));
+  }
+
   const wave =
     Math.sin(x * 0.024) * Math.cos(z * 0.024) * 0.65 +
     Math.sin((x + z) * 0.013) * 0.35;

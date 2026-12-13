@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ITEM_TEMPLATES,
+  MAP_ORDER,
+  MONSTER_TEMPLATES,
+  NPC_SHOPS,
+  SPAWN_ZONES,
+  WORLD_MAPS,
+  WORLD_NPCS,
+  getTerrainHeight,
+  scaleMonsterTemplateForParagonTier,
+  type MapId,
+} from './index.js';
+
+describe('P3 full world roster, spawns & terrain height', () => {
+  it('defines all 11 maps and 56 NPCs within valid map bounds', () => {
+    expect(MAP_ORDER.length).toBe(11);
+    expect(Object.keys(WORLD_MAPS).length).toBe(11);
+    expect(Object.keys(WORLD_NPCS).length).toBe(56);
+
+    for (const npc of Object.values(WORLD_NPCS)) {
+      const map = WORLD_MAPS[npc.mapId];
+      expect(map).toBeDefined();
+      expect(Math.abs(npc.x)).toBeLessThanOrEqual(map.halfExtent);
+      expect(Math.abs(npc.z)).toBeLessThanOrEqual(map.halfExtent);
+    }
+  });
+
+  it('spawns exact 1,328 monsters and 47 bosses across all 11 domains', () => {
+    const expectedByMap: Record<MapId, { total: number; bosses: number }> = {
+      starter_village: { total: 159, bosses: 8 },
+      taoxi_road: { total: 118, bosses: 4 },
+      cuisong_forest: { total: 120, bosses: 4 },
+      redmaple_valley: { total: 118, bosses: 4 },
+      waterfall_plank: { total: 118, bosses: 4 },
+      bamboo_mist: { total: 122, bosses: 4 },
+      herb_marsh: { total: 122, bosses: 4 },
+      crimson_forge: { total: 122, bosses: 4 },
+      snowlisten_pass: { total: 122, bosses: 4 },
+      snow_summit: { total: 122, bosses: 4 },
+      paragon_realm: { total: 85, bosses: 3 },
+    };
+
+    const counts: Record<string, { total: number; bosses: number }> = {};
+    let grandTotal = 0;
+    let grandBosses = 0;
+
+    for (const zone of SPAWN_ZONES) {
+      const tpl = MONSTER_TEMPLATES[zone.monsterId];
+      expect(tpl, `missing template ${zone.monsterId}`).toBeDefined();
+      counts[zone.mapId] ??= { total: 0, bosses: 0 };
+      counts[zone.mapId].total += zone.count;
+      grandTotal += zone.count;
+      if (tpl.isBoss) {
+        counts[zone.mapId].bosses += zone.count;
+        grandBosses += zone.count;
+      }
+    }
+
+    for (const mapId of MAP_ORDER) {
+      expect(counts[mapId]).toEqual(expectedByMap[mapId]);
+    }
+    expect(grandTotal).toBe(1328);
+    expect(grandBosses).toBe(47);
+  });
+
+  it('keeps every monster drop and merchant shop item valid in ITEM_TEMPLATES', () => {
+    for (const tpl of Object.values(MONSTER_TEMPLATES)) {
+      for (const drop of tpl.drops) {
+        expect(ITEM_TEMPLATES[drop.itemId], `bad drop ${drop.itemId} on ${tpl.id}`).toBeDefined();
+      }
+    }
+    for (const [npcId, items] of Object.entries(NPC_SHOPS)) {
+      expect(WORLD_NPCS[npcId], `unknown shop npc ${npcId}`).toBeDefined();
+      for (const itemId of items) {
+        expect(ITEM_TEMPLATES[itemId], `bad shop item ${itemId} on ${npcId}`).toBeDefined();
+      }
+    }
+  });
+
+  it('scales paragon_realm templates smoothly across tiers and lifts snow_summit terrain northwards', () => {
+    const base = MONSTER_TEMPLATES.paragon_wujixuezun;
+    const t1 = scaleMonsterTemplateForParagonTier(base, 1);
+    const t5 = scaleMonsterTemplateForParagonTier(base, 5);
+    expect(t1.level).toBe(100);
+    expect(t5.level).toBe(140);
+    expect(t5.maxHp).toBeGreaterThan(t1.maxHp * 2.5);
+    expect(t5.atk).toBeGreaterThan(t1.atk * 2);
+
+    expect(getTerrainHeight('snow_summit', 0, 195)).toBe(0);
+    expect(getTerrainHeight('snow_summit', -150, -195)).toBeGreaterThan(8);
+  });
+});

@@ -1,4 +1,19 @@
 import type { MapConfig, MapId, NpcDef } from '../types.js';
+import { EXTENDED_WORLD_MAPS, EXTENDED_WORLD_NPCS } from './maps_extended.js';
+
+export const MAP_ORDER: MapId[] = [
+  'starter_village',
+  'taoxi_road',
+  'cuisong_forest',
+  'redmaple_valley',
+  'waterfall_plank',
+  'bamboo_mist',
+  'herb_marsh',
+  'crimson_forge',
+  'snowlisten_pass',
+  'snow_summit',
+  'paragon_realm',
+];
 
 export const WORLD_MAPS: Record<MapId, MapConfig> = {
   starter_village: {
@@ -14,6 +29,14 @@ export const WORLD_MAPS: Record<MapId, MapConfig> = {
     spawnPoint: { x: 0, z: 12 },
     allMonstersPassive: true,
     pkAllowed: false,
+    terrainParadigm: 'city',
+    theme: {
+      skyHex: '#cceaff',
+      groundHex: '#84b06b',
+      accentHex: '#b9935a',
+      foliageHex: '#4f8f4b',
+      waterHex: '#5cb3c9',
+    },
   },
   taoxi_road: {
     id: 'taoxi_road',
@@ -28,7 +51,16 @@ export const WORLD_MAPS: Record<MapId, MapConfig> = {
     spawnPoint: { x: 0, z: 4 },
     allMonstersPassive: false,
     pkAllowed: true,
+    terrainParadigm: 'A',
+    theme: {
+      skyHex: '#fde6ec',
+      groundHex: '#8eb36e',
+      accentHex: '#d97b96',
+      foliageHex: '#f49cb8',
+      waterHex: '#63b8c9',
+    },
   },
+  ...EXTENDED_WORLD_MAPS,
 };
 
 export const WORLD_NPCS: Record<string, NpcDef> = {
@@ -120,7 +152,7 @@ export const WORLD_NPCS: Record<string, NpcDef> = {
     z: -34,
     services: ['teleport'],
     greeting:
-      '完成一转分宗后，老夫即可为你开启通往十里桃林「桃溪古道」的江湖驿站传送阵！',
+      '完成一转分宗后，老夫即可为你开启通往江湖十域与「无极雪境」的跨界传送阵！',
   },
 
   lu_feiyu: {
@@ -178,6 +210,7 @@ export const WORLD_NPCS: Record<string, NpcDef> = {
     greeting:
       '青峰寨那帮山贼天天写打油诗挑衅官府！少侠若能肃清外道余孽并教训三当家，重重有赏！',
   },
+  ...EXTENDED_WORLD_NPCS,
 };
 
 export function getNpcsForMap(mapId: MapId): NpcDef[] {

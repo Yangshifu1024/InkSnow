@@ -9,6 +9,7 @@ import {
   clampToMap,
   distance2D,
   isInsideSafeZone,
+  scaleMonsterTemplateForParagonTier,
   scalePvpHealOrShield,
   type AnySkillId,
   type GenericSkillDef,
@@ -591,8 +592,12 @@ function applySingleHitToMonster(params: {
     now,
     rng,
   } = params;
-  const tpl = MONSTER_TEMPLATES[monster.templateId];
-  if (!tpl || monster.state === 'dead') return;
+  const baseTpl = MONSTER_TEMPLATES[monster.templateId];
+  if (!baseTpl || monster.state === 'dead') return;
+  const tpl =
+    ctx.mapId === 'paragon_realm'
+      ? scaleMonsterTemplateForParagonTier(baseTpl, Math.max(1, ctx.paragonTier))
+      : baseTpl;
 
   const effectiveDef =
     monster.debuffDefUntil > now ? Math.round(tpl.def * 0.85) : tpl.def;

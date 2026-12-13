@@ -4,7 +4,28 @@ export type ArmorClass = 'heavy' | 'light' | 'robe';
 
 export type Faction = 'none' | 'righteous' | 'evil';
 
-export type MapId = 'starter_village' | 'taoxi_road';
+export type MapId =
+  | 'starter_village'
+  | 'taoxi_road'
+  | 'cuisong_forest'
+  | 'redmaple_valley'
+  | 'waterfall_plank'
+  | 'bamboo_mist'
+  | 'herb_marsh'
+  | 'crimson_forge'
+  | 'snowlisten_pass'
+  | 'snow_summit'
+  | 'paragon_realm';
+
+export type TerrainParadigm = 'city' | 'A' | 'B' | 'C' | 'paragon';
+
+export interface MapThemePalette {
+  skyHex: string;
+  groundHex: string;
+  accentHex: string;
+  foliageHex: string;
+  waterHex?: string;
+}
 
 export type EquipmentSlot =
   | 'weapon'
@@ -574,6 +595,8 @@ export interface MapConfig {
   spawnPoint: { x: number; z: number };
   allMonstersPassive: boolean;
   pkAllowed: boolean;
+  terrainParadigm: TerrainParadigm;
+  theme: MapThemePalette;
 }
 
 export interface PartyMemberDTO {

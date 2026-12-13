@@ -50,6 +50,7 @@ export interface ZoneJoinOptions {
   token: string;
   characterId: string;
   mapId: MapId;
+  paragonTier?: number;
 }
 
 export interface MoveInputMessage {
@@ -84,6 +85,7 @@ export interface PlayerSelfSnapshot {
   qigong: Record<string, number>;
   gold: number;
   mapId: MapId;
+  paragonTier?: number;
   x: number;
   z: number;
   hp: number;

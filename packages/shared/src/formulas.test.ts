@@ -38,7 +38,11 @@ describe('@inksnow/shared formulas & tables', () => {
     );
     expect(svTotal).toBe(159);
     expect(txTotal).toBe(118);
-    expect(SPAWN_ZONES.length).toBe(22);
+    expect(
+      getSpawnZonesForMap('starter_village').length +
+        getSpawnZonesForMap('taoxi_road').length,
+    ).toBe(22);
+    expect(SPAWN_ZONES.length).toBe(80);
     expect(WORLD_MAPS.starter_village.allMonstersPassive).toBe(true);
     expect(WORLD_MAPS.starter_village.pkAllowed).toBe(false);
     expect(WORLD_MAPS.taoxi_road.pkAllowed).toBe(true);

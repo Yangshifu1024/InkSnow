@@ -18,6 +18,7 @@ import {
   expToNextLevel,
   isInsideSafeZone,
   isLevelLockedByTier,
+  scaleMonsterTemplateForParagonTier,
   type AnyQigongId,
   type AnySkillId,
   type AttackRequestMessage,
@@ -124,8 +125,9 @@ export function bindZoneRoomDeps(deps: ZoneRoomDeps): void {
   roomDeps = deps;
 }
 
-export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
+export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: number }> {
   private mapId: MapId = DEFAULT_MAP_ID;
+  private paragonTier = 0;
   private runtimes = new Map<string, ServerPlayerRuntime>();
   private monsters = new Map<string, ServerMonsterRuntime>();
   private loots = new Map<string, ServerLootRuntime>();
@@ -142,20 +144,25 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
     return roomDeps;
   }
 
-  onCreate(options: { mapId?: MapId }): void {
+  onCreate(options: { mapId?: MapId; paragonTier?: number }): void {
     const requestedMap = options?.mapId;
     this.mapId =
       requestedMap && WORLD_MAPS[requestedMap] ? requestedMap : DEFAULT_MAP_ID;
+    this.paragonTier =
+      this.mapId === 'paragon_realm'
+        ? Math.max(1, Math.min(999, Math.floor(Number(options?.paragonTier ?? 1))))
+        : 0;
     this.autoDispose = false;
     this.maxClients = 300;
     this.patchRate = SERVER_PATCH_MS;
 
     const state = new ZoneState();
     state.mapId = this.mapId;
+    state.paragonTier = this.paragonTier;
     state.serverTime = Date.now();
     this.setState(state);
 
-    const spawned = spawnMonstersForMap(this.mapId);
+    const spawned = spawnMonstersForMap(this.mapId, Math.random, this.paragonTier);
     this.monsters = spawned.runtimes;
     for (const [id, mSchema] of spawned.schemas.entries()) {
       state.monsters.set(id, mSchema);
@@ -350,6 +357,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
   private createActionContext(): RoomActionContext {
     return {
       mapId: this.mapId,
+      paragonTier: this.paragonTier,
       now: () => Date.now(),
       players: this.runtimes,
       monsters: this.monsters,
@@ -721,7 +729,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       else ctx.sendError(player, res.message);
     });
 
-    handle<{ targetMapId: MapId }>('switch_map', (player, payload, ctx) => {
+    handle<{ targetMapId: MapId; paragonTier?: number }>('switch_map', (player, payload, ctx) => {
       if (player.stall) {
         ctx.sendError(player, '摆摊中无法跨图传送，请先收摊');
         return;
@@ -731,7 +739,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
         ctx.sendError(player, check.reason ?? '无法前往目标地图');
         return;
       }
-      this.performMapTransfer(player, payload.targetMapId);
+      this.performMapTransfer(player, payload.targetMapId, payload?.paragonTier);
     });
 
     handle('respawn', (player, _p, ctx) => {
@@ -801,7 +809,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
             rawText: text,
           });
           if (gmRes.switchMapTo) {
-            this.performMapTransfer(player, gmRes.switchMapTo);
+            this.performMapTransfer(player, gmRes.switchMapTo, gmRes.switchParagonTier);
           } else {
             this.grid.upsert({
               id: player.characterId,
@@ -1004,11 +1012,19 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
     );
   }
 
-  private performMapTransfer(player: ServerPlayerRuntime, targetMapId: MapId): void {
+  private performMapTransfer(
+    player: ServerPlayerRuntime,
+    targetMapId: MapId,
+    paragonTier?: number,
+  ): void {
     if (player.stall) {
       closeStall(this.deps.repo, player);
     }
     const dest = WORLD_MAPS[targetMapId].spawnPoint;
+    const targetTier =
+      targetMapId === 'paragon_realm'
+        ? Math.max(1, Math.min(999, Math.floor(Number(paragonTier ?? 1))))
+        : undefined;
     player.mapId = targetMapId;
     player.x = dest.x;
     player.z = dest.z;
@@ -1018,7 +1034,12 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       player.pkMode = false;
     }
     persistFullPlayer(this.deps.repo, player);
-    player.client.send('map_transfer', { mapId: targetMapId, x: dest.x, z: dest.z });
+    player.client.send('map_transfer', {
+      mapId: targetMapId,
+      x: dest.x,
+      z: dest.z,
+      ...(targetTier ? { paragonTier: targetTier } : {}),
+    });
   }
 
   private handleMonsterKilled(
@@ -1028,8 +1049,12 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
   ): void {
     const schema = this.state.monsters.get(monster.id);
     if (!schema) return;
-    const tpl = MONSTER_TEMPLATES[monster.templateId];
-    if (!tpl) return;
+    const baseTpl = MONSTER_TEMPLATES[monster.templateId];
+    if (!baseTpl) return;
+    const tpl =
+      this.mapId === 'paragon_realm'
+        ? scaleMonsterTemplateForParagonTier(baseTpl, Math.max(1, this.paragonTier))
+        : baseTpl;
 
     let aliveCount = 0;
     for (const p of this.runtimes.values()) {
@@ -1299,6 +1324,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
     // 2. 怪物 AI 巡逻 / 追击 / 反击 / 回巢 / 刷新
     tickMonsters({
       mapId: this.mapId,
+      paragonTier: this.paragonTier,
       dt,
       now,
       players: this.runtimes,
@@ -1483,6 +1509,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       qigong: player.qigong,
       gold: player.gold,
       mapId: player.mapId,
+      paragonTier: this.paragonTier,
       x: player.x,
       z: player.z,
       hp: player.hp,
