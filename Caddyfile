@@ -1,4 +1,6 @@
-:80 {
+{$INKSNOW_DOMAIN::80} {
   encode zstd gzip
-  reverse_proxy inksnow-app:3001
+  reverse_proxy inksnow-app:3001 {
+    header_up X-Real-IP {remote_host}
+  }
 }

@@ -44,6 +44,10 @@ import { LootSchema, MonsterSchema, PlayerSchema, ZoneState } from '../schema/Zo
 import type { ChatBus } from '../services/chatBus.js';
 import type { EndgameService } from '../services/endgameService.js';
 import type { PartyManager } from '../services/partyManager.js';
+import {
+  SlidingWindowRateLimiter,
+  sanitizeMoveInput,
+} from '../services/rateLimiter.js';
 import type { SessionRegistry } from '../services/sessionRegistry.js';
 import type { SocialService } from '../services/socialService.js';
 import {
@@ -121,7 +125,13 @@ export interface ZoneRoomDeps {
   social: SocialService;
   endgame: EndgameService;
   enableGmCommands?: boolean;
-  onRoomTickSample?: (roomId: string, tickMs: number, playerCount: number) => void;
+  onRoomTickSample?: (
+    roomId: string,
+    mapId: string,
+    paragonTier: number,
+    tickMs: number,
+    playerCount: number,
+  ) => void;
   onRoomDisposed?: (roomId: string) => void;
 }
 
@@ -140,6 +150,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
   private grid = new SpatialGrid();
   private combatEventBuffer: CombatEvent[] = [];
   private visibleEntitiesBySession = new Map<string, Set<string>>();
+  private wsRateLimiter = new SlidingWindowRateLimiter();
   private lastAoiRefreshAt = 0;
   private lastDirtyFlushAt = 0;
 
@@ -410,8 +421,17 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
 
     handle<MoveInputMessage>('move_input', (player, payload, ctx) => {
       if (!payload || player.isDead) return;
-      const dx = Number.isFinite(payload.dx) ? payload.dx : 0;
-      const dz = Number.isFinite(payload.dz) ? payload.dz : 0;
+      if (!this.wsRateLimiter.consume(`move:${player.characterId}`, 50, 1000).allowed) {
+        return;
+      }
+      const clean = sanitizeMoveInput(payload);
+      if (!clean.ok) {
+        this.deps.repo.writeAuditLog(player.characterId, 'anticheat_malformed_move', {
+          raw: payload,
+        });
+        return;
+      }
+      const { dx, dz, yaw } = clean;
       const len = Math.hypot(dx, dz);
       if (player.stall) {
         player.pendingMove = null;
@@ -434,15 +454,13 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       }
       if (len <= 0.001) {
         player.pendingMove = null;
-        if (Number.isFinite(payload.yaw)) {
-          player.yaw = payload.yaw;
-        }
+        player.yaw = yaw;
         return;
       }
       player.pendingMove = {
-        dx: len > 1 ? dx / len : dx,
-        dz: len > 1 ? dz / len : dz,
-        yaw: Number.isFinite(payload.yaw) ? payload.yaw : player.yaw,
+        dx,
+        dz,
+        yaw,
         updatedAt: Date.now(),
       };
     });
@@ -834,6 +852,10 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
           return;
         }
 
+        if (!this.wsRateLimiter.consume(`chat:${player.characterId}`, 12, 5000).allowed) {
+          ctx.sendError(player, '发言过于频繁，请稍后再试');
+          return;
+        }
         const safeText = text.slice(0, 200);
         if (payload?.channel === 'party') {
           const partyRes = this.deps.chat.sendParty({
@@ -1096,6 +1118,10 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
     handle<{ targetName: string; content: string }>(
       'whisper_send',
       (player, payload, ctx) => {
+        if (!this.wsRateLimiter.consume(`chat:${player.characterId}`, 12, 5000).allowed) {
+          ctx.sendError(player, '传音过于频繁，请稍后再试');
+          return;
+        }
         const cleanTarget = String(payload?.targetName ?? '').trim();
         const safeText = String(payload?.content ?? '').trim().slice(0, 200);
         if (!cleanTarget || !safeText) {
@@ -1570,24 +1596,42 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       if (player.pendingMove && !player.isDead) {
         const { dx, dz, yaw } = player.pendingMove;
         if (Math.abs(dx) > 0.001 || Math.abs(dz) > 0.001) {
+          const prevX = player.x;
+          const prevZ = player.z;
           const next = clampToMap(
             this.mapId,
-            player.x + dx * player.stats.moveSpeed * dt,
-            player.z + dz * player.stats.moveSpeed * dt,
+            prevX + dx * player.stats.moveSpeed * dt,
+            prevZ + dz * player.stats.moveSpeed * dt,
           );
-          player.x = next.x;
-          player.z = next.z;
-          player.yaw = yaw;
-          player.dirty = true;
-          this.grid.upsert({
-            id: player.characterId,
-            kind: 'player',
-            x: player.x,
-            z: player.z,
-          });
+          const stepDist = Math.hypot(next.x - prevX, next.z - prevZ);
+          if (!player.moveWindowStartAt || now - player.moveWindowStartAt >= 2000) {
+            player.moveWindowStartAt = now;
+            player.moveWindowDist = 0;
+          }
+          const nextWindowDist = (player.moveWindowDist ?? 0) + stepDist;
+          const maxWindowDist = player.stats.moveSpeed * 2.25 * 2 + 4;
+          if (nextWindowDist > maxWindowDist) {
+            player.pendingMove = null;
+            this.deps.repo.writeAuditLog(player.characterId, 'anticheat_move', {
+              dist: nextWindowDist,
+              limit: maxWindowDist,
+            });
+          } else {
+            player.moveWindowDist = nextWindowDist;
+            player.x = next.x;
+            player.z = next.z;
+            player.yaw = yaw;
+            player.dirty = true;
+            this.grid.upsert({
+              id: player.characterId,
+              kind: 'player',
+              x: player.x,
+              z: player.z,
+            });
+          }
         }
         // 保持移动意图直到客户端发送停止包或超过 180ms 未续帧，消除 20Hz tick 空洞导致的回退抖动
-        if (Date.now() - player.pendingMove.updatedAt > 180) {
+        if (player.pendingMove && Date.now() - player.pendingMove.updatedAt > 180) {
           player.pendingMove = null;
         }
       }
@@ -1693,7 +1737,13 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       }
     }
 
-    this.deps.onRoomTickSample?.(this.roomId, performance.now() - t0, this.runtimes.size);
+    this.deps.onRoomTickSample?.(
+      this.roomId,
+      this.mapId,
+      this.paragonTier,
+      performance.now() - t0,
+      this.runtimes.size,
+    );
   }
 
   private refreshAoiForAllClients(): void {

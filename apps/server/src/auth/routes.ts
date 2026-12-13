@@ -15,6 +15,7 @@ import {
 import type { GameRepository } from '../db/repository.js';
 import { toAccountDTO } from '../db/repository.js';
 import type { SessionRegistry } from '../services/sessionRegistry.js';
+import type { SlidingWindowRateLimiter } from '../services/rateLimiter.js';
 import { signToken, verifyToken, type JwtClaims } from './jwt.js';
 import { hashPassword, verifyPassword } from './password.js';
 
@@ -29,9 +30,32 @@ export function createAuthRouter(deps: {
   repo: GameRepository;
   jwtSecret: string;
   sessions: SessionRegistry;
+  rateLimiter?: SlidingWindowRateLimiter;
+  authRateLimitMax?: number;
+  authRateLimitWindowMs?: number;
 }): Router {
   const router = Router();
-  const { repo, jwtSecret, sessions } = deps;
+  const { repo, jwtSecret, sessions, rateLimiter } = deps;
+  const maxReqs = deps.authRateLimitMax ?? 300;
+  const windowMs = deps.authRateLimitWindowMs ?? 60_000;
+
+  const checkRateLimit = (req: Request, res: Response, scope: string): boolean => {
+    if (!rateLimiter) return true;
+    const ip =
+      (req.headers['x-real-ip'] as string) ||
+      req.ip ||
+      req.socket?.remoteAddress ||
+      'unknown';
+    const hit = rateLimiter.consume(`auth:${scope}:${ip}`, maxReqs, windowMs);
+    if (!hit.allowed) {
+      res.status(429).json({
+        error: '请求过于频繁，请稍后再试',
+        retryAfterMs: hit.retryAfterMs,
+      });
+      return false;
+    }
+    return true;
+  };
 
   const requireAuth = (
     req: AuthedRequest,
@@ -51,6 +75,7 @@ export function createAuthRouter(deps: {
   };
 
   router.post('/auth/register', (req: Request, res: Response) => {
+    if (!checkRateLimit(req, res, 'register')) return;
     const body = req.body as Partial<RegisterRequest>;
     const username = String(body.username ?? '').trim();
     const password = String(body.password ?? '');
@@ -84,6 +109,7 @@ export function createAuthRouter(deps: {
   });
 
   router.post('/auth/login', (req: Request, res: Response) => {
+    if (!checkRateLimit(req, res, 'login')) return;
     const body = req.body as Partial<LoginRequest>;
     const username = String(body.username ?? '').trim();
     const password = String(body.password ?? '');

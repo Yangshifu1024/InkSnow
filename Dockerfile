@@ -29,8 +29,10 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3001
 ENV DATABASE_PATH=/data/inksnow.db
+ENV BACKUP_DIR=/backups
+ENV ENABLE_GM_COMMANDS=false
 
-RUN mkdir -p /data
+RUN mkdir -p /data /backups
 
 COPY --from=builder /app/package.json /app/pnpm-workspace.yaml ./
 COPY --from=builder /app/node_modules ./node_modules

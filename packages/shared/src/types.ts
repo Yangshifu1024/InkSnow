@@ -742,12 +742,23 @@ export interface CombatEvent {
   label?: string;
 }
 
+export interface RoomHealthMetric {
+  roomId: string;
+  mapId: string;
+  paragonTier: number;
+  players: number;
+  avgTickMs: number;
+  p99TickMs: number;
+}
+
 export interface HealthStatus {
   ok: boolean;
   playersOnline: number;
   roomsActive: number;
   uptime: number;
   avgTickMs?: number;
+  p99TickMs?: number;
+  rooms?: RoomHealthMetric[];
 }
 
 export interface StallSlotDTO {

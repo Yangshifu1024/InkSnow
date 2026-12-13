@@ -67,6 +67,8 @@ export interface ServerPlayerRuntime {
   lastAutoLootFullAt?: number;
   partyId: string | null;
   pendingMove: { dx: number; dz: number; yaw: number; updatedAt: number } | null;
+  moveWindowStartAt?: number;
+  moveWindowDist?: number;
   stall: { title: string; slots: StallSlotDTO[] } | null;
   lastStallMoveWarnAt?: number;
   dirty: boolean;
