@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { BladeSkillId, CharacterSummary, MapId } from '@inksnow/shared';
+import { audioEngine } from './audio/AudioEngine.js';
 import { EngineHost } from './game/EngineHost.js';
 import { fetchCharacters, getStoredToken, setStoredToken } from './net/apiClient.js';
 import { zoneClient, type JoinZoneCallbacks } from './net/colyseusClient.js';
@@ -30,6 +31,17 @@ export function App() {
   } = useHudStore();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hostRef = useRef<EngineHost | null>(null);
+  const manualLeaveRef = useRef(false);
+
+  useEffect(() => {
+    const unlockAudio = () => audioEngine.unlock();
+    window.addEventListener('pointerdown', unlockAudio, { once: true });
+    window.addEventListener('keydown', unlockAudio, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
+    };
+  }, []);
 
   useEffect(() => {
     const saved = getStoredToken();
@@ -49,6 +61,7 @@ export function App() {
 
   const joinZoneWithCallbacks = useCallback(
     async (authToken: string, characterId: string, mapId: MapId) => {
+      manualLeaveRef.current = false;
       const callbacks: JoinZoneCallbacks = {
         onSelfSnapshot: (snap) => {
           hostRef.current?.setSelfMeta({
@@ -68,15 +81,35 @@ export function App() {
         },
         onCombatEvents: (events) => {
           hostRef.current?.handleCombatEvents(events);
+          const myId = useHudStore.getState().self?.id;
+          for (const ev of events) {
+            if (ev.kind === 'levelup' && ev.sourceId === myId) {
+              audioEngine.playLevelUp();
+            } else if (ev.kind === 'heal' && (ev.sourceId === myId || ev.targetId === myId)) {
+              audioEngine.playHeal();
+            } else if (ev.kind === 'skill' && ev.sourceId === myId) {
+              audioEngine.playSlash();
+            } else if (ev.kind === 'damage' && ev.sourceId === myId) {
+              audioEngine.playHit(Boolean(ev.isCrit));
+            }
+          }
         },
         onSystemNotice: (n) => {
           pushToast(n.level, n.message);
+          if (n.level === 'info') {
+            if (n.message.startsWith('拾取')) {
+              audioEngine.playLoot();
+            } else if (n.message.includes('购买') || n.message.includes('实得')) {
+              audioEngine.playTrade();
+            }
+          }
         },
         onNpcDialogue: (dlg) => {
           setNpcDialogue(dlg);
         },
         onEnhanceResult: (res) => {
           setLastEnhanceResult(res);
+          audioEngine.playEnhance(res.success);
           pushToast(res.success ? 'info' : 'error', res.message);
         },
         onPartyUpdate: (party) => {
@@ -121,7 +154,11 @@ export function App() {
           hostRef.current?.dispose();
           hostRef.current = null;
           leaveWorld(
-            code === 4001 ? '您的账号已在其他位置登录，当前连接已下线' : null,
+            code === 4001
+              ? '您的账号已在其他位置登录，当前连接已下线'
+              : manualLeaveRef.current
+                ? null
+                : '与服务器连接已断开，请重新选择角色踏入江湖',
           );
         },
       };
@@ -160,6 +197,7 @@ export function App() {
   }
 
   async function handleLeaveWorld() {
+    manualLeaveRef.current = true;
     hostRef.current?.dispose();
     hostRef.current = null;
     await zoneClient.leave();
@@ -168,6 +206,10 @@ export function App() {
 
   const handleCastSkill = useCallback((skillId: BladeSkillId) => {
     hostRef.current?.triggerSkillHotkey(skillId);
+  }, []);
+
+  const handleMinimapMove = useCallback((x: number, z: number) => {
+    hostRef.current?.moveToWorld(x, z);
   }, []);
 
   useEffect(() => {
@@ -226,7 +268,11 @@ export function App() {
         className={`block h-full w-full outline-none ${inWorld ? '' : 'hidden'}`}
       />
       {inWorld ? (
-        <GameHud onLeaveWorld={handleLeaveWorld} onCastSkill={handleCastSkill} />
+        <GameHud
+          onLeaveWorld={handleLeaveWorld}
+          onCastSkill={handleCastSkill}
+          onMinimapMove={handleMinimapMove}
+        />
       ) : (
         <AuthScreen onEnterWorld={handleEnterWorld} />
       )}

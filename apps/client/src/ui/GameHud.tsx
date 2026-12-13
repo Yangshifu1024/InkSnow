@@ -9,6 +9,7 @@ import {
   type BladeSkillId,
 } from '@inksnow/shared';
 import { zoneClient } from '../net/colyseusClient.js';
+import { audioEngine, type AudioSettings } from '../audio/AudioEngine.js';
 import { useHudStore } from '../state/hudStore.js';
 import { ForgeModal } from './modals/ForgeModal.js';
 import { InventoryModal } from './modals/InventoryModal.js';
@@ -23,9 +24,10 @@ import { WorldMapModal } from './modals/WorldMapModal.js';
 interface GameHudProps {
   onLeaveWorld: () => Promise<void>;
   onCastSkill: (skillId: BladeSkillId) => void;
+  onMinimapMove?: (x: number, z: number) => void;
 }
 
-export function GameHud({ onLeaveWorld, onCastSkill }: GameHudProps) {
+export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudProps) {
   const {
     self,
     coords,
@@ -46,9 +48,10 @@ export function GameHud({ onLeaveWorld, onCastSkill }: GameHudProps) {
   const [showAutoConfig, setShowAutoConfig] = useState(false);
   const [chatChannel, setChatChannel] = useState<'world' | 'party'>('world');
   const [chatInput, setChatInput] = useState('');
+  const [audioCfg, setAudioCfg] = useState<AudioSettings>(() => audioEngine.getSettings());
 
   useEffect(() => {
-    const id = window.setInterval(() => setNowMs(Date.now()), 250);
+    const id = window.setInterval(() => setNowMs(Date.now()), 100);
     return () => window.clearInterval(id);
   }, []);
 
@@ -277,8 +280,16 @@ export function GameHud({ onLeaveWorld, onCastSkill }: GameHudProps) {
               width={112}
               height={112}
               viewBox="-56 -56 112 112"
-              className="rounded-xl border border-slate-700 bg-slate-900"
+              onClick={(e) => {
+                if (!onMinimapMove) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                const svgX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 112 - 56;
+                const svgY = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 112 - 56;
+                onMinimapMove(svgX / minimapScale, -svgY / minimapScale);
+              }}
+              className="cursor-pointer rounded-xl border border-slate-700 bg-slate-900 hover:border-sky-400/70"
             >
+              <title>左键点击小地图自动寻路</title>
               <circle
                 cx={mapCfg.safeZone.x * minimapScale}
                 cy={-mapCfg.safeZone.z * minimapScale}
@@ -317,7 +328,29 @@ export function GameHud({ onLeaveWorld, onCastSkill }: GameHudProps) {
             </svg>
 
             <div className="space-y-1 text-right text-xs">
-              <div className="font-bold text-emerald-300">{mapCfg.name}</div>
+              <div className="flex items-center justify-end gap-1.5">
+                <span className="font-bold text-emerald-300">{mapCfg.name}</span>
+                <button
+                  type="button"
+                  onClick={() => setAudioCfg(audioEngine.toggleMute())}
+                  className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[10px] text-slate-300 hover:border-amber-400"
+                  title="开关战斗与交易音效"
+                >
+                  {audioCfg.muted ? '静音' : '音效'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAudioCfg(audioEngine.toggleBgm())}
+                  className={`rounded border px-1.5 py-0.5 text-[10px] ${
+                    audioCfg.bgmEnabled && !audioCfg.muted
+                      ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                      : 'border-slate-700 bg-slate-900 text-slate-400'
+                  }`}
+                  title="开关五声音阶江湖雅乐"
+                >
+                  雅乐
+                </button>
+              </div>
               <div className="text-[11px] text-slate-400">
                 ({coords.x}, {coords.z}) · 同屏 {visiblePlayerCount} 人
               </div>
@@ -553,8 +586,14 @@ export function GameHud({ onLeaveWorld, onCastSkill }: GameHudProps) {
                     {sk.name.slice(0, 4)}
                   </span>
                   {cdRemain > 0 && (
-                    <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-slate-950/80 text-xs font-bold text-sky-300">
-                      {(cdRemain / 1000).toFixed(1)}
+                    <span className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-xl bg-slate-950/60 text-xs font-bold text-sky-300">
+                      <span
+                        className="absolute inset-x-0 bottom-0 bg-slate-950/80 transition-[height] duration-100"
+                        style={{
+                          height: `${Math.min(100, Math.max(0, (cdRemain / Math.max(100, sk.cooldownSec * 1000)) * 100))}%`,
+                        }}
+                      />
+                      <span className="relative z-10">{(cdRemain / 1000).toFixed(1)}</span>
                     </span>
                   )}
                 </button>

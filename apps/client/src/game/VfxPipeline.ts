@@ -19,6 +19,7 @@ interface ActiveFloatingText {
   z: number;
   createdAt: number;
   durationMs: number;
+  isEmphasis?: boolean;
 }
 
 interface ActiveMeshFx {
@@ -131,11 +132,12 @@ export class VfxPipeline {
     if (ev.kind === 'heal') {
       el.textContent = `+${ev.amount ?? 0}`;
       el.style.color = '#4ade80';
-      el.style.fontSize = '15px';
+      el.style.fontSize = '16px';
     } else if (ev.kind === 'levelup') {
       el.textContent = ev.label ?? '境界突破！';
       el.style.color = '#fde047';
-      el.style.fontSize = '22px';
+      el.style.fontSize = '24px';
+      el.style.textShadow = '0 0 12px rgba(250, 204, 21, 0.85), 0 2px 4px rgba(0,0,0,0.9)';
     } else if (ev.isMiss) {
       el.textContent = '闪避';
       el.style.color = '#cbd5e1';
@@ -143,9 +145,14 @@ export class VfxPipeline {
     } else if (ev.isCrit) {
       el.textContent = `暴击 -${ev.amount ?? 0}${ev.label ? ` (${ev.label})` : ''}`;
       el.style.color = '#fbbf24';
-      el.style.fontSize = '20px';
+      el.style.fontSize = '22px';
+      el.style.textShadow = '0 0 10px rgba(251, 191, 36, 0.8), 0 2px 4px rgba(0,0,0,0.9)';
+    } else if (ev.label) {
+      el.textContent = `-${ev.amount ?? 0} ${ev.label}`;
+      el.style.color = '#fb923c';
+      el.style.fontSize = '18px';
     } else {
-      el.textContent = `-${ev.amount ?? 0}${ev.label ? ` ${ev.label}` : ''}`;
+      el.textContent = `-${ev.amount ?? 0}`;
       el.style.color = '#ffffff';
       el.style.fontSize = '15px';
     }
@@ -157,7 +164,8 @@ export class VfxPipeline {
       y: terrainY + 2.2,
       z: ev.z + (Math.random() - 0.5) * 0.7,
       createdAt: performance.now(),
-      durationMs: ev.kind === 'levelup' ? 1450 : 850,
+      durationMs: ev.kind === 'levelup' ? 1450 : ev.isCrit ? 1050 : 850,
+      isEmphasis: Boolean(ev.isCrit || ev.kind === 'levelup'),
     });
   }
 
@@ -325,7 +333,8 @@ export class VfxPipeline {
       } else {
         const sx = projected.x * dpr;
         const sy = projected.y * dpr;
-        item.el.style.transform = `translate3d(${sx.toFixed(0)}px, ${sy.toFixed(0)}px, 0) translate(-50%, -50%)`;
+        const scale = item.isEmphasis && p < 0.2 ? 1.35 - (p / 0.2) * 0.35 : 1;
+        item.el.style.transform = `translate3d(${sx.toFixed(0)}px, ${sy.toFixed(0)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(2)})`;
         item.el.style.opacity = String(p < 0.7 ? 1 : Math.max(0, (1 - p) / 0.3));
       }
     }

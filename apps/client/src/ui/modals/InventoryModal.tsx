@@ -162,17 +162,66 @@ export function InventoryModal() {
                   </div>
                 )}
 
-                {selectedItem.legendaryAffixId && (
-                  <div className="mt-2 rounded-lg border border-orange-500/40 bg-orange-950/40 p-2 text-orange-200">
-                    <div className="font-semibold">
-                      绝世专属 ·{' '}
-                      {BLADE_LEGENDARY_AFFIXES[selectedItem.legendaryAffixId]?.name}
+            {selectedItem.legendaryAffixId && (
+              <div className="mt-2 rounded-lg border border-orange-500/40 bg-orange-950/40 p-2 text-orange-200">
+                <div className="font-semibold">
+                  绝世专属 ·{' '}
+                  {BLADE_LEGENDARY_AFFIXES[selectedItem.legendaryAffixId]?.name}
+                </div>
+                <div className="mt-0.5 text-[11px]">
+                  {BLADE_LEGENDARY_AFFIXES[selectedItem.legendaryAffixId]?.description}
+                </div>
+              </div>
+            )}
+
+            {!isEquipped &&
+              selectedTpl.category !== 'consumable' &&
+              selectedTpl.category !== 'material' &&
+              selectedTpl.category !== 'quest' &&
+              self.equipped[selectedTpl.category as EquipmentSlot] && (() => {
+                const curEq = self.equipped[selectedTpl.category as EquipmentSlot]!;
+                const curTpl = ITEM_TEMPLATES[curEq.itemId];
+                const newAtkAvg =
+                  ((selectedTpl.atkMin ?? 0) + (selectedTpl.atkMax ?? 0)) / 2;
+                const curAtkAvg =
+                  ((curTpl?.atkMin ?? 0) + (curTpl?.atkMax ?? 0)) / 2;
+                const dAtk = Math.round(newAtkAvg - curAtkAvg);
+                const dDef = (selectedTpl.def ?? 0) - (curTpl?.def ?? 0);
+                const dHp = (selectedTpl.hpBonus ?? 0) - (curTpl?.hpBonus ?? 0);
+                const fmtDelta = (val: number, label: string) => (
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                      val > 0
+                        ? 'bg-emerald-950/70 text-emerald-300'
+                        : val < 0
+                          ? 'bg-rose-950/70 text-rose-300'
+                          : 'bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {label} {val > 0 ? `+${val}` : val}
+                  </span>
+                );
+                return (
+                  <div className="mt-2 rounded-lg border border-sky-500/35 bg-sky-950/30 p-2 text-[11px]">
+                    <div className="text-sky-200">
+                      对比已穿戴：{curEq.enhanceLevel > 0 ? `+${curEq.enhanceLevel} ` : ''}
+                      {curTpl?.name ?? curEq.itemId}
                     </div>
-                    <div className="mt-0.5 text-[11px]">
-                      {BLADE_LEGENDARY_AFFIXES[selectedItem.legendaryAffixId]?.description}
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {(newAtkAvg !== 0 || curAtkAvg !== 0) && fmtDelta(dAtk, '均攻')}
+                      {((selectedTpl.def ?? 0) !== 0 || (curTpl?.def ?? 0) !== 0) &&
+                        fmtDelta(dDef, '防御')}
+                      {((selectedTpl.hpBonus ?? 0) !== 0 ||
+                        (curTpl?.hpBonus ?? 0) !== 0) &&
+                        fmtDelta(dHp, '气血')}
+                      {fmtDelta(
+                        selectedItem.affixes.length - curEq.affixes.length,
+                        '词条',
+                      )}
                     </div>
                   </div>
-                )}
+                );
+              })()}
 
                 <div className="mt-3 flex flex-wrap gap-2">
                   {isEquipped ? (

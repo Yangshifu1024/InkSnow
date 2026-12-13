@@ -255,6 +255,16 @@ export class EngineHost {
     }
   }
 
+  moveToWorld(x: number, z: number): void {
+    if (this.disposed || this.localDead || this.isStalling) return;
+    const dest = clampToMap(this.mapId, x, z);
+    this.pursueRequest = null;
+    this.autoAttackTarget = null;
+    this.moveTarget = { x: dest.x, z: dest.z, stopDist: 0.6 };
+    this.lastInputSentAt = 0;
+    this.vfx.spawnMoveIndicator(dest.x, dest.z);
+  }
+
   handleCombatEvents(events: CombatEvent[]): void {
     if (this.disposed) return;
     for (const ev of events) {
