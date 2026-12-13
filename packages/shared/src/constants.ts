@@ -33,6 +33,17 @@ export const STALL_MIN_PRICE = 1;
 export const STALL_MAX_PRICE = 999_999_999;
 export const STALL_TITLE_MAX_LEN = 20;
 
+export const GUILD_CREATE_GOLD_COST = 500;
+export const GUILD_MAX_MEMBERS = 50;
+export const GUILD_CHECKIN_GOLD_REWARD = 150;
+export const GUILD_CHECKIN_CONTRIB = 50;
+export const GUILD_RANK_LABELS: Record<'leader' | 'vice' | 'elder' | 'member', string> = {
+  leader: '帮主',
+  vice: '副帮主',
+  elder: '堂主',
+  member: '帮众',
+};
+
 export const ASSET_PATHS = {
   characters: {
     blade: './assets/models/characters/blade.glb',

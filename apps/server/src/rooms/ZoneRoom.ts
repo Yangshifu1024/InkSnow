@@ -26,6 +26,7 @@ import {
   type CombatEvent,
   type EquipmentSlot,
   type Faction,
+  type GuildRank,
   type ItemInstance,
   type MapId,
   type MoveInputMessage,
@@ -42,6 +43,7 @@ import { LootSchema, MonsterSchema, PlayerSchema, ZoneState } from '../schema/Zo
 import type { ChatBus } from '../services/chatBus.js';
 import type { PartyManager } from '../services/partyManager.js';
 import type { SessionRegistry } from '../services/sessionRegistry.js';
+import type { SocialService } from '../services/socialService.js';
 import {
   activatePlayerRage,
   executePlayerAttack,
@@ -114,6 +116,7 @@ export interface ZoneRoomDeps {
   sessions: SessionRegistry;
   parties: PartyManager;
   chat: ChatBus;
+  social: SocialService;
   enableGmCommands?: boolean;
   onRoomTickSample?: (roomId: string, tickMs: number, playerCount: number) => void;
   onRoomDisposed?: (roomId: string) => void;
@@ -752,6 +755,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
 
     handle('client_ready', (player) => {
       this.sendSelfSnapshot(player);
+      this.pushSocialAndGuildSnapshot(player.characterId);
       this.refreshAoiForAllClients();
     });
 
@@ -795,7 +799,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       ctx.syncPlayerState(player);
     });
 
-    handle<{ channel?: 'world' | 'party'; content: string }>(
+    handle<{ channel?: 'world' | 'party' | 'guild'; content: string }>(
       'chat',
       (player, payload, ctx) => {
         const text = String(payload?.content ?? '').trim();
@@ -838,12 +842,29 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
           if (!partyRes.ok && partyRes.error) {
             ctx.sendError(player, partyRes.error);
           }
+        } else if (payload?.channel === 'guild') {
+          const guildRef = this.deps.social.getGuildMemberIdsForCharacter(
+            player.characterId,
+          );
+          if (!guildRef) {
+            ctx.sendError(player, '当前未加入任何帮派，无法发送帮派频道消息');
+            return;
+          }
+          this.deps.chat.sendGuild({
+            memberIds: guildRef.memberIds,
+            senderId: player.characterId,
+            senderName: player.name,
+            faction: player.faction,
+            content: safeText,
+          });
         } else {
           this.deps.chat.sendWorld({
             senderId: player.characterId,
             senderName: player.name,
             faction: player.faction,
             content: safeText,
+            shouldSkipRecipient: (recipientId) =>
+              this.deps.social.isBlockedBy(recipientId, player.characterId),
           });
         }
       },
@@ -1010,6 +1031,217 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
         }
       },
     );
+
+    // ===== 好友、私聊、黑名单与帮派门庭 =====
+    handle('social_sync', (player) => {
+      this.pushSocialAndGuildSnapshot(player.characterId);
+    });
+
+    handle<{ targetName: string }>('friend_add', (player, payload, ctx) => {
+      const res = this.deps.social.addFriend(
+        player.characterId,
+        String(payload?.targetName ?? ''),
+      );
+      if (res.ok) {
+        ctx.sendNotice(player, res.message);
+        this.pushSocialAndGuildSnapshot(player.characterId);
+        if (res.targetId) {
+          this.pushSocialAndGuildSnapshot(res.targetId);
+          this.deps.chat.sendToCharacter(res.targetId, 'system_notice', {
+            level: 'info',
+            message: `「${player.name}」与你结为江湖好友`,
+          });
+        }
+      } else {
+        ctx.sendError(player, res.message);
+      }
+    });
+
+    handle<{ characterId: string }>('friend_remove', (player, payload, ctx) => {
+      const targetId = String(payload?.characterId ?? '');
+      const res = this.deps.social.removeFriend(player.characterId, targetId);
+      ctx.sendNotice(player, res.message);
+      this.pushSocialAndGuildSnapshot(player.characterId);
+      if (targetId) this.pushSocialAndGuildSnapshot(targetId);
+    });
+
+    handle<{ targetName: string }>('blacklist_add', (player, payload, ctx) => {
+      const res = this.deps.social.addBlacklist(
+        player.characterId,
+        String(payload?.targetName ?? ''),
+      );
+      if (res.ok) {
+        ctx.sendNotice(player, res.message);
+        this.pushSocialAndGuildSnapshot(player.characterId);
+        if (res.targetId) this.pushSocialAndGuildSnapshot(res.targetId);
+      } else {
+        ctx.sendError(player, res.message);
+      }
+    });
+
+    handle<{ characterId: string }>('blacklist_remove', (player, payload, ctx) => {
+      const res = this.deps.social.removeBlacklist(
+        player.characterId,
+        String(payload?.characterId ?? ''),
+      );
+      ctx.sendNotice(player, res.message);
+      this.pushSocialAndGuildSnapshot(player.characterId);
+    });
+
+    handle<{ targetName: string; content: string }>(
+      'whisper_send',
+      (player, payload, ctx) => {
+        const cleanTarget = String(payload?.targetName ?? '').trim();
+        const safeText = String(payload?.content ?? '').trim().slice(0, 200);
+        if (!cleanTarget || !safeText) {
+          ctx.sendError(player, '请填写收信人与私聊内容');
+          return;
+        }
+        const target = this.deps.repo.findCharacterByName(cleanTarget);
+        if (!target) {
+          ctx.sendError(player, `未找到角色「${cleanTarget}」`);
+          return;
+        }
+        if (
+          this.deps.social.isBlockedBy(target.id, player.characterId) ||
+          this.deps.social.isBlockedBy(player.characterId, target.id)
+        ) {
+          ctx.sendError(player, '存在黑名单屏蔽关系，私聊未能送达');
+          return;
+        }
+        const res = this.deps.chat.sendWhisper({
+          senderId: player.characterId,
+          senderName: player.name,
+          faction: player.faction,
+          recipientId: target.id,
+          recipientName: target.name,
+          content: safeText,
+        });
+        if (!res.ok && res.error) {
+          ctx.sendError(player, res.error);
+        }
+      },
+    );
+
+    handle('guild_list', (player) => {
+      player.client.send('guild_list_data', {
+        guilds: this.deps.social.listGuilds(),
+      });
+    });
+
+    handle<{ name: string }>('guild_create', (player, payload, ctx) => {
+      const res = this.deps.social.createGuild(player, String(payload?.name ?? ''));
+      if (res.ok) {
+        ctx.syncPlayerState(player);
+        ctx.sendNotice(player, res.message);
+        this.pushSocialAndGuildSnapshot(player.characterId);
+      } else {
+        ctx.sendError(player, res.message);
+      }
+    });
+
+    handle<{ guildId: string }>('guild_join', (player, payload, ctx) => {
+      const res = this.deps.social.joinGuild(
+        player.characterId,
+        player.faction,
+        String(payload?.guildId ?? ''),
+      );
+      if (res.ok) {
+        ctx.sendNotice(player, res.message);
+        this.pushGuildToAllMembers(String(payload?.guildId ?? ''));
+      } else {
+        ctx.sendError(player, res.message);
+      }
+    });
+
+    handle('guild_leave', (player, _p, ctx) => {
+      const res = this.deps.social.leaveGuild(player.characterId);
+      if (res.ok) {
+        ctx.sendNotice(player, res.message);
+        this.pushSocialAndGuildSnapshot(player.characterId);
+        if (res.guildId) this.pushGuildToAllMembers(res.guildId);
+      } else {
+        ctx.sendError(player, res.message);
+      }
+    });
+
+    handle<{ characterId: string }>('guild_kick', (player, payload, ctx) => {
+      const targetId = String(payload?.characterId ?? '');
+      const res = this.deps.social.kickMember(player.characterId, targetId);
+      if (res.ok) {
+        ctx.sendNotice(player, res.message);
+        this.pushSocialAndGuildSnapshot(targetId);
+        this.deps.chat.sendToCharacter(targetId, 'system_notice', {
+          level: 'info',
+          message: '你已被请离当前帮派',
+        });
+        if (res.guildId) this.pushGuildToAllMembers(res.guildId);
+      } else {
+        ctx.sendError(player, res.message);
+      }
+    });
+
+    handle<{ characterId: string; rank: GuildRank }>(
+      'guild_rank',
+      (player, payload, ctx) => {
+        const res = this.deps.social.setRank(
+          player.characterId,
+          String(payload?.characterId ?? ''),
+          (payload?.rank as GuildRank) ?? 'member',
+        );
+        if (res.ok) {
+          ctx.sendNotice(player, res.message);
+          if (res.guildId) this.pushGuildToAllMembers(res.guildId);
+        } else {
+          ctx.sendError(player, res.message);
+        }
+      },
+    );
+
+    handle<{ notice: string }>('guild_notice', (player, payload, ctx) => {
+      const res = this.deps.social.updateNotice(
+        player.characterId,
+        String(payload?.notice ?? ''),
+      );
+      if (res.ok) {
+        ctx.sendNotice(player, res.message);
+        if (res.guildId) this.pushGuildToAllMembers(res.guildId);
+      } else {
+        ctx.sendError(player, res.message);
+      }
+    });
+
+    handle('guild_checkin', (player, _p, ctx) => {
+      const res = this.deps.social.dailyCheckin(player);
+      if (res.ok) {
+        ctx.syncPlayerState(player);
+        ctx.sendNotice(player, res.message);
+        if (res.guildId) this.pushGuildToAllMembers(res.guildId);
+      } else {
+        ctx.sendError(player, res.message);
+      }
+    });
+  }
+
+  private pushSocialAndGuildSnapshot(characterId: string): void {
+    const online = this.deps.chat.getOnlineCharacterIds();
+    const snap = this.deps.social.getSocialSnapshot(characterId, online);
+    const guild = this.deps.social.getCharacterGuild(characterId, online);
+    this.deps.chat.sendToCharacter(characterId, 'social_state', snap);
+    this.deps.chat.sendToCharacter(characterId, 'guild_state', { guild });
+    this.deps.chat.sendToCharacter(characterId, 'guild_list_data', {
+      guilds: this.deps.social.listGuilds(),
+    });
+  }
+
+  private pushGuildToAllMembers(guildId: string): void {
+    const online = this.deps.chat.getOnlineCharacterIds();
+    const memberIds = this.deps.social.getGuildMemberIds(guildId);
+    for (const cid of memberIds) {
+      if (!online.has(cid)) continue;
+      const guild = this.deps.social.getCharacterGuild(cid, online);
+      this.deps.chat.sendToCharacter(cid, 'guild_state', { guild });
+    }
   }
 
   private performMapTransfer(

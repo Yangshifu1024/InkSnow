@@ -18,6 +18,7 @@ import { createAuthRouter } from './auth/routes.js';
 import { ChatBus } from './services/chatBus.js';
 import { PartyManager } from './services/partyManager.js';
 import { SessionRegistry } from './services/sessionRegistry.js';
+import { SocialService } from './services/socialService.js';
 import { bindZoneRoomDeps, ZoneRoom } from './rooms/ZoneRoom.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -30,6 +31,7 @@ export interface GameServerHandle {
   sessions: SessionRegistry;
   parties: PartyManager;
   chat: ChatBus;
+  social: SocialService;
   app: express.Express;
   httpServer: http.Server;
   colyseusServer: Server;
@@ -73,6 +75,7 @@ export function createGameServer(
   const sessions = new SessionRegistry();
   const parties = new PartyManager();
   const chat = new ChatBus();
+  const social = new SocialService(dbContext, repo);
 
   const roomMetrics = new Map<string, { avgTickMs: number; players: number }>();
 
@@ -82,6 +85,7 @@ export function createGameServer(
     sessions,
     parties,
     chat,
+    social,
     enableGmCommands: config.enableGmCommands,
     onRoomTickSample: (roomId, tickMs, playerCount) => {
       const prev = roomMetrics.get(roomId);
@@ -168,6 +172,7 @@ export function createGameServer(
     sessions,
     parties,
     chat,
+    social,
     app,
     httpServer,
     colyseusServer,

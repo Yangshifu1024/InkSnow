@@ -3,10 +3,15 @@ import type {
   AnyQigongId,
   AnySkillId,
   AttackRequestMessage,
+  BlacklistEntryDTO,
   ChatMessageDTO,
   CloakDye,
   CombatEvent,
   EquipmentSlot,
+  FriendEntryDTO,
+  GuildInfoDTO,
+  GuildRank,
+  GuildSummaryDTO,
   MapId,
   MoveInputMessage,
   NpcServiceType,
@@ -116,6 +121,12 @@ export interface JoinZoneCallbacks {
   onChatMessage: (msg: ChatMessageDTO) => void;
   onStallData?: (stall: StallSnapshotDTO | null) => void;
   onStallList?: (stalls: StallSummaryDTO[]) => void;
+  onSocialState?: (payload: {
+    friends: FriendEntryDTO[];
+    blacklist: BlacklistEntryDTO[];
+  }) => void;
+  onGuildState?: (guild: GuildInfoDTO | null) => void;
+  onGuildList?: (guilds: GuildSummaryDTO[]) => void;
   onMapTransfer: (payload: { mapId: MapId; x: number; z: number; paragonTier?: number }) => void;
   onDisconnected: (code: number, reason?: string) => void;
 }
@@ -188,6 +199,18 @@ export class ColyseusZoneClient {
     });
     room.onMessage('stall_list', (payload: { stalls: StallSummaryDTO[] }) => {
       params.onStallList?.(payload?.stalls ?? []);
+    });
+    room.onMessage(
+      'social_state',
+      (payload: { friends: FriendEntryDTO[]; blacklist: BlacklistEntryDTO[] }) => {
+        params.onSocialState?.(payload ?? { friends: [], blacklist: [] });
+      },
+    );
+    room.onMessage('guild_state', (payload: { guild: GuildInfoDTO | null }) => {
+      params.onGuildState?.(payload?.guild ?? null);
+    });
+    room.onMessage('guild_list_data', (payload: { guilds: GuildSummaryDTO[] }) => {
+      params.onGuildList?.(payload?.guilds ?? []);
     });
     room.onMessage(
       'map_transfer',
@@ -311,8 +334,50 @@ export class ColyseusZoneClient {
   }): void {
     this.room?.send('update_auto_settings', patch);
   }
-  sendChat(channel: 'world' | 'party', content: string): void {
+  sendChat(channel: 'world' | 'party' | 'guild', content: string): void {
     this.room?.send('chat', { channel, content });
+  }
+  sendSocialSync(): void {
+    this.room?.send('social_sync', {});
+  }
+  sendFriendAdd(targetName: string): void {
+    this.room?.send('friend_add', { targetName });
+  }
+  sendFriendRemove(characterId: string): void {
+    this.room?.send('friend_remove', { characterId });
+  }
+  sendBlacklistAdd(targetName: string): void {
+    this.room?.send('blacklist_add', { targetName });
+  }
+  sendBlacklistRemove(characterId: string): void {
+    this.room?.send('blacklist_remove', { characterId });
+  }
+  sendWhisper(targetName: string, content: string): void {
+    this.room?.send('whisper_send', { targetName, content });
+  }
+  sendGuildList(): void {
+    this.room?.send('guild_list', {});
+  }
+  sendGuildCreate(name: string): void {
+    this.room?.send('guild_create', { name });
+  }
+  sendGuildJoin(guildId: string): void {
+    this.room?.send('guild_join', { guildId });
+  }
+  sendGuildLeave(): void {
+    this.room?.send('guild_leave', {});
+  }
+  sendGuildKick(characterId: string): void {
+    this.room?.send('guild_kick', { characterId });
+  }
+  sendGuildRank(characterId: string, rank: GuildRank): void {
+    this.room?.send('guild_rank', { characterId, rank });
+  }
+  sendGuildNotice(notice: string): void {
+    this.room?.send('guild_notice', { notice });
+  }
+  sendGuildCheckin(): void {
+    this.room?.send('guild_checkin', {});
   }
   sendTogglePk(enable: boolean): void {
     this.room?.send('toggle_pk', { enable });

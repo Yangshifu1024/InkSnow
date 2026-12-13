@@ -620,12 +620,64 @@ export interface PartyStateDTO {
 
 export interface ChatMessageDTO {
   id: string;
-  channel: 'world' | 'party' | 'system';
+  channel: 'world' | 'party' | 'guild' | 'whisper' | 'system';
   senderId: string;
   senderName: string;
+  recipientId?: string;
+  recipientName?: string;
   faction?: Faction;
   content: string;
   timestamp: number;
+}
+
+export interface FriendEntryDTO {
+  characterId: string;
+  name: string;
+  sect: SectId;
+  faction: Faction;
+  level: number;
+  paragonLevel: number;
+  mapId: MapId;
+  online: boolean;
+}
+
+export interface BlacklistEntryDTO {
+  characterId: string;
+  name: string;
+  createdAt: number;
+}
+
+export type GuildRank = 'leader' | 'vice' | 'elder' | 'member';
+
+export interface GuildMemberDTO {
+  characterId: string;
+  name: string;
+  sect: SectId;
+  level: number;
+  paragonLevel: number;
+  rank: GuildRank;
+  contribution: number;
+  online: boolean;
+  checkedInToday: boolean;
+}
+
+export interface GuildInfoDTO {
+  id: string;
+  name: string;
+  faction: Faction;
+  notice: string;
+  leaderId: string;
+  totalContribution: number;
+  members: GuildMemberDTO[];
+}
+
+export interface GuildSummaryDTO {
+  id: string;
+  name: string;
+  faction: Faction;
+  memberCount: number;
+  totalContribution: number;
+  leaderName: string;
 }
 
 export interface CombatEvent {

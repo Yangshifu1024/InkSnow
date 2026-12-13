@@ -26,6 +26,9 @@ export function App() {
     pushChatMessage,
     setInspectedStall,
     setStallList,
+    setSocialState,
+    setGuild,
+    setGuildList,
     setActiveModal,
     toggleModal,
   } = useHudStore();
@@ -136,6 +139,15 @@ export function App() {
         onStallList: (stalls) => {
           setStallList(stalls);
         },
+        onSocialState: (snap) => {
+          setSocialState(snap);
+        },
+        onGuildState: (g) => {
+          setGuild(g);
+        },
+        onGuildList: (list) => {
+          setGuildList(list);
+        },
         onMapTransfer: async (payload) => {
           const curSelf = useHudStore.getState().self;
           const curToken = useHudStore.getState().token;
@@ -195,6 +207,9 @@ export function App() {
       setSelf,
       setInspectedStall,
       setStallList,
+      setSocialState,
+      setGuild,
+      setGuildList,
       setActiveModal,
     ],
   );

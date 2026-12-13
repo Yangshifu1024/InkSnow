@@ -84,6 +84,40 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   payload_json TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS friendships (
+  character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+  friend_character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (character_id, friend_character_id)
+);
+
+CREATE TABLE IF NOT EXISTS blacklist (
+  character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+  blocked_character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (character_id, blocked_character_id)
+);
+
+CREATE TABLE IF NOT EXISTS guilds (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL UNIQUE,
+  faction TEXT NOT NULL,
+  notice TEXT NOT NULL,
+  leader_id TEXT NOT NULL,
+  total_contribution INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS guild_members (
+  guild_id TEXT NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,
+  character_id TEXT NOT NULL UNIQUE REFERENCES characters(id) ON DELETE CASCADE,
+  rank TEXT NOT NULL,
+  contribution INTEGER NOT NULL,
+  last_checkin_day TEXT NOT NULL,
+  joined_at INTEGER NOT NULL,
+  PRIMARY KEY (guild_id, character_id)
+);
 `;
 
 export function createDatabase(databasePath: string): DatabaseContext {

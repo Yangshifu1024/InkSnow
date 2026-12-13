@@ -1,8 +1,12 @@
 import { create } from 'zustand';
 import type {
   AccountDTO,
+  BlacklistEntryDTO,
   CharacterSummary,
   ChatMessageDTO,
+  FriendEntryDTO,
+  GuildInfoDTO,
+  GuildSummaryDTO,
   PartyStateDTO,
   PlayerSelfSnapshot,
   StallSnapshotDTO,
@@ -26,6 +30,7 @@ export type ActiveModalType =
   | 'paragon'
   | 'quests'
   | 'party'
+  | 'social'
   | 'map'
   | 'npc'
   | 'stall';
@@ -57,6 +62,10 @@ interface HudStoreState {
   chatMessages: ChatMessageDTO[];
   inspectedStall: StallSnapshotDTO | null;
   stallList: StallSummaryDTO[];
+  friends: FriendEntryDTO[];
+  blacklist: BlacklistEntryDTO[];
+  guild: GuildInfoDTO | null;
+  guildList: GuildSummaryDTO[];
 
   setSession: (
     token: string | null,
@@ -86,6 +95,12 @@ interface HudStoreState {
   pushChatMessage: (msg: ChatMessageDTO) => void;
   setInspectedStall: (stall: StallSnapshotDTO | null) => void;
   setStallList: (stalls: StallSummaryDTO[]) => void;
+  setSocialState: (payload: {
+    friends: FriendEntryDTO[];
+    blacklist: BlacklistEntryDTO[];
+  }) => void;
+  setGuild: (guild: GuildInfoDTO | null) => void;
+  setGuildList: (guilds: GuildSummaryDTO[]) => void;
 }
 
 export const useHudStore = create<HudStoreState>((set) => ({
@@ -108,6 +123,10 @@ export const useHudStore = create<HudStoreState>((set) => ({
   chatMessages: [],
   inspectedStall: null,
   stallList: [],
+  friends: [],
+  blacklist: [],
+  guild: null,
+  guildList: [],
 
   setSession: (token, account, characters = []) =>
     set({
@@ -139,6 +158,10 @@ export const useHudStore = create<HudStoreState>((set) => ({
       pendingPartyInvite: null,
       inspectedStall: null,
       stallList: [],
+      friends: [],
+      blacklist: [],
+      guild: null,
+      guildList: [],
     }),
 
   setSelf: (self) => set({ self }),
@@ -196,4 +219,10 @@ export const useHudStore = create<HudStoreState>((set) => ({
   setInspectedStall: (inspectedStall) => set({ inspectedStall }),
 
   setStallList: (stallList) => set({ stallList }),
+
+  setSocialState: ({ friends, blacklist }) => set({ friends, blacklist }),
+
+  setGuild: (guild) => set({ guild }),
+
+  setGuildList: (guildList) => set({ guildList }),
 }));

@@ -76,6 +76,50 @@ export const auditLogs = sqliteTable('audit_logs', {
   createdAt: integer('created_at').notNull(),
 });
 
+export const friendships = sqliteTable('friendships', {
+  characterId: text('character_id')
+    .notNull()
+    .references(() => characters.id, { onDelete: 'cascade' }),
+  friendCharacterId: text('friend_character_id')
+    .notNull()
+    .references(() => characters.id, { onDelete: 'cascade' }),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const blacklist = sqliteTable('blacklist', {
+  characterId: text('character_id')
+    .notNull()
+    .references(() => characters.id, { onDelete: 'cascade' }),
+  blockedCharacterId: text('blocked_character_id')
+    .notNull()
+    .references(() => characters.id, { onDelete: 'cascade' }),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const guilds = sqliteTable('guilds', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  faction: text('faction').notNull(),
+  notice: text('notice').notNull(),
+  leaderId: text('leader_id').notNull(),
+  totalContribution: integer('total_contribution').notNull(),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const guildMembers = sqliteTable('guild_members', {
+  guildId: text('guild_id')
+    .notNull()
+    .references(() => guilds.id, { onDelete: 'cascade' }),
+  characterId: text('character_id')
+    .notNull()
+    .unique()
+    .references(() => characters.id, { onDelete: 'cascade' }),
+  rank: text('rank').notNull(),
+  contribution: integer('contribution').notNull(),
+  lastCheckinDay: text('last_checkin_day').notNull(),
+  joinedAt: integer('joined_at').notNull(),
+});
+
 export type AccountRow = typeof accounts.$inferSelect;
 export type CharacterRow = typeof characters.$inferSelect;
 export type CharacterItemRow = typeof characterItems.$inferSelect;

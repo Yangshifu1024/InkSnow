@@ -18,6 +18,7 @@ import { ParagonModal } from './modals/ParagonModal.js';
 import { PartyModal } from './modals/PartyModal.js';
 import { QigongModal } from './modals/QigongModal.js';
 import { QuestModal } from './modals/QuestModal.js';
+import { SocialModal } from './modals/SocialModal.js';
 import { StallModal } from './modals/StallModal.js';
 import { WorldMapModal } from './modals/WorldMapModal.js';
 
@@ -46,7 +47,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
 
   const [nowMs, setNowMs] = useState(Date.now());
   const [showAutoConfig, setShowAutoConfig] = useState(false);
-  const [chatChannel, setChatChannel] = useState<'world' | 'party'>('world');
+  const [chatChannel, setChatChannel] = useState<'world' | 'party' | 'guild'>('world');
   const [chatInput, setChatInput] = useState('');
   const [audioCfg, setAudioCfg] = useState<AudioSettings>(() => audioEngine.getSettings());
 
@@ -411,6 +412,13 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                 </button>
                 <button
                   type="button"
+                  onClick={() => toggleModal('social')}
+                  className="rounded bg-sky-500/20 px-2 py-1 text-sky-200 hover:bg-sky-500/30"
+                >
+                  社交
+                </button>
+                <button
+                  type="button"
                   onClick={() => toggleModal('map')}
                   className="rounded bg-slate-800 px-2 py-1 hover:bg-slate-700"
                 >
@@ -520,18 +528,53 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
             >
               队伍
             </button>
+            <button
+              type="button"
+              onClick={() => setChatChannel('guild')}
+              className={`rounded px-2 py-0.5 ${
+                chatChannel === 'guild'
+                  ? 'bg-amber-600 text-white'
+                  : 'bg-slate-800 text-slate-400'
+              }`}
+            >
+              帮派
+            </button>
             <span className="ml-auto text-[10px] text-slate-500">支持 /gm 指令</span>
           </div>
 
           <div className="h-24 space-y-1 overflow-y-auto pr-1 text-[11px]">
-            {chatMessages.map((msg) => (
-              <div key={msg.id} className="leading-snug text-slate-200">
-                <span className="font-semibold text-amber-300">
-                  [{msg.channel === 'party' ? '队' : '世'}] {msg.senderName}：
-                </span>
-                <span>{msg.content}</span>
-              </div>
-            ))}
+            {chatMessages.map((msg) => {
+              const tag =
+                msg.channel === 'party'
+                  ? '队'
+                  : msg.channel === 'guild'
+                    ? '帮'
+                    : msg.channel === 'whisper'
+                      ? '密'
+                      : msg.channel === 'system'
+                        ? '传'
+                        : '世';
+              const colorCls =
+                msg.channel === 'whisper'
+                  ? 'text-pink-300'
+                  : msg.channel === 'guild'
+                    ? 'text-emerald-300'
+                    : msg.channel === 'party'
+                      ? 'text-sky-300'
+                      : 'text-amber-300';
+              return (
+                <div key={msg.id} className="leading-snug text-slate-200">
+                  <span className={`font-semibold ${colorCls}`}>
+                    [{tag}]{' '}
+                    {msg.channel === 'whisper' && msg.recipientName
+                      ? `${msg.senderName} → ${msg.recipientName}`
+                      : msg.senderName}
+                    ：
+                  </span>
+                  <span>{msg.content}</span>
+                </div>
+              );
+            })}
           </div>
 
           <form
@@ -706,6 +749,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
       {activeModal === 'paragon' && <ParagonModal />}
       {activeModal === 'quests' && <QuestModal />}
       {activeModal === 'party' && <PartyModal />}
+      {activeModal === 'social' && <SocialModal />}
       {activeModal === 'map' && <WorldMapModal />}
       {activeModal === 'npc' && <NpcModal />}
       {activeModal === 'stall' && <StallModal />}
