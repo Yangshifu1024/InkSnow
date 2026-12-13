@@ -364,5 +364,21 @@ describe('M3 party, voluntary PK, loot ownership, boss chests, and AOI culling',
 
     await roomA.leave();
     await roomB.leave();
+
+    // Regression: joining zone with mapId='taoxi_road' must route to taoxi_road room (never overridden to starter_village)
+    const taoxiClient = new Client(`ws://127.0.0.1:${server.port}`);
+    const taoxiRoom = await taoxiClient.joinOrCreate('zone', {
+      token: players[0].token,
+      characterId: players[0].charId,
+      mapId: 'taoxi_road',
+    });
+    const taoxiSnap = await new Promise<PlayerSelfSnapshot>((resolve) => {
+      taoxiRoom.onMessage('player_self', (s: PlayerSelfSnapshot) => resolve(s));
+      taoxiRoom.send('client_ready', {});
+    });
+    expect(taoxiSnap.mapId).toBe('taoxi_road');
+    await new Promise((r) => setTimeout(r, 80));
+    expect((taoxiRoom.state as { mapId?: string }).mapId).toBe('taoxi_road');
+    await taoxiRoom.leave();
   });
 });

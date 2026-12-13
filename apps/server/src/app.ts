@@ -5,9 +5,12 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import { Server } from '@colyseus/core';
+import { Encoder } from '@colyseus/schema';
 import { WebSocketTransport } from '@colyseus/ws-transport';
+
+Encoder.BUFFER_SIZE = 512 * 1024;
 import { monitor } from '@colyseus/monitor';
-import { DEFAULT_MAP_ID, type HealthStatus } from '@inksnow/shared';
+import { type HealthStatus } from '@inksnow/shared';
 import { loadServerConfig, type ServerConfig } from './config.js';
 import { createDatabase, type DatabaseContext } from './db/client.js';
 import { GameRepository } from './db/repository.js';
@@ -153,7 +156,7 @@ export function createGameServer(
   });
 
   colyseusServer
-    .define('zone', ZoneRoom, { mapId: DEFAULT_MAP_ID })
+    .define('zone', ZoneRoom)
     .filterBy(['mapId']);
 
   let boundPort = config.port;

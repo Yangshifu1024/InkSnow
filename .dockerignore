@@ -1,0 +1,15 @@
+.git
+node_modules
+**/node_modules
+dist
+**/dist
+apps/server/data
+backups
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+assets/
+*.log
+.DS_Store

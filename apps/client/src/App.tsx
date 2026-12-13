@@ -88,18 +88,19 @@ export function App() {
           const curSelf = useHudStore.getState().self;
           const curToken = useHudStore.getState().token;
           if (!curSelf || !curToken) return;
+          hostRef.current?.rebuildMap(
+            payload.mapId,
+            '',
+            payload.x,
+            payload.z,
+          );
           const newRoom = await joinZoneWithCallbacks(
             curToken,
             curSelf.id,
             payload.mapId,
           );
-          hostRef.current?.rebuildMap(
-            payload.mapId,
-            newRoom.sessionId,
-            payload.x,
-            payload.z,
-          );
-          if (newRoom.state) {
+          hostRef.current?.setLocalSessionId(newRoom.sessionId);
+          if (newRoom.state?.players) {
             hostRef.current?.syncZoneState(newRoom.state);
           }
         },
@@ -119,7 +120,7 @@ export function App() {
         ...callbacks,
       });
 
-      if (room.state && canvasRef.current) {
+      if (room.state?.players && canvasRef.current) {
         hostRef.current?.syncZoneState(room.state);
       }
       return room;

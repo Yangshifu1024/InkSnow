@@ -189,6 +189,7 @@ export class ColyseusZoneClient {
       }
     });
 
+    room.send('client_ready', {});
     return room;
   }
 

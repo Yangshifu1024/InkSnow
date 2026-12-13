@@ -43,7 +43,7 @@ export class VfxPipeline {
     this.mapIdGetter = mapIdGetter;
 
     this.glow = new GlowLayer('inksnowGlow', scene);
-    this.glow.intensity = 0.72;
+    this.glow.intensity = 0.45;
 
     // 使用内联 1x1 柔光 SVG 作为粒子贴图，无需外部贴图请求
     this.particleTex = new Texture(

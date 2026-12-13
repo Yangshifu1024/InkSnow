@@ -1,0 +1,37 @@
+services:
+  inksnow-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: inksnow-app
+    restart: unless-stopped
+    environment:
+      PORT: 3001
+      DATABASE_PATH: /data/inksnow.db
+      JWT_SECRET: ${JWT_SECRET:-change-this-inksnow-production-secret}
+      ENABLE_GM_COMMANDS: ${ENABLE_GM_COMMANDS:-false}
+      MONITOR_USER: ${MONITOR_USER:-admin}
+      MONITOR_PASS: ${MONITOR_PASS:-inksnow-monitor}
+    volumes:
+      - inksnow_data:/data
+    expose:
+      - "3001"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: inksnow-caddy
+    restart: unless-stopped
+    depends_on:
+      - inksnow-app
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  inksnow_data:
+  caddy_data:
+  caddy_config:

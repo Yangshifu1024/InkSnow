@@ -687,6 +687,11 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       ctx.sendNotice(player, '已在安全广场调息复原，气血内力全满');
     });
 
+    handle('client_ready', (player) => {
+      this.sendSelfSnapshot(player);
+      this.refreshAoiForAllClients();
+    });
+
     handle<{ lootId: string }>('pickup_loot', (player, payload, ctx) => {
       const res = this.pickupLoot(player, payload?.lootId);
       if (res.ok) {

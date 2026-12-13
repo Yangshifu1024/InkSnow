@@ -159,7 +159,9 @@ export class EngineHost {
 
   rebuildMap(mapId: MapId, localSessionId: string, x: number, z: number): void {
     this.mapId = mapId;
-    this.localSessionId = localSessionId;
+    if (localSessionId) {
+      this.localSessionId = localSessionId;
+    }
     this.selectedTarget = null;
     this.pursueRequest = null;
 
@@ -172,13 +174,17 @@ export class EngineHost {
     this.camera.target.set(x, y + 1.4, z);
   }
 
+  setLocalSessionId(localSessionId: string): void {
+    this.localSessionId = localSessionId;
+  }
+
   syncZoneState(state: ZoneStateLike): void {
-    if (this.disposed) return;
+    if (this.disposed || !state?.players) return;
     this.latestState = state;
     this.visuals.syncState(state, this.mapId, this.localSessionId);
 
     // 服务器权威位置校正（例如挂机移动或惊雪突刺位移）
-    const serverSelf = state.players.get(this.localSessionId);
+    const serverSelf = state.players?.get(this.localSessionId);
     const localVis = this.visuals.players.get(this.localSessionId);
     if (serverSelf && localVis) {
       const drift = Math.hypot(serverSelf.x - localVis.x, serverSelf.z - localVis.z);

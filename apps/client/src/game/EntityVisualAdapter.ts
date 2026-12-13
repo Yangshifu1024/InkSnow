@@ -1,6 +1,7 @@
 import {
   Color3,
   DynamicTexture,
+  GlowLayer,
   LoadAssetContainerAsync,
   Mesh,
   MeshBuilder,
@@ -150,6 +151,10 @@ function createNameplate(
   mat.backFaceCulling = false;
   mat.disableLighting = true;
   plane.material = mat;
+  const glow = scene.getGlowLayerByName('inksnowGlow');
+  if (glow instanceof GlowLayer) {
+    glow.addExcludedMesh(plane);
+  }
   return plane;
 }
 
@@ -255,6 +260,7 @@ export class EntityVisualAdapter {
   }
 
   syncState(state: ZoneStateLike, mapId: MapId, localSessionId: string): void {
+    if (!state?.players) return;
     // 1. 玩家
     const seenPlayers = new Set<string>();
     state.players.forEach((p, sessionId) => {
@@ -651,6 +657,11 @@ export class EntityVisualAdapter {
       : new Color3(0.92, 0.25, 0.28);
     hpMat.disableLighting = true;
     hpFill.material = hpMat;
+    const glow = this.scene.getGlowLayerByName('inksnowGlow');
+    if (glow instanceof GlowLayer) {
+      glow.addExcludedMesh(hpBg);
+      glow.addExcludedMesh(hpFill);
+    }
 
     tagPickable(root, { kind: 'monster', id });
 
