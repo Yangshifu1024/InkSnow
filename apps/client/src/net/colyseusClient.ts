@@ -1,5 +1,19 @@
 import { Client, type Room } from 'colyseus.js';
-import type { MapId, MoveInputMessage, PlayerSelfSnapshot } from '@inksnow/shared';
+import type {
+  AttackRequestMessage,
+  BladeQigongId,
+  BladeSkillId,
+  ChatMessageDTO,
+  CloakDye,
+  CombatEvent,
+  EquipmentSlot,
+  MapId,
+  MoveInputMessage,
+  NpcServiceType,
+  ParagonAllocation,
+  PartyStateDTO,
+  PlayerSelfSnapshot,
+} from '@inksnow/shared';
 
 export interface ZoneStateLike {
   mapId: string;
@@ -65,6 +79,42 @@ export interface ZoneStateLike {
   >;
 }
 
+export interface NpcDialoguePayload {
+  npcId: string;
+  name: string;
+  title: string;
+  greeting: string;
+  services: NpcServiceType[];
+}
+
+export interface EnhanceResultPayload {
+  itemUid: string;
+  success: boolean;
+  message: string;
+  newLevel: number;
+  blessing: number;
+}
+
+export interface PartyInvitePayload {
+  partyId: string;
+  inviterId: string;
+  inviterName: string;
+}
+
+export interface JoinZoneCallbacks {
+  onSelfSnapshot: (snapshot: PlayerSelfSnapshot) => void;
+  onStateChange: (state: ZoneStateLike, sessionId: string) => void;
+  onCombatEvents: (events: CombatEvent[]) => void;
+  onSystemNotice: (notice: { level: 'info' | 'error'; message: string }) => void;
+  onNpcDialogue: (dlg: NpcDialoguePayload) => void;
+  onEnhanceResult: (res: EnhanceResultPayload) => void;
+  onPartyUpdate: (party: PartyStateDTO | null) => void;
+  onPartyInvite: (invite: PartyInvitePayload) => void;
+  onChatMessage: (msg: ChatMessageDTO) => void;
+  onMapTransfer: (payload: { mapId: MapId; x: number; z: number }) => void;
+  onDisconnected: (code: number, reason?: string) => void;
+}
+
 function resolveWsEndpoint(): string {
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${proto}//${window.location.host}`;
@@ -73,6 +123,7 @@ function resolveWsEndpoint(): string {
 export class ColyseusZoneClient {
   private readonly sdk = new Client(resolveWsEndpoint());
   private room: Room<ZoneStateLike> | null = null;
+  private isSwitchingMap = false;
 
   get currentRoom(): Room<ZoneStateLike> | null {
     return this.room;
@@ -82,11 +133,10 @@ export class ColyseusZoneClient {
     token: string;
     characterId: string;
     mapId: MapId;
-    onSelfSnapshot: (snapshot: PlayerSelfSnapshot) => void;
-    onStateChange: (state: ZoneStateLike, sessionId: string) => void;
-    onDisconnected: (code: number, reason?: string) => void;
-  }): Promise<Room<ZoneStateLike>> {
+  } & JoinZoneCallbacks): Promise<Room<ZoneStateLike>> {
+    this.isSwitchingMap = true;
     await this.leave();
+    this.isSwitchingMap = false;
 
     const room = await this.sdk.joinOrCreate<ZoneStateLike>('zone', {
       token: params.token,
@@ -98,6 +148,33 @@ export class ColyseusZoneClient {
     room.onMessage('player_self', (snapshot: PlayerSelfSnapshot) => {
       params.onSelfSnapshot(snapshot);
     });
+    room.onMessage('combat_events', (payload: { events: CombatEvent[] }) => {
+      if (payload?.events) params.onCombatEvents(payload.events);
+    });
+    room.onMessage(
+      'system_notice',
+      (payload: { level: 'info' | 'error'; message: string }) => {
+        if (payload?.message) params.onSystemNotice(payload);
+      },
+    );
+    room.onMessage('npc_dialogue', (dlg: NpcDialoguePayload) => {
+      params.onNpcDialogue(dlg);
+    });
+    room.onMessage('enhance_result', (res: EnhanceResultPayload) => {
+      params.onEnhanceResult(res);
+    });
+    room.onMessage('party_update', (payload: { party: PartyStateDTO | null }) => {
+      params.onPartyUpdate(payload?.party ?? null);
+    });
+    room.onMessage('party_invite', (invite: PartyInvitePayload) => {
+      params.onPartyInvite(invite);
+    });
+    room.onMessage('chat_message', (payload: { message: ChatMessageDTO }) => {
+      if (payload?.message) params.onChatMessage(payload.message);
+    });
+    room.onMessage('map_transfer', (payload: { mapId: MapId; x: number; z: number }) => {
+      params.onMapTransfer(payload);
+    });
 
     room.onStateChange((state) => {
       params.onStateChange(state, room.sessionId);
@@ -107,7 +184,9 @@ export class ColyseusZoneClient {
       if (this.room === room) {
         this.room = null;
       }
-      params.onDisconnected(code);
+      if (!this.isSwitchingMap) {
+        params.onDisconnected(code);
+      }
     });
 
     return room;
@@ -115,6 +194,125 @@ export class ColyseusZoneClient {
 
   sendMoveInput(input: MoveInputMessage): void {
     this.room?.send('move_input', input);
+  }
+  sendAttack(req: AttackRequestMessage): void {
+    this.room?.send('attack', req);
+  }
+  sendToggleQinggong(): void {
+    this.room?.send('toggle_skill', { skillId: 'blade_taxue_qinggong' as BladeSkillId });
+  }
+  sendActivateRage(): void {
+    this.room?.send('activate_rage', {});
+  }
+  sendToggleMeditate(): void {
+    this.room?.send('meditate', {});
+  }
+  sendNpcInteract(npcId: string): void {
+    this.room?.send('npc_interact', { npcId });
+  }
+  sendAcceptQuest(questId: string): void {
+    this.room?.send('accept_quest', { questId });
+  }
+  sendCompleteQuest(questId: string, npcId: string): void {
+    this.room?.send('complete_quest', { questId, npcId });
+  }
+  sendChooseFaction(faction: 'righteous' | 'evil'): void {
+    this.room?.send('choose_faction', { faction });
+  }
+  sendUpgradeQigong(qigongId: BladeQigongId): void {
+    this.room?.send('upgrade_qigong', { qigongId });
+  }
+  sendResetQigong(): void {
+    this.room?.send('reset_qigong', {});
+  }
+  sendAllocateParagon(stat: keyof ParagonAllocation, points = 1): void {
+    this.room?.send('allocate_paragon', { stat, points });
+  }
+  sendResetParagon(): void {
+    this.room?.send('reset_paragon', {});
+  }
+  sendEnhance(params: {
+    itemUid: string;
+    useProtectCharm?: boolean;
+    luckCharmItemId?: 'luck_charm_small' | 'luck_charm_mid' | 'luck_charm_large' | null;
+  }): void {
+    this.room?.send('enhance', params);
+  }
+  sendInherit(sourceUid: string, targetUid: string): void {
+    this.room?.send('inherit', { sourceUid, targetUid });
+  }
+  sendSalvage(itemUid: string): void {
+    this.room?.send('salvage', { itemUid });
+  }
+  sendCraftStone(): void {
+    this.room?.send('craft_stone', {});
+  }
+  sendRerollAffix(itemUid: string, slotIndex: number): void {
+    this.room?.send('reroll_affix', { itemUid, slotIndex });
+  }
+  sendBuyItem(npcId: string, itemId: string, quantity = 1): void {
+    this.room?.send('buy_item', { npcId, itemId, quantity });
+  }
+  sendSellItem(itemUid: string, quantity?: number): void {
+    this.room?.send('sell_item', { itemUid, quantity });
+  }
+  sendEquipItem(itemUid: string): void {
+    this.room?.send('equip_item', { itemUid });
+  }
+  sendUnequipSlot(slot: EquipmentSlot): void {
+    this.room?.send('unequip_slot', { slot });
+  }
+  sendUseItem(itemId: string): void {
+    this.room?.send('use_item', { itemId });
+  }
+  sendDyeCloak(dye: CloakDye): void {
+    this.room?.send('dye_cloak', { dye });
+  }
+  sendHealAtNpc(npcId: string): void {
+    this.room?.send('heal_at_npc', { npcId });
+  }
+  sendSwitchMap(targetMapId: MapId): void {
+    this.room?.send('switch_map', { targetMapId });
+  }
+  sendRespawn(): void {
+    this.room?.send('respawn', {});
+  }
+  sendPickupLoot(lootId: string): void {
+    this.room?.send('pickup_loot', { lootId });
+  }
+  sendUpdateAutoSettings(patch: {
+    autoPotionHpPct?: number;
+    autoPotionMpPct?: number;
+    autoHunt?: boolean;
+  }): void {
+    this.room?.send('update_auto_settings', patch);
+  }
+  sendChat(channel: 'world' | 'party', content: string): void {
+    this.room?.send('chat', { channel, content });
+  }
+  sendTogglePk(enable: boolean): void {
+    this.room?.send('toggle_pk', { enable });
+  }
+  sendPartyCreate(): void {
+    this.room?.send('party_create', {});
+  }
+  sendPartyInvite(target: string): void {
+    this.room?.send('party_invite', { target });
+  }
+  sendPartyAccept(partyId?: string): void {
+    this.room?.send('party_accept', { partyId });
+  }
+  sendPartyDecline(): void {
+    this.room?.send('party_decline', {});
+  }
+  sendPartyLeave(): void {
+    this.room?.send('party_leave', {});
+  }
+  sendPartyKick(characterId: string): void {
+    this.room?.send('party_kick', { characterId });
+  }
+  sendPartyTransfer(characterId: string): void {
+    this.room?.send('party_transfer', { characterId });
   }
 
   async leave(): Promise<void> {
