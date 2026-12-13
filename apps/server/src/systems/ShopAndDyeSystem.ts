@@ -1,0 +1,298 @@
+import {
+  CLOAK_DYE_LABELS,
+  ITEM_TEMPLATES,
+  NPC_SHOPS,
+  WORLD_MAPS,
+  WORLD_NPCS,
+  isInsideSafeZone,
+  type CloakDye,
+  type EquipmentSlot,
+  type MapId,
+} from '@inksnow/shared';
+import type { GameRepository } from '../db/repository.js';
+import { persistFullPlayer } from './ForgeSystem.js';
+import { addInventoryById, consumeInventoryItem } from './InventoryHelper.js';
+import { recalculatePlayerStats } from './ProgressionSystem.js';
+import type { ServerPlayerRuntime } from './types.js';
+
+export function buyShopItem(params: {
+  repo: GameRepository;
+  player: ServerPlayerRuntime;
+  npcId: string;
+  itemId: string;
+  quantity?: number;
+}): { ok: boolean; message: string } {
+  const { repo, player, npcId, itemId } = params;
+  const qty = Math.max(1, Math.min(99, Math.floor(params.quantity ?? 1)));
+  const shopList = NPC_SHOPS[npcId];
+  if (!shopList || !shopList.includes(itemId)) {
+    return { ok: false, message: '该商人未出售此商品' };
+  }
+  const tpl = ITEM_TEMPLATES[itemId];
+  if (!tpl || tpl.buyPrice <= 0) {
+    return { ok: false, message: '商品不可购买' };
+  }
+
+  const totalCost = tpl.buyPrice * qty;
+  if (player.gold < totalCost) {
+    return { ok: false, message: `碎银不足，需要 ${totalCost} 两` };
+  }
+
+  const added = addInventoryById(player, itemId, qty);
+  if (!added) {
+    return { ok: false, message: '背包空间不足' };
+  }
+  player.gold -= totalCost;
+  persistFullPlayer(repo, player);
+  return {
+    ok: true,
+    message: `购买「${tpl.name}」×${qty}，花费 ${totalCost} 两碎银`,
+  };
+}
+
+export function sellInventoryItem(params: {
+  repo: GameRepository;
+  player: ServerPlayerRuntime;
+  itemUid: string;
+  quantity?: number;
+}): { ok: boolean; message: string } {
+  const { repo, player, itemUid } = params;
+  const idx = player.inventory.findIndex((x) => x.uid === itemUid);
+  if (idx === -1) {
+    return { ok: false, message: '未找到待出售物品' };
+  }
+  const item = player.inventory[idx];
+  const tpl = ITEM_TEMPLATES[item.itemId];
+  if (!tpl || tpl.sellPrice <= 0) {
+    return { ok: false, message: '该物品不可卖店' };
+  }
+  const qty = Math.max(1, Math.min(item.quantity, Math.floor(params.quantity ?? item.quantity)));
+  const gain = tpl.sellPrice * qty;
+
+  item.quantity -= qty;
+  if (item.quantity <= 0) {
+    player.inventory.splice(idx, 1);
+  }
+  player.gold += gain;
+  persistFullPlayer(repo, player);
+  return { ok: true, message: `出售「${tpl.name}」×${qty}，获得 ${gain} 两碎银` };
+}
+
+export function equipInventoryItem(params: {
+  repo: GameRepository;
+  player: ServerPlayerRuntime;
+  itemUid: string;
+}): { ok: boolean; message: string } {
+  const { repo, player, itemUid } = params;
+  const idx = player.inventory.findIndex((x) => x.uid === itemUid);
+  if (idx === -1) {
+    return { ok: false, message: '背包中未找到该装备' };
+  }
+  const item = player.inventory[idx];
+  const tpl = ITEM_TEMPLATES[item.itemId];
+  if (
+    !tpl ||
+    (tpl.category !== 'weapon' &&
+      tpl.category !== 'armor' &&
+      tpl.category !== 'gloves' &&
+      tpl.category !== 'boots' &&
+      tpl.category !== 'accessory' &&
+      tpl.category !== 'cloak')
+  ) {
+    return { ok: false, message: '该物品不可穿戴' };
+  }
+  if (player.level < tpl.levelReq) {
+    return { ok: false, message: `需要达到 Lv.${tpl.levelReq} 才可穿戴「${tpl.name}」` };
+  }
+
+  const slot = tpl.category as EquipmentSlot;
+  const prev = player.equipped[slot];
+  player.inventory.splice(idx, 1);
+  if (prev) {
+    prev.equippedSlot = null;
+    player.inventory.push(prev);
+  }
+  item.equippedSlot = slot;
+  player.equipped[slot] = item;
+
+  recalculatePlayerStats(player);
+  persistFullPlayer(repo, player);
+  return { ok: true, message: `已装备「${tpl.name}」` };
+}
+
+export function unequipSlot(params: {
+  repo: GameRepository;
+  player: ServerPlayerRuntime;
+  slot: EquipmentSlot;
+}): { ok: boolean; message: string } {
+  const { repo, player, slot } = params;
+  const current = player.equipped[slot];
+  if (!current) {
+    return { ok: false, message: '该槽位未穿戴装备' };
+  }
+  if (player.inventory.length >= 60) {
+    return { ok: false, message: '背包已满，无法卸下' };
+  }
+  delete player.equipped[slot];
+  current.equippedSlot = null;
+  player.inventory.push(current);
+  recalculatePlayerStats(player);
+  persistFullPlayer(repo, player);
+  return { ok: true, message: '已卸下装备' };
+}
+
+export function healAtNpc(
+  player: ServerPlayerRuntime,
+  npcId: string,
+): { ok: boolean; message: string } {
+  const npc = WORLD_NPCS[npcId];
+  if (!npc || !npc.services.includes('heal') || npc.mapId !== player.mapId) {
+    return { ok: false, message: '附近没有提供免费疗伤的茶娘/酒楼掌柜' };
+  }
+  player.hp = player.stats.maxHp;
+  player.mp = player.stats.maxMp;
+  player.isDead = false;
+  player.dirty = true;
+  return { ok: true, message: `${npc.name}为你端来热茶，气血与内力已瞬间回满！` };
+}
+
+export function dyeCloak(params: {
+  repo: GameRepository;
+  player: ServerPlayerRuntime;
+  dye: CloakDye;
+}): { ok: boolean; message: string } {
+  const { repo, player, dye } = params;
+  if (player.faction === 'none' && dye !== 'default') {
+    return { ok: false, message: '完成 Lv.10 一转分宗后方可染制正邪披风配色' };
+  }
+  player.cloakDye = dye;
+  persistFullPlayer(repo, player);
+  return {
+    ok: true,
+    message: `苏锦娘巧手染制完成：当前披风「${CLOAK_DYE_LABELS[dye]}」`,
+  };
+}
+
+export function useConsumableItem(params: {
+  repo: GameRepository;
+  player: ServerPlayerRuntime;
+  itemId: string;
+  onMapTransfer?: (targetMap: MapId) => void;
+}): { ok: boolean; message: string } {
+  const { repo, player, itemId } = params;
+  const tpl = ITEM_TEMPLATES[itemId];
+  if (!tpl || tpl.category !== 'consumable') {
+    return { ok: false, message: '该道具不可直接使用' };
+  }
+  if (player.isDead && tpl.consumableEffect !== 'return_scroll') {
+    return { ok: false, message: '重伤状态请先回城复活' };
+  }
+  if (!consumeInventoryItem(player, itemId, 1)) {
+    return { ok: false, message: `背包中没有「${tpl.name}」` };
+  }
+
+  if (tpl.consumableEffect === 'potion') {
+    const healedHp = tpl.healHp ?? 0;
+    const healedMp = tpl.healMp ?? 0;
+    player.hp = Math.min(player.stats.maxHp, player.hp + healedHp);
+    player.mp = Math.min(player.stats.maxMp, player.mp + healedMp);
+    player.dirty = true;
+    return {
+      ok: true,
+      message: `服用「${tpl.name}」${healedHp > 0 ? `气血 +${healedHp}` : ''}${healedMp > 0 ? `内力 +${healedMp}` : ''}`,
+    };
+  }
+
+  if (tpl.consumableEffect === 'return_scroll') {
+    if (player.mapId === 'starter_village') {
+      const spawn = WORLD_MAPS.starter_village.spawnPoint;
+      player.x = spawn.x;
+      player.z = spawn.z;
+      player.pkMode = false;
+      player.dirty = true;
+      return { ok: true, message: '催动青墨回城符，瞬间返回青墨镇中央广场' };
+    }
+    params.onMapTransfer?.('starter_village');
+    return { ok: true, message: '正在传送回青墨镇安全广场...' };
+  }
+
+  if (tpl.consumableEffect === 'boss_chest_10') {
+    player.gold += 120;
+    addInventoryById(player, 'enhance_stone', 2);
+    let bonus = '';
+    if (Math.random() < 0.15) {
+      const pool = ['coldiron_blade', 'iron_armor', 'wind_boots'];
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      addInventoryById(player, picked, 1, 'rare');
+      bonus = `、${ITEM_TEMPLATES[picked].name}`;
+    }
+    persistFullPlayer(repo, player);
+    return { ok: true, message: `开启狂牛赏格箱：强化石×2、120碎银${bonus}` };
+  }
+
+  if (tpl.consumableEffect === 'boss_chest_20') {
+    player.gold += 300;
+    addInventoryById(player, 'enhance_stone', 3);
+    let bonus = '';
+    if (Math.random() < 0.25) {
+      const pool = ['blade_wp_lv20', 'blade_ar_lv20', 'heavy_gl_lv20', 'heavy_bt_lv20'];
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      addInventoryById(player, picked, 1, 'rare');
+      bonus += `、${ITEM_TEMPLATES[picked].name}`;
+    }
+    if (Math.random() < 0.2) {
+      addInventoryById(player, 'protect_charm_mid', 1);
+      bonus += '、固本护符×1';
+    }
+    persistFullPlayer(repo, player);
+    return { ok: true, message: `开启青峰寨赏格箱：强化石×3、300碎银${bonus}` };
+  }
+
+  return { ok: true, message: `使用了「${tpl.name}」` };
+}
+
+export function canSwitchToMap(
+  player: ServerPlayerRuntime,
+  targetMapId: MapId,
+): { ok: boolean; reason?: string } {
+  const cfg = WORLD_MAPS[targetMapId];
+  if (!cfg) return { ok: false, reason: '未知地图' };
+  if (player.level < cfg.minLevelReq) {
+    return { ok: false, reason: `进入「${cfg.name}」需要达到 Lv.${cfg.minLevelReq}` };
+  }
+  if (cfg.requiresTransfer1 && player.jobTier < 1) {
+    return {
+      ok: false,
+      reason: `请先在青墨镇完成 Lv.10「一转 · 淬脉分宗」再前往「${cfg.name}」`,
+    };
+  }
+  return { ok: true };
+}
+
+export function tickMeditationAndSafeRegen(
+  player: ServerPlayerRuntime,
+  now: number,
+): boolean {
+  if (player.isDead) return false;
+  if (now - player.lastMeditateTickAt < 1000) return false;
+
+  const inSafe = isInsideSafeZone(player.mapId, player.x, player.z);
+  if (!player.isMeditating && !inSafe) return false;
+
+  player.lastMeditateTickAt = now;
+  const hpRate = player.isMeditating ? 0.08 : 0.04;
+  const mpRate = player.isMeditating ? 0.1 : 0.05;
+  const nextHp = Math.min(
+    player.stats.maxHp,
+    player.hp + Math.max(4, Math.round(player.stats.maxHp * hpRate)),
+  );
+  const nextMp = Math.min(
+    player.stats.maxMp,
+    player.mp + Math.max(4, Math.round(player.stats.maxMp * mpRate)),
+  );
+  const changed = nextHp !== player.hp || nextMp !== player.mp;
+  player.hp = nextHp;
+  player.mp = nextMp;
+  if (changed) player.dirty = true;
+  return changed;
+}

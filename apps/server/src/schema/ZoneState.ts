@@ -14,28 +14,43 @@ export class PlayerSchema extends Schema {
   @type('number') hp = 130;
   @type('number') maxHp = 130;
   @type('boolean') pkMode = false;
+  @type('string') cloakId = '';
   @type('string') cloakDye = 'default';
+  @type('string') weaponItemId = 'wood_blade';
   @type('number') weaponEnhance = 0;
+  @type('boolean') isQinggong = false;
+  @type('boolean') isRage = false;
+  @type('boolean') isMeditating = false;
+  @type('string') partyId = '';
+  @type('string') activeTitle = '初入青墨';
 }
 
 export class MonsterSchema extends Schema {
   @type('string') id = '';
   @type('string') templateId = '';
+  @type('string') name = '';
+  @type('number') level = 1;
   @type('number') x = 0;
   @type('number') z = 0;
   @type('number') yaw = 0;
   @type('number') hp = 100;
   @type('number') maxHp = 100;
+  @type('boolean') isBoss = false;
+  @type('boolean') isAggressive = false;
   @type('string') state = 'idle';
+  @type('string') targetId = '';
 }
 
 export class LootSchema extends Schema {
   @type('string') id = '';
   @type('string') itemId = '';
+  @type('number') quantity = 1;
+  @type('number') gold = 0;
   @type('string') rarity = 'common';
   @type('number') x = 0;
   @type('number') z = 0;
   @type('boolean') isPublic = false;
+  @type('string') ownerIdsJson = '[]';
 }
 
 export class ZoneState extends Schema {

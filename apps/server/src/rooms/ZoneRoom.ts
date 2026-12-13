@@ -2,48 +2,108 @@ import { Room, type Client } from '@colyseus/core';
 import { StateView } from '@colyseus/schema';
 import {
   AOI_RADIUS,
-  BASE_MOVE_SPEED,
   DEFAULT_MAP_ID,
+  ITEM_TEMPLATES,
+  LOOT_EXPIRE_MS,
+  LOOT_PROTECT_MS,
+  MONSTER_TEMPLATES,
+  PK_COOLDOWN_MS,
   SERVER_PATCH_MS,
   SERVER_SIM_MS,
   WORLD_MAPS,
+  WORLD_NPCS,
   clampToMap,
-  computeDerivedStats,
-  createDefaultParagon,
-  createDefaultQigong,
   distance2D,
   expRequiredForParagon,
   expToNextLevel,
+  isInsideSafeZone,
   isLevelLockedByTier,
+  isZeroRewardDelta,
+  levelDeltaExpMultiplier,
+  rollItemAffixes,
+  type AttackRequestMessage,
+  type BladeQigongId,
+  type BladeSkillId,
   type CloakDye,
+  type CombatEvent,
+  type EquipmentSlot,
   type Faction,
+  type ItemInstance,
+  type ItemRarity,
   type MapId,
   type MoveInputMessage,
+  type ParagonAllocation,
   type PlayerSelfSnapshot,
   type ZoneJoinOptions,
 } from '@inksnow/shared';
 import { verifyToken } from '../auth/jwt.js';
 import type { GameRepository } from '../db/repository.js';
-import type { CharacterRow } from '../db/schema.js';
-import { PlayerSchema, ZoneState } from '../schema/ZoneState.js';
+import { LootSchema, MonsterSchema, PlayerSchema, ZoneState } from '../schema/ZoneState.js';
 import type { SessionRegistry } from '../services/sessionRegistry.js';
+import {
+  activatePlayerRage,
+  executePlayerAttack,
+  handleMonsterHitPlayer,
+  tickPlayerBuffsAndAuto,
+  toggleQinggong,
+} from '../systems/CombatSystem.js';
+import {
+  craftEnhanceStoneFromFragments,
+  enhanceEquipment,
+  inheritEnhancement,
+  persistFullPlayer,
+  rerollEquipmentAffix,
+  salvageEquipment,
+} from '../systems/ForgeSystem.js';
+import { executeGmCommand } from '../systems/GmCommandSystem.js';
+import { addInventoryById, createItemInstance } from '../systems/InventoryHelper.js';
+import {
+  killMonster,
+  spawnMonstersForMap,
+  tickMonsters,
+} from '../systems/MonsterAISystem.js';
+import {
+  allocateParagon,
+  recalculatePlayerStats,
+  resetParagon,
+  resetQigong,
+  respawnPlayerAtSafeZone,
+  upgradeQigong,
+  grantPlayerExp,
+} from '../systems/ProgressionSystem.js';
+import {
+  acceptQuest,
+  advanceKillQuest,
+  advanceTalkQuest,
+  chooseFaction,
+  completeQuest,
+} from '../systems/QuestSystem.js';
+import {
+  buyShopItem,
+  canSwitchToMap,
+  dyeCloak,
+  equipInventoryItem,
+  healAtNpc,
+  sellInventoryItem,
+  tickMeditationAndSafeRegen,
+  unequipSlot,
+  useConsumableItem,
+} from '../systems/ShopAndDyeSystem.js';
+import { SpatialGrid } from '../systems/SpatialGrid.js';
+import type {
+  RoomActionContext,
+  ServerLootRuntime,
+  ServerMonsterRuntime,
+  ServerPlayerRuntime,
+} from '../systems/types.js';
 
 export interface ZoneRoomDeps {
   repo: GameRepository;
   jwtSecret: string;
   sessions: SessionRegistry;
-}
-
-interface PendingMoveInput {
-  dx: number;
-  dz: number;
-  yaw: number;
-}
-
-interface PlayerRuntime {
-  character: CharacterRow;
-  pendingMove: PendingMoveInput | null;
-  dirty: boolean;
+  enableGmCommands?: boolean;
+  onRoomTickSample?: (roomId: string, tickMs: number, playerCount: number) => void;
+  onRoomDisposed?: (roomId: string) => void;
 }
 
 let roomDeps: ZoneRoomDeps | null = null;
@@ -54,7 +114,12 @@ export function bindZoneRoomDeps(deps: ZoneRoomDeps): void {
 
 export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
   private mapId: MapId = DEFAULT_MAP_ID;
-  private runtimes = new Map<string, PlayerRuntime>();
+  private runtimes = new Map<string, ServerPlayerRuntime>();
+  private monsters = new Map<string, ServerMonsterRuntime>();
+  private loots = new Map<string, ServerLootRuntime>();
+  private grid = new SpatialGrid();
+  private combatEventBuffer: CombatEvent[] = [];
+  private visibleEntitiesBySession = new Map<string, Set<string>>();
   private lastAoiRefreshAt = 0;
   private lastDirtyFlushAt = 0;
 
@@ -78,25 +143,21 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
     state.serverTime = Date.now();
     this.setState(state);
 
-    this.onMessage('move_input', (client, payload: MoveInputMessage) => {
-      const runtime = this.runtimes.get(client.sessionId);
-      if (!runtime || !payload) return;
-      const dx = Number.isFinite(payload.dx) ? payload.dx : 0;
-      const dz = Number.isFinite(payload.dz) ? payload.dz : 0;
-      const len = Math.hypot(dx, dz);
-      runtime.pendingMove = {
-        dx: len > 1 ? dx / len : dx,
-        dz: len > 1 ? dz / len : dz,
-        yaw: Number.isFinite(payload.yaw) ? payload.yaw : 0,
-      };
-    });
+    const spawned = spawnMonstersForMap(this.mapId);
+    this.monsters = spawned.runtimes;
+    for (const [id, mSchema] of spawned.schemas.entries()) {
+      state.monsters.set(id, mSchema);
+      this.grid.upsert({ id, kind: 'monster', x: mSchema.x, z: mSchema.z });
+    }
+
+    this.registerMessageHandlers();
 
     this.setSimulationInterval((deltaTime) => {
       this.simulationTick(deltaTime);
     }, SERVER_SIM_MS);
   }
 
-  onAuth(_client: Client, options: Partial<ZoneJoinOptions>): CharacterRow {
+  onAuth(_client: Client, options: Partial<ZoneJoinOptions>) {
     const token = String(options?.token ?? '');
     const characterId = String(options?.characterId ?? '');
     const claims = token ? verifyToken(token, this.deps.jwtSecret) : null;
@@ -104,50 +165,94 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       throw new Error('登录凭证无效或已过期');
     }
 
-    const character = this.deps.repo.findCharacterById(characterId);
-    if (!character || character.accountId !== claims.accountId) {
+    const full = this.deps.repo.loadFullCharacter(characterId);
+    if (!full || full.row.accountId !== claims.accountId) {
       throw new Error('角色不存在或无权使用');
     }
-
-    return character;
+    return full;
   }
 
-  async onJoin(client: Client, _options: unknown, auth: CharacterRow): Promise<void> {
-    const schema = new PlayerSchema();
-    schema.id = auth.id;
-    schema.name = auth.name;
-    schema.sect = auth.sect;
-    schema.faction = auth.faction;
-    schema.jobTier = auth.jobTier;
-    schema.level = auth.level;
-    schema.paragonLevel = auth.paragonLevel;
+  async onJoin(
+    client: Client,
+    _options: unknown,
+    auth: NonNullable<ReturnType<GameRepository['loadFullCharacter']>>,
+  ): Promise<void> {
+    const { row, paragon, qigong, items, quests } = auth;
+    const equipped: Partial<Record<EquipmentSlot, ItemInstance>> = {};
+    const inventory: ItemInstance[] = [];
+    for (const item of items) {
+      if (item.equippedSlot) {
+        equipped[item.equippedSlot] = item;
+      } else {
+        inventory.push(item);
+      }
+    }
 
     const spawn = WORLD_MAPS[this.mapId].spawnPoint;
     const clamped =
-      auth.mapId === this.mapId
-        ? clampToMap(this.mapId, auth.x, auth.z)
-        : spawn;
-    schema.x = clamped.x;
-    schema.z = clamped.z;
-    schema.hp = auth.hp;
-    schema.maxHp = 130 + (auth.level - 1) * 32;
-    schema.pkMode = auth.pkMode === 1;
-    schema.cloakDye = auth.cloakDye;
+      row.mapId === this.mapId ? clampToMap(this.mapId, row.x, row.z) : spawn;
 
-    const runtime: PlayerRuntime = {
-      character: {
-        ...auth,
-        mapId: this.mapId,
-        x: schema.x,
-        z: schema.z,
+    const runtime: ServerPlayerRuntime = {
+      sessionId: client.sessionId,
+      client,
+      accountId: row.accountId,
+      characterId: row.id,
+      name: row.name,
+      faction: (row.faction as Faction) || 'none',
+      jobTier: row.jobTier,
+      level: row.level,
+      exp: row.exp,
+      paragonLevel: row.paragonLevel,
+      paragonExp: row.paragonExp,
+      paragonPoints: row.paragonPoints,
+      paragon,
+      qigongPoints: row.qigongPoints,
+      qigong,
+      gold: row.gold,
+      mapId: this.mapId,
+      x: clamped.x,
+      z: clamped.z,
+      yaw: 0,
+      hp: Math.max(1, row.hp),
+      mp: Math.max(0, row.mp),
+      rage: row.rage,
+      isRageActive: false,
+      rageEndsAt: 0,
+      isQinggongActive: false,
+      lastQinggongDrainAt: 0,
+      isMeditating: false,
+      lastMeditateTickAt: 0,
+      battleShoutBuffEndsAt: 0,
+      pkMode: row.pkMode === 1,
+      pkEnabledAt: row.pkEnabledAt,
+      cloakDye: (row.cloakDye as CloakDye) || 'default',
+      activeTitle: row.activeTitle || '初入青墨',
+      equipped,
+      inventory,
+      quests,
+      cooldowns: {},
+      stats: null as never,
+      autoSettings: {
+        autoPotionHpPct: 50,
+        autoPotionMpPct: 50,
+        autoHunt: false,
       },
+      autoTargetMonsterId: null,
+      lastAutoAttackAt: 0,
+      lastAutoPotionAt: 0,
+      partyId: null,
       pendingMove: null,
-      dirty: auth.mapId !== this.mapId,
+      dirty: row.mapId !== this.mapId,
+      isDead: false,
     };
 
+    recalculatePlayerStats(runtime);
+    runtime.hp = Math.min(runtime.stats.maxHp, Math.max(1, row.hp));
+    runtime.mp = Math.min(runtime.stats.maxMp, Math.max(0, row.mp));
+
     await this.deps.sessions.register({
-      accountId: auth.accountId,
-      characterId: auth.id,
+      accountId: row.accountId,
+      characterId: row.id,
       sessionId: client.sessionId,
       disconnect: (code, reason) => {
         client.leave(code, reason);
@@ -157,18 +262,33 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       },
     });
 
+    const schema = new PlayerSchema();
+    this.applyRuntimeToPlayerSchema(runtime, schema);
+
     client.view = new StateView();
+    this.visibleEntitiesBySession.set(client.sessionId, new Set());
     this.runtimes.set(client.sessionId, runtime);
     this.state.players.set(client.sessionId, schema);
+    this.grid.upsert({
+      id: runtime.characterId,
+      kind: 'player',
+      x: runtime.x,
+      z: runtime.z,
+    });
 
     this.refreshAoiForAllClients();
-    this.sendSelfSnapshot(client, runtime, schema);
+    this.sendSelfSnapshot(runtime);
   }
 
   onLeave(client: Client): void {
+    const runtime = this.runtimes.get(client.sessionId);
+    if (runtime) {
+      this.grid.remove(runtime.characterId);
+    }
     this.flushSingleRuntime(client.sessionId);
     this.deps.sessions.unregister(client.sessionId);
     this.runtimes.delete(client.sessionId);
+    this.visibleEntitiesBySession.delete(client.sessionId);
     this.state.players.delete(client.sessionId);
     this.refreshAoiForAllClients();
   }
@@ -179,136 +299,908 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       this.deps.sessions.unregister(sessionId);
     }
     this.runtimes.clear();
+    this.visibleEntitiesBySession.clear();
+    this.deps.onRoomDisposed?.(this.roomId);
+  }
+
+  private createActionContext(): RoomActionContext {
+    return {
+      mapId: this.mapId,
+      now: () => Date.now(),
+      players: this.runtimes,
+      monsters: this.monsters,
+      loots: this.loots,
+      emitCombatEvent: (ev) => {
+        this.combatEventBuffer.push(ev);
+      },
+      sendNotice: (player, message) => {
+        player.client.send('system_notice', { level: 'info', message });
+      },
+      sendError: (player, message) => {
+        player.client.send('system_notice', { level: 'error', message });
+      },
+      syncPlayerState: (player, flushImmediate) => {
+        const schema = this.state.players.get(player.sessionId);
+        if (schema) this.applyRuntimeToPlayerSchema(player, schema);
+        this.sendSelfSnapshot(player);
+        if (flushImmediate) {
+          persistFullPlayer(this.deps.repo, player);
+        }
+      },
+    };
+  }
+
+  private registerMessageHandlers(): void {
+    const handle = <T>(
+      type: string,
+      fn: (player: ServerPlayerRuntime, payload: T, ctx: RoomActionContext) => void,
+    ) => {
+      this.onMessage(type, (client, payload: T) => {
+        const player = this.runtimes.get(client.sessionId);
+        if (!player) return;
+        fn(player, payload, this.createActionContext());
+      });
+    };
+
+    handle<MoveInputMessage>('move_input', (player, payload) => {
+      if (!payload || player.isDead) return;
+      const dx = Number.isFinite(payload.dx) ? payload.dx : 0;
+      const dz = Number.isFinite(payload.dz) ? payload.dz : 0;
+      const len = Math.hypot(dx, dz);
+      if (len > 0.05 && player.autoSettings.autoHunt) {
+        player.autoSettings.autoHunt = false;
+        player.autoTargetMonsterId = null;
+        this.sendSelfSnapshot(player);
+      }
+      if (len > 0.05) {
+        player.isMeditating = false;
+      }
+      player.pendingMove = {
+        dx: len > 1 ? dx / len : dx,
+        dz: len > 1 ? dz / len : dz,
+        yaw: Number.isFinite(payload.yaw) ? payload.yaw : player.yaw,
+      };
+    });
+
+    handle<AttackRequestMessage>('attack', (player, payload, ctx) => {
+      if (!payload) return;
+      const res = executePlayerAttack({
+        ctx,
+        monsterSchemas: this.state.monsters,
+        attacker: player,
+        targetType: payload.targetType,
+        targetId: payload.targetId,
+        skillId: payload.skillId,
+        hooks: {
+          onMonsterKilled: (m, killer) => this.handleMonsterKilled(m, killer, ctx),
+        },
+      });
+      if (!res.ok && res.message) {
+        ctx.sendError(player, res.message);
+      }
+    });
+
+    handle<{ skillId: BladeSkillId }>('toggle_skill', (player, payload, ctx) => {
+      if (payload?.skillId === 'blade_taxue_qinggong') {
+        const res = toggleQinggong(player);
+        ctx.syncPlayerState(player);
+        if (res.message) ctx.sendNotice(player, res.message);
+      }
+    });
+
+    handle('activate_rage', (player, _p, ctx) => {
+      const res = activatePlayerRage(ctx, player);
+      if (res.message) {
+        if (res.ok) ctx.sendNotice(player, res.message);
+        else ctx.sendError(player, res.message);
+      }
+    });
+
+    handle('meditate', (player, _p, ctx) => {
+      if (player.isDead) return;
+      player.isMeditating = !player.isMeditating;
+      if (player.isMeditating) {
+        player.autoSettings.autoHunt = false;
+      }
+      ctx.syncPlayerState(player);
+      ctx.sendNotice(
+        player,
+        player.isMeditating ? '开始打坐调息，气血与内力快速回复中' : '结束打坐调息',
+      );
+    });
+
+    handle<{ npcId: string }>('npc_interact', (player, payload, ctx) => {
+      const npc = WORLD_NPCS[payload?.npcId];
+      if (!npc || npc.mapId !== this.mapId) {
+        ctx.sendError(player, '未找到该 NPC');
+        return;
+      }
+      const changed = advanceTalkQuest(player, npc.id);
+      if (changed) {
+        ctx.syncPlayerState(player);
+      }
+      player.client.send('npc_dialogue', {
+        npcId: npc.id,
+        name: npc.name,
+        title: npc.title,
+        greeting: npc.greeting,
+        services: npc.services,
+      });
+    });
+
+    handle<{ questId: string }>('accept_quest', (player, payload, ctx) => {
+      const res = acceptQuest(this.deps.repo, player, payload?.questId);
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle<{ questId: string; npcId: string }>('complete_quest', (player, payload, ctx) => {
+      const res = completeQuest({
+        repo: this.deps.repo,
+        player,
+        questId: payload?.questId,
+        npcId: payload?.npcId,
+        emitLevelUp: (lv, isParagon) => {
+          ctx.emitCombatEvent({
+            id: crypto.randomUUID(),
+            mapId: this.mapId,
+            kind: 'levelup',
+            sourceId: player.characterId,
+            x: player.x,
+            z: player.z,
+            label: isParagon ? `巅峰 Lv.${lv}` : `Lv.${lv}!`,
+          });
+        },
+      });
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle<{ faction: 'righteous' | 'evil' }>('choose_faction', (player, payload, ctx) => {
+      if (payload?.faction !== 'righteous' && payload?.faction !== 'evil') return;
+      const res = chooseFaction(this.deps.repo, player, payload.faction);
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle<{ qigongId: BladeQigongId }>('upgrade_qigong', (player, payload, ctx) => {
+      const res = upgradeQigong(player, payload?.qigongId);
+      ctx.syncPlayerState(player, true);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle('reset_qigong', (player, _p, ctx) => {
+      const res = resetQigong(player);
+      ctx.syncPlayerState(player, true);
+      ctx.sendNotice(player, res.message);
+    });
+
+    handle<{ stat: keyof ParagonAllocation; points?: number }>(
+      'allocate_paragon',
+      (player, payload, ctx) => {
+        if (!payload?.stat) return;
+        const res = allocateParagon(player, payload.stat, payload.points);
+        ctx.syncPlayerState(player, true);
+        if (res.ok) ctx.sendNotice(player, res.message);
+        else ctx.sendError(player, res.message);
+      },
+    );
+
+    handle('reset_paragon', (player, _p, ctx) => {
+      const res = resetParagon(player);
+      ctx.syncPlayerState(player, true);
+      ctx.sendNotice(player, res.message);
+    });
+
+    handle<{
+      itemUid: string;
+      useProtectCharm?: boolean;
+      luckCharmItemId?: 'luck_charm_small' | 'luck_charm_mid' | 'luck_charm_large' | null;
+    }>('enhance', (player, payload, ctx) => {
+      const res = enhanceEquipment({
+        repo: this.deps.repo,
+        player,
+        itemUid: payload?.itemUid,
+        useProtectCharm: payload?.useProtectCharm,
+        luckCharmItemId: payload?.luckCharmItemId,
+      });
+      player.client.send('enhance_result', {
+        itemUid: payload?.itemUid,
+        ...res,
+      });
+      ctx.syncPlayerState(player);
+    });
+
+    handle<{ sourceUid: string; targetUid: string }>('inherit', (player, payload, ctx) => {
+      const res = inheritEnhancement({
+        repo: this.deps.repo,
+        player,
+        sourceUid: payload?.sourceUid,
+        targetUid: payload?.targetUid,
+      });
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle<{ itemUid: string }>('salvage', (player, payload, ctx) => {
+      const res = salvageEquipment({
+        repo: this.deps.repo,
+        player,
+        itemUid: payload?.itemUid,
+      });
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle('craft_stone', (player, _p, ctx) => {
+      const res = craftEnhanceStoneFromFragments(this.deps.repo, player);
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle<{ itemUid: string; slotIndex: number }>(
+      'reroll_affix',
+      (player, payload, ctx) => {
+        const res = rerollEquipmentAffix({
+          repo: this.deps.repo,
+          player,
+          itemUid: payload?.itemUid,
+          slotIndex: payload?.slotIndex,
+        });
+        ctx.syncPlayerState(player);
+        if (res.ok) ctx.sendNotice(player, res.message);
+        else ctx.sendError(player, res.message);
+      },
+    );
+
+    handle<{ npcId: string; itemId: string; quantity?: number }>(
+      'buy_item',
+      (player, payload, ctx) => {
+        const res = buyShopItem({
+          repo: this.deps.repo,
+          player,
+          npcId: payload?.npcId,
+          itemId: payload?.itemId,
+          quantity: payload?.quantity,
+        });
+        ctx.syncPlayerState(player);
+        if (res.ok) ctx.sendNotice(player, res.message);
+        else ctx.sendError(player, res.message);
+      },
+    );
+
+    handle<{ itemUid: string; quantity?: number }>('sell_item', (player, payload, ctx) => {
+      const res = sellInventoryItem({
+        repo: this.deps.repo,
+        player,
+        itemUid: payload?.itemUid,
+        quantity: payload?.quantity,
+      });
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle<{ itemUid: string }>('equip_item', (player, payload, ctx) => {
+      const res = equipInventoryItem({
+        repo: this.deps.repo,
+        player,
+        itemUid: payload?.itemUid,
+      });
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle<{ slot: EquipmentSlot }>('unequip_slot', (player, payload, ctx) => {
+      const res = unequipSlot({
+        repo: this.deps.repo,
+        player,
+        slot: payload?.slot,
+      });
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle<{ itemId: string }>('use_item', (player, payload, ctx) => {
+      const res = useConsumableItem({
+        repo: this.deps.repo,
+        player,
+        itemId: payload?.itemId,
+        onMapTransfer: (targetMap) => {
+          this.performMapTransfer(player, targetMap);
+        },
+      });
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle<{ dye: CloakDye }>('dye_cloak', (player, payload, ctx) => {
+      const res = dyeCloak({
+        repo: this.deps.repo,
+        player,
+        dye: payload?.dye,
+      });
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle<{ npcId: string }>('heal_at_npc', (player, payload, ctx) => {
+      const res = healAtNpc(player, payload?.npcId);
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle<{ targetMapId: MapId }>('switch_map', (player, payload, ctx) => {
+      const check = canSwitchToMap(player, payload?.targetMapId);
+      if (!check.ok) {
+        ctx.sendError(player, check.reason ?? '无法前往目标地图');
+        return;
+      }
+      this.performMapTransfer(player, payload.targetMapId);
+    });
+
+    handle('respawn', (player, _p, ctx) => {
+      if (!player.isDead) return;
+      respawnPlayerAtSafeZone(player);
+      this.grid.upsert({ id: player.characterId, kind: 'player', x: player.x, z: player.z });
+      ctx.syncPlayerState(player, true);
+      ctx.sendNotice(player, '已在安全广场调息复原，气血内力全满');
+    });
+
+    handle<{ lootId: string }>('pickup_loot', (player, payload, ctx) => {
+      const res = this.pickupLoot(player, payload?.lootId);
+      if (res.ok) {
+        ctx.syncPlayerState(player, true);
+        if (res.message) ctx.sendNotice(player, res.message);
+      } else if (res.message) {
+        ctx.sendError(player, res.message);
+      }
+    });
+
+    handle<{
+      autoPotionHpPct?: number;
+      autoPotionMpPct?: number;
+      autoHunt?: boolean;
+    }>('update_auto_settings', (player, payload, ctx) => {
+      if (typeof payload?.autoPotionHpPct === 'number') {
+        player.autoSettings.autoPotionHpPct = Math.max(
+          0,
+          Math.min(95, Math.floor(payload.autoPotionHpPct)),
+        );
+      }
+      if (typeof payload?.autoPotionMpPct === 'number') {
+        player.autoSettings.autoPotionMpPct = Math.max(
+          0,
+          Math.min(95, Math.floor(payload.autoPotionMpPct)),
+        );
+      }
+      if (typeof payload?.autoHunt === 'boolean') {
+        if (payload.autoHunt && isInsideSafeZone(this.mapId, player.x, player.z)) {
+          ctx.sendError(player, '安全区内无法开启自动打怪，请先离开广场安全区');
+        } else {
+          player.autoSettings.autoHunt = payload.autoHunt;
+          if (!payload.autoHunt) player.autoTargetMonsterId = null;
+        }
+      }
+      ctx.syncPlayerState(player);
+    });
+
+    handle<{ channel?: 'world' | 'party'; content: string }>(
+      'chat',
+      (player, payload, ctx) => {
+        const text = String(payload?.content ?? '').trim();
+        if (!text) return;
+
+        if (text.startsWith('/gm')) {
+          const gmRes = executeGmCommand({
+            enabled: this.deps.enableGmCommands ?? true,
+            repo: this.deps.repo,
+            player,
+            rawText: text,
+          });
+          if (gmRes.switchMapTo) {
+            this.performMapTransfer(player, gmRes.switchMapTo);
+          } else {
+            ctx.syncPlayerState(player);
+          }
+          if (gmRes.ok) ctx.sendNotice(player, gmRes.message);
+          else ctx.sendError(player, gmRes.message);
+          return;
+        }
+
+        this.broadcast('chat_message', {
+          message: {
+            id: crypto.randomUUID(),
+            channel: payload?.channel === 'party' ? 'party' : 'world',
+            senderId: player.characterId,
+            senderName: player.name,
+            faction: player.faction,
+            content: text.slice(0, 200),
+            timestamp: Date.now(),
+          },
+        });
+      },
+    );
+  }
+
+  private performMapTransfer(player: ServerPlayerRuntime, targetMapId: MapId): void {
+    const dest = WORLD_MAPS[targetMapId].spawnPoint;
+    player.mapId = targetMapId;
+    player.x = dest.x;
+    player.z = dest.z;
+    player.autoSettings.autoHunt = false;
+    player.autoTargetMonsterId = null;
+    if (targetMapId === 'starter_village') {
+      player.pkMode = false;
+    }
+    persistFullPlayer(this.deps.repo, player);
+    player.client.send('map_transfer', { mapId: targetMapId, x: dest.x, z: dest.z });
+  }
+
+  private handleMonsterKilled(
+    monster: ServerMonsterRuntime,
+    killer: ServerPlayerRuntime,
+    ctx: RoomActionContext,
+  ): void {
+    const schema = this.state.monsters.get(monster.id);
+    if (!schema) return;
+    const tpl = MONSTER_TEMPLATES[monster.templateId];
+    if (!tpl) return;
+
+    let aliveCount = 0;
+    for (const p of this.runtimes.values()) {
+      if (!p.isDead) aliveCount++;
+    }
+    killMonster(monster, schema, ctx.now(), aliveCount);
+
+    // 确定归属伤害最高者
+    let topCharId = killer.characterId;
+    let topDmg = -1;
+    for (const [charId, dmg] of monster.damageByPlayerId.entries()) {
+      if (dmg > topDmg) {
+        topDmg = dmg;
+        topCharId = charId;
+      }
+    }
+    const ownerPlayer =
+      Array.from(this.runtimes.values()).find((p) => p.characterId === topCharId) ??
+      killer;
+
+    // 推进击杀任务进度
+    advanceKillQuest(ownerPlayer, tpl.id);
+
+    // Δ > 10 红线与 PK 模式加成
+    if (!isZeroRewardDelta(ownerPlayer.level, tpl.level)) {
+      const pkExpBonus = ownerPlayer.pkMode ? 1.5 : 1.0;
+      const expGain = Math.max(
+        1,
+        Math.round(tpl.exp * levelDeltaExpMultiplier(ownerPlayer.level, tpl.level) * pkExpBonus),
+      );
+      grantPlayerExp(ownerPlayer, expGain, (lv, isParagon) => {
+        ctx.emitCombatEvent({
+          id: crypto.randomUUID(),
+          mapId: this.mapId,
+          kind: 'levelup',
+          sourceId: ownerPlayer.characterId,
+          x: ownerPlayer.x,
+          z: ownerPlayer.z,
+          label: isParagon ? `巅峰 Lv.${lv}` : `Lv.${lv}!`,
+        });
+      });
+
+      const goldRoll =
+        tpl.goldMin + Math.floor(Math.random() * Math.max(1, tpl.goldMax - tpl.goldMin + 1));
+      const goldGain = Math.round(goldRoll * (1 + ownerPlayer.stats.goldBonusPct));
+      this.spawnLootDrop({
+        x: monster.x + (Math.random() - 0.5) * 1.5,
+        z: monster.z + (Math.random() - 0.5) * 1.5,
+        gold: goldGain,
+        itemInstance: null,
+        ownerIds: [ownerPlayer.characterId],
+      });
+
+      const dropMult =
+        (ownerPlayer.pkMode ? 1.2 : 1.0) * (1 + ownerPlayer.stats.dropBonusPct);
+      for (const d of tpl.drops) {
+        if (Math.random() <= d.chance * dropMult) {
+          const itemTpl = ITEM_TEMPLATES[d.itemId];
+          if (!itemTpl) continue;
+          const qty =
+            d.minQty && d.maxQty
+              ? d.minQty + Math.floor(Math.random() * (d.maxQty - d.minQty + 1))
+              : 1;
+          const rarity = this.rollDropRarity(itemTpl.rarity, d.rarityRoll, tpl.isBoss);
+          const inst = createItemInstance({
+            itemId: itemTpl.id,
+            quantity: qty,
+            rarity,
+          });
+          this.spawnLootDrop({
+            x: monster.x + (Math.random() - 0.5) * 2.2,
+            z: monster.z + (Math.random() - 0.5) * 2.2,
+            gold: 0,
+            itemInstance: inst,
+            ownerIds: [ownerPlayer.characterId],
+          });
+        }
+      }
+    }
+
+    persistFullPlayer(this.deps.repo, ownerPlayer);
+    ctx.syncPlayerState(ownerPlayer);
+  }
+
+  private rollDropRarity(
+    base: ItemRarity,
+    rollMode?: 'monster_default' | 'rare_or_epic' | 'epic_or_legendary',
+    isBoss?: boolean,
+  ): ItemRarity {
+    if (rollMode === 'epic_or_legendary') {
+      return Math.random() < 0.25 ? 'legendary' : 'epic';
+    }
+    if (rollMode === 'rare_or_epic') {
+      return Math.random() < 0.35 ? 'epic' : 'rare';
+    }
+    if (isBoss) {
+      return Math.random() < 0.3 ? 'epic' : 'rare';
+    }
+    if (rollMode === 'monster_default') {
+      const r = Math.random();
+      if (r < 0.1) return 'rare';
+      if (r < 0.45) return 'uncommon';
+    }
+    return base;
+  }
+
+  private spawnLootDrop(params: {
+    x: number;
+    z: number;
+    gold: number;
+    itemInstance: ItemInstance | null;
+    ownerIds: string[];
+  }): void {
+    const pos = clampToMap(this.mapId, params.x, params.z);
+    const id = `loot_${crypto.randomUUID()}`;
+    const now = Date.now();
+    const runtime: ServerLootRuntime = {
+      id,
+      mapId: this.mapId,
+      itemInstance: params.itemInstance,
+      gold: params.gold,
+      x: pos.x,
+      z: pos.z,
+      ownerIds: params.ownerIds,
+      protectUntil: now + LOOT_PROTECT_MS,
+      expiresAt: now + LOOT_EXPIRE_MS,
+      isPublic: false,
+    };
+
+    const schema = new LootSchema();
+    schema.id = id;
+    schema.itemId = params.itemInstance?.itemId ?? '';
+    schema.quantity = params.itemInstance?.quantity ?? 0;
+    schema.gold = params.gold;
+    schema.rarity = params.itemInstance?.rarity ?? 'common';
+    schema.x = pos.x;
+    schema.z = pos.z;
+    schema.isPublic = false;
+    schema.ownerIdsJson = JSON.stringify(params.ownerIds);
+
+    this.loots.set(id, runtime);
+    this.state.loots.set(id, schema);
+    this.grid.upsert({ id, kind: 'loot', x: pos.x, z: pos.z });
+    this.refreshAoiForAllClients();
+  }
+
+  private pickupLoot(
+    player: ServerPlayerRuntime,
+    lootId: string,
+  ): { ok: boolean; message?: string } {
+    const loot = this.loots.get(lootId);
+    if (!loot) return { ok: false, message: '战利品已消失或已被拾取' };
+    if (distance2D(player, loot) > 6.5) {
+      return { ok: false, message: '距离太远，请走近再拾取' };
+    }
+    const now = Date.now();
+    if (!loot.isPublic && now < loot.protectUntil && !loot.ownerIds.includes(player.characterId)) {
+      return { ok: false, message: '该战利品仍在归属保护期内' };
+    }
+
+    if (loot.gold > 0) {
+      player.gold += loot.gold;
+    }
+    let label = loot.gold > 0 ? `${loot.gold}两碎银` : '';
+    if (loot.itemInstance) {
+      const tpl = ITEM_TEMPLATES[loot.itemInstance.itemId];
+      const added = addInventoryById(
+        player,
+        loot.itemInstance.itemId,
+        loot.itemInstance.quantity,
+        loot.itemInstance.rarity,
+      );
+      if (!added) {
+        return { ok: false, message: '背包已满，无法拾取物品' };
+      }
+      label = tpl ? `${tpl.name}×${loot.itemInstance.quantity}` : loot.itemInstance.itemId;
+    }
+
+    this.loots.delete(lootId);
+    this.state.loots.delete(lootId);
+    this.grid.remove(lootId);
+    this.refreshAoiForAllClients();
+    return { ok: true, message: label ? `拾取「${label}」` : undefined };
   }
 
   private simulationTick(deltaTimeMs: number): void {
+    const t0 = performance.now();
     const dt = Math.min(0.1, deltaTimeMs / 1000);
     const now = Date.now();
     this.state.serverTime = now;
 
-    for (const [sessionId, runtime] of this.runtimes.entries()) {
+    const ctx = this.createActionContext();
+
+    // 1. 玩家移动、打坐、自动喝药与挂机
+    for (const [sessionId, player] of this.runtimes.entries()) {
       const schema = this.state.players.get(sessionId);
-      if (!schema || !runtime.pendingMove) continue;
-      const { dx, dz, yaw } = runtime.pendingMove;
-      if (Math.abs(dx) > 0.001 || Math.abs(dz) > 0.001) {
-        const next = clampToMap(
-          this.mapId,
-          schema.x + dx * BASE_MOVE_SPEED * dt,
-          schema.z + dz * BASE_MOVE_SPEED * dt,
-        );
-        schema.x = next.x;
-        schema.z = next.z;
-        schema.yaw = yaw;
-        runtime.character.x = next.x;
-        runtime.character.z = next.z;
-        runtime.dirty = true;
+      if (!schema) continue;
+
+      if (player.pendingMove && !player.isDead) {
+        const { dx, dz, yaw } = player.pendingMove;
+        if (Math.abs(dx) > 0.001 || Math.abs(dz) > 0.001) {
+          const next = clampToMap(
+            this.mapId,
+            player.x + dx * player.stats.moveSpeed * dt,
+            player.z + dz * player.stats.moveSpeed * dt,
+          );
+          player.x = next.x;
+          player.z = next.z;
+          player.yaw = yaw;
+          player.dirty = true;
+          this.grid.upsert({
+            id: player.characterId,
+            kind: 'player',
+            x: player.x,
+            z: player.z,
+          });
+        }
+        player.pendingMove = null;
       }
-      runtime.pendingMove = null;
+
+      tickMeditationAndSafeRegen(player, now);
+      tickPlayerBuffsAndAuto({
+        ctx,
+        repo: this.deps.repo,
+        monsterSchemas: this.state.monsters,
+        player,
+        dt,
+        now,
+        hooks: {
+          onMonsterKilled: (m, killer) => this.handleMonsterKilled(m, killer, ctx),
+        },
+      });
+
+      this.applyRuntimeToPlayerSchema(player, schema);
     }
 
-    if (now - this.lastAoiRefreshAt >= 200) {
+    // 2. 怪物 AI 巡逻 / 追击 / 反击 / 回巢 / 刷新
+    tickMonsters({
+      mapId: this.mapId,
+      dt,
+      now,
+      players: this.runtimes,
+      monsters: this.monsters,
+      monsterSchemas: this.state.monsters,
+      grid: this.grid,
+      onMonsterAttackPlayer: (monster, tpl, target) => {
+        handleMonsterHitPlayer({ ctx, monster, tpl, target });
+      },
+    });
+
+    // 3. 地面战利品解保与过期清理
+    let lootRemoved = false;
+    for (const [lootId, loot] of this.loots.entries()) {
+      if (now >= loot.expiresAt) {
+        this.loots.delete(lootId);
+        this.state.loots.delete(lootId);
+        this.grid.remove(lootId);
+        lootRemoved = true;
+      } else if (!loot.isPublic && now >= loot.protectUntil) {
+        loot.isPublic = true;
+        const schema = this.state.loots.get(lootId);
+        if (schema) schema.isPublic = true;
+      }
+    }
+    if (lootRemoved) {
+      this.refreshAoiForAllClients();
+    }
+
+    // 4. 分发 120m 范围内战斗浮字与技能特效事件
+    if (this.combatEventBuffer.length > 0) {
+      for (const player of this.runtimes.values()) {
+        const scoped = this.combatEventBuffer.filter(
+          (ev) => distance2D(player, ev) <= AOI_RADIUS + 15,
+        );
+        if (scoped.length > 0) {
+          player.client.send('combat_events', { events: scoped });
+        }
+      }
+      this.combatEventBuffer.length = 0;
+    }
+
+    // 5. 500ms 周期更新 StateView 120m AOI
+    if (now - this.lastAoiRefreshAt >= 500) {
       this.lastAoiRefreshAt = now;
       this.refreshAoiForAllClients();
     }
 
-    if (now - this.lastDirtyFlushAt >= 30_000) {
+    // 6. 5000ms 周期落盘脏数据 + 1000ms 周期推送 player_self 给属性变化者
+    if (now - this.lastDirtyFlushAt >= 5000) {
       this.lastDirtyFlushAt = now;
-      for (const sessionId of this.runtimes.keys()) {
-        this.flushSingleRuntime(sessionId);
-      }
-    }
-  }
-
-  private refreshAoiForAllClients(): void {
-    for (const viewer of this.clients) {
-      const viewerSchema = this.state.players.get(viewer.sessionId);
-      if (!viewerSchema || !viewer.view) continue;
-
-      for (const [, otherSchema] of this.state.players.entries()) {
-        const visible =
-          otherSchema.id === viewerSchema.id ||
-          distance2D(viewerSchema, otherSchema) <= AOI_RADIUS;
-        if (visible) {
-          viewer.view.add(otherSchema);
-        } else {
-          viewer.view.remove(otherSchema);
+      for (const player of this.runtimes.values()) {
+        if (player.dirty) {
+          persistFullPlayer(this.deps.repo, player);
+          this.sendSelfSnapshot(player);
         }
       }
     }
+
+    this.deps.onRoomTickSample?.(this.roomId, performance.now() - t0, this.runtimes.size);
   }
 
-  private sendSelfSnapshot(
-    client: Client,
-    runtime: PlayerRuntime,
-    schema: PlayerSchema,
-  ): void {
-    const c = runtime.character;
-    const paragon = createDefaultParagon();
-    const qigong = createDefaultQigong();
-    const stats = computeDerivedStats({
-      level: c.level,
-      jobTier: c.jobTier,
-      qigong,
-      paragon,
-      equipped: {},
-    });
-    const snapshot: PlayerSelfSnapshot = {
-      id: c.id,
-      name: c.name,
-      sect: 'blade',
-      faction: c.faction as Faction,
-      jobTier: c.jobTier,
-      level: c.level,
-      exp: c.exp,
-      expToNext: expToNextLevel(c.level),
-      isLevelLocked: isLevelLockedByTier(c.level, c.jobTier),
-      paragonLevel: c.paragonLevel,
-      paragonExp: c.paragonExp,
-      paragonExpToNext: expRequiredForParagon(c.paragonLevel),
-      paragonPoints: c.paragonPoints,
-      paragon,
-      qigongPoints: c.qigongPoints,
-      qigong,
-      gold: c.gold,
-      mapId: this.mapId,
-      x: schema.x,
-      z: schema.z,
-      hp: schema.hp,
-      maxHp: stats.maxHp,
-      mp: c.mp,
-      maxMp: stats.maxMp,
-      rage: c.rage,
-      isRageActive: false,
-      isQinggongActive: false,
-      isMeditating: false,
-      pkMode: schema.pkMode,
-      pkCooldownRemainingMs: 0,
-      cloakDye: c.cloakDye as CloakDye,
-      activeTitle: c.activeTitle,
-      equipped: {},
-      inventory: [],
-      quests: [],
-      cooldowns: {},
-      stats,
-      autoSettings: { autoPotionHpPct: 50, autoPotionMpPct: 50, autoHunt: false },
-      party: null,
-    };
-    client.send('player_self', snapshot);
+  private refreshAoiForAllClients(): void {
+    const clientBySession = new Map<string, Client>();
+    for (const c of this.clients) {
+      clientBySession.set(c.sessionId, c);
+    }
+
+    const sessionByCharId = new Map<string, string>();
+    for (const [sid, p] of this.runtimes.entries()) {
+      sessionByCharId.set(p.characterId, sid);
+    }
+
+    for (const [viewerSession, viewerRuntime] of this.runtimes.entries()) {
+      const viewerClient = clientBySession.get(viewerSession);
+      if (!viewerClient?.view) continue;
+
+      const nearby = this.grid.queryRadius(viewerRuntime.x, viewerRuntime.z, AOI_RADIUS);
+      const nextVisibleKeys = new Set<string>();
+      nextVisibleKeys.add(`p:${viewerSession}`);
+
+      for (const entry of nearby) {
+        if (entry.kind === 'player') {
+          const targetSession = sessionByCharId.get(entry.id);
+          if (targetSession) nextVisibleKeys.add(`p:${targetSession}`);
+        } else if (entry.kind === 'monster') {
+          nextVisibleKeys.add(`m:${entry.id}`);
+        } else if (entry.kind === 'loot') {
+          nextVisibleKeys.add(`l:${entry.id}`);
+        }
+      }
+
+      const prevVisibleKeys =
+        this.visibleEntitiesBySession.get(viewerSession) ?? new Set<string>();
+
+      for (const key of nextVisibleKeys) {
+        if (prevVisibleKeys.has(key)) continue;
+        const schema = this.resolveSchemaByKey(key);
+        if (schema) viewerClient.view.add(schema);
+      }
+
+      for (const key of prevVisibleKeys) {
+        if (nextVisibleKeys.has(key)) continue;
+        const schema = this.resolveSchemaByKey(key);
+        if (schema) viewerClient.view.remove(schema);
+      }
+
+      this.visibleEntitiesBySession.set(viewerSession, nextVisibleKeys);
+    }
+  }
+
+  private resolveSchemaByKey(key: string) {
+    if (key.startsWith('p:')) {
+      return this.state.players.get(key.slice(2));
+    }
+    if (key.startsWith('m:')) {
+      return this.state.monsters.get(key.slice(2));
+    }
+    if (key.startsWith('l:')) {
+      return this.state.loots.get(key.slice(2));
+    }
+    return undefined;
   }
 
   private flushSingleRuntime(sessionId: string): void {
     const runtime = this.runtimes.get(sessionId);
-    const schema = this.state.players.get(sessionId);
-    if (!runtime || !runtime.dirty) return;
+    if (!runtime) return;
+    persistFullPlayer(this.deps.repo, runtime);
+  }
 
-    this.deps.repo.saveCharacterRuntimeState(runtime.character.id, {
-      mapId: this.mapId,
-      x: schema ? schema.x : runtime.character.x,
-      z: schema ? schema.z : runtime.character.z,
-      hp: schema ? schema.hp : runtime.character.hp,
-      mp: runtime.character.mp,
-      rage: runtime.character.rage,
-    });
-    runtime.dirty = false;
+  private applyRuntimeToPlayerSchema(
+    player: ServerPlayerRuntime,
+    schema: PlayerSchema,
+  ): void {
+    schema.id = player.characterId;
+    schema.name = player.name;
+    schema.sect = 'blade';
+    schema.faction = player.faction;
+    schema.jobTier = player.jobTier;
+    schema.level = player.level;
+    schema.paragonLevel = player.paragonLevel;
+    schema.x = player.x;
+    schema.z = player.z;
+    schema.yaw = player.yaw;
+    schema.hp = player.hp;
+    schema.maxHp = player.stats.maxHp;
+    schema.pkMode = player.pkMode;
+    schema.cloakId = player.equipped.cloak?.itemId ?? '';
+    schema.cloakDye = player.cloakDye;
+    schema.weaponItemId = player.equipped.weapon?.itemId ?? 'wood_blade';
+    schema.weaponEnhance = player.equipped.weapon?.enhanceLevel ?? 0;
+    schema.isQinggong = player.isQinggongActive;
+    schema.isRage = player.isRageActive;
+    schema.isMeditating = player.isMeditating;
+    schema.partyId = player.partyId ?? '';
+    schema.activeTitle = player.activeTitle;
+  }
+
+  private sendSelfSnapshot(player: ServerPlayerRuntime): void {
+    const now = Date.now();
+    const pkCooldownRemainingMs = player.pkMode
+      ? Math.max(0, PK_COOLDOWN_MS - (now - player.pkEnabledAt))
+      : 0;
+    const snapshot: PlayerSelfSnapshot = {
+      id: player.characterId,
+      name: player.name,
+      sect: 'blade',
+      faction: player.faction,
+      jobTier: player.jobTier,
+      level: player.level,
+      exp: player.exp,
+      expToNext: expToNextLevel(player.level),
+      isLevelLocked: isLevelLockedByTier(player.level, player.jobTier),
+      paragonLevel: player.paragonLevel,
+      paragonExp: player.paragonExp,
+      paragonExpToNext: expRequiredForParagon(player.paragonLevel),
+      paragonPoints: player.paragonPoints,
+      paragon: player.paragon,
+      qigongPoints: player.qigongPoints,
+      qigong: player.qigong,
+      gold: player.gold,
+      mapId: player.mapId,
+      x: player.x,
+      z: player.z,
+      hp: player.hp,
+      maxHp: player.stats.maxHp,
+      mp: player.mp,
+      maxMp: player.stats.maxMp,
+      rage: player.rage,
+      isRageActive: player.isRageActive,
+      isQinggongActive: player.isQinggongActive,
+      isMeditating: player.isMeditating,
+      pkMode: player.pkMode,
+      pkCooldownRemainingMs,
+      cloakDye: player.cloakDye,
+      activeTitle: player.activeTitle,
+      equipped: player.equipped,
+      inventory: player.inventory,
+      quests: player.quests,
+      cooldowns: player.cooldowns,
+      stats: player.stats,
+      autoSettings: player.autoSettings,
+      party: null,
+    };
+    player.client.send('player_self', snapshot);
   }
 }

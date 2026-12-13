@@ -1,0 +1,234 @@
+import {
+  ITEM_TEMPLATES,
+  MAX_ENHANCE_LEVEL,
+  MAX_LEVEL,
+  WORLD_MAPS,
+  totalQigongPointsForLevel,
+  type EquipmentSlot,
+  type ItemRarity,
+  type MapId,
+} from '@inksnow/shared';
+import type { GameRepository } from '../db/repository.js';
+import { persistFullPlayer } from './ForgeSystem.js';
+import { addInventoryById } from './InventoryHelper.js';
+import { recalculatePlayerStats } from './ProgressionSystem.js';
+import type { ServerPlayerRuntime } from './types.js';
+
+export interface GmCommandResult {
+  handled: boolean;
+  ok: boolean;
+  message: string;
+  switchMapTo?: MapId;
+}
+
+export function executeGmCommand(params: {
+  enabled: boolean;
+  repo: GameRepository;
+  player: ServerPlayerRuntime;
+  rawText: string;
+}): GmCommandResult {
+  const trimmed = params.rawText.trim();
+  if (!trimmed.startsWith('/gm')) {
+    return { handled: false, ok: false, message: '' };
+  }
+  if (!params.enabled) {
+    return { handled: true, ok: false, message: '当前环境未启用 GM 指令' };
+  }
+
+  const parts = trimmed.split(/\s+/);
+  const sub = parts[1]?.toLowerCase() ?? '';
+  const { player, repo } = params;
+
+  switch (sub) {
+    case 'level': {
+      const target = Math.max(1, Math.min(MAX_LEVEL, Number(parts[2] ?? 1)));
+      if (!Number.isFinite(target)) {
+        return { handled: true, ok: false, message: '用法: /gm level <1-100>' };
+      }
+      player.level = Math.floor(target);
+      player.exp = 0;
+      const spent = Object.values(player.qigong).reduce((a, b) => a + b, 0);
+      const total = totalQigongPointsForLevel(player.level, player.jobTier);
+      player.qigongPoints = Math.max(0, total - spent);
+      recalculatePlayerStats(player);
+      player.hp = player.stats.maxHp;
+      player.mp = player.stats.maxMp;
+      persistFullPlayer(repo, player);
+      repo.writeAuditLog(player.characterId, 'gm_level', { level: player.level });
+      return {
+        handled: true,
+        ok: true,
+        message: `[GM] 等级已设为 Lv.${player.level}，当前可用气功点 ${player.qigongPoints}`,
+      };
+    }
+
+    case 'transfer': {
+      const tier = Math.max(1, Math.min(5, Number(parts[2] ?? 1)));
+      const campArg = (parts[3] ?? 'zheng').toLowerCase();
+      if (!Number.isFinite(tier)) {
+        return {
+          handled: true,
+          ok: false,
+          message: '用法: /gm transfer <1-5> [zheng|xie]',
+        };
+      }
+      const minLevelForTier = [1, 10, 20, 40, 60, 80][tier] ?? 10;
+      player.jobTier = tier;
+      player.level = Math.max(player.level, minLevelForTier);
+      player.exp = 0;
+      if (player.faction === 'none') {
+        player.faction = campArg === 'xie' ? 'evil' : 'righteous';
+        player.cloakDye =
+          player.faction === 'righteous' ? 'qingyun_blue' : 'chixiao_red';
+      }
+      const spent = Object.values(player.qigong).reduce((a, b) => a + b, 0);
+      player.qigongPoints = Math.max(
+        0,
+        totalQigongPointsForLevel(player.level, player.jobTier) - spent,
+      );
+      recalculatePlayerStats(player);
+      player.hp = player.stats.maxHp;
+      player.mp = player.stats.maxMp;
+      persistFullPlayer(repo, player);
+      repo.writeAuditLog(player.characterId, 'gm_transfer', {
+        tier,
+        faction: player.faction,
+      });
+      return {
+        handled: true,
+        ok: true,
+        message: `[GM] 已晋升至 ${tier} 转（Lv.${player.level} · ${player.faction === 'righteous' ? '青云正盟' : '赤霄豪盟'}）`,
+      };
+    }
+
+    case 'paragon': {
+      const pLevel = Math.max(0, Math.min(999, Math.floor(Number(parts[2] ?? 1))));
+      player.level = MAX_LEVEL;
+      player.exp = 0;
+      player.jobTier = 5;
+      if (player.faction === 'none') {
+        player.faction = 'righteous';
+        player.cloakDye = 'qingyun_blue';
+      }
+      player.paragonLevel = pLevel;
+      player.paragonExp = 0;
+      const spentP =
+        player.paragon.vitality + player.paragon.might + player.paragon.fortune;
+      player.paragonPoints = Math.max(0, pLevel - spentP);
+      const spentQ = Object.values(player.qigong).reduce((a, b) => a + b, 0);
+      player.qigongPoints = Math.max(
+        0,
+        totalQigongPointsForLevel(MAX_LEVEL, 5) - spentQ,
+      );
+      recalculatePlayerStats(player);
+      player.hp = player.stats.maxHp;
+      player.mp = player.stats.maxMp;
+      persistFullPlayer(repo, player);
+      repo.writeAuditLog(player.characterId, 'gm_paragon', { paragonLevel: pLevel });
+      return {
+        handled: true,
+        ok: true,
+        message: `[GM] 已直升 Lv.100 · 巅峰 ${pLevel}（潜能点 ${player.paragonPoints}）`,
+      };
+    }
+
+    case 'gold': {
+      const amount = Math.floor(Number(parts[2] ?? 10000));
+      if (!Number.isFinite(amount)) {
+        return { handled: true, ok: false, message: '用法: /gm gold <amount>' };
+      }
+      player.gold = Math.max(0, player.gold + amount);
+      persistFullPlayer(repo, player);
+      return {
+        handled: true,
+        ok: true,
+        message: `[GM] 碎银增加 ${amount}，当前 ${player.gold} 两`,
+      };
+    }
+
+    case 'item': {
+      const itemId = parts[2];
+      const count = Math.max(1, Math.min(999, Math.floor(Number(parts[3] ?? 1))));
+      const rarity = parts[4] as ItemRarity | undefined;
+      if (!itemId || !ITEM_TEMPLATES[itemId]) {
+        return {
+          handled: true,
+          ok: false,
+          message: `未知物品 ID: ${itemId ?? '(空)'}`,
+        };
+      }
+      const ok = addInventoryById(player, itemId, count, rarity);
+      if (!ok) {
+        return { handled: true, ok: false, message: '[GM] 背包已满，发放失败' };
+      }
+      persistFullPlayer(repo, player);
+      return {
+        handled: true,
+        ok: true,
+        message: `[GM] 已发放「${ITEM_TEMPLATES[itemId].name}」×${count}`,
+      };
+    }
+
+    case 'enhance': {
+      const slot = parts[2] as EquipmentSlot;
+      const lvl = Math.max(0, Math.min(MAX_ENHANCE_LEVEL, Math.floor(Number(parts[3] ?? 0))));
+      const target = player.equipped[slot];
+      if (!target) {
+        return {
+          handled: true,
+          ok: false,
+          message: `用法: /gm enhance <weapon|armor|gloves|boots|accessory> <0-15>（请先穿戴对应部位）`,
+        };
+      }
+      if (!ITEM_TEMPLATES[target.itemId]?.enhanceable) {
+        return { handled: true, ok: false, message: '该部位不支持强化' };
+      }
+      target.enhanceLevel = lvl;
+      recalculatePlayerStats(player);
+      persistFullPlayer(repo, player);
+      return {
+        handled: true,
+        ok: true,
+        message: `[GM] ${slot} 已设为 +${lvl}`,
+      };
+    }
+
+    case 'heal': {
+      player.isDead = false;
+      player.hp = player.stats.maxHp;
+      player.mp = player.stats.maxMp;
+      player.rage = 100;
+      player.dirty = true;
+      return {
+        handled: true,
+        ok: true,
+        message: '[GM] 已恢复满气血、内力并攒满 100% 怒气',
+      };
+    }
+
+    case 'tp': {
+      const targetMap = parts[2] as MapId;
+      if (!WORLD_MAPS[targetMap]) {
+        return {
+          handled: true,
+          ok: false,
+          message: '用法: /gm tp <starter_village|taoxi_road>',
+        };
+      }
+      return {
+        handled: true,
+        ok: true,
+        message: `[GM] 正在传送至 ${WORLD_MAPS[targetMap].name}`,
+        switchMapTo: targetMap,
+      };
+    }
+
+    default:
+      return {
+        handled: true,
+        ok: false,
+        message:
+          '可用 GM 指令: /gm level <1-100> | /gm transfer <1-5> [zheng|xie] | /gm paragon <N> | /gm gold <n> | /gm item <id> [qty] [rarity] | /gm enhance <slot> <0-15> | /gm heal | /gm tp <mapId>',
+      };
+  }
+}

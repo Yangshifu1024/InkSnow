@@ -4,11 +4,22 @@ import {
   DEFAULT_MAP_ID,
   MAX_CHARACTERS_PER_ACCOUNT,
   WORLD_MAPS,
+  createDefaultParagon,
+  createDefaultQigong,
   type AccountDTO,
+  type Affix,
+  type BladeQigongId,
   type CharacterSummary,
   type CloakDye,
+  type EquipmentSlot,
   type Faction,
+  type ItemCategory,
+  type ItemInstance,
+  type ItemRarity,
+  type LegendaryAffixId,
   type MapId,
+  type ParagonAllocation,
+  type QuestProgressDTO,
   type SectId,
 } from '@inksnow/shared';
 import type { DatabaseContext } from './client.js';
@@ -16,8 +27,10 @@ import {
   accounts,
   auditLogs,
   characterItems,
+  characterQuests,
   characters,
   type AccountRow,
+  type CharacterItemRow,
   type CharacterRow,
 } from './schema.js';
 
@@ -46,11 +59,45 @@ export function toCharacterSummary(row: CharacterRow): CharacterSummary {
   };
 }
 
+export function rowToItemInstance(row: CharacterItemRow): ItemInstance {
+  let affixes: Affix[] = [];
+  try {
+    affixes = JSON.parse(row.affixesJson) as Affix[];
+  } catch {
+    affixes = [];
+  }
+  return {
+    uid: row.uid,
+    itemId: row.itemId,
+    slotType: row.slotType as ItemCategory,
+    equippedSlot: (row.equippedSlot as EquipmentSlot | null) ?? null,
+    quantity: row.quantity,
+    rarity: row.rarity as ItemRarity,
+    enhanceLevel: row.enhanceLevel,
+    blessing: row.blessing,
+    affixes,
+    legendaryAffixId: (row.legendaryAffixId as LegendaryAffixId | null) ?? null,
+    lockedRerollIndex: row.lockedRerollIndex ?? null,
+  };
+}
+
+export interface FullCharacterRecord {
+  row: CharacterRow;
+  paragon: ParagonAllocation;
+  qigong: Record<BladeQigongId, number>;
+  items: ItemInstance[];
+  quests: QuestProgressDTO[];
+}
+
 export class GameRepository {
   private readonly ctx: DatabaseContext;
 
   constructor(ctx: DatabaseContext) {
     this.ctx = ctx;
+  }
+
+  get sqlite(): DatabaseContext['sqlite'] {
+    return this.ctx.sqlite;
   }
 
   findAccountByUsername(username: string): AccountRow | undefined {
@@ -111,6 +158,54 @@ export class GameRepository {
       .get();
   }
 
+  loadFullCharacter(characterId: string): FullCharacterRecord | undefined {
+    const row = this.findCharacterById(characterId);
+    if (!row) return undefined;
+
+    let paragon = createDefaultParagon();
+    try {
+      paragon = { ...paragon, ...(JSON.parse(row.paragonJson) as ParagonAllocation) };
+    } catch {
+      // ignore malformed json
+    }
+
+    let qigong = createDefaultQigong();
+    try {
+      qigong = { ...qigong, ...(JSON.parse(row.qigongJson) as Record<BladeQigongId, number>) };
+    } catch {
+      // ignore malformed json
+    }
+
+    const itemRows = this.ctx.db
+      .select()
+      .from(characterItems)
+      .where(eq(characterItems.characterId, characterId))
+      .all();
+    const items = itemRows.map(rowToItemInstance);
+
+    const questRows = this.ctx.db
+      .select()
+      .from(characterQuests)
+      .where(eq(characterQuests.characterId, characterId))
+      .all();
+    const quests: QuestProgressDTO[] = questRows.map((qr) => {
+      let counts: number[] = [];
+      try {
+        counts = JSON.parse(qr.progressJson) as number[];
+      } catch {
+        counts = [];
+      }
+      return {
+        questId: qr.questId,
+        status: qr.status === 'completed' ? 'completed' : 'active',
+        counts,
+        completedCount: qr.completedCount,
+      };
+    });
+
+    return { row, paragon, qigong, items, quests };
+  }
+
   createCharacter(accountId: string, name: string): CharacterSummary {
     const existing = this.listCharactersByAccount(accountId);
     if (existing.length >= MAX_CHARACTERS_PER_ACCOUNT) {
@@ -134,9 +229,9 @@ export class GameRepository {
       paragonLevel: 0,
       paragonExp: 0,
       paragonPoints: 0,
-      paragonJson: JSON.stringify({ vitality: 0, might: 0, fortune: 0 }),
+      paragonJson: JSON.stringify(createDefaultParagon()),
       qigongPoints: 1,
-      qigongJson: JSON.stringify({}),
+      qigongJson: JSON.stringify(createDefaultQigong()),
       gold: 0,
       mapId: DEFAULT_MAP_ID,
       x: spawn.x,
@@ -174,6 +269,21 @@ export class GameRepository {
         slotType: 'armor',
         equippedSlot: 'armor',
         quantity: 1,
+        rarity: 'common',
+        enhanceLevel: 0,
+        blessing: 0,
+        affixesJson: '[]',
+        legendaryAffixId: null,
+        lockedRerollIndex: null,
+        createdAt: now,
+      },
+      {
+        uid: crypto.randomUUID(),
+        characterId: charRow.id,
+        itemId: 'hp_potion_small',
+        slotType: 'consumable',
+        equippedSlot: null,
+        quantity: 5,
         rarity: 'common',
         enhanceLevel: 0,
         blessing: 0,
@@ -225,6 +335,75 @@ export class GameRepository {
       })
       .where(eq(characters.id, characterId))
       .run();
+  }
+
+  saveFullCharacterTransaction(params: {
+    characterId: string;
+    characterPatch: Partial<Omit<CharacterRow, 'id' | 'accountId' | 'name' | 'sect'>>;
+    items: ItemInstance[];
+    quests: QuestProgressDTO[];
+  }): void {
+    const now = Date.now();
+    const tx = this.ctx.sqlite.transaction(() => {
+      this.ctx.db
+        .update(characters)
+        .set({
+          ...params.characterPatch,
+          updatedAt: now,
+        })
+        .where(eq(characters.id, params.characterId))
+        .run();
+
+      this.ctx.db
+        .delete(characterItems)
+        .where(eq(characterItems.characterId, params.characterId))
+        .run();
+
+      if (params.items.length > 0) {
+        this.ctx.db
+          .insert(characterItems)
+          .values(
+            params.items.map((item) => ({
+              uid: item.uid,
+              characterId: params.characterId,
+              itemId: item.itemId,
+              slotType: item.slotType,
+              equippedSlot: item.equippedSlot,
+              quantity: item.quantity,
+              rarity: item.rarity,
+              enhanceLevel: item.enhanceLevel,
+              blessing: item.blessing,
+              affixesJson: JSON.stringify(item.affixes ?? []),
+              legendaryAffixId: item.legendaryAffixId,
+              lockedRerollIndex: item.lockedRerollIndex,
+              createdAt: now,
+            })),
+          )
+          .run();
+      }
+
+      this.ctx.db
+        .delete(characterQuests)
+        .where(eq(characterQuests.characterId, params.characterId))
+        .run();
+
+      if (params.quests.length > 0) {
+        this.ctx.db
+          .insert(characterQuests)
+          .values(
+            params.quests.map((q) => ({
+              characterId: params.characterId,
+              questId: q.questId,
+              status: q.status,
+              progressJson: JSON.stringify(q.counts),
+              completedCount: q.completedCount,
+              updatedAt: now,
+            })),
+          )
+          .run();
+      }
+    });
+    tx();
   }
 
   writeAuditLog(

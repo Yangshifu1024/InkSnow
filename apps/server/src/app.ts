@@ -65,10 +65,21 @@ export function createGameServer(
   const repo = new GameRepository(dbContext);
   const sessions = new SessionRegistry();
 
+  const roomMetrics = new Map<string, { avgTickMs: number; players: number }>();
+
   bindZoneRoomDeps({
     repo,
     jwtSecret: config.jwtSecret,
     sessions,
+    enableGmCommands: config.enableGmCommands,
+    onRoomTickSample: (roomId, tickMs, playerCount) => {
+      const prev = roomMetrics.get(roomId);
+      const nextAvg = prev ? prev.avgTickMs * 0.9 + tickMs * 0.1 : tickMs;
+      roomMetrics.set(roomId, { avgTickMs: nextAvg, players: playerCount });
+    },
+    onRoomDisposed: (roomId) => {
+      roomMetrics.delete(roomId);
+    },
   });
 
   const app = express();
@@ -76,11 +87,20 @@ export function createGameServer(
   app.use(express.json());
 
   app.get('/api/health', (_req, res) => {
+    let tickSum = 0;
+    for (const m of roomMetrics.values()) {
+      tickSum += m.avgTickMs;
+    }
+    const avgTickMs =
+      roomMetrics.size > 0
+        ? Number((tickSum / roomMetrics.size).toFixed(2))
+        : 0;
     const payload: HealthStatus = {
       ok: true,
       playersOnline: sessions.onlineCount,
-      roomsActive: 1,
+      roomsActive: roomMetrics.size,
       uptime: Math.floor(process.uptime()),
+      avgTickMs,
     };
     res.json(payload);
   });
