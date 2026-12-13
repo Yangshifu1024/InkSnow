@@ -1,8 +1,7 @@
 import type {
   AccountDTO,
+  AnySkillId,
   AutoSettings,
-  BladeQigongId,
-  BladeSkillId,
   CharacterSummary,
   ChatMessageDTO,
   CloakDye,
@@ -36,6 +35,7 @@ export interface AuthResponse {
 
 export interface CreateCharacterRequest {
   name: string;
+  sect?: SectId;
 }
 
 export interface CharactersListResponse {
@@ -62,7 +62,7 @@ export interface MoveInputMessage {
 export interface AttackRequestMessage {
   targetType: 'monster' | 'player';
   targetId: string;
-  skillId: BladeSkillId;
+  skillId: AnySkillId;
 }
 
 export interface PlayerSelfSnapshot {
@@ -81,7 +81,7 @@ export interface PlayerSelfSnapshot {
   paragonPoints: number;
   paragon: ParagonAllocation;
   qigongPoints: number;
-  qigong: Record<BladeQigongId, number>;
+  qigong: Record<string, number>;
   gold: number;
   mapId: MapId;
   x: number;
@@ -101,8 +101,9 @@ export interface PlayerSelfSnapshot {
   equipped: Partial<Record<EquipmentSlot, ItemInstance>>;
   inventory: ItemInstance[];
   quests: QuestProgressDTO[];
-  cooldowns: Partial<Record<BladeSkillId, number>>;
+  cooldowns: Partial<Record<AnySkillId, number>>;
   stats: DerivedStats;
+  shieldHp?: number;
   autoSettings: AutoSettings;
   party: PartyStateDTO | null;
   stall: StallSnapshotDTO | null;

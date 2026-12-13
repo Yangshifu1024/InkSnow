@@ -611,7 +611,8 @@ export interface CombatEvent {
   kind: 'damage' | 'heal' | 'skill' | 'levelup' | 'loot' | 'death';
   sourceId: string;
   targetId?: string;
-  skillId?: BladeSkillId;
+  skillId?: AnySkillId;
+  sect?: SectId;
   faction?: Faction;
   x: number;
   z: number;

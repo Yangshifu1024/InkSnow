@@ -24,6 +24,7 @@ import type {
   DerivedStats,
   EquipmentSlot,
   Faction,
+  GenericSkillDef,
   ItemInstance,
   ItemRarity,
   MapId,
@@ -546,10 +547,18 @@ export function calculateDamage(params: {
   targetDef: number;
   targetDodge?: number;
   targetDamageReduction?: number;
-  skill?: SkillDef;
+  skill?:
+    | (SkillDef & { extraArmorPenPct?: number; bossDamageBonusPct?: number })
+    | Pick<
+        GenericSkillDef,
+        'id' | 'hotkey' | 'multiplier' | 'extraCritPct' | 'extraArmorPenPct' | 'bossDamageBonusPct'
+      >;
   isPvp?: boolean;
   forceArmorPen?: boolean;
+  forceCrit?: boolean;
+  isBossTarget?: boolean;
   extraCritPct?: number;
+  extraDamageMult?: number;
   rng?: () => number;
 }): {
   damage: number;
@@ -572,24 +581,33 @@ export function calculateDamage(params: {
   const rawRoll =
     params.attacker.atkMin +
     rng() * Math.max(0, params.attacker.atkMax - params.attacker.atkMin);
-  const armorPenTriggered =
-    Boolean(params.forceArmorPen) || rng() < params.attacker.armorPenChance;
+  const armorPenChance = Math.min(
+    1,
+    params.attacker.armorPenChance + (params.skill?.extraArmorPenPct ?? 0) / 100,
+  );
+  const armorPenTriggered = Boolean(params.forceArmorPen) || rng() < armorPenChance;
   const effectiveDef = armorPenTriggered ? 0 : params.targetDef * 0.55;
 
+  const isBasicSkill =
+    params.skill &&
+    (params.skill.hotkey === 'A' || params.skill.id === 'blade_putong_zhanji');
   const mult = params.skill
-    ? params.skill.multiplier *
-      (params.skill.id === 'blade_putong_zhanji'
-        ? 1
-        : 1 + params.attacker.skillDamageBonus)
+    ? params.skill.multiplier * (isBasicSkill ? 1 : 1 + params.attacker.skillDamageBonus)
     : 1;
 
   let baseDmg = Math.max(2, (rawRoll - effectiveDef) * mult);
+  if (params.isBossTarget && params.skill?.bossDamageBonusPct) {
+    baseDmg *= 1 + params.skill.bossDamageBonusPct / 100;
+  }
+  if (params.extraDamageMult && params.extraDamageMult !== 1) {
+    baseDmg *= params.extraDamageMult;
+  }
 
   const totalCritChance = Math.min(
     1,
-    (params.attacker.critRate + (params.extraCritPct ?? 0)) / 100,
+    (params.attacker.critRate + (params.extraCritPct ?? params.skill?.extraCritPct ?? 0)) / 100,
   );
-  const isCrit = rng() < totalCritChance;
+  const isCrit = Boolean(params.forceCrit) || rng() < totalCritChance;
   if (isCrit) {
     baseDmg *= params.attacker.critDamage;
   }

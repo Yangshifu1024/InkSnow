@@ -2,6 +2,8 @@ import {
   CLOAK_DYE_LABELS,
   ITEM_TEMPLATES,
   NPC_SHOPS,
+  SECT_CONFIGS,
+  SECT_LABELS,
   WORLD_MAPS,
   WORLD_NPCS,
   isInsideSafeZone,
@@ -103,6 +105,19 @@ export function equipInventoryItem(params: {
   }
   if (player.level < tpl.levelReq) {
     return { ok: false, message: `需要达到 Lv.${tpl.levelReq} 才可穿戴「${tpl.name}」` };
+  }
+  if (tpl.sectReq && tpl.sectReq !== player.sect) {
+    return {
+      ok: false,
+      message: `「${tpl.name}」仅限「${SECT_LABELS[tpl.sectReq]}」穿戴`,
+    };
+  }
+  const playerArmorClass = SECT_CONFIGS[player.sect].armorClass;
+  if (tpl.armorClassReq && tpl.armorClassReq !== playerArmorClass) {
+    return {
+      ok: false,
+      message: `「${tpl.name}」防具系别与当前门派不符，无法穿戴`,
+    };
   }
 
   const slot = tpl.category as EquipmentSlot;

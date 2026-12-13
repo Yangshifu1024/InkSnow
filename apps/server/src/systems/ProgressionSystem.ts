@@ -1,17 +1,17 @@
 import {
-  BLADE_QIGONGS,
+  ALL_QIGONGS,
   MAX_LEVEL,
   WORLD_MAPS,
   computeDeathExpPenalty,
   computeDerivedStats,
   createDefaultParagon,
-  createDefaultQigong,
+  createDefaultQigongForSect,
   expRequiredForParagon,
   expToNextLevel,
   isLevelLockedByTier,
   qigongPointsPerLevel,
   totalQigongPointsForLevel,
-  type BladeQigongId,
+  type AnyQigongId,
   type ParagonAllocation,
 } from '@inksnow/shared';
 import type { ServerPlayerRuntime } from './types.js';
@@ -21,6 +21,7 @@ export function recalculatePlayerStats(
   now = Date.now(),
 ): void {
   player.stats = computeDerivedStats({
+    sect: player.sect,
     level: player.level,
     jobTier: player.jobTier,
     qigong: player.qigong,
@@ -100,10 +101,13 @@ export function grantPlayerExp(
 
 export function upgradeQigong(
   player: ServerPlayerRuntime,
-  qigongId: BladeQigongId,
+  qigongId: AnyQigongId | string,
 ): { ok: boolean; message: string } {
-  const def = BLADE_QIGONGS[qigongId];
+  const def = ALL_QIGONGS[qigongId as AnyQigongId];
   if (!def) return { ok: false, message: '未知气功' };
+  if (def.sect !== player.sect) {
+    return { ok: false, message: `「${def.name}」不属于当前门派，无法修炼` };
+  }
   if (player.level < def.unlockLevel || player.jobTier < def.requiredJobTier) {
     return {
       ok: false,
@@ -127,7 +131,7 @@ export function upgradeQigong(
 
 export function resetQigong(player: ServerPlayerRuntime): { ok: boolean; message: string } {
   const totalEarned = totalQigongPointsForLevel(player.level, player.jobTier);
-  player.qigong = createDefaultQigong();
+  player.qigong = createDefaultQigongForSect(player.sect);
   player.qigongPoints = totalEarned;
   recalculatePlayerStats(player);
   player.dirty = true;

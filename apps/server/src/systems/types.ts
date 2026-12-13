@@ -1,7 +1,6 @@
 import type {
+  AnySkillId,
   AutoSettings,
-  BladeQigongId,
-  BladeSkillId,
   CloakDye,
   CombatEvent,
   DerivedStats,
@@ -11,6 +10,7 @@ import type {
   MapId,
   ParagonAllocation,
   QuestProgressDTO,
+  SectId,
   StallSlotDTO,
 } from '@inksnow/shared';
 import type { Client } from '@colyseus/core';
@@ -21,6 +21,7 @@ export interface ServerPlayerRuntime {
   accountId: string;
   characterId: string;
   name: string;
+  sect: SectId;
   faction: Faction;
   jobTier: number;
   level: number;
@@ -30,7 +31,7 @@ export interface ServerPlayerRuntime {
   paragonPoints: number;
   paragon: ParagonAllocation;
   qigongPoints: number;
-  qigong: Record<BladeQigongId, number>;
+  qigong: Record<string, number>;
   gold: number;
   mapId: MapId;
   x: number;
@@ -46,6 +47,10 @@ export interface ServerPlayerRuntime {
   isMeditating: boolean;
   lastMeditateTickAt: number;
   battleShoutBuffEndsAt: number;
+  shieldHp: number;
+  shieldEndsAt: number;
+  guaranteedCritEndsAt: number;
+  dodgeCounterEndsAt: number;
   pkMode: boolean;
   pkEnabledAt: number;
   cloakDye: CloakDye;
@@ -53,7 +58,7 @@ export interface ServerPlayerRuntime {
   equipped: Partial<Record<EquipmentSlot, ItemInstance>>;
   inventory: ItemInstance[];
   quests: QuestProgressDTO[];
-  cooldowns: Partial<Record<BladeSkillId, number>>;
+  cooldowns: Partial<Record<AnySkillId, number>>;
   stats: DerivedStats;
   autoSettings: AutoSettings;
   autoTargetMonsterId: string | null;

@@ -18,9 +18,9 @@ import {
   expToNextLevel,
   isInsideSafeZone,
   isLevelLockedByTier,
+  type AnyQigongId,
+  type AnySkillId,
   type AttackRequestMessage,
-  type BladeQigongId,
-  type BladeSkillId,
   type CloakDye,
   type CombatEvent,
   type EquipmentSlot,
@@ -30,7 +30,10 @@ import {
   type MoveInputMessage,
   type ParagonAllocation,
   type PlayerSelfSnapshot,
+  type SectId,
   type ZoneJoinOptions,
+  ALL_SKILLS,
+  SECT_CONFIGS,
 } from '@inksnow/shared';
 import { verifyToken } from '../auth/jwt.js';
 import type { GameRepository } from '../db/repository.js';
@@ -207,6 +210,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       accountId: row.accountId,
       characterId: row.id,
       name: row.name,
+      sect: (row.sect as SectId) || 'blade',
       faction: (row.faction as Faction) || 'none',
       jobTier: row.jobTier,
       level: row.level,
@@ -232,6 +236,10 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       isMeditating: false,
       lastMeditateTickAt: 0,
       battleShoutBuffEndsAt: 0,
+      shieldHp: 0,
+      shieldEndsAt: 0,
+      guaranteedCritEndsAt: 0,
+      dodgeCounterEndsAt: 0,
       pkMode: row.pkMode === 1,
       pkEnabledAt: row.pkEnabledAt,
       cloakDye: (row.cloakDye as CloakDye) || 'default',
@@ -447,8 +455,8 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       }
     });
 
-    handle<{ skillId: BladeSkillId }>('toggle_skill', (player, payload, ctx) => {
-      if (payload?.skillId === 'blade_taxue_qinggong') {
+    handle<{ skillId?: AnySkillId }>('toggle_skill', (player, payload, ctx) => {
+      if (!payload?.skillId || ALL_SKILLS[payload.skillId]?.isToggle) {
         const res = toggleQinggong(player);
         ctx.syncPlayerState(player);
         if (res.message) ctx.sendNotice(player, res.message);
@@ -537,7 +545,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       else ctx.sendError(player, res.message);
     });
 
-    handle<{ qigongId: BladeQigongId }>('upgrade_qigong', (player, payload, ctx) => {
+    handle<{ qigongId: AnyQigongId }>('upgrade_qigong', (player, payload, ctx) => {
       const res = upgradeQigong(player, payload?.qigongId);
       ctx.syncPlayerState(player, true);
       if (res.ok) ctx.sendNotice(player, res.message);
@@ -1427,7 +1435,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
   ): void {
     schema.id = player.characterId;
     schema.name = player.name;
-    schema.sect = 'blade';
+    schema.sect = player.sect;
     schema.faction = player.faction;
     schema.jobTier = player.jobTier;
     schema.level = player.level;
@@ -1440,7 +1448,8 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
     schema.pkMode = player.pkMode;
     schema.cloakId = player.equipped.cloak?.itemId ?? '';
     schema.cloakDye = player.cloakDye;
-    schema.weaponItemId = player.equipped.weapon?.itemId ?? 'wood_blade';
+    schema.weaponItemId =
+      player.equipped.weapon?.itemId ?? SECT_CONFIGS[player.sect].starterWeaponId;
     schema.weaponEnhance = player.equipped.weapon?.enhanceLevel ?? 0;
     schema.isQinggong = player.isQinggongActive;
     schema.isRage = player.isRageActive;
@@ -1458,7 +1467,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
     const snapshot: PlayerSelfSnapshot = {
       id: player.characterId,
       name: player.name,
-      sect: 'blade',
+      sect: player.sect,
       faction: player.faction,
       jobTier: player.jobTier,
       level: player.level,
@@ -1493,6 +1502,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       quests: player.quests,
       cooldowns: player.cooldowns,
       stats: player.stats,
+      shieldHp: player.shieldEndsAt > now ? player.shieldHp : 0,
       autoSettings: player.autoSettings,
       party: this.deps.parties.getPartyDTOForCharacter(player.characterId),
       stall: buildStallSnapshot(player),

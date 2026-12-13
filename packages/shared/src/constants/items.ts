@@ -1370,6 +1370,26 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
   ...SECT_EXTRA_ITEMS,
 };
 
+const BLADE_STARTER_EQUIP_IDS = new Set([
+  'wood_blade',
+  'iron_blade',
+  'steel_blade',
+  'zhanma_blade',
+  'coldiron_blade',
+  'cloth_robe',
+  'blue_armor',
+  'iron_armor',
+]);
+
+for (const tpl of Object.values(ITEM_TEMPLATES)) {
+  if (!tpl.sectReq && (BLADE_STARTER_EQUIP_IDS.has(tpl.id) || tpl.id.startsWith('blade_wp_') || tpl.id.startsWith('blade_ar_'))) {
+    tpl.sectReq = 'blade';
+  }
+  if (!tpl.armorClassReq && (tpl.id.startsWith('heavy_gl_') || tpl.id.startsWith('heavy_bt_'))) {
+    tpl.armorClassReq = 'heavy';
+  }
+}
+
 export const NPC_SHOPS: Record<string, string[]> = {
   qian_manguan: [
     'hp_potion_small',

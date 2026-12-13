@@ -1,6 +1,8 @@
 import {
-  BLADE_SKILLS,
+  ALL_SKILLS,
   MONSTER_TEMPLATES,
+  SECT_CONFIGS,
+  SKILL_ORDER_BY_SECT,
   WORLD_MAPS,
   calculateDamage,
   canPlayerAttackPlayer,
@@ -8,7 +10,8 @@ import {
   distance2D,
   isInsideSafeZone,
   scalePvpHealOrShield,
-  type BladeSkillId,
+  type AnySkillId,
+  type GenericSkillDef,
   type MonsterTemplate,
 } from '@inksnow/shared';
 import type { GameRepository } from '../db/repository.js';
@@ -27,13 +30,189 @@ export interface CombatHooks {
   onPvpPlayerKilled?: (victim: ServerPlayerRuntime, killer: ServerPlayerRuntime) => void;
 }
 
+function hasEquippedLegendary(player: ServerPlayerRuntime, affixId: string): boolean {
+  for (const eq of Object.values(player.equipped)) {
+    if (eq?.legendaryAffixId === affixId) return true;
+  }
+  return false;
+}
+
+function getEffectiveSkillRange(player: ServerPlayerRuntime, skill: GenericSkillDef): number {
+  let range = skill.range;
+  if (player.sect === 'bow') {
+    range += (player.qigong.bw_baibu ?? 0) * 0.05;
+    if (player.isRageActive) range += 2.0;
+    if (
+      hasEquippedLegendary(player, 'chuanyang_guanri') &&
+      (skill.id === 'bow_chuanxin' || skill.id === 'bow_lianzhu')
+    ) {
+      range += 1.5;
+    }
+  } else if (player.sect === 'spear') {
+    range += (player.qigong.sp_benlei ?? 0) * 0.02;
+  }
+  return range;
+}
+
+function getEffectiveMpCost(player: ServerPlayerRuntime, skill: GenericSkillDef): number {
+  let cost = skill.mpCost;
+  if (player.sect === 'medic') {
+    const taijiRed = Math.min(0.4, (player.qigong.md_taiji ?? 0) * 0.01);
+    cost = Math.round(cost * (1 - taijiRed));
+    if (player.isRageActive) {
+      cost = Math.round(cost * 0.5);
+    }
+  }
+  return Math.max(0, cost);
+}
+
+function absorbDamageWithShield(
+  target: ServerPlayerRuntime,
+  rawDamage: number,
+  now: number,
+): number {
+  if (target.shieldEndsAt <= now || target.shieldHp <= 0) {
+    target.shieldHp = 0;
+    return rawDamage;
+  }
+  const absorbed = Math.min(target.shieldHp, rawDamage);
+  target.shieldHp -= absorbed;
+  if (target.shieldHp <= 0) {
+    target.shieldHp = 0;
+    target.shieldEndsAt = 0;
+  }
+  target.dirty = true;
+  return Math.max(0, rawDamage - absorbed);
+}
+
+function findNearbySamePartyAllies(
+  ctx: RoomActionContext,
+  caster: ServerPlayerRuntime,
+  maxRadius = 12,
+): ServerPlayerRuntime[] {
+  const allies: ServerPlayerRuntime[] = [caster];
+  if (!caster.partyId) return allies;
+  for (const p of ctx.players.values()) {
+    if (p.characterId === caster.characterId || p.isDead) continue;
+    if (p.partyId === caster.partyId && distance2D(caster, p) <= maxRadius) {
+      allies.push(p);
+    }
+  }
+  return allies;
+}
+
+function applyMedicSupportEffects(params: {
+  ctx: RoomActionContext;
+  caster: ServerPlayerRuntime;
+  skill: GenericSkillDef;
+  isPvpContext: boolean;
+  now: number;
+}): void {
+  const { ctx, caster, skill, isPvpContext, now } = params;
+  const xisuiMult = 1 + (caster.qigong.md_xisui ?? 0) * 0.012;
+  const lingdunMult = 1 + (caster.qigong.md_lingdun ?? 0) * 0.015;
+  const rageBonus = caster.isRageActive ? 0.35 : 0;
+  const legChunfeng =
+    hasEquippedLegendary(caster, 'chunfeng_shili') &&
+    (skill.id === 'medic_chunfeng' || skill.id === 'medic_tianhua')
+      ? 0.25
+      : 0;
+
+  if (skill.healSelfPct || skill.healAllyPct) {
+    const allies = findNearbySamePartyAllies(ctx, caster, 12);
+    if (skill.healAllyPct && allies.length > 1) {
+      // 妙手回春掌/群体治疗：除自己外，优先照顾低血量队友
+      const pct = (skill.healAllyPct / 100) * (xisuiMult + rageBonus + legChunfeng);
+      const targets =
+        skill.id === 'medic_huichun'
+          ? [
+              caster,
+              allies
+                .filter((a) => a.characterId !== caster.characterId)
+                .sort((a, b) => a.hp / a.stats.maxHp - b.hp / b.stats.maxHp)[0],
+            ]
+          : allies;
+      for (const ally of targets) {
+        if (!ally || ally.isDead) continue;
+        const rawHeal = Math.max(1, Math.round(caster.stats.maxHp * pct));
+        const finalHeal = scalePvpHealOrShield(rawHeal, isPvpContext);
+        if (ally.hp < ally.stats.maxHp) {
+          ally.hp = Math.min(ally.stats.maxHp, ally.hp + finalHeal);
+          ally.dirty = true;
+          ctx.emitCombatEvent({
+            id: crypto.randomUUID(),
+            mapId: ctx.mapId,
+            kind: 'heal',
+            sourceId: caster.characterId,
+            targetId: ally.characterId,
+            sect: caster.sect,
+            x: ally.x,
+            z: ally.z,
+            amount: finalHeal,
+          });
+          if (ally.characterId !== caster.characterId) {
+            ctx.syncPlayerState(ally);
+          }
+        }
+      }
+    } else if (skill.healSelfPct) {
+      const pct = (skill.healSelfPct / 100) * (xisuiMult + rageBonus + legChunfeng);
+      const rawHeal = Math.max(1, Math.round(caster.stats.maxHp * pct));
+      const finalHeal = scalePvpHealOrShield(rawHeal, isPvpContext);
+      if (caster.hp < caster.stats.maxHp) {
+        caster.hp = Math.min(caster.stats.maxHp, caster.hp + finalHeal);
+        caster.dirty = true;
+        ctx.emitCombatEvent({
+          id: crypto.randomUUID(),
+          mapId: ctx.mapId,
+          kind: 'heal',
+          sourceId: caster.characterId,
+          targetId: caster.characterId,
+          sect: caster.sect,
+          x: caster.x,
+          z: caster.z,
+          amount: finalHeal,
+        });
+      }
+    }
+  }
+
+  if (skill.shieldMaxHpPct) {
+    const allies = findNearbySamePartyAllies(ctx, caster, 12);
+    const pct = (skill.shieldMaxHpPct / 100) * (lingdunMult + rageBonus);
+    const rawShield = Math.max(1, Math.round(caster.stats.maxHp * pct));
+    const finalShield = scalePvpHealOrShield(rawShield, isPvpContext);
+    for (const ally of allies) {
+      if (ally.isDead) continue;
+      ally.shieldHp = Math.max(ally.shieldHp, finalShield);
+      ally.shieldEndsAt = now + 6000;
+      ally.dirty = true;
+      ctx.emitCombatEvent({
+        id: crypto.randomUUID(),
+        mapId: ctx.mapId,
+        kind: 'heal',
+        sourceId: caster.characterId,
+        targetId: ally.characterId,
+        sect: caster.sect,
+        x: ally.x,
+        z: ally.z,
+        amount: finalShield,
+        label: '灵盾',
+      });
+      if (ally.characterId !== caster.characterId) {
+        ctx.syncPlayerState(ally);
+      }
+    }
+  }
+}
+
 export function executePlayerAttack(params: {
   ctx: RoomActionContext;
   monsterSchemas: Map<string, MonsterSchema>;
   attacker: ServerPlayerRuntime;
   targetType: 'monster' | 'player';
   targetId: string;
-  skillId: BladeSkillId;
+  skillId: AnySkillId;
   hooks: CombatHooks;
 }): { ok: boolean; message?: string } {
   const { ctx, monsterSchemas, attacker, targetType, targetId, skillId, hooks } = params;
@@ -44,9 +223,12 @@ export function executePlayerAttack(params: {
     return { ok: false, message: '重伤状态下无法出招' };
   }
 
-  const skill = BLADE_SKILLS[skillId];
+  const skill = ALL_SKILLS[skillId];
   if (!skill) {
     return { ok: false, message: '未知招式' };
+  }
+  if (skill.sect !== attacker.sect) {
+    return { ok: false, message: `「${skill.name}」不属于当前门派武学` };
   }
   if (skill.isToggle) {
     return toggleQinggong(attacker, now);
@@ -67,7 +249,8 @@ export function executePlayerAttack(params: {
     return { ok: false, message: '招式尚未冷却就绪' };
   }
 
-  if (attacker.mp < skill.mpCost) {
+  const mpCost = getEffectiveMpCost(attacker, skill);
+  if (attacker.mp < mpCost) {
     return { ok: false, message: '内力不足' };
   }
 
@@ -116,12 +299,18 @@ export function executePlayerAttack(params: {
   }
 
   const distToPrimary = distance2D(attacker, { x: primaryX, z: primaryZ });
-  if (distToPrimary > skill.range + 0.8) {
+  const maxRange = getEffectiveSkillRange(attacker, skill);
+  if (distToPrimary > maxRange + 0.8) {
     return { ok: false, message: '目标超出出招距离' };
   }
 
-  // 惊雪突刺斩：位移到目标近身 1.8m 处
-  if (skill.id === 'blade_jingxue_tucizhan' && distToPrimary > 2.2) {
+  // 突进位移类武功：惊雪突刺斩 / 龙胆冲锋 / 踏影闪现
+  if (
+    (skill.id === 'blade_jingxue_tucizhan' ||
+      skill.id === 'spear_chongfeng' ||
+      skill.id === 'blade2_shanying') &&
+    distToPrimary > 2.2
+  ) {
     const dx = primaryX - attacker.x;
     const dz = primaryZ - attacker.z;
     const len = Math.hypot(dx, dz) || 1;
@@ -135,17 +324,64 @@ export function executePlayerAttack(params: {
     attacker.z = nextPos.z;
   }
 
+  // 神机弓 · 猎影后跳：向远离目标方向后跃 6m
+  if (skill.backstepMeters && skill.backstepMeters > 0) {
+    const dx = attacker.x - primaryX;
+    const dz = attacker.z - primaryZ;
+    const len = Math.hypot(dx, dz) || 1;
+    const ux = len > 0.01 ? dx / len : -Math.sin(attacker.yaw);
+    const uz = len > 0.01 ? dz / len : -Math.cos(attacker.yaw);
+    const nextPos = clampToMap(
+      ctx.mapId,
+      attacker.x + ux * skill.backstepMeters,
+      attacker.z + uz * skill.backstepMeters,
+    );
+    attacker.x = nextPos.x;
+    attacker.z = nextPos.z;
+  }
+
   attacker.yaw = Math.atan2(primaryX - attacker.x, primaryZ - attacker.z);
   attacker.isMeditating = false;
-  attacker.mp -= skill.mpCost;
+  attacker.mp -= mpCost;
 
-  const effectiveCdSec = skill.cooldownSec * (1 - attacker.stats.cooldownReduction);
+  let skillCd = skill.cooldownSec;
+  if (
+    skill.id === 'bow_houtiao' &&
+    hasEquippedLegendary(attacker, 'lingying_tuotu')
+  ) {
+    skillCd = 7.0;
+  } else if (
+    hasEquippedLegendary(attacker, 'taiji_shengsheng') &&
+    (skill.id === 'medic_huichun' || skill.id === 'medic_bagua')
+  ) {
+    skillCd *= 0.75;
+  }
+  const effectiveCdSec = skillCd * (1 - attacker.stats.cooldownReduction);
   attacker.cooldowns[skillId] = now + Math.round(effectiveCdSec * 1000);
 
-  // 镇岳战吼赋予自身 5s 20% 减伤（由 battleShoutBuffEndsAt 统一计算）
+  // 门派特殊 Buff 激活
   if (skill.id === 'blade_zhenyue_zhanhou') {
     attacker.battleShoutBuffEndsAt = now + 5000;
     recalculatePlayerStats(attacker, now);
+  }
+  if (skill.dodgeCounterSec) {
+    const bonusSec = hasEquippedLegendary(attacker, 'liuyun_huanying') ? 2 : 0;
+    attacker.dodgeCounterEndsAt = now + (skill.dodgeCounterSec + bonusSec) * 1000;
+  }
+  if (skill.guaranteedCritSec) {
+    const durSec = hasEquippedLegendary(attacker, 'shunxi_suoming')
+      ? 3.5
+      : skill.guaranteedCritSec;
+    attacker.guaranteedCritEndsAt = now + durSec * 1000;
+  }
+  if (skill.id === 'spear_chongfeng' && skill.shieldMaxHpPct) {
+    const pct = hasEquippedLegendary(attacker, 'qianjun_piyi') ? 0.25 : skill.shieldMaxHpPct / 100;
+    const shieldVal = scalePvpHealOrShield(
+      Math.round(attacker.stats.maxHp * pct),
+      targetType === 'player',
+    );
+    attacker.shieldHp = Math.max(attacker.shieldHp, shieldVal);
+    attacker.shieldEndsAt = now + 5000;
   }
 
   ctx.emitCombatEvent({
@@ -155,29 +391,58 @@ export function executePlayerAttack(params: {
     sourceId: attacker.characterId,
     targetId: targetType === 'monster' ? primaryMonster?.id : primaryPlayer?.characterId,
     skillId: skill.id,
+    sect: attacker.sect,
     faction: attacker.faction,
     x: attacker.x,
     z: attacker.z,
     label: skill.name,
   });
 
+  if (attacker.sect === 'medic' && (skill.healSelfPct || skill.healAllyPct || skill.shieldMaxHpPct)) {
+    applyMedicSupportEffects({
+      ctx,
+      caster: attacker,
+      skill,
+      isPvpContext: targetType === 'player',
+      now,
+    });
+  }
+
   // 构建受击目标集合（单体 or AOE）
+  const baseAoe = skill.aoeRadius;
   const aoeRadius =
-    skill.aoeRadius > 0 ? skill.aoeRadius + attacker.stats.aoeRadiusBonus : 0;
+    baseAoe > 0 ? baseAoe + attacker.stats.aoeRadiusBonus : 0;
 
   if (targetType === 'monster') {
     const hitMonsters: ServerMonsterRuntime[] = [];
     if (aoeRadius > 0) {
-      const originX = skill.id === 'blade_moxue_xuanfengzhan' || skill.id === 'blade_zhenyue_zhanhou'
-        ? attacker.x
-        : primaryX;
-      const originZ = skill.id === 'blade_moxue_xuanfengzhan' || skill.id === 'blade_zhenyue_zhanhou'
-        ? attacker.z
-        : primaryZ;
+      const isSelfCentered =
+        skill.id === 'blade_moxue_xuanfengzhan' ||
+        skill.id === 'blade_zhenyue_zhanhou' ||
+        skill.id === 'spear_hengsao' ||
+        skill.id === 'blade2_renfeng' ||
+        skill.id === 'medic_lingdun';
+      const originX = isSelfCentered ? attacker.x : primaryX;
+      const originZ = isSelfCentered ? attacker.z : primaryZ;
       for (const m of ctx.monsters.values()) {
         if (m.state === 'dead') continue;
         if (distance2D({ x: originX, z: originZ }, m) <= aoeRadius + 0.5) {
           hitMonsters.push(m);
+        }
+      }
+      // 龙胆冲锋聚怪：将非首领小怪向枪将身前牵引
+      if (skill.id === 'spear_chongfeng') {
+        for (const m of hitMonsters) {
+          const mtpl = MONSTER_TEMPLATES[m.templateId];
+          if (mtpl?.isBoss) continue;
+          const mdx = attacker.x - m.x;
+          const mdz = attacker.z - m.z;
+          const md = Math.hypot(mdx, mdz) || 1;
+          if (md > 2.0) {
+            const pulled = clampToMap(ctx.mapId, m.x + (mdx / md) * Math.min(2.0, md - 1.5), m.z + (mdz / md) * Math.min(2.0, md - 1.5));
+            m.x = pulled.x;
+            m.z = pulled.z;
+          }
         }
       }
     } else if (primaryMonster) {
@@ -190,7 +455,8 @@ export function executePlayerAttack(params: {
         monsterSchemas,
         attacker,
         monster: m,
-        skillId: skill.id,
+        skill,
+        distToPrimary,
         hooks,
         now,
         rng,
@@ -201,26 +467,26 @@ export function executePlayerAttack(params: {
       ctx,
       attacker,
       target: primaryPlayer,
-      skillId: skill.id,
+      skill,
+      distToPrimary,
       hooks,
       now,
       rng,
     });
   }
 
-  // 触发普攻「叠浪连刀」75% 追击第二刀
-  if (
-    skill.id === 'blade_putong_zhanji' &&
-    rng() < attacker.stats.comboChance
-  ) {
+  // 普攻连击气功（重刀/轻剑/神机弓/影刃客通用）
+  if (skill.hotkey === 'A' && rng() < attacker.stats.comboChance) {
+    const comboMult = skill.id === 'blade_putong_zhanji' ? 0.75 : skill.multiplier * 0.85;
     if (targetType === 'monster' && primaryMonster && primaryMonster.state !== 'dead') {
       applySingleHitToMonster({
         ctx,
         monsterSchemas,
         attacker,
         monster: primaryMonster,
-        skillOverride: { ...skill, multiplier: 0.75 },
-        label: '叠浪追击',
+        skillOverride: { ...skill, multiplier: comboMult },
+        distToTarget: distToPrimary,
+        label: '连击追斩',
         hooks,
         now,
         rng,
@@ -230,8 +496,9 @@ export function executePlayerAttack(params: {
         ctx,
         attacker,
         target: primaryPlayer,
-        skillOverride: { ...skill, multiplier: 0.75 },
-        label: '叠浪追击',
+        skillOverride: { ...skill, multiplier: comboMult },
+        distToTarget: distToPrimary,
+        label: '连击追斩',
         hooks,
         now,
         rng,
@@ -244,33 +511,55 @@ export function executePlayerAttack(params: {
   return { ok: true };
 }
 
+function getEffectiveHits(attacker: ServerPlayerRuntime, skill: GenericSkillDef): number {
+  let hits = Math.max(1, skill.hits);
+  if (skill.id === 'spear_longyin' && hasEquippedLegendary(attacker, 'qiangchu_rulong')) {
+    hits += 1;
+  } else if (
+    (skill.id === 'sword_wanjian' || skill.id === 'sword_feixian') &&
+    hasEquippedLegendary(attacker, 'wanjian_qingcheng')
+  ) {
+    hits += 1;
+  } else if (
+    skill.id === 'blade2_xiuluo' &&
+    hasEquippedLegendary(attacker, 'qianji_yingsha')
+  ) {
+    hits += 2;
+  }
+  return hits;
+}
+
 function applySkillHitsToMonster(params: {
   ctx: RoomActionContext;
   monsterSchemas: Map<string, MonsterSchema>;
   attacker: ServerPlayerRuntime;
   monster: ServerMonsterRuntime;
-  skillId: BladeSkillId;
+  skill: GenericSkillDef;
+  distToPrimary: number;
   hooks: CombatHooks;
   now: number;
   rng: () => number;
 }): void {
-  const { ctx, monsterSchemas, attacker, monster, skillId, hooks, now, rng } = params;
-  const skill = BLADE_SKILLS[skillId];
+  const { ctx, monsterSchemas, attacker, monster, skill, distToPrimary, hooks, now, rng } = params;
 
-  if (skillId === 'blade_zhenyue_zhanhou') {
+  if (skill.id === 'blade_zhenyue_zhanhou') {
     monster.debuffDefUntil = now + 6000;
   }
 
-  const hitCount = Math.max(1, skill.hits);
+  const hitCount = getEffectiveHits(attacker, skill);
   for (let h = 0; h < hitCount; h++) {
     if (monster.state === 'dead') break;
+    const forcePen =
+      (skill.id === 'blade_duanxue_liedizhan' && h === hitCount - 1) ||
+      (skill.id === 'spear_pozhen' && hasEquippedLegendary(attacker, 'longhun_pozhen'));
     applySingleHitToMonster({
       ctx,
       monsterSchemas,
       attacker,
       monster,
       skillOverride: skill,
-      forceArmorPen: skillId === 'blade_duanxue_liedizhan' && h === hitCount - 1,
+      distToTarget: distToPrimary,
+      forceArmorPen: forcePen,
       hooks,
       now,
       rng,
@@ -283,19 +572,42 @@ function applySingleHitToMonster(params: {
   monsterSchemas: Map<string, MonsterSchema>;
   attacker: ServerPlayerRuntime;
   monster: ServerMonsterRuntime;
-  skillOverride: typeof BLADE_SKILLS[BladeSkillId];
+  skillOverride: GenericSkillDef;
+  distToTarget: number;
   forceArmorPen?: boolean;
   label?: string;
   hooks: CombatHooks;
   now: number;
   rng: () => number;
 }): void {
-  const { ctx, monsterSchemas, attacker, monster, skillOverride, hooks, now, rng } = params;
+  const {
+    ctx,
+    monsterSchemas,
+    attacker,
+    monster,
+    skillOverride,
+    distToTarget,
+    hooks,
+    now,
+    rng,
+  } = params;
   const tpl = MONSTER_TEMPLATES[monster.templateId];
   if (!tpl || monster.state === 'dead') return;
 
   const effectiveDef =
     monster.debuffDefUntil > now ? Math.round(tpl.def * 0.85) : tpl.def;
+
+  let extraDamageMult = 1;
+  if (attacker.sect === 'bow' && distToTarget >= 7) {
+    extraDamageMult += (attacker.qigong.bw_liuguang ?? 0) * 0.007;
+  }
+  if (
+    (skillOverride.id === 'blade_moxue_xuanfengzhan' ||
+      skillOverride.id === 'blade_duanxue_liedizhan') &&
+    hasEquippedLegendary(attacker, 'kuanglan_juanxue')
+  ) {
+    extraDamageMult += 0.18;
+  }
 
   const res = calculateDamage({
     attacker: attacker.stats,
@@ -304,7 +616,10 @@ function applySingleHitToMonster(params: {
     skill: skillOverride,
     isPvp: false,
     forceArmorPen: params.forceArmorPen,
+    forceCrit: attacker.guaranteedCritEndsAt > now,
+    isBossTarget: tpl.isBoss,
     extraCritPct: skillOverride.extraCritPct,
+    extraDamageMult,
     rng,
   });
 
@@ -316,6 +631,7 @@ function applySingleHitToMonster(params: {
       sourceId: attacker.characterId,
       targetId: monster.id,
       skillId: skillOverride.id,
+      sect: attacker.sect,
       faction: attacker.faction,
       x: monster.x,
       z: monster.z,
@@ -330,9 +646,12 @@ function applySingleHitToMonster(params: {
   monster.hp -= dealt;
   markMonsterDamaged(monster, attacker, dealt);
 
-  // 攒怒与吸血
   if (!attacker.isRageActive) {
-    const rageGain = (skillOverride.id === 'blade_jifeng_sanlianzhan' ? 14 : 9) * attacker.stats.rageGainMult;
+    const baseRage =
+      skillOverride.id === 'blade_jifeng_sanlianzhan' || skillOverride.id === 'spear_longyin'
+        ? 14
+        : 9;
+    const rageGain = baseRage * attacker.stats.rageGainMult;
     attacker.rage = Math.min(100, Math.round(attacker.rage + rageGain));
   }
 
@@ -351,6 +670,7 @@ function applySingleHitToMonster(params: {
       kind: 'heal',
       sourceId: attacker.characterId,
       targetId: attacker.characterId,
+      sect: attacker.sect,
       x: attacker.x,
       z: attacker.z,
       amount: healed,
@@ -364,6 +684,7 @@ function applySingleHitToMonster(params: {
     sourceId: attacker.characterId,
     targetId: monster.id,
     skillId: skillOverride.id,
+    sect: attacker.sect,
     faction: attacker.faction,
     x: monster.x,
     z: monster.z,
@@ -388,22 +709,26 @@ function applySkillHitsToPlayer(params: {
   ctx: RoomActionContext;
   attacker: ServerPlayerRuntime;
   target: ServerPlayerRuntime;
-  skillId: BladeSkillId;
+  skill: GenericSkillDef;
+  distToPrimary: number;
   hooks: CombatHooks;
   now: number;
   rng: () => number;
 }): void {
-  const { ctx, attacker, target, skillId, hooks, now, rng } = params;
-  const skill = BLADE_SKILLS[skillId];
-  const hitCount = Math.max(1, skill.hits);
+  const { ctx, attacker, target, skill, distToPrimary, hooks, now, rng } = params;
+  const hitCount = getEffectiveHits(attacker, skill);
   for (let h = 0; h < hitCount; h++) {
     if (target.isDead) break;
+    const forcePen =
+      (skill.id === 'blade_duanxue_liedizhan' && h === hitCount - 1) ||
+      (skill.id === 'spear_pozhen' && hasEquippedLegendary(attacker, 'longhun_pozhen'));
     applySingleHitToPlayer({
       ctx,
       attacker,
       target,
       skillOverride: skill,
-      forceArmorPen: skillId === 'blade_duanxue_liedizhan' && h === hitCount - 1,
+      distToTarget: distToPrimary,
+      forceArmorPen: forcePen,
       hooks,
       now,
       rng,
@@ -415,23 +740,34 @@ function applySingleHitToPlayer(params: {
   ctx: RoomActionContext;
   attacker: ServerPlayerRuntime;
   target: ServerPlayerRuntime;
-  skillOverride: typeof BLADE_SKILLS[BladeSkillId];
+  skillOverride: GenericSkillDef;
+  distToTarget: number;
   forceArmorPen?: boolean;
   label?: string;
   hooks: CombatHooks;
   now: number;
   rng: () => number;
 }): void {
-  const { ctx, attacker, target, skillOverride, hooks, rng } = params;
+  const { ctx, attacker, target, skillOverride, distToTarget, hooks, now, rng } = params;
+
+  let extraDamageMult = 1;
+  if (attacker.sect === 'bow' && distToTarget >= 7) {
+    extraDamageMult += (attacker.qigong.bw_liuguang ?? 0) * 0.007;
+  }
+
+  const bonusDodge = target.dodgeCounterEndsAt > now ? 35 : 0;
+
   const res = calculateDamage({
     attacker: attacker.stats,
     targetDef: target.stats.def,
-    targetDodge: target.stats.dodge,
+    targetDodge: target.stats.dodge + bonusDodge,
     targetDamageReduction: target.stats.damageReduction,
     skill: skillOverride,
     isPvp: true,
     forceArmorPen: params.forceArmorPen,
+    forceCrit: attacker.guaranteedCritEndsAt > now,
     extraCritPct: skillOverride.extraCritPct,
+    extraDamageMult,
     rng,
   });
 
@@ -449,10 +785,41 @@ function applySingleHitToPlayer(params: {
       isMiss: true,
       label: '闪避',
     });
+
+    // 灵波护身剑闪避反刺（PVP）
+    if (target.dodgeCounterEndsAt > now && !attacker.isDead) {
+      const mult = hasEquippedLegendary(target, 'liuyun_huanying') ? 1.8 : 1.2;
+      const counterRes = calculateDamage({
+        attacker: target.stats,
+        targetDef: attacker.stats.def,
+        targetDodge: attacker.stats.dodge,
+        isPvp: true,
+        skill: { id: 'sword_lingbo', hotkey: '3', multiplier: mult },
+        rng,
+      });
+      if (!counterRes.isMiss) {
+        const netCounter = absorbDamageWithShield(attacker, counterRes.damage, now);
+        attacker.hp = Math.max(0, attacker.hp - netCounter);
+        attacker.dirty = true;
+        ctx.emitCombatEvent({
+          id: crypto.randomUUID(),
+          mapId: ctx.mapId,
+          kind: 'damage',
+          sourceId: target.characterId,
+          targetId: attacker.characterId,
+          x: attacker.x,
+          z: attacker.z,
+          amount: counterRes.damage,
+          isCrit: counterRes.isCrit,
+          label: '灵波反刺',
+        });
+      }
+    }
     return;
   }
 
-  target.hp = Math.max(0, target.hp - res.damage);
+  const netDamage = absorbDamageWithShield(target, res.damage, now);
+  target.hp = Math.max(0, target.hp - netDamage);
   target.dirty = true;
 
   let pvpRawHeal = 0;
@@ -471,6 +838,7 @@ function applySingleHitToPlayer(params: {
       kind: 'heal',
       sourceId: attacker.characterId,
       targetId: attacker.characterId,
+      sect: attacker.sect,
       x: attacker.x,
       z: attacker.z,
       amount: healed,
@@ -484,12 +852,13 @@ function applySingleHitToPlayer(params: {
     sourceId: attacker.characterId,
     targetId: target.characterId,
     skillId: skillOverride.id,
+    sect: attacker.sect,
     faction: attacker.faction,
     x: target.x,
     z: target.z,
     amount: res.damage,
     isCrit: res.isCrit,
-    label: params.label,
+    label: netDamage < res.damage ? '护盾吸收' : params.label,
   });
 
   if (target.hp <= 0) {
@@ -516,8 +885,11 @@ export function handleMonsterHitPlayer(params: {
   target: ServerPlayerRuntime;
 }): void {
   const { ctx, monster, tpl, target } = params;
+  const now = ctx.now();
   const rng = ctx.rng ?? Math.random;
   if (target.isDead || isInsideSafeZone(ctx.mapId, target.x, target.z)) return;
+
+  const bonusDodge = target.dodgeCounterEndsAt > now ? 35 : 0;
 
   const res = calculateDamage({
     attacker: {
@@ -546,7 +918,7 @@ export function handleMonsterHitPlayer(params: {
       extraQigongLevels: 0,
     },
     targetDef: target.stats.def,
-    targetDodge: target.stats.dodge,
+    targetDodge: target.stats.dodge + bonusDodge,
     targetDamageReduction: target.stats.damageReduction,
     isPvp: false,
     rng,
@@ -565,10 +937,32 @@ export function handleMonsterHitPlayer(params: {
       isMiss: true,
       label: '闪避',
     });
+
+    if (target.dodgeCounterEndsAt > now && monster.state !== 'dead') {
+      const mult = hasEquippedLegendary(target, 'liuyun_huanying') ? 1.8 : 1.2;
+      const counterDmg = Math.max(
+        2,
+        Math.round(((target.stats.atkMin + target.stats.atkMax) / 2) * mult),
+      );
+      monster.hp = Math.max(1, monster.hp - counterDmg);
+      ctx.emitCombatEvent({
+        id: crypto.randomUUID(),
+        mapId: ctx.mapId,
+        kind: 'damage',
+        sourceId: target.characterId,
+        targetId: monster.id,
+        sect: target.sect,
+        x: monster.x,
+        z: monster.z,
+        amount: counterDmg,
+        label: '灵波反刺',
+      });
+    }
     return;
   }
 
-  target.hp = Math.max(0, target.hp - res.damage);
+  const netDamage = absorbDamageWithShield(target, res.damage, now);
+  target.hp = Math.max(0, target.hp - netDamage);
   target.dirty = true;
 
   // 借力打力：受击概率反弹 35% 伤害
@@ -596,8 +990,9 @@ export function handleMonsterHitPlayer(params: {
     targetId: target.characterId,
     x: target.x,
     z: target.z,
-    amount: res.damage,
+    amount: netDamage,
     isCrit: res.isCrit,
+    label: netDamage === 0 ? '护盾抵消' : undefined,
   });
 
   if (target.hp <= 0) {
@@ -620,27 +1015,49 @@ export function handleMonsterHitPlayer(params: {
   ctx.syncPlayerState(target, true);
 }
 
+function getSectToggleSkill(player: ServerPlayerRuntime): GenericSkillDef {
+  const order = SKILL_ORDER_BY_SECT[player.sect];
+  for (const id of order) {
+    const def = ALL_SKILLS[id];
+    if (def?.isToggle) return def;
+  }
+  return ALL_SKILLS.blade_taxue_qinggong;
+}
+
+function getSectBurstSkill(player: ServerPlayerRuntime): GenericSkillDef {
+  const order = SKILL_ORDER_BY_SECT[player.sect];
+  for (const id of order) {
+    const def = ALL_SKILLS[id];
+    if (def?.isBurst) return def;
+  }
+  return ALL_SKILLS.blade_moyan_feixue;
+}
+
 export function toggleQinggong(
   player: ServerPlayerRuntime,
   now = Date.now(),
 ): { ok: boolean; message?: string } {
-  const skill = BLADE_SKILLS.blade_taxue_qinggong;
+  const skill = getSectToggleSkill(player);
+  const cfg = SECT_CONFIGS[player.sect];
   if (player.level < skill.unlockLevel || player.jobTier < skill.requiredJobTier) {
-    return { ok: false, message: '需要 Lv.20 并完成二转才可施展「踏雪轻功」' };
+    return {
+      ok: false,
+      message: `需要 Lv.${skill.unlockLevel} 并完成二转才可施展「${skill.name}」`,
+    };
   }
-  if (!player.isQinggongActive && player.mp < (player.jobTier >= 4 ? 2 : 4)) {
-    return { ok: false, message: '内力不足，无法踏雪御风' };
+  const cost = player.jobTier >= 4 ? (skill.mpCostTier4 ?? skill.mpCost) : skill.mpCost;
+  if (!player.isQinggongActive && player.mp < cost) {
+    return { ok: false, message: '内力不足，无法施展门派轻功' };
   }
   player.isQinggongActive = !player.isQinggongActive;
   player.lastQinggongDrainAt = now;
   recalculatePlayerStats(player, now);
   player.dirty = true;
+  const pct = player.jobTier >= 4 ? cfg.qinggongTier4Pct : cfg.qinggongTier2Pct;
   return {
     ok: true,
     message: player.isQinggongActive
-      ? player.jobTier >= 4
-        ? '已开启「御风踏雪」（移速 +65%）'
-        : '已开启「踏雪轻功」（移速 +45%）'
+      ? `已开启「${skill.name}」（移速 +${pct}%）`
       : '已收起轻功身法',
   };
 }
@@ -649,12 +1066,14 @@ export function activatePlayerRage(
   ctx: RoomActionContext,
   player: ServerPlayerRuntime,
 ): { ok: boolean; message?: string } {
+  const burstSkill = getSectBurstSkill(player);
   if (player.isDead) return { ok: false, message: '重伤状态下无法催动怒气' };
-  if (player.isRageActive) return { ok: false, message: '墨焰沸血已在激荡中' };
-  if (player.rage < 100) return { ok: false, message: '怒气未满 100%，尚不能引燃沸血' };
+  if (player.isRageActive) return { ok: false, message: `${burstSkill.name}已在激荡中` };
+  if (player.rage < 100) return { ok: false, message: '怒气未满 100%，尚不能引燃爆发' };
 
   const now = ctx.now();
-  const durMs = (20 + player.stats.rageDurationBonusSec) * 1000;
+  const baseDur = player.sect === 'spear' || player.sect === 'medic' ? 22 : 20;
+  const durMs = (baseDur + player.stats.rageDurationBonusSec) * 1000;
   player.rage = 0;
   player.isRageActive = true;
   player.rageEndsAt = now + durMs;
@@ -665,14 +1084,15 @@ export function activatePlayerRage(
     mapId: ctx.mapId,
     kind: 'skill',
     sourceId: player.characterId,
-    skillId: 'blade_moyan_feixue',
+    skillId: burstSkill.id,
+    sect: player.sect,
     faction: player.faction,
     x: player.x,
     z: player.z,
-    label: '墨焰沸血！',
+    label: `${burstSkill.name}！`,
   });
   ctx.syncPlayerState(player, true);
-  return { ok: true, message: '怒气沸腾！「墨焰沸血」开启！' };
+  return { ok: true, message: `怒气沸腾！「${burstSkill.name}」开启！` };
 }
 
 export function tickPlayerBuffsAndAuto(params: {
@@ -701,9 +1121,16 @@ export function tickPlayerBuffsAndAuto(params: {
     player.battleShoutBuffEndsAt = 0;
     statsDirty = true;
   }
+  if (player.shieldEndsAt > 0 && now >= player.shieldEndsAt) {
+    player.shieldHp = 0;
+    player.shieldEndsAt = 0;
+    player.dirty = true;
+  }
   if (player.isQinggongActive && now - player.lastQinggongDrainAt >= 1000) {
     player.lastQinggongDrainAt = now;
-    const cost = player.jobTier >= 4 ? 2 : 4;
+    const toggleSkill = getSectToggleSkill(player);
+    const cost =
+      player.jobTier >= 4 ? (toggleSkill.mpCostTier4 ?? toggleSkill.mpCost) : toggleSkill.mpCost;
     if (player.mp >= cost) {
       player.mp -= cost;
     } else {
@@ -754,7 +1181,6 @@ export function tickPlayerBuffsAndAuto(params: {
       activatePlayerRage(ctx, player);
     }
 
-    // 挂机期间随时一键扫拾周围 8m 战利品
     autoLoot?.sweepInRange();
 
     let target = player.autoTargetMonsterId
@@ -793,10 +1219,11 @@ export function tickPlayerBuffsAndAuto(params: {
 
     if (target) {
       const dist = distance2D(player, target);
-      if (dist > 2.8) {
+      const stopRange = Math.max(2.6, SECT_CONFIGS[player.sect].basicRange - 1.0);
+      if (dist > stopRange) {
         const dx = target.x - player.x;
         const dz = target.z - player.z;
-        const step = Math.min(dist - 2.2, player.stats.moveSpeed * dt);
+        const step = Math.min(Math.max(0, dist - Math.max(2.0, stopRange - 0.6)), player.stats.moveSpeed * dt);
         if (step > 0 && dist > 0.001) {
           const next = clampToMap(
             ctx.mapId,
@@ -845,25 +1272,24 @@ function findNearestAliveMonster(
   return best;
 }
 
-function pickAutoSkill(player: ServerPlayerRuntime, now: number): BladeSkillId {
-  const priority: BladeSkillId[] = [
-    'blade_duanxue_liedizhan',
-    'blade_moxue_xuanfengzhan',
-    'blade_jifeng_sanlianzhan',
-    'blade_duanshan_zhongpi',
-  ];
-  for (const skillId of priority) {
-    const def = BLADE_SKILLS[skillId];
+function pickAutoSkill(player: ServerPlayerRuntime, now: number): AnySkillId {
+  const order = SKILL_ORDER_BY_SECT[player.sect];
+  // 倒序优先释放高阶群攻/主动技，最后兜底平砍 order[0]
+  for (let i = order.length - 1; i >= 1; i--) {
+    const skillId = order[i];
+    const def = ALL_SKILLS[skillId];
+    if (!def || def.isToggle || def.isBurst) continue;
+    const mpCost = getEffectiveMpCost(player, def);
     if (
       player.level >= def.unlockLevel &&
       player.jobTier >= def.requiredJobTier &&
-      player.mp >= def.mpCost &&
+      player.mp >= mpCost &&
       now >= (player.cooldowns[skillId] ?? 0)
     ) {
       return skillId;
     }
   }
-  return 'blade_putong_zhanji';
+  return order[0];
 }
 
 function findPlayerByIdOrSession(

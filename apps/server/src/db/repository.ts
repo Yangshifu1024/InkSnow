@@ -3,12 +3,12 @@ import { and, desc, eq } from 'drizzle-orm';
 import {
   DEFAULT_MAP_ID,
   MAX_CHARACTERS_PER_ACCOUNT,
+  SECT_CONFIGS,
   WORLD_MAPS,
   createDefaultParagon,
-  createDefaultQigong,
+  createDefaultQigongForSect,
   type AccountDTO,
   type Affix,
-  type BladeQigongId,
   type CharacterSummary,
   type CloakDye,
   type EquipmentSlot,
@@ -84,7 +84,7 @@ export function rowToItemInstance(row: CharacterItemRow): ItemInstance {
 export interface FullCharacterRecord {
   row: CharacterRow;
   paragon: ParagonAllocation;
-  qigong: Record<BladeQigongId, number>;
+  qigong: Record<string, number>;
   items: ItemInstance[];
   quests: QuestProgressDTO[];
 }
@@ -169,9 +169,10 @@ export class GameRepository {
       // ignore malformed json
     }
 
-    let qigong = createDefaultQigong();
+    const sect = (row.sect as SectId) || 'blade';
+    let qigong = createDefaultQigongForSect(sect);
     try {
-      qigong = { ...qigong, ...(JSON.parse(row.qigongJson) as Record<BladeQigongId, number>) };
+      qigong = { ...qigong, ...(JSON.parse(row.qigongJson) as Record<string, number>) };
     } catch {
       // ignore malformed json
     }
@@ -206,7 +207,7 @@ export class GameRepository {
     return { row, paragon, qigong, items, quests };
   }
 
-  createCharacter(accountId: string, name: string): CharacterSummary {
+  createCharacter(accountId: string, name: string, sect: SectId = 'blade'): CharacterSummary {
     const existing = this.listCharactersByAccount(accountId);
     if (existing.length >= MAX_CHARACTERS_PER_ACCOUNT) {
       throw new Error(`每账号最多创建 ${MAX_CHARACTERS_PER_ACCOUNT} 个角色`);
@@ -215,13 +216,14 @@ export class GameRepository {
       throw new Error('角色名已被占用，请更换名称');
     }
 
+    const cfg = SECT_CONFIGS[sect] ?? SECT_CONFIGS.blade;
     const now = Date.now();
     const spawn = WORLD_MAPS[DEFAULT_MAP_ID].spawnPoint;
     const charRow: CharacterRow = {
       id: crypto.randomUUID(),
       accountId,
       name,
-      sect: 'blade',
+      sect: cfg.id,
       faction: 'none',
       jobTier: 0,
       level: 1,
@@ -231,13 +233,13 @@ export class GameRepository {
       paragonPoints: 0,
       paragonJson: JSON.stringify(createDefaultParagon()),
       qigongPoints: 1,
-      qigongJson: JSON.stringify(createDefaultQigong()),
+      qigongJson: JSON.stringify(createDefaultQigongForSect(cfg.id)),
       gold: 0,
       mapId: DEFAULT_MAP_ID,
       x: spawn.x,
       z: spawn.z,
-      hp: 130,
-      mp: 80,
+      hp: cfg.baseHp,
+      mp: cfg.baseMp,
       rage: 0,
       pkMode: 0,
       pkEnabledAt: 0,
@@ -250,7 +252,7 @@ export class GameRepository {
       {
         uid: crypto.randomUUID(),
         characterId: charRow.id,
-        itemId: 'wood_blade',
+        itemId: cfg.starterWeaponId,
         slotType: 'weapon',
         equippedSlot: 'weapon',
         quantity: 1,
@@ -265,7 +267,7 @@ export class GameRepository {
       {
         uid: crypto.randomUUID(),
         characterId: charRow.id,
-        itemId: 'cloth_robe',
+        itemId: cfg.starterArmorId,
         slotType: 'armor',
         equippedSlot: 'armor',
         quantity: 1,

@@ -4,11 +4,13 @@ import {
   type Request,
   type Response,
 } from 'express';
-import type {
-  AuthResponse,
-  CreateCharacterRequest,
-  LoginRequest,
-  RegisterRequest,
+import {
+  ALL_SECT_IDS,
+  type AuthResponse,
+  type CreateCharacterRequest,
+  type LoginRequest,
+  type RegisterRequest,
+  type SectId,
 } from '@inksnow/shared';
 import type { GameRepository } from '../db/repository.js';
 import { toAccountDTO } from '../db/repository.js';
@@ -111,13 +113,18 @@ export function createAuthRouter(deps: {
   router.post('/characters', requireAuth, (req: AuthedRequest, res: Response) => {
     const body = req.body as Partial<CreateCharacterRequest>;
     const name = String(body.name ?? '').trim();
+    const sect = (body.sect ?? 'blade') as SectId;
     if (!CHAR_NAME_RE.test(name)) {
       res.status(400).json({ error: '角色名须为 2–10 位汉字、字母或数字' });
       return;
     }
+    if (!ALL_SECT_IDS.includes(sect)) {
+      res.status(400).json({ error: '无效的门派选择' });
+      return;
+    }
 
     try {
-      const character = repo.createCharacter(req.claims!.accountId, name);
+      const character = repo.createCharacter(req.claims!.accountId, name, sect);
       res.status(201).json({ character });
     } catch (err) {
       res.status(400).json({ error: (err as Error).message });
