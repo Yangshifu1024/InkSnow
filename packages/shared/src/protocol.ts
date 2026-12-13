@@ -1,4 +1,21 @@
-import type { AccountDTO, CharacterSummary, CloakDye, Faction, MapId } from './types.js';
+import type {
+  AccountDTO,
+  AutoSettings,
+  BladeQigongId,
+  BladeSkillId,
+  CharacterSummary,
+  ChatMessageDTO,
+  CloakDye,
+  CombatEvent,
+  DerivedStats,
+  EquipmentSlot,
+  Faction,
+  ItemInstance,
+  MapId,
+  ParagonAllocation,
+  PartyStateDTO,
+  QuestProgressDTO,
+} from './types.js';
 
 export interface RegisterRequest {
   username: string;
@@ -40,6 +57,12 @@ export interface MoveInputMessage {
   seq: number;
 }
 
+export interface AttackRequestMessage {
+  targetType: 'monster' | 'player';
+  targetId: string;
+  skillId: BladeSkillId;
+}
+
 export interface PlayerSelfSnapshot {
   id: string;
   name: string;
@@ -48,10 +71,15 @@ export interface PlayerSelfSnapshot {
   jobTier: number;
   level: number;
   exp: number;
+  expToNext: number;
+  isLevelLocked: boolean;
   paragonLevel: number;
   paragonExp: number;
+  paragonExpToNext: number;
   paragonPoints: number;
+  paragon: ParagonAllocation;
   qigongPoints: number;
+  qigong: Record<BladeQigongId, number>;
   gold: number;
   mapId: MapId;
   x: number;
@@ -61,7 +89,34 @@ export interface PlayerSelfSnapshot {
   mp: number;
   maxMp: number;
   rage: number;
+  isRageActive: boolean;
+  isQinggongActive: boolean;
+  isMeditating: boolean;
   pkMode: boolean;
+  pkCooldownRemainingMs: number;
   cloakDye: CloakDye;
   activeTitle: string;
+  equipped: Partial<Record<EquipmentSlot, ItemInstance>>;
+  inventory: ItemInstance[];
+  quests: QuestProgressDTO[];
+  cooldowns: Partial<Record<BladeSkillId, number>>;
+  stats: DerivedStats;
+  autoSettings: AutoSettings;
+  party: PartyStateDTO | null;
+}
+
+export interface EnhanceResultPayload {
+  success: boolean;
+  message: string;
+  itemUid: string;
+  newLevel: number;
+  blessing: number;
+}
+
+export interface CombatEventsPayload {
+  events: CombatEvent[];
+}
+
+export interface ChatPayload {
+  message: ChatMessageDTO;
 }

@@ -1,4 +1,4 @@
-import type { MapConfig, MapId } from './types.js';
+import type { CloakDye, Faction, ItemRarity, MapId } from './types.js';
 
 export const GAME_TITLE = '墨雪江湖';
 export const GAME_SUBTITLE = 'InkSnow';
@@ -6,6 +6,16 @@ export const GAME_SUBTITLE = 'InkSnow';
 export const MAX_LEVEL = 100;
 export const MAX_ENHANCE_LEVEL = 15;
 export const MAX_CHARACTERS_PER_ACCOUNT = 4;
+export const MAX_INVENTORY_SLOTS = 60;
+export const MAX_PARTY_SIZE = 6;
+export const PARTY_EXP_RADIUS = 80;
+export const PK_COOLDOWN_MS = 600_000;
+export const LOOT_PROTECT_MS = 30_000;
+export const LOOT_EXPIRE_MS = 90_000;
+export const BOSS_CHEST_MIN_DAMAGE_PCT = 0.03;
+export const PVP_DAMAGE_MULT = 0.45;
+export const PVP_SHIELD_HEAL_MULT = 0.6;
+
 export const DEFAULT_MAP_ID: MapId = 'starter_village';
 
 export const SERVER_SIM_HZ = 20;
@@ -30,39 +40,34 @@ export const ASSET_PATHS = {
   },
 } as const;
 
-export const WORLD_MAPS: Record<MapId, MapConfig> = {
-  starter_village: {
-    id: 'starter_village',
-    name: '青墨镇 · 映雪原',
-    subtitle: '新手村与江湖中枢',
-    recommendedLevelMin: 1,
-    recommendedLevelMax: 10,
-    halfExtent: 320,
-    safeZone: { x: 0, z: 0, radius: 110 },
-    spawnPoint: { x: 0, z: 12 },
-    allMonstersPassive: true,
-    pkAllowed: false,
-  },
-  taoxi_road: {
-    id: 'taoxi_road',
-    name: '桃溪古道 · 青峰寨',
-    subtitle: '十里桃林官道与青峰山寨',
-    recommendedLevelMin: 11,
-    recommendedLevelMax: 20,
-    halfExtent: 240,
-    safeZone: { x: 0, z: 0, radius: 32 },
-    spawnPoint: { x: 0, z: 4 },
-    allMonstersPassive: false,
-    pkAllowed: true,
-  },
-};
-
-export const FACTION_LABELS = {
+export const FACTION_LABELS: Record<Faction, string> = {
   none: '无门无派',
   righteous: '青云正盟',
   evil: '赤霄豪盟',
-} as const;
+};
 
 export const SECT_LABELS = {
   blade: '重刀侠客',
 } as const;
+
+export const CLOAK_DYE_LABELS: Record<CloakDye, string> = {
+  default: '素雪本色',
+  qingyun_blue: '晴雪苍穹蓝',
+  chixiao_red: '赤霄墨焰红',
+};
+
+export const RARITY_LABELS: Record<ItemRarity, string> = {
+  common: '普通',
+  uncommon: '精良',
+  rare: '稀有',
+  epic: '史诗',
+  legendary: '绝世',
+};
+
+export const RARITY_COLORS: Record<ItemRarity, string> = {
+  common: '#e0e0e0',
+  uncommon: '#69f0ae',
+  rare: '#4fc3f7',
+  epic: '#ffd54f',
+  legendary: '#ff6e40',
+};

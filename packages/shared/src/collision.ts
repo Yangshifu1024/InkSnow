@@ -1,4 +1,4 @@
-import { WORLD_MAPS } from './constants.js';
+import { WORLD_MAPS } from './constants/maps.js';
 import type { MapId } from './types.js';
 
 export interface Vec2 {
