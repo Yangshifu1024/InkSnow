@@ -15,6 +15,7 @@ import type {
   ParagonAllocation,
   PartyStateDTO,
   QuestProgressDTO,
+  SectId,
   StallSnapshotDTO,
 } from './types.js';
 
@@ -67,7 +68,7 @@ export interface AttackRequestMessage {
 export interface PlayerSelfSnapshot {
   id: string;
   name: string;
-  sect: 'blade';
+  sect: SectId;
   faction: Faction;
   jobTier: number;
   level: number;

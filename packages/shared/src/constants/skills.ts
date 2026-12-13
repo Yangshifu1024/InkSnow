@@ -269,6 +269,7 @@ export const BLADE_LEGENDARY_AFFIXES: Record<
   LegendaryAffixId,
   { id: LegendaryAffixId; name: string; description: string }
 > = {
+  // 重刀
   kuanglan_juanxue: {
     id: 'kuanglan_juanxue',
     name: '狂澜卷雪',
@@ -288,5 +289,110 @@ export const BLADE_LEGENDARY_AFFIXES: Record<
     id: 'daohun_rusheng',
     name: '刀魂入圣',
     description: '全重刀气功（12 项）等级上限外额外 +2 级',
+  },
+  // 轻剑
+  liuyun_huanying: {
+    id: 'liuyun_huanying',
+    name: '流云幻影',
+    description: '「灵波护身剑」持续时间延长 +2s，每次闪避反刺伤害提升至 180%',
+  },
+  wanjian_qingcheng: {
+    id: 'wanjian_qingcheng',
+    name: '万剑倾城',
+    description: '「万剑归宗阵」与「天外飞仙斩」额外增加 1 段剑气打击',
+  },
+  qingfeng_zhuyue: {
+    id: 'qingfeng_zhuyue',
+    name: '清风逐月',
+    description: '「连环飞舞」触发连击时，立刻缩减全部主动技能冷却 0.5s',
+  },
+  jianyi_tongxuan: {
+    id: 'jianyi_tongxuan',
+    name: '剑意通玄',
+    description: '全轻剑气功（12 项）等级上限外额外 +2 级',
+  },
+  // 长枪
+  longhun_pozhen: {
+    id: 'longhun_pozhen',
+    name: '龙魂破阵',
+    description: '「惊鸿破阵决」必触发破甲无视防御，对区域首领额外伤害提升至 +40%',
+  },
+  qiangchu_rulong: {
+    id: 'qiangchu_rulong',
+    name: '枪出如龙',
+    description: '「枪舞龙吟」由四连刺进阶为五连刺，并双倍获取怒气',
+  },
+  qianjun_piyi: {
+    id: 'qianjun_piyi',
+    name: '千军辟易',
+    description: '「龙胆冲锋」护盾提升至 25% 最大气血，聚怪半径扩大 2.0m',
+  },
+  qiangwang_gaishi: {
+    id: 'qiangwang_gaishi',
+    name: '枪王盖世',
+    description: '全长枪气功（12 项）等级上限外额外 +2 级',
+  },
+  // 妙手医
+  chunfeng_shili: {
+    id: 'chunfeng_shili',
+    name: '春风十里',
+    description: '「仁心春风阵」与「墨雪天华咒」范围扩大 +2.0m，治疗量 +25%',
+  },
+  shengshou_lingguang: {
+    id: 'shengshou_lingguang',
+    name: '圣手灵光',
+    description: '「悬壶灵盾」持续期间，所有受盾友方获得 +12% 攻击与暴击增益',
+  },
+  taiji_shengsheng: {
+    id: 'taiji_shengsheng',
+    name: '太极生生',
+    description: '「妙手回春掌」与「太极八卦爆」冷却缩减 -25%，命中恢复 3% 最大内力',
+  },
+  xinglin_shengxin: {
+    id: 'xinglin_shengxin',
+    name: '杏林圣心',
+    description: '全妙手医气功（12 项）等级上限外额外 +2 级',
+  },
+  // 神机弓
+  xingluo_wujin: {
+    id: 'xingluo_wujin',
+    name: '星落无尽',
+    description: '「流星箭雨」与「九星落月阵」覆盖半径 +2.0m，命中附加 3s 重度减速',
+  },
+  chuanyang_guanri: {
+    id: 'chuanyang_guanri',
+    name: '穿杨贯日',
+    description: '「穿心重箭」与「连珠三矢」暴击伤害额外 +35%，射程 +1.5m',
+  },
+  lingying_tuotu: {
+    id: 'lingying_tuotu',
+    name: '灵影脱兔',
+    description: '「猎影后跳」冷却减至 7.0s，爆裂箭阵伤害提升至 210%',
+  },
+  jianshen_guiwei: {
+    id: 'jianshen_guiwei',
+    name: '箭神归位',
+    description: '全神机弓气功（12 项）等级上限外额外 +2 级',
+  },
+  // 影刃客
+  qianji_yingsha: {
+    id: 'qianji_yingsha',
+    name: '千机影杀',
+    description: '「修罗影杀阵」额外召唤 2 道影分身（总 6 段爆发）',
+  },
+  shunxi_suoming: {
+    id: 'shunxi_suoming',
+    name: '瞬息索命',
+    description: '「踏影闪现」必暴窗口延长至 3.5s，且击杀目标立即刷新冷却',
+  },
+  jifeng_zhouren: {
+    id: 'jifeng_zhouren',
+    name: '疾风骤刃',
+    description: '「快刀乱麻」连击段暴击时，追加一次 50% 撕裂伤害',
+  },
+  anying_zongshi: {
+    id: 'anying_zongshi',
+    name: '暗影宗师',
+    description: '全影刃客气功（12 项）等级上限外额外 +2 级',
   },
 };

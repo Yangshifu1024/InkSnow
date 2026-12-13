@@ -1,4 +1,5 @@
 import type { AffixType, EquipmentSlot, ItemRarity, ItemTemplate } from '../types.js';
+import { SECT_EXTRA_ITEMS } from './sect_items.js';
 
 export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
   // ===== 补给丹药与功能符箓 =====
@@ -1366,6 +1367,7 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     moveSpeedPct: 15,
     damageReductionPct: 8,
   },
+  ...SECT_EXTRA_ITEMS,
 };
 
 export const NPC_SHOPS: Record<string, string[]> = {

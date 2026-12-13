@@ -1,4 +1,4 @@
-import type { CloakDye, Faction, ItemRarity, MapId } from './types.js';
+import type { CloakDye, Faction, ItemRarity, MapId, SectId } from './types.js';
 
 export const GAME_TITLE = '墨雪江湖';
 export const GAME_SUBTITLE = 'InkSnow';
@@ -52,9 +52,23 @@ export const FACTION_LABELS: Record<Faction, string> = {
   evil: '赤霄豪盟',
 };
 
-export const SECT_LABELS = {
+export const SECT_LABELS: Record<SectId, string> = {
   blade: '重刀侠客',
-} as const;
+  sword: '轻剑客',
+  spear: '长枪将',
+  medic: '妙手医',
+  bow: '神机弓',
+  blade2: '影刃客',
+};
+
+export const ALL_SECT_IDS: SectId[] = [
+  'blade',
+  'sword',
+  'spear',
+  'medic',
+  'bow',
+  'blade2',
+];
 
 export const CLOAK_DYE_LABELS: Record<CloakDye, string> = {
   default: '素雪本色',

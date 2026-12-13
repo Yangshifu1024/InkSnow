@@ -16,7 +16,7 @@ import {
   RARITY_AFFIX_COUNT,
 } from './constants/items.js';
 import { WORLD_MAPS } from './constants/maps.js';
-import { BLADE_QIGONG_ORDER } from './constants/skills.js';
+import { QIGONG_ORDER_BY_SECT, SECT_CONFIGS } from './constants/sect_skills.js';
 import { isInsideSafeZone } from './collision.js';
 import type {
   Affix,
@@ -28,6 +28,7 @@ import type {
   ItemRarity,
   MapId,
   ParagonAllocation,
+  SectId,
   SkillDef,
 } from './types.js';
 
@@ -46,6 +47,14 @@ export function createDefaultQigong(): Record<BladeQigongId, number> {
     bl_anying_juesha: 0,
     bl_sihai_zhenyue: 0,
   };
+}
+
+export function createDefaultQigongForSect(sect: SectId = 'blade'): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const qId of QIGONG_ORDER_BY_SECT[sect]) {
+    out[qId] = 0;
+  }
+  return out;
 }
 
 export function createDefaultParagon(): ParagonAllocation {
@@ -179,46 +188,61 @@ export function computeDeathExpPenalty(
 }
 
 export function computeDerivedStats(params: {
+  sect?: SectId;
   level: number;
   jobTier: number;
-  qigong: Partial<Record<BladeQigongId, number>>;
+  qigong: Partial<Record<string, number>>;
   paragon: ParagonAllocation;
   equipped: Partial<Record<EquipmentSlot, ItemInstance>>;
   isRageActive?: boolean;
   isQinggongActive?: boolean;
   hasBattleShoutBuff?: boolean;
 }): DerivedStats {
+  const sect: SectId = params.sect ?? 'blade';
+  const sectCfg = SECT_CONFIGS[sect] ?? SECT_CONFIGS.blade;
   const l = Math.max(1, Math.min(MAX_LEVEL, Math.floor(params.level)));
   const enhItems = Object.values(params.equipped).filter(
     (x): x is ItemInstance => Boolean(x),
   );
 
-  // 检查是否穿戴「刀魂入圣」绝世词缀
+  // 检查全门派绝世「+2 气功等级」与「范围扩大」词缀
   let extraQigongLevels = 0;
   let aoeRadiusBonus = 0;
   for (const inst of enhItems) {
-    if (inst.legendaryAffixId === 'daohun_rusheng') {
+    if (
+      inst.legendaryAffixId === 'daohun_rusheng' ||
+      inst.legendaryAffixId === 'jianyi_tongxuan' ||
+      inst.legendaryAffixId === 'qiangwang_gaishi' ||
+      inst.legendaryAffixId === 'xinglin_shengxin' ||
+      inst.legendaryAffixId === 'jianshen_guiwei' ||
+      inst.legendaryAffixId === 'anying_zongshi'
+    ) {
       extraQigongLevels = Math.max(extraQigongLevels, 2);
     }
     if (inst.legendaryAffixId === 'kuanglan_juanxue') {
       aoeRadiusBonus = Math.max(aoeRadiusBonus, 1.5);
+    } else if (
+      inst.legendaryAffixId === 'chunfeng_shili' ||
+      inst.legendaryAffixId === 'xingluo_wujin'
+    ) {
+      aoeRadiusBonus = Math.max(aoeRadiusBonus, 2.0);
     }
   }
 
-  const qg = (id: BladeQigongId): number => {
+  const qg = (id: string): number => {
     const base = Math.max(0, Math.min(40, Math.floor(params.qigong[id] ?? 0)));
     return base > 0 ? base + extraQigongLevels : 0;
   };
 
-  // 重刀裸装基准成长
-  let maxHp = 130 + (l - 1) * 32;
-  let maxMp = 80 + (l - 1) * 18;
-  let atkMin = 7 + (l - 1) * 3;
-  let atkMax = 11 + (l - 1) * 4;
-  let def = 5 + (l - 1) * 3;
-  let hit = 85 + (l - 1) * 3;
-  let dodge = 5 + (l - 1) * 1.5;
-  let critRate = 6.0;
+  // 按门派配置计算裸装基准成长（blade 与原曲线严格 1:1 一致）
+  let maxHp = Math.round(sectCfg.baseHp + (l - 1) * sectCfg.hpPerLv);
+  let maxMp = Math.round(sectCfg.baseMp + (l - 1) * sectCfg.mpPerLv);
+  let atkMin = Math.round(sectCfg.baseAtkMin + (l - 1) * sectCfg.atkMinPerLv);
+  let atkMax = Math.round(sectCfg.baseAtkMax + (l - 1) * sectCfg.atkMaxPerLv);
+  let def = Number((sectCfg.baseDef + (l - 1) * sectCfg.defPerLv).toFixed(2));
+  let hit = Number((sectCfg.baseHit + (l - 1) * sectCfg.hitPerLv).toFixed(2));
+  let dodge = Number((sectCfg.baseDodge + (l - 1) * sectCfg.dodgePerLv).toFixed(2));
+  let critRate = sectCfg.baseCritPct;
   let critDamage = 1.65;
   let moveSpeedBonusPct = 0;
   let damageReduction = 0;
@@ -317,23 +341,96 @@ export function computeDerivedStats(params: {
   def = Math.round(def * (1 + armorDefPctBonus / 100) * armorScaleMultEnd);
   maxHp = Math.round(maxHp * (1 + armorHpPctBonus / 100) * armorScaleMultEnd);
 
-  // 12 项重刀气功加成
-  atkMin += qg('bl_liba_qianjun') * 2;
-  atkMax += qg('bl_liba_qianjun') * 3;
-  critRate += qg('bl_xueren_ningshen') * 0.8;
-  hit += qg('bl_xueren_ningshen') * 2;
-  const comboChance = Math.min(0.8, qg('bl_dielang_liandao') * 0.012);
-  const rageGainMult = 1 + qg('bl_ranxue_kuangchao') * 0.03;
-  const rageDurationBonusSec = qg('bl_ranxue_kuangchao') * 1;
-  maxHp += qg('bl_houtu_tiequ') * 25;
-  def += qg('bl_houtu_tiequ') * 2;
-  let reflectChance = Math.min(0.8, qg('bl_jieli_dali') * 0.008);
-  moveSpeedBonusPct += qg('bl_jixing_daoyi') * 0.5;
-  const armorPenChance = Math.min(0.8, qg('bl_pojia_guanhong') * 0.009);
-  const skillDamageBonus = qg('bl_zhenwu_jueji') * 0.012;
-  const lifestealPct = qg('bl_shixue_daomang') * 0.0015;
-  critDamage += qg('bl_anying_juesha') * 0.025;
-  damageReduction += qg('bl_sihai_zhenyue') * 0.004;
+  // 6 门派各自 12 项气功属性加成
+  let comboChance = 0;
+  let rageGainMult = 1;
+  let rageDurationBonusSec = 0;
+  let reflectChance = 0;
+  let armorPenChance = 0;
+  let skillDamageBonus = 0;
+  let lifestealPct = 0;
+  let cooldownReduction = 0;
+
+  if (sect === 'blade') {
+    atkMin += qg('bl_liba_qianjun') * 2;
+    atkMax += qg('bl_liba_qianjun') * 3;
+    critRate += qg('bl_xueren_ningshen') * 0.8;
+    hit += qg('bl_xueren_ningshen') * 2;
+    comboChance = Math.min(0.8, qg('bl_dielang_liandao') * 0.012);
+    rageGainMult = 1 + qg('bl_ranxue_kuangchao') * 0.03;
+    rageDurationBonusSec = qg('bl_ranxue_kuangchao') * 1;
+    maxHp += qg('bl_houtu_tiequ') * 25;
+    def += qg('bl_houtu_tiequ') * 2;
+    reflectChance = Math.min(0.8, qg('bl_jieli_dali') * 0.008);
+    moveSpeedBonusPct += qg('bl_jixing_daoyi') * 0.5;
+    armorPenChance = Math.min(0.8, qg('bl_pojia_guanhong') * 0.009);
+    skillDamageBonus = qg('bl_zhenwu_jueji') * 0.012;
+    lifestealPct = qg('bl_shixue_daomang') * 0.0015;
+    critDamage += qg('bl_anying_juesha') * 0.025;
+    damageReduction += qg('bl_sihai_zhenyue') * 0.004;
+  } else if (sect === 'sword') {
+    atkMin += Math.round(qg('sw_changhong') * 1.8);
+    atkMax += Math.round(qg('sw_changhong') * 2.8);
+    dodge += qg('sw_baibian') * 2.2;
+    comboChance = Math.min(0.8, qg('sw_lianhuan') * 0.015);
+    hit += qg('sw_qingming') * 3;
+    critRate += qg('sw_qingming') * 0.7;
+    maxHp += qg('sw_taixu') * 18;
+    def += qg('sw_taixu') * 1.5;
+    moveSpeedBonusPct += qg('sw_zhuifeng') * 0.6;
+    def += Math.round(dodge * (qg('sw_hushen') * 0.008));
+    skillDamageBonus = qg('sw_benlei') * 0.013;
+    armorPenChance = Math.min(0.8, qg('sw_pokong') * 0.01);
+    critDamage += qg('sw_pokong') * 0.018;
+  } else if (sect === 'spear') {
+    maxHp += qg('sp_jinzhong') * 22;
+    def += qg('sp_jinzhong') * 2;
+    atkMin += Math.round(qg('sp_henglian') * 2.5);
+    atkMax += Math.round(qg('sp_henglian') * 3.2);
+    skillDamageBonus = qg('sp_qiankun') * 0.012;
+    rageGainMult = 1 + qg('sp_kuangfeng') * 0.035;
+    rageDurationBonusSec = qg('sp_kuangfeng') * 1.2;
+    moveSpeedBonusPct += qg('sp_benlei') * 0.5;
+    armorPenChance = Math.min(0.8, qg('sp_chuanyun') * 0.011);
+    critDamage += qg('sp_zhenye') * 0.025;
+  } else if (sect === 'medic') {
+    maxHp += qg('md_tixue') * 30;
+    maxMp += qg('md_yunqi') * 25;
+    atkMin += Math.round(qg('md_dianxue') * 2.2);
+    atkMax += Math.round(qg('md_dianxue') * 3.0);
+    skillDamageBonus = qg('md_changgong') * 0.013;
+    moveSpeedBonusPct += qg('md_chunfeng') * 0.5;
+    cooldownReduction += qg('md_chunfeng') * 0.005;
+    critRate += qg('md_xixing') * 0.7;
+    armorPenChance = Math.min(0.8, qg('md_xuanyin') * 0.01);
+    critDamage += qg('md_xuanyin') * 0.02;
+    maxHp = Math.round(maxHp * (1 + qg('md_tianren') * 0.004));
+  } else if (sect === 'bow') {
+    hit += qg('bw_baibu') * 3;
+    atkMin += Math.round(qg('bw_lieying') * 2.2);
+    atkMax += Math.round(qg('bw_lieying') * 3.1);
+    critRate += qg('bw_ningshen') * 0.9;
+    comboChance = Math.min(0.8, qg('bw_wanjian') * 0.013);
+    maxHp += qg('bw_linghou') * 18;
+    dodge += qg('bw_linghou') * 1.5;
+    skillDamageBonus = qg('bw_zhengben') * 0.012;
+    moveSpeedBonusPct += qg('bw_fengchi') * 0.6;
+    armorPenChance = Math.min(0.8, qg('bw_ruijian') * 0.01);
+    critDamage += qg('bw_tianyu') * 0.026;
+  } else if (sect === 'blade2') {
+    atkMin += Math.round(qg('b2_jingke') * 2.1);
+    atkMax += Math.round(qg('b2_jingke') * 3.0);
+    critRate += qg('b2_xinshen') * 1.0;
+    comboChance = Math.min(0.8, qg('b2_kuaidao') * 0.016);
+    dodge += qg('b2_suixing') * 2.2;
+    maxHp += qg('b2_suixing') * 16;
+    hit += qg('b2_jingzhun') * 3;
+    critDamage += qg('b2_jingzhun') * 0.008;
+    skillDamageBonus = qg('b2_xushi') * 0.012 + qg('b2_wuying') * 0.012;
+    moveSpeedBonusPct += qg('b2_canying') * 0.65;
+    armorPenChance = Math.min(0.8, qg('b2_pozhan') * 0.011);
+    critDamage += qg('b2_shunying') * 0.028;
+  }
 
   // 巅峰三大线性星盘
   const vit = Math.max(0, Math.floor(params.paragon.vitality ?? 0));
@@ -359,17 +456,46 @@ export function computeDerivedStats(params: {
   goldBonusPct += fort * 2.0;
   dropBonusPct += fort * 1.5;
 
-  // 轻功（二转 +45% / 四转 +65%）
+  // 轻功按门派二转/四转配置加成
   if (params.isQinggongActive && params.jobTier >= 2) {
-    moveSpeedBonusPct += params.jobTier >= 4 ? 65 : 45;
+    moveSpeedBonusPct +=
+      params.jobTier >= 4 ? sectCfg.qinggongTier4Pct : sectCfg.qinggongTier2Pct;
+    if (sect === 'sword') {
+      dodge += params.jobTier >= 4 ? 10 : 5;
+    } else if (sect === 'medic' && params.jobTier >= 4) {
+      damageReduction += 0.1;
+    } else if (sect === 'blade2') {
+      atkMin = Math.round(atkMin * (1 + qg('b2_sanhua') * 0.007));
+      atkMax = Math.round(atkMax * (1 + qg('b2_sanhua') * 0.007));
+    }
   }
 
-  // 怒气爆发「墨焰沸血」+25% 攻防 + 四海镇岳怒气加攻 + 血战八方反伤
+  // 怒气爆发（全门派攻防 +25% + 门派专属强化）
   if (params.isRageActive) {
-    const rageAtkBonus = 0.25 + qg('bl_sihai_zhenyue') * 0.006;
+    const extraRageAtk =
+      sect === 'blade'
+        ? qg('bl_sihai_zhenyue') * 0.006
+        : sect === 'spear'
+          ? qg('sp_lingtian') * 0.008
+          : 0;
+    const rageAtkBonus = 0.25 + extraRageAtk;
     atkMin = Math.round(atkMin * (1 + rageAtkBonus));
     atkMax = Math.round(atkMax * (1 + rageAtkBonus));
     def = Math.round(def * 1.25);
+
+    if (sect === 'sword') {
+      dodge += 15;
+      cooldownReduction += 0.2;
+    } else if (sect === 'spear') {
+      critRate += qg('sp_mori') * 0.7;
+      comboChance = Math.min(0.95, comboChance + qg('sp_mori') * 0.007);
+    } else if (sect === 'bow') {
+      critRate += 15;
+    } else if (sect === 'blade2') {
+      critDamage += 0.25;
+      dodge += 15;
+    }
+
     const hasXuezhan = enhItems.some(
       (x) => x.legendaryAffixId === 'xuezhan_bafang',
     );
@@ -377,6 +503,8 @@ export function computeDerivedStats(params: {
       reflectChance = Math.min(0.95, reflectChance + 0.15);
     }
   }
+
+  cooldownReduction = Math.min(0.4, cooldownReduction);
 
   if (params.hasBattleShoutBuff) {
     damageReduction += 0.2;
@@ -405,7 +533,7 @@ export function computeDerivedStats(params: {
     skillDamageBonus,
     lifestealPct,
     damageReduction,
-    cooldownReduction: 0,
+    cooldownReduction: Number(cooldownReduction.toFixed(3)),
     goldBonusPct,
     dropBonusPct,
     aoeRadiusBonus,
@@ -649,7 +777,6 @@ export function computeSalvageYield(item: ItemInstance): {
 }
 
 export {
-  BLADE_QIGONG_ORDER,
   FRAGMENTS_PER_STONE,
   getRerollCost,
 };

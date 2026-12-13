@@ -1,4 +1,6 @@
-export type SectId = 'blade';
+export type SectId = 'blade' | 'sword' | 'spear' | 'medic' | 'bow' | 'blade2';
+
+export type ArmorClass = 'heavy' | 'light' | 'robe';
 
 export type Faction = 'none' | 'righteous' | 'evil';
 
@@ -38,6 +40,64 @@ export type BladeSkillId =
   | 'blade_taxue_qinggong'
   | 'blade_moyan_feixue';
 
+export type SwordSkillId =
+  | 'sword_basic'
+  | 'sword_feihong'
+  | 'sword_yanfan'
+  | 'sword_lingbo'
+  | 'sword_wanjian'
+  | 'sword_feixian'
+  | 'sword_qinggong'
+  | 'sword_jianxin_tongming';
+
+export type SpearSkillId =
+  | 'spear_basic'
+  | 'spear_lingshe'
+  | 'spear_longyin'
+  | 'spear_chongfeng'
+  | 'spear_hengsao'
+  | 'spear_pozhen'
+  | 'spear_qinggong'
+  | 'spear_canglong_pozhen';
+
+export type MedicSkillId =
+  | 'medic_basic'
+  | 'medic_huichun'
+  | 'medic_bagua'
+  | 'medic_lingdun'
+  | 'medic_chunfeng'
+  | 'medic_tianhua'
+  | 'medic_qinggong'
+  | 'medic_yidao_tongshen';
+
+export type BowSkillId =
+  | 'bow_basic'
+  | 'bow_chuanxin'
+  | 'bow_lianzhu'
+  | 'bow_houtiao'
+  | 'bow_jianyu'
+  | 'bow_luoyue'
+  | 'bow_qinggong'
+  | 'bow_liuxing_zhuiyue';
+
+export type Blade2SkillId =
+  | 'blade2_basic'
+  | 'blade2_yingxi'
+  | 'blade2_wulian'
+  | 'blade2_shanying'
+  | 'blade2_renfeng'
+  | 'blade2_xiuluo'
+  | 'blade2_qinggong'
+  | 'blade2_wuying_xiuluo';
+
+export type AnySkillId =
+  | BladeSkillId
+  | SwordSkillId
+  | SpearSkillId
+  | MedicSkillId
+  | BowSkillId
+  | Blade2SkillId;
+
 export type BladeQigongId =
   | 'bl_liba_qianjun'
   | 'bl_xueren_ningshen'
@@ -52,11 +112,112 @@ export type BladeQigongId =
   | 'bl_anying_juesha'
   | 'bl_sihai_zhenyue';
 
-export type LegendaryAffixId =
+export type SwordQigongId =
+  | 'sw_changhong'
+  | 'sw_baibian'
+  | 'sw_lianhuan'
+  | 'sw_qingming'
+  | 'sw_taixu'
+  | 'sw_yihua'
+  | 'sw_zhuifeng'
+  | 'sw_hushen'
+  | 'sw_benlei'
+  | 'sw_huifeng'
+  | 'sw_pokong'
+  | 'sw_wuwo';
+
+export type SpearQigongId =
+  | 'sp_jinzhong'
+  | 'sp_henglian'
+  | 'sp_qiankun'
+  | 'sp_lingjia'
+  | 'sp_kuangfeng'
+  | 'sp_mori'
+  | 'sp_benlei'
+  | 'sp_zhuanshou'
+  | 'sp_chuanyun'
+  | 'sp_huima'
+  | 'sp_lingtian'
+  | 'sp_zhenye';
+
+export type MedicQigongId =
+  | 'md_tixue'
+  | 'md_yunqi'
+  | 'md_taiji'
+  | 'md_dianxue'
+  | 'md_xisui'
+  | 'md_changgong'
+  | 'md_chunfeng'
+  | 'md_lingdun'
+  | 'md_xixing'
+  | 'md_shennong'
+  | 'md_xuanyin'
+  | 'md_tianren';
+
+export type BowQigongId =
+  | 'bw_baibu'
+  | 'bw_lieying'
+  | 'bw_ningshen'
+  | 'bw_wanjian'
+  | 'bw_linghou'
+  | 'bw_zhengben'
+  | 'bw_fengchi'
+  | 'bw_zhiming'
+  | 'bw_wuming'
+  | 'bw_ruijian'
+  | 'bw_tianyu'
+  | 'bw_liuguang';
+
+export type Blade2QigongId =
+  | 'b2_jingke'
+  | 'b2_xinshen'
+  | 'b2_kuaidao'
+  | 'b2_suixing'
+  | 'b2_jingzhun'
+  | 'b2_xushi'
+  | 'b2_canying'
+  | 'b2_sanhua'
+  | 'b2_pozhan'
+  | 'b2_lianhuan'
+  | 'b2_shunying'
+  | 'b2_wuying';
+
+export type AnyQigongId =
+  | BladeQigongId
+  | SwordQigongId
+  | SpearQigongId
+  | MedicQigongId
+  | BowQigongId
+  | Blade2QigongId;
+
+export type BladeLegendaryAffixId =
   | 'kuanglan_juanxue'
   | 'xuezhan_bafang'
   | 'yidao_duanyue'
   | 'daohun_rusheng';
+
+export type LegendaryAffixId =
+  | BladeLegendaryAffixId
+  | 'liuyun_huanying'
+  | 'wanjian_qingcheng'
+  | 'qingfeng_zhuyue'
+  | 'jianyi_tongxuan'
+  | 'longhun_pozhen'
+  | 'qiangchu_rulong'
+  | 'qianjun_piyi'
+  | 'qiangwang_gaishi'
+  | 'chunfeng_shili'
+  | 'shengshou_lingguang'
+  | 'taiji_shengsheng'
+  | 'xinglin_shengxin'
+  | 'xingluo_wujin'
+  | 'chuanyang_guanri'
+  | 'lingying_tuotu'
+  | 'jianshen_guiwei'
+  | 'qianji_yingsha'
+  | 'shunxi_suoming'
+  | 'jifeng_zhouren'
+  | 'anying_zongshi';
 
 export type AffixType =
   | 'atk'
@@ -101,6 +262,8 @@ export interface ItemTemplate {
   maxStack: number;
   enhanceable: boolean;
   description: string;
+  sectReq?: SectId;
+  armorClassReq?: ArmorClass;
   atkMin?: number;
   atkMax?: number;
   def?: number;
@@ -159,6 +322,75 @@ export interface QigongDef {
   requiredJobTier: number;
   maxLevel: number;
   description: string;
+}
+
+export interface GenericSkillDef {
+  id: AnySkillId;
+  sect: SectId;
+  hotkey: string;
+  name: string;
+  description: string;
+  unlockLevel: number;
+  requiredJobTier: number;
+  mpCost: number;
+  mpCostTier4?: number;
+  cooldownSec: number;
+  range: number;
+  aoeRadius: number;
+  multiplier: number;
+  hits: number;
+  extraCritPct?: number;
+  extraArmorPenPct?: number;
+  bossDamageBonusPct?: number;
+  healSelfPct?: number;
+  healAllyPct?: number;
+  shieldMaxHpPct?: number;
+  guaranteedCritSec?: number;
+  dodgeCounterSec?: number;
+  backstepMeters?: number;
+  isToggle?: boolean;
+  isBurst?: boolean;
+}
+
+export interface GenericQigongDef {
+  id: AnyQigongId;
+  sect: SectId;
+  name: string;
+  unlockLevel: number;
+  requiredJobTier: number;
+  maxLevel: number;
+  description: string;
+}
+
+export interface SectConfig {
+  id: SectId;
+  name: string;
+  weaponLabel: string;
+  armorClass: ArmorClass;
+  summary: string;
+  starterWeaponId: string;
+  starterArmorId: string;
+  baseHp: number;
+  hpPerLv: number;
+  baseMp: number;
+  mpPerLv: number;
+  baseAtkMin: number;
+  atkMinPerLv: number;
+  baseAtkMax: number;
+  atkMaxPerLv: number;
+  baseDef: number;
+  defPerLv: number;
+  baseHit: number;
+  hitPerLv: number;
+  baseDodge: number;
+  dodgePerLv: number;
+  baseCritPct: number;
+  basicIntervalSec: number;
+  basicRange: number;
+  qinggongTier2Pct: number;
+  qinggongTier4Pct: number;
+  vfxRighteous: [string, string];
+  vfxEvil: [string, string];
 }
 
 export type NpcServiceType =
