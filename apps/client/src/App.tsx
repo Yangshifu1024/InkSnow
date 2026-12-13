@@ -60,7 +60,12 @@ export function App() {
   }, [setSession]);
 
   const joinZoneWithCallbacks = useCallback(
-    async (authToken: string, characterId: string, mapId: MapId) => {
+    async (
+      authToken: string,
+      characterId: string,
+      mapId: MapId,
+      paragonTier?: number,
+    ) => {
       manualLeaveRef.current = false;
       const callbacks: JoinZoneCallbacks = {
         onSelfSnapshot: (snap) => {
@@ -145,6 +150,7 @@ export function App() {
             curToken,
             curSelf.id,
             payload.mapId,
+            payload.paragonTier,
           );
           hostRef.current?.setLocalSessionId(newRoom.sessionId);
           if (newRoom.state?.players) {
@@ -168,6 +174,7 @@ export function App() {
         token: authToken,
         characterId,
         mapId,
+        paragonTier,
         ...callbacks,
       });
 

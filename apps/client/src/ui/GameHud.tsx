@@ -336,7 +336,12 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
 
             <div className="space-y-1 text-right text-xs">
               <div className="flex items-center justify-end gap-1.5">
-                <span className="font-bold text-emerald-300">{mapCfg.name}</span>
+                <span className="font-bold text-emerald-300">
+                  {mapCfg.name}
+                  {self.mapId === 'paragon_realm' && self.paragonTier
+                    ? ` · T${self.paragonTier}`
+                    : ''}
+                </span>
                 <button
                   type="button"
                   onClick={() => setAudioCfg(audioEngine.toggleMute())}

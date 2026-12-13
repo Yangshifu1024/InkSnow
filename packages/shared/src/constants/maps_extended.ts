@@ -173,10 +173,10 @@ export const EXTENDED_WORLD_MAPS: Record<ExtendedMapId, MapConfig> = {
     terrainParadigm: 'C',
     theme: {
       skyHex: '#b9e3ff',
-      groundHex: '#e7f1fa',
-      accentHex: '#6fa4d2',
-      foliageHex: '#7397b0',
-      waterHex: '#87c5eb',
+      groundHex: '#b2cbe0',
+      accentHex: '#4f86b8',
+      foliageHex: '#4d738e',
+      waterHex: '#6ab4df',
     },
   },
   paragon_realm: {
@@ -195,9 +195,9 @@ export const EXTENDED_WORLD_MAPS: Record<ExtendedMapId, MapConfig> = {
     terrainParadigm: 'paragon',
     theme: {
       skyHex: '#c9ebff',
-      groundHex: '#ddeefb',
-      accentHex: '#5ca9e6',
-      foliageHex: '#7ab3d8',
+      groundHex: '#a7c6e2',
+      accentHex: '#428cd1',
+      foliageHex: '#5e96be',
       waterHex: '#6ec4f5',
     },
   },

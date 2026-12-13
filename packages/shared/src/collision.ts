@@ -60,10 +60,10 @@ export function getTerrainHeight(mapId: MapId, x: number, z: number): number {
   const blend = Math.max(0, Math.min(1, distFromSafe / 28));
 
   if (cfg.terrainParadigm === 'C') {
-    // 映雪绝巅：由南麓大营 (z ≈ 160) 向北巅双论剑台 (z ≈ -200) 平滑上升至 11.5m
-    const t = Math.max(0, Math.min(1, (162 - z) / 340));
+    // 映雪绝巅：由南麓大营 (z ≈ 162) 向北巅双论剑台 (z ≈ -170) 平滑上升至 11.5m，山顶坪保持平展
+    const t = Math.max(0, Math.min(1, (162 - z) / 332));
     const smoothSlope = t * t * (3 - 2 * t) * 11.5;
-    const summitPlateau = z <= -165 ? 0 : Math.sin(x * 0.025) * Math.cos(z * 0.022) * 0.45;
+    const summitPlateau = z <= -165 ? 0 : Math.sin(x * 0.025) * Math.cos(z * 0.022) * 0.35;
     return Number(((smoothSlope + summitPlateau) * blend).toFixed(3));
   }
 

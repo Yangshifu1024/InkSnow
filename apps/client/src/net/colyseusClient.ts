@@ -116,7 +116,7 @@ export interface JoinZoneCallbacks {
   onChatMessage: (msg: ChatMessageDTO) => void;
   onStallData?: (stall: StallSnapshotDTO | null) => void;
   onStallList?: (stalls: StallSummaryDTO[]) => void;
-  onMapTransfer: (payload: { mapId: MapId; x: number; z: number }) => void;
+  onMapTransfer: (payload: { mapId: MapId; x: number; z: number; paragonTier?: number }) => void;
   onDisconnected: (code: number, reason?: string) => void;
 }
 
@@ -138,16 +138,22 @@ export class ColyseusZoneClient {
     token: string;
     characterId: string;
     mapId: MapId;
+    paragonTier?: number;
   } & JoinZoneCallbacks): Promise<Room<ZoneStateLike>> {
     this.isSwitchingMap = true;
     await this.leave();
     this.isSwitchingMap = false;
 
-    const room = await this.sdk.joinOrCreate<ZoneStateLike>('zone', {
+    const joinOpts: { token: string; characterId: string; mapId: MapId; paragonTier?: number } = {
       token: params.token,
       characterId: params.characterId,
       mapId: params.mapId,
-    });
+    };
+    if (params.mapId === 'paragon_realm' && params.paragonTier) {
+      joinOpts.paragonTier = params.paragonTier;
+    }
+
+    const room = await this.sdk.joinOrCreate<ZoneStateLike>('zone', joinOpts);
     this.room = room;
 
     room.onMessage('player_self', (snapshot: PlayerSelfSnapshot) => {
@@ -183,9 +189,12 @@ export class ColyseusZoneClient {
     room.onMessage('stall_list', (payload: { stalls: StallSummaryDTO[] }) => {
       params.onStallList?.(payload?.stalls ?? []);
     });
-    room.onMessage('map_transfer', (payload: { mapId: MapId; x: number; z: number }) => {
-      params.onMapTransfer(payload);
-    });
+    room.onMessage(
+      'map_transfer',
+      (payload: { mapId: MapId; x: number; z: number; paragonTier?: number }) => {
+        params.onMapTransfer(payload);
+      },
+    );
 
     room.onStateChange((state) => {
       params.onStateChange(state, room.sessionId);
@@ -283,8 +292,11 @@ export class ColyseusZoneClient {
   sendHealAtNpc(npcId: string): void {
     this.room?.send('heal_at_npc', { npcId });
   }
-  sendSwitchMap(targetMapId: MapId): void {
-    this.room?.send('switch_map', { targetMapId });
+  sendSwitchMap(targetMapId: MapId, paragonTier?: number): void {
+    this.room?.send('switch_map', {
+      targetMapId,
+      ...(paragonTier ? { paragonTier } : {}),
+    });
   }
   sendRespawn(): void {
     this.room?.send('respawn', {});
