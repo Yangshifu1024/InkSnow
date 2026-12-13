@@ -11,6 +11,7 @@ import type {
   MapId,
   ParagonAllocation,
   QuestProgressDTO,
+  StallSlotDTO,
 } from '@inksnow/shared';
 import type { Client } from '@colyseus/core';
 
@@ -61,6 +62,8 @@ export interface ServerPlayerRuntime {
   lastAutoLootFullAt?: number;
   partyId: string | null;
   pendingMove: { dx: number; dz: number; yaw: number; updatedAt: number } | null;
+  stall: { title: string; slots: StallSlotDTO[] } | null;
+  lastStallMoveWarnAt?: number;
   dirty: boolean;
   isDead: boolean;
 }

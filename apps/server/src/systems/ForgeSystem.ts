@@ -20,11 +20,8 @@ import { recalculatePlayerStats } from './ProgressionSystem.js';
 import { advanceEnhanceQuest } from './QuestSystem.js';
 import type { ServerPlayerRuntime } from './types.js';
 
-export function persistFullPlayer(
-  repo: GameRepository,
-  player: ServerPlayerRuntime,
-): void {
-  repo.saveFullCharacterTransaction({
+export function buildCharacterSnapshotForDb(player: ServerPlayerRuntime) {
+  return {
     characterId: player.characterId,
     characterPatch: {
       faction: player.faction,
@@ -51,7 +48,14 @@ export function persistFullPlayer(
     },
     items: findAllPlayerItems(player),
     quests: player.quests,
-  });
+  };
+}
+
+export function persistFullPlayer(
+  repo: GameRepository,
+  player: ServerPlayerRuntime,
+): void {
+  repo.saveFullCharacterTransaction(buildCharacterSnapshotForDb(player));
   player.dirty = false;
 }
 

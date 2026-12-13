@@ -87,6 +87,15 @@ import {
   unequipSlot,
   useConsumableItem,
 } from '../systems/ShopAndDyeSystem.js';
+import {
+  addStallItem,
+  buildStallSnapshot,
+  buyStallItem,
+  closeStall,
+  listActiveStalls,
+  openStall,
+  removeStallItem,
+} from '../systems/StallSystem.js';
 import { SpatialGrid } from '../systems/SpatialGrid.js';
 import type {
   RoomActionContext,
@@ -242,6 +251,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       lastAutoPotionAt: 0,
       partyId: null,
       pendingMove: null,
+      stall: null,
       dirty: row.mapId !== this.mapId,
       isDead: false,
     };
@@ -301,6 +311,9 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
   onLeave(client: Client): void {
     const runtime = this.runtimes.get(client.sessionId);
     if (runtime) {
+      if (runtime.stall) {
+        closeStall(this.deps.repo, runtime);
+      }
       this.grid.remove(runtime.characterId);
       this.deps.chat.unregisterClient(runtime.characterId);
       this.deps.parties.unregisterOnlinePlayer(runtime.characterId);
@@ -314,7 +327,10 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
   }
 
   onDispose(): void {
-    for (const sessionId of this.runtimes.keys()) {
+    for (const [sessionId, runtime] of this.runtimes.entries()) {
+      if (runtime.stall) {
+        closeStall(this.deps.repo, runtime);
+      }
       this.flushSingleRuntime(sessionId);
       this.deps.sessions.unregister(sessionId);
     }
@@ -370,11 +386,22 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       });
     };
 
-    handle<MoveInputMessage>('move_input', (player, payload) => {
+    handle<MoveInputMessage>('move_input', (player, payload, ctx) => {
       if (!payload || player.isDead) return;
       const dx = Number.isFinite(payload.dx) ? payload.dx : 0;
       const dz = Number.isFinite(payload.dz) ? payload.dz : 0;
       const len = Math.hypot(dx, dz);
+      if (player.stall) {
+        player.pendingMove = null;
+        if (len > 0.05) {
+          const now = Date.now();
+          if (now - (player.lastStallMoveWarnAt ?? 0) > 2000) {
+            player.lastStallMoveWarnAt = now;
+            ctx.sendError(player, '摆摊中无法移动，请先收摊');
+          }
+        }
+        return;
+      }
       if (len > 0.05 && player.autoSettings.autoHunt) {
         player.autoSettings.autoHunt = false;
         player.autoTargetMonsterId = null;
@@ -400,6 +427,10 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
 
     handle<AttackRequestMessage>('attack', (player, payload, ctx) => {
       if (!payload) return;
+      if (player.stall) {
+        ctx.sendError(player, '摆摊中无法出招，请先收摊');
+        return;
+      }
       const res = executePlayerAttack({
         ctx,
         monsterSchemas: this.state.monsters,
@@ -434,6 +465,10 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
 
     handle('meditate', (player, _p, ctx) => {
       if (player.isDead) return;
+      if (player.stall) {
+        ctx.sendError(player, '摆摊中请先收摊');
+        return;
+      }
       player.isMeditating = !player.isMeditating;
       if (player.isMeditating) {
         player.autoSettings.autoHunt = false;
@@ -679,6 +714,10 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
     });
 
     handle<{ targetMapId: MapId }>('switch_map', (player, payload, ctx) => {
+      if (player.stall) {
+        ctx.sendError(player, '摆摊中无法跨图传送，请先收摊');
+        return;
+      }
       const check = canSwitchToMap(player, payload?.targetMapId);
       if (!check.ok) {
         ctx.sendError(player, check.reason ?? '无法前往目标地图');
@@ -728,7 +767,9 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
         );
       }
       if (typeof payload?.autoHunt === 'boolean') {
-        if (payload.autoHunt && isInsideSafeZone(this.mapId, player.x, player.z)) {
+        if (payload.autoHunt && player.stall) {
+          ctx.sendError(player, '摆摊中无法开启挂机，请先收摊');
+        } else if (payload.autoHunt && isInsideSafeZone(this.mapId, player.x, player.z)) {
           ctx.sendError(player, '安全区内无法开启自动打怪，请先离开广场安全区');
         } else {
           player.autoSettings.autoHunt = payload.autoHunt;
@@ -853,9 +894,112 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       if (res.ok) ctx.sendNotice(player, res.message);
       else ctx.sendError(player, res.message);
     });
+
+    handle<{ title?: string }>('stall_open', (player, payload, ctx) => {
+      const res = openStall(player, payload?.title);
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle('stall_close', (player, _p, ctx) => {
+      const res = closeStall(this.deps.repo, player);
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle<{ itemUid: string; price: number; quantity?: number }>(
+      'stall_add_item',
+      (player, payload, ctx) => {
+        const res = addStallItem({
+          repo: this.deps.repo,
+          player,
+          itemUid: String(payload?.itemUid ?? ''),
+          price: Number(payload?.price ?? 0),
+          quantity: payload?.quantity,
+        });
+        ctx.syncPlayerState(player);
+        if (res.ok) ctx.sendNotice(player, res.message);
+        else ctx.sendError(player, res.message);
+      },
+    );
+
+    handle<{ slotIndex: number }>('stall_remove_item', (player, payload, ctx) => {
+      const res = removeStallItem({
+        repo: this.deps.repo,
+        player,
+        slotIndex: Number(payload?.slotIndex ?? -1),
+      });
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle('stall_list', (player) => {
+      player.client.send('stall_list', {
+        stalls: listActiveStalls(this.runtimes.values()),
+      });
+    });
+
+    handle<{ ownerCharacterId: string }>('stall_inspect', (player, payload, ctx) => {
+      const ownerId = String(payload?.ownerCharacterId ?? '');
+      let seller: ServerPlayerRuntime | undefined;
+      for (const p of this.runtimes.values()) {
+        if (p.characterId === ownerId) {
+          seller = p;
+          break;
+        }
+      }
+      const stall = seller ? buildStallSnapshot(seller) : null;
+      if (!stall) {
+        ctx.sendError(player, '未找到该摊位或摊主已收摊');
+      }
+      player.client.send('stall_data', { stall });
+    });
+
+    handle<{ ownerCharacterId: string; slotIndex: number }>(
+      'stall_buy',
+      (player, payload, ctx) => {
+        const ownerId = String(payload?.ownerCharacterId ?? '');
+        let seller: ServerPlayerRuntime | undefined;
+        for (const p of this.runtimes.values()) {
+          if (p.characterId === ownerId) {
+            seller = p;
+            break;
+          }
+        }
+        if (!seller) {
+          ctx.sendError(player, '摊主已离线或已收摊');
+          player.client.send('stall_data', { stall: null });
+          return;
+        }
+        const res = buyStallItem({
+          repo: this.deps.repo,
+          buyer: player,
+          seller,
+          slotIndex: Number(payload?.slotIndex ?? -1),
+        });
+        if (!res.ok) {
+          ctx.sendError(player, res.message);
+          player.client.send('stall_data', { stall: buildStallSnapshot(seller) });
+          return;
+        }
+        ctx.syncPlayerState(player);
+        ctx.syncPlayerState(seller);
+        player.client.send('stall_data', { stall: buildStallSnapshot(seller) });
+        ctx.sendNotice(player, res.message);
+        if (res.sellerNotice) {
+          ctx.sendNotice(seller, res.sellerNotice);
+        }
+      },
+    );
   }
 
   private performMapTransfer(player: ServerPlayerRuntime, targetMapId: MapId): void {
+    if (player.stall) {
+      closeStall(this.deps.repo, player);
+    }
     const dest = WORLD_MAPS[targetMapId].spawnPoint;
     player.mapId = targetMapId;
     player.x = dest.x;
@@ -1303,6 +1447,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
     schema.isMeditating = player.isMeditating;
     schema.partyId = player.partyId ?? '';
     schema.activeTitle = player.activeTitle;
+    schema.stallTitle = player.stall?.title ?? '';
   }
 
   private sendSelfSnapshot(player: ServerPlayerRuntime): void {
@@ -1350,6 +1495,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId }> {
       stats: player.stats,
       autoSettings: player.autoSettings,
       party: this.deps.parties.getPartyDTOForCharacter(player.characterId),
+      stall: buildStallSnapshot(player),
     };
     player.client.send('player_self', snapshot);
   }

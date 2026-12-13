@@ -5,6 +5,8 @@ import type {
   ChatMessageDTO,
   PartyStateDTO,
   PlayerSelfSnapshot,
+  StallSnapshotDTO,
+  StallSummaryDTO,
 } from '@inksnow/shared';
 import type {
   MinimapEntityDot,
@@ -25,7 +27,8 @@ export type ActiveModalType =
   | 'quests'
   | 'party'
   | 'map'
-  | 'npc';
+  | 'npc'
+  | 'stall';
 
 export interface ToastNotice {
   id: string;
@@ -52,6 +55,8 @@ interface HudStoreState {
   lastEnhanceResult: EnhanceResultPayload | null;
   pendingPartyInvite: PartyInvitePayload | null;
   chatMessages: ChatMessageDTO[];
+  inspectedStall: StallSnapshotDTO | null;
+  stallList: StallSummaryDTO[];
 
   setSession: (
     token: string | null,
@@ -79,6 +84,8 @@ interface HudStoreState {
   setLastEnhanceResult: (res: EnhanceResultPayload | null) => void;
   setPendingPartyInvite: (inv: PartyInvitePayload | null) => void;
   pushChatMessage: (msg: ChatMessageDTO) => void;
+  setInspectedStall: (stall: StallSnapshotDTO | null) => void;
+  setStallList: (stalls: StallSummaryDTO[]) => void;
 }
 
 export const useHudStore = create<HudStoreState>((set) => ({
@@ -99,6 +106,8 @@ export const useHudStore = create<HudStoreState>((set) => ({
   lastEnhanceResult: null,
   pendingPartyInvite: null,
   chatMessages: [],
+  inspectedStall: null,
+  stallList: [],
 
   setSession: (token, account, characters = []) =>
     set({
@@ -128,6 +137,8 @@ export const useHudStore = create<HudStoreState>((set) => ({
       activeModal: null,
       npcDialogue: null,
       pendingPartyInvite: null,
+      inspectedStall: null,
+      stallList: [],
     }),
 
   setSelf: (self) => set({ self }),
@@ -181,4 +192,8 @@ export const useHudStore = create<HudStoreState>((set) => ({
     set((state) => ({
       chatMessages: [...state.chatMessages.slice(-59), msg],
     })),
+
+  setInspectedStall: (inspectedStall) => set({ inspectedStall }),
+
+  setStallList: (stallList) => set({ stallList }),
 }));

@@ -106,6 +106,63 @@ export function consumeInventoryItem(
   return true;
 }
 
+export function canAddInventoryItem(
+  player: ServerPlayerRuntime,
+  item: ItemInstance,
+): boolean {
+  const tpl = ITEM_TEMPLATES[item.itemId];
+  if (!tpl) return false;
+
+  if (tpl.stackable) {
+    let remaining = item.quantity;
+    for (const existing of player.inventory) {
+      if (existing.itemId === item.itemId && existing.quantity < tpl.maxStack) {
+        remaining -= tpl.maxStack - existing.quantity;
+        if (remaining <= 0) return true;
+      }
+    }
+    const neededSlots = Math.ceil(remaining / tpl.maxStack);
+    return player.inventory.length + neededSlots <= MAX_INVENTORY_SLOTS;
+  }
+
+  return player.inventory.length < MAX_INVENTORY_SLOTS;
+}
+
+export function returnEscrowedItemToInventory(
+  player: ServerPlayerRuntime,
+  item: ItemInstance,
+): void {
+  const tpl = ITEM_TEMPLATES[item.itemId];
+  if (tpl?.stackable) {
+    let remaining = item.quantity;
+    for (const existing of player.inventory) {
+      if (existing.itemId === item.itemId && existing.quantity < tpl.maxStack) {
+        const add = Math.min(tpl.maxStack - existing.quantity, remaining);
+        existing.quantity += add;
+        remaining -= add;
+        if (remaining <= 0) {
+          player.dirty = true;
+          return;
+        }
+      }
+    }
+    while (remaining > 0) {
+      const chunk = Math.min(tpl.maxStack, remaining);
+      player.inventory.push({
+        ...item,
+        uid: remaining === item.quantity ? item.uid : crypto.randomUUID(),
+        equippedSlot: null,
+        quantity: chunk,
+      });
+      remaining -= chunk;
+    }
+    player.dirty = true;
+    return;
+  }
+  player.inventory.push({ ...item, equippedSlot: null, quantity: 1 });
+  player.dirty = true;
+}
+
 export function addInventoryItem(
   player: ServerPlayerRuntime,
   item: ItemInstance,
@@ -184,6 +241,11 @@ export function findAllPlayerItems(player: ServerPlayerRuntime): ItemInstance[] 
   }
   for (const bag of player.inventory) {
     all.push(bag);
+  }
+  if (player.stall) {
+    for (const slot of player.stall.slots) {
+      all.push({ ...slot.item, equippedSlot: null });
+    }
   }
   return all;
 }

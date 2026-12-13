@@ -135,6 +135,7 @@ describe('M2 authoritative progression, combat, quests, forging, auto-hunt & GM'
       lastAutoPotionAt: 0,
       partyId: null,
       pendingMove: null,
+      stall: null,
       dirty: false,
       isDead: false,
     };

@@ -13,6 +13,8 @@ import type {
   ParagonAllocation,
   PartyStateDTO,
   PlayerSelfSnapshot,
+  StallSnapshotDTO,
+  StallSummaryDTO,
 } from '@inksnow/shared';
 
 export interface ZoneStateLike {
@@ -43,6 +45,7 @@ export interface ZoneStateLike {
       isMeditating: boolean;
       partyId: string;
       activeTitle: string;
+      stallTitle?: string;
     }
   >;
   monsters?: Map<
@@ -111,6 +114,8 @@ export interface JoinZoneCallbacks {
   onPartyUpdate: (party: PartyStateDTO | null) => void;
   onPartyInvite: (invite: PartyInvitePayload) => void;
   onChatMessage: (msg: ChatMessageDTO) => void;
+  onStallData?: (stall: StallSnapshotDTO | null) => void;
+  onStallList?: (stalls: StallSummaryDTO[]) => void;
   onMapTransfer: (payload: { mapId: MapId; x: number; z: number }) => void;
   onDisconnected: (code: number, reason?: string) => void;
 }
@@ -171,6 +176,12 @@ export class ColyseusZoneClient {
     });
     room.onMessage('chat_message', (payload: { message: ChatMessageDTO }) => {
       if (payload?.message) params.onChatMessage(payload.message);
+    });
+    room.onMessage('stall_data', (payload: { stall: StallSnapshotDTO | null }) => {
+      params.onStallData?.(payload?.stall ?? null);
+    });
+    room.onMessage('stall_list', (payload: { stalls: StallSummaryDTO[] }) => {
+      params.onStallList?.(payload?.stalls ?? []);
     });
     room.onMessage('map_transfer', (payload: { mapId: MapId; x: number; z: number }) => {
       params.onMapTransfer(payload);
@@ -314,6 +325,27 @@ export class ColyseusZoneClient {
   }
   sendPartyTransfer(characterId: string): void {
     this.room?.send('party_transfer', { characterId });
+  }
+  sendStallOpen(title?: string): void {
+    this.room?.send('stall_open', { title });
+  }
+  sendStallClose(): void {
+    this.room?.send('stall_close', {});
+  }
+  sendStallAddItem(itemUid: string, price: number, quantity?: number): void {
+    this.room?.send('stall_add_item', { itemUid, price, quantity });
+  }
+  sendStallRemoveItem(slotIndex: number): void {
+    this.room?.send('stall_remove_item', { slotIndex });
+  }
+  sendStallInspect(ownerCharacterId: string): void {
+    this.room?.send('stall_inspect', { ownerCharacterId });
+  }
+  sendStallBuy(ownerCharacterId: string, slotIndex: number): void {
+    this.room?.send('stall_buy', { ownerCharacterId, slotIndex });
+  }
+  sendStallList(): void {
+    this.room?.send('stall_list', {});
   }
 
   async leave(): Promise<void> {

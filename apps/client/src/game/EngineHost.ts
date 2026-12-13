@@ -70,6 +70,7 @@ export interface EngineHostParams {
   onToggleMeditate?: () => void;
   onPickupLoot?: (lootId: string) => void;
   onNpcInteract?: (npcId: string) => void;
+  onStallInspect?: (ownerCharacterId: string) => void;
   onQuickUseItem?: (itemId: string) => void;
   onHotkeyPanel?: (panel: 'inventory' | 'qigong' | 'quests' | 'party' | 'map' | 'paragon') => void;
 }
@@ -108,6 +109,7 @@ export class EngineHost {
 
   private moveSpeed = BASE_MOVE_SPEED;
   private isAutoHuntActive = false;
+  private isStalling = false;
   private localDead = false;
   private latestState: ZoneStateLike | null = null;
   private serverTargetX = 0;
@@ -236,13 +238,20 @@ export class EngineHost {
     }
   }
 
-  setSelfMeta(meta: { moveSpeed: number; isAutoHunt: boolean; isDead: boolean }): void {
+  setSelfMeta(meta: {
+    moveSpeed: number;
+    isAutoHunt: boolean;
+    isDead: boolean;
+    isStalling?: boolean;
+  }): void {
     this.moveSpeed = meta.moveSpeed;
     this.isAutoHuntActive = meta.isAutoHunt;
     this.localDead = meta.isDead;
-    if (meta.isDead) {
+    this.isStalling = Boolean(meta.isStalling);
+    if (meta.isDead || this.isStalling) {
       this.autoAttackTarget = null;
       this.moveTarget = null;
+      this.pursueRequest = null;
     }
   }
 
@@ -336,7 +345,7 @@ export class EngineHost {
     }
 
     if (pointerInfo.type === PointerEventTypes.POINTERMOVE) {
-      if (!this.isLeftGroundHeld || this.localDead) return;
+      if (!this.isLeftGroundHeld || this.localDead || this.isStalling) return;
       const now = performance.now();
       if (now - this.lastHoldPickAt < 80) return;
       this.lastHoldPickAt = now;
@@ -364,7 +373,7 @@ export class EngineHost {
       (mesh) => Boolean(mesh.isPickable && mesh.isEnabled() && mesh.metadata?.kind),
     );
     const meta = (entityPick?.hit ? entityPick.pickedMesh?.metadata : undefined) as
-      | { kind?: 'npc' | 'monster' | 'player' | 'loot'; id?: string }
+      | { kind?: 'npc' | 'monster' | 'player' | 'loot' | 'stall'; id?: string }
       | undefined;
 
     if (meta?.kind && meta.id) {
@@ -420,11 +429,49 @@ export class EngineHost {
         this.lastInputSentAt = 0;
         return;
       }
+      if (meta.kind === 'stall') {
+        const ownerCharId = meta.id;
+        this.autoAttackTarget = null;
+        this.pursueRequest = null;
+        let targetPlayer: PlayerVisualEntity | undefined;
+        for (const p of this.visuals.players.values()) {
+          if (p.charId === ownerCharId) {
+            targetPlayer = p;
+            break;
+          }
+        }
+        if (
+          !this.isStalling &&
+          local &&
+          targetPlayer &&
+          Math.hypot(targetPlayer.x - local.x, targetPlayer.z - local.z) > 12.0
+        ) {
+          this.moveTarget = {
+            x: targetPlayer.x,
+            z: targetPlayer.z,
+            stopDist: 6.0,
+            onArrive: () => this.callbacks.onStallInspect?.(ownerCharId),
+          };
+          this.lastInputSentAt = 0;
+        } else {
+          this.moveTarget = null;
+          this.callbacks.onStallInspect?.(ownerCharId);
+        }
+        return;
+      }
       if (meta.kind === 'player') {
         this.selectedTarget = { kind: 'player', id: meta.id };
+        for (const p of this.visuals.players.values()) {
+          if (p.charId === meta.id && p.stallTitle) {
+            this.callbacks.onStallInspect?.(meta.id);
+            break;
+          }
+        }
         return;
       }
     }
+
+    if (this.isStalling) return;
 
     const groundPick = this.scene.pick(
       this.scene.pointerX,

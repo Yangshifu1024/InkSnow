@@ -396,3 +396,30 @@ export interface HealthStatus {
   uptime: number;
   avgTickMs?: number;
 }
+
+export interface StallSlotDTO {
+  slotIndex: number;
+  item: ItemInstance;
+  price: number;
+}
+
+export interface StallSnapshotDTO {
+  ownerCharacterId: string;
+  ownerName: string;
+  ownerLevel: number;
+  title: string;
+  mapId: MapId;
+  x: number;
+  z: number;
+  slots: StallSlotDTO[];
+}
+
+export interface StallSummaryDTO {
+  ownerCharacterId: string;
+  ownerName: string;
+  ownerLevel: number;
+  title: string;
+  itemCount: number;
+  x: number;
+  z: number;
+}

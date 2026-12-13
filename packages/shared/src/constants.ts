@@ -27,6 +27,12 @@ export const AOI_RADIUS = 120;
 
 export const BASE_MOVE_SPEED = 8.5;
 
+export const STALL_MAX_SLOTS = 12;
+export const STALL_TAX_RATE = 0.03;
+export const STALL_MIN_PRICE = 1;
+export const STALL_MAX_PRICE = 999_999_999;
+export const STALL_TITLE_MAX_LEN = 20;
+
 export const ASSET_PATHS = {
   characters: {
     blade: './assets/models/characters/blade.glb',

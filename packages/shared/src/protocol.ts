@@ -15,6 +15,7 @@ import type {
   ParagonAllocation,
   PartyStateDTO,
   QuestProgressDTO,
+  StallSnapshotDTO,
 } from './types.js';
 
 export interface RegisterRequest {
@@ -103,6 +104,7 @@ export interface PlayerSelfSnapshot {
   stats: DerivedStats;
   autoSettings: AutoSettings;
   party: PartyStateDTO | null;
+  stall: StallSnapshotDTO | null;
 }
 
 export interface EnhanceResultPayload {

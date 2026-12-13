@@ -23,6 +23,7 @@ export class PlayerSchema extends Schema {
   @type('boolean') isMeditating = false;
   @type('string') partyId = '';
   @type('string') activeTitle = '初入青墨';
+  @type('string') stallTitle = '';
 }
 
 export class MonsterSchema extends Schema {

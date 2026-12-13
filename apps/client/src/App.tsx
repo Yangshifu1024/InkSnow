@@ -23,6 +23,9 @@ export function App() {
     setLastEnhanceResult,
     setPendingPartyInvite,
     pushChatMessage,
+    setInspectedStall,
+    setStallList,
+    setActiveModal,
     toggleModal,
   } = useHudStore();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -52,6 +55,7 @@ export function App() {
             moveSpeed: snap.stats.moveSpeed,
             isAutoHunt: snap.autoSettings.autoHunt,
             isDead: snap.hp <= 0,
+            isStalling: Boolean(snap.stall),
           });
           if (!useHudStore.getState().inWorld) {
             enterWorld(snap);
@@ -83,6 +87,15 @@ export function App() {
         },
         onChatMessage: (msg) => {
           pushChatMessage(msg);
+        },
+        onStallData: (stall) => {
+          setInspectedStall(stall);
+          if (stall) {
+            setActiveModal('stall');
+          }
+        },
+        onStallList: (stalls) => {
+          setStallList(stalls);
         },
         onMapTransfer: async (payload) => {
           const curSelf = useHudStore.getState().self;
@@ -135,6 +148,9 @@ export function App() {
       setParty,
       setPendingPartyInvite,
       setSelf,
+      setInspectedStall,
+      setStallList,
+      setActiveModal,
     ],
   );
 
@@ -180,6 +196,7 @@ export function App() {
       onToggleMeditate: () => zoneClient.sendToggleMeditate(),
       onPickupLoot: (lootId) => zoneClient.sendPickupLoot(lootId),
       onNpcInteract: (npcId) => zoneClient.sendNpcInteract(npcId),
+      onStallInspect: (ownerId) => zoneClient.sendStallInspect(ownerId),
       onQuickUseItem: (itemId) => zoneClient.sendUseItem(itemId),
       onHotkeyPanel: (panel) => toggleModal(panel),
     });
@@ -187,6 +204,7 @@ export function App() {
       moveSpeed: self.stats.moveSpeed,
       isAutoHunt: self.autoSettings.autoHunt,
       isDead: self.hp <= 0,
+      isStalling: Boolean(self.stall),
     });
     hostRef.current = host;
     if (room.state) {

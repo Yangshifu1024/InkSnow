@@ -17,6 +17,7 @@ import { ParagonModal } from './modals/ParagonModal.js';
 import { PartyModal } from './modals/PartyModal.js';
 import { QigongModal } from './modals/QigongModal.js';
 import { QuestModal } from './modals/QuestModal.js';
+import { StallModal } from './modals/StallModal.js';
 import { WorldMapModal } from './modals/WorldMapModal.js';
 
 interface GameHudProps {
@@ -372,6 +373,17 @@ export function GameHud({ onLeaveWorld, onCastSkill }: GameHudProps) {
                 </button>
                 <button
                   type="button"
+                  onClick={() => toggleModal('stall')}
+                  className={`rounded px-2 py-1 ${
+                    self.stall
+                      ? 'bg-amber-500 font-semibold text-slate-950'
+                      : 'bg-slate-800 hover:bg-slate-700'
+                  }`}
+                >
+                  摆摊
+                </button>
+                <button
+                  type="button"
                   onClick={() => void onLeaveWorld()}
                   className="rounded bg-rose-950/70 px-2 py-1 text-rose-200 hover:bg-rose-900"
                 >
@@ -644,6 +656,7 @@ export function GameHud({ onLeaveWorld, onCastSkill }: GameHudProps) {
       {activeModal === 'party' && <PartyModal />}
       {activeModal === 'map' && <WorldMapModal />}
       {activeModal === 'npc' && <NpcModal />}
+      {activeModal === 'stall' && <StallModal />}
     </div>
   );
 }

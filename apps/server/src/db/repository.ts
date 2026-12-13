@@ -337,6 +337,74 @@ export class GameRepository {
       .run();
   }
 
+  private writeFullCharacterInTx(
+    params: {
+      characterId: string;
+      characterPatch: Partial<Omit<CharacterRow, 'id' | 'accountId' | 'name' | 'sect'>>;
+      items: ItemInstance[];
+      quests: QuestProgressDTO[];
+    },
+    now: number,
+  ): void {
+    this.ctx.db
+      .update(characters)
+      .set({
+        ...params.characterPatch,
+        updatedAt: now,
+      })
+      .where(eq(characters.id, params.characterId))
+      .run();
+
+    this.ctx.db
+      .delete(characterItems)
+      .where(eq(characterItems.characterId, params.characterId))
+      .run();
+
+    if (params.items.length > 0) {
+      this.ctx.db
+        .insert(characterItems)
+        .values(
+          params.items.map((item) => ({
+            uid: item.uid,
+            characterId: params.characterId,
+            itemId: item.itemId,
+            slotType: item.slotType,
+            equippedSlot: item.equippedSlot,
+            quantity: item.quantity,
+            rarity: item.rarity,
+            enhanceLevel: item.enhanceLevel,
+            blessing: item.blessing,
+            affixesJson: JSON.stringify(item.affixes ?? []),
+            legendaryAffixId: item.legendaryAffixId,
+            lockedRerollIndex: item.lockedRerollIndex,
+            createdAt: now,
+          })),
+        )
+        .run();
+    }
+
+    this.ctx.db
+      .delete(characterQuests)
+      .where(eq(characterQuests.characterId, params.characterId))
+      .run();
+
+    if (params.quests.length > 0) {
+      this.ctx.db
+        .insert(characterQuests)
+        .values(
+          params.quests.map((q) => ({
+            characterId: params.characterId,
+            questId: q.questId,
+            status: q.status,
+            progressJson: JSON.stringify(q.counts),
+            completedCount: q.completedCount,
+            updatedAt: now,
+          })),
+        )
+        .run();
+    }
+  }
+
   saveFullCharacterTransaction(params: {
     characterId: string;
     characterPatch: Partial<Omit<CharacterRow, 'id' | 'accountId' | 'name' | 'sect'>>;
@@ -345,63 +413,50 @@ export class GameRepository {
   }): void {
     const now = Date.now();
     const tx = this.ctx.sqlite.transaction(() => {
+      this.writeFullCharacterInTx(params, now);
+    });
+    tx();
+  }
+
+  executeStallPurchaseTransaction(params: {
+    buyer: {
+      characterId: string;
+      characterPatch: Partial<Omit<CharacterRow, 'id' | 'accountId' | 'name' | 'sect'>>;
+      items: ItemInstance[];
+      quests: QuestProgressDTO[];
+    };
+    seller: {
+      characterId: string;
+      characterPatch: Partial<Omit<CharacterRow, 'id' | 'accountId' | 'name' | 'sect'>>;
+      items: ItemInstance[];
+      quests: QuestProgressDTO[];
+    };
+    audit: {
+      buyerId: string;
+      sellerId: string;
+      itemId: string;
+      itemUid: string;
+      quantity: number;
+      price: number;
+      tax: number;
+      sellerNet: number;
+    };
+  }): void {
+    const now = Date.now();
+    const tx = this.ctx.sqlite.transaction(() => {
+      // 先落盘卖家（已移除售出物品），再落盘买家（写入购得物品），避免 character_items.uid 主键冲突
+      this.writeFullCharacterInTx(params.seller, now);
+      this.writeFullCharacterInTx(params.buyer, now);
       this.ctx.db
-        .update(characters)
-        .set({
-          ...params.characterPatch,
-          updatedAt: now,
+        .insert(auditLogs)
+        .values({
+          id: crypto.randomUUID(),
+          characterId: params.audit.buyerId,
+          action: 'stall_trade',
+          payloadJson: JSON.stringify(params.audit),
+          createdAt: now,
         })
-        .where(eq(characters.id, params.characterId))
         .run();
-
-      this.ctx.db
-        .delete(characterItems)
-        .where(eq(characterItems.characterId, params.characterId))
-        .run();
-
-      if (params.items.length > 0) {
-        this.ctx.db
-          .insert(characterItems)
-          .values(
-            params.items.map((item) => ({
-              uid: item.uid,
-              characterId: params.characterId,
-              itemId: item.itemId,
-              slotType: item.slotType,
-              equippedSlot: item.equippedSlot,
-              quantity: item.quantity,
-              rarity: item.rarity,
-              enhanceLevel: item.enhanceLevel,
-              blessing: item.blessing,
-              affixesJson: JSON.stringify(item.affixes ?? []),
-              legendaryAffixId: item.legendaryAffixId,
-              lockedRerollIndex: item.lockedRerollIndex,
-              createdAt: now,
-            })),
-          )
-          .run();
-      }
-
-      this.ctx.db
-        .delete(characterQuests)
-        .where(eq(characterQuests.characterId, params.characterId))
-        .run();
-
-      if (params.quests.length > 0) {
-        this.ctx.db
-          .insert(characterQuests)
-          .values(
-            params.quests.map((q) => ({
-              characterId: params.characterId,
-              questId: q.questId,
-              status: q.status,
-              progressJson: JSON.stringify(q.counts),
-              completedCount: q.completedCount,
-              updatedAt: now,
-            })),
-          )
-          .run();
-      }
     });
     tx();
   }

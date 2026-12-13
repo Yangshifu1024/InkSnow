@@ -72,6 +72,8 @@ export interface PlayerVisualEntity {
   isMeditating: boolean;
   isQinggong: boolean;
   isRage: boolean;
+  stallTitle: string;
+  stallNode: TransformNode | null;
 }
 
 export interface MonsterVisualEntity {
@@ -300,6 +302,10 @@ export class EntityVisualAdapter {
       vis.isMeditating = Boolean(p.isMeditating);
       vis.isQinggong = Boolean(p.isQinggong);
       vis.isRage = Boolean(p.isRage);
+      const nextStallTitle = p.stallTitle ?? '';
+      if (vis.stallTitle !== nextStallTitle) {
+        this.updatePlayerStallVisual(vis, nextStallTitle);
+      }
       if (vis.weaponEnhance !== p.weaponEnhance || vis.cloakDye !== (p.cloakDye || 'default')) {
         vis.weaponEnhance = p.weaponEnhance;
         vis.cloakDye = p.cloakDye || 'default';
@@ -403,6 +409,7 @@ export class EntityVisualAdapter {
       maxHp: number;
       cloakDye: string;
       weaponEnhance: number;
+      stallTitle?: string;
     },
     mapId: MapId,
     isLocal: boolean,
@@ -482,13 +489,86 @@ export class EntityVisualAdapter {
       isMeditating: false,
       isQinggong: false,
       isRage: false,
+      stallTitle: '',
+      stallNode: null,
     };
 
     if (this.bladeContainer) {
       this.attachBladeModelToPlayer(vis);
     }
+    this.updatePlayerStallVisual(vis, data.stallTitle ?? '');
     this.players.set(sessionId, vis);
     return vis;
+  }
+
+  private updatePlayerStallVisual(vis: PlayerVisualEntity, title: string): void {
+    vis.stallTitle = title;
+    if (vis.stallNode) {
+      vis.stallNode.dispose(false, true);
+      vis.stallNode = null;
+    }
+    if (!title) return;
+
+    const stallNode = new TransformNode(`stall_${vis.sessionId}`, this.scene);
+    stallNode.parent = vis.root;
+
+    const rug = MeshBuilder.CreateBox(
+      `stall_rug_${vis.sessionId}`,
+      { width: 2.4, height: 0.06, depth: 1.7 },
+      this.scene,
+    );
+    rug.position.set(0, 0.03, 1.05);
+    const rugMat = new StandardMaterial(`stall_rug_mat_${vis.sessionId}`, this.scene);
+    rugMat.diffuseColor = new Color3(0.76, 0.45, 0.18);
+    rugMat.emissiveColor = new Color3(0.18, 0.1, 0.04);
+    rug.material = rugMat;
+    rug.parent = stallNode;
+
+    const sign = MeshBuilder.CreatePlane(
+      `stall_sign_${vis.sessionId}`,
+      { width: 3.1, height: 0.72 },
+      this.scene,
+    );
+    sign.position.set(0, 3.05, 0);
+    sign.billboardMode = Mesh.BILLBOARDMODE_ALL;
+    sign.parent = stallNode;
+
+    const tex = new DynamicTexture(
+      `stall_tex_${vis.sessionId}_${Date.now()}`,
+      { width: 360, height: 84 },
+      this.scene,
+      true,
+    );
+    tex.hasAlpha = true;
+    const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
+    ctx.clearRect(0, 0, 360, 84);
+    ctx.fillStyle = 'rgba(120, 53, 15, 0.9)';
+    ctx.fillRect(8, 10, 344, 64);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(10, 12, 340, 60);
+    ctx.font = 'bold 23px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillText(`【摊】${title}`, 180, 43);
+    tex.update();
+
+    const signMat = new StandardMaterial(`stall_sign_mat_${vis.sessionId}`, this.scene);
+    signMat.diffuseTexture = tex;
+    signMat.opacityTexture = tex;
+    signMat.emissiveColor = new Color3(0.95, 0.95, 0.95);
+    signMat.backFaceCulling = false;
+    signMat.disableLighting = true;
+    sign.material = signMat;
+
+    const glow = this.scene.getGlowLayerByName('inksnowGlow');
+    if (glow instanceof GlowLayer) {
+      glow.addExcludedMesh(rug);
+      glow.addExcludedMesh(sign);
+    }
+    tagPickable(stallNode, { kind: 'stall', id: vis.charId });
+    vis.stallNode = stallNode;
   }
 
   private attachBladeModelToPlayer(vis: PlayerVisualEntity): void {
@@ -570,6 +650,8 @@ export class EntityVisualAdapter {
       sg?.stop();
       sg?.dispose();
     }
+    vis.stallNode?.dispose(false, true);
+    vis.stallNode = null;
     vis.auraRingMat?.dispose();
     vis.auraRing?.dispose(false, false);
     vis.fallbackNode.dispose(false, true);
