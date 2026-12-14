@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ALL_SECT_IDS,
+  ENTITY_ASSET_MANIFEST,
+  HUMANOID_MOUNT_CALIBRATION,
   ITEM_TEMPLATES,
   MAP_ORDER,
   MONSTER_TEMPLATES,
   NPC_SHOPS,
+  QUEST_DEFS,
+  QUEST_ORDER,
   SPAWN_ZONES,
   WORLD_MAPS,
   WORLD_NPCS,
@@ -89,5 +94,57 @@ describe('P3 full world roster, spawns & terrain height', () => {
 
     expect(getTerrainHeight('snow_summit', 0, 195)).toBe(0);
     expect(getTerrainHeight('snow_summit', -150, -195)).toBeGreaterThan(8);
+  });
+
+  it('defines all 41 quests across 01-10 domains and paragon_realm with valid refs', () => {
+    expect(QUEST_ORDER.length).toBe(41);
+    expect(Object.keys(QUEST_DEFS).length).toBe(41);
+    expect(WORLD_NPCS.wuji_jieyinshi.services).toContain('quests');
+
+    const monsterIds = Object.keys(MONSTER_TEMPLATES);
+    for (const qId of QUEST_ORDER) {
+      const q = QUEST_DEFS[qId];
+      expect(q, `missing quest ${qId}`).toBeDefined();
+      expect(WORLD_NPCS[q.giverNpcId], `bad giver ${q.giverNpcId} on ${q.id}`).toBeDefined();
+      expect(WORLD_NPCS[q.turnInNpcId], `bad turnIn ${q.turnInNpcId} on ${q.id}`).toBeDefined();
+      expect(WORLD_NPCS[q.giverNpcId].services).toContain('quests');
+      if (q.prereqQuestId) {
+        expect(QUEST_DEFS[q.prereqQuestId], `bad prereq ${q.prereqQuestId}`).toBeDefined();
+      }
+      for (const reward of q.rewardItems ?? []) {
+        expect(ITEM_TEMPLATES[reward.itemId], `bad reward item ${reward.itemId} on ${q.id}`).toBeDefined();
+      }
+      for (const obj of q.objectives) {
+        if (obj.type === 'kill') {
+          if (obj.targetId.endsWith('_any')) {
+            const prefix = obj.targetId.slice(0, -3);
+            expect(
+              monsterIds.some((id) => id.startsWith(prefix)),
+              `no monster matches wildcard ${obj.targetId}`,
+            ).toBe(true);
+          } else {
+            expect(MONSTER_TEMPLATES[obj.targetId], `bad kill target ${obj.targetId}`).toBeDefined();
+          }
+        } else if (obj.type === 'collect') {
+          expect(ITEM_TEMPLATES[obj.targetId], `bad collect target ${obj.targetId}`).toBeDefined();
+        } else if (obj.type === 'talk') {
+          expect(WORLD_NPCS[obj.targetId], `bad talk target ${obj.targetId}`).toBeDefined();
+        }
+      }
+    }
+  });
+
+  it('provides mount calibrations for all 6 sects and multi-entity asset manifest', () => {
+    for (const sect of ALL_SECT_IDS) {
+      const cal = HUMANOID_MOUNT_CALIBRATION[sect];
+      expect(cal).toBeDefined();
+      expect(cal.weapon.boneName.length).toBeGreaterThan(0);
+      expect(cal.cloak.boneName).toBe('Spine02');
+    }
+    expect(ENTITY_ASSET_MANIFEST).toEqual({
+      characters: {},
+      npcs: {},
+      monsters: {},
+    });
   });
 });

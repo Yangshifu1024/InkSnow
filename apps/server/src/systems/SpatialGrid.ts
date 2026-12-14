@@ -9,9 +9,9 @@ export interface SpatialEntry {
 
 export class SpatialGrid {
   private readonly cellSize: number;
-  private readonly cells = new Map<string, Set<string>>();
+  private readonly cells = new Map<number, Set<string>>();
   private readonly entries = new Map<string, SpatialEntry>();
-  private readonly entryCellKey = new Map<string, string>();
+  private readonly entryCellKey = new Map<string, number>();
 
   constructor(cellSize = AOI_GRID_CELL_SIZE) {
     this.cellSize = cellSize;
@@ -21,8 +21,8 @@ export class SpatialGrid {
     return Math.floor(v / this.cellSize);
   }
 
-  private cellKey(cx: number, cz: number): string {
-    return `${cx},${cz}`;
+  private cellKey(cx: number, cz: number): number {
+    return (cx + 32768) * 65536 + (cz + 32768);
   }
 
   upsert(entry: SpatialEntry): void {
@@ -31,7 +31,7 @@ export class SpatialGrid {
     const key = this.cellKey(cx, cz);
 
     const prevKey = this.entryCellKey.get(entry.id);
-    if (prevKey && prevKey !== key) {
+    if (prevKey !== undefined && prevKey !== key) {
       const prevSet = this.cells.get(prevKey);
       if (prevSet) {
         prevSet.delete(entry.id);
@@ -51,7 +51,7 @@ export class SpatialGrid {
 
   remove(id: string): void {
     const prevKey = this.entryCellKey.get(id);
-    if (prevKey) {
+    if (prevKey !== undefined) {
       const cellSet = this.cells.get(prevKey);
       if (cellSet) {
         cellSet.delete(id);
@@ -62,7 +62,12 @@ export class SpatialGrid {
     this.entries.delete(id);
   }
 
-  queryRadius(x: number, z: number, radius: number): SpatialEntry[] {
+  queryRadius(
+    x: number,
+    z: number,
+    radius: number,
+    kindFilter?: SpatialEntry['kind'],
+  ): SpatialEntry[] {
     const rSq = radius * radius;
     const minCx = this.cellCoord(x - radius);
     const maxCx = this.cellCoord(x + radius);
@@ -76,7 +81,7 @@ export class SpatialGrid {
         if (!cellSet) continue;
         for (const id of cellSet) {
           const entry = this.entries.get(id);
-          if (!entry) continue;
+          if (!entry || (kindFilter && entry.kind !== kindFilter)) continue;
           const dx = entry.x - x;
           const dz = entry.z - z;
           if (dx * dx + dz * dz <= rSq) {

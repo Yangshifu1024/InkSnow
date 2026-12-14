@@ -16,6 +16,7 @@ import {
 import '@babylonjs/loaders/glTF';
 import {
   ASSET_PATHS,
+  ENTITY_ASSET_MANIFEST,
   HUMANOID_MOUNT_CALIBRATION,
   MONSTER_TEMPLATES,
   OPTIONAL_ASSET_MANIFEST,
@@ -24,6 +25,7 @@ import {
   getTerrainHeight,
   type ItemRarity,
   type MapId,
+  type SectId,
 } from '@inksnow/shared';
 import type { ZoneStateLike } from '../net/colyseusClient.js';
 import {
@@ -45,12 +47,15 @@ export interface PlayerVisualEntity {
   charId: string;
   isLocal: boolean;
   name: string;
+  sect: SectId;
   faction: string;
   level: number;
   root: TransformNode;
   fallbackNode: TransformNode;
   nameplate: Mesh | null;
   modelAttached: boolean;
+  modelLoading: boolean;
+  attachedModelNode: TransformNode | null;
   weaponItemId: string;
   weaponEnhance: number;
   cloakId: string;
@@ -94,8 +99,15 @@ export interface MonsterVisualEntity {
   isBoss: boolean;
   isAggressive: boolean;
   root: TransformNode;
+  fallbackNode: TransformNode;
+  nameplate: Mesh | null;
+  hpBgMesh: Mesh;
   hpFillMesh: Mesh;
   hpFillMat: StandardMaterial;
+  pickCylMesh: Mesh;
+  bossRingMesh: Mesh | null;
+  attachedModelNode: TransformNode | null;
+  animGroups: AnimationGroup[];
   x: number;
   z: number;
   yaw: number;
@@ -114,6 +126,10 @@ export interface NpcVisualEntity {
   x: number;
   z: number;
   root: TransformNode;
+  fallbackNode: TransformNode;
+  nameplate: Mesh | null;
+  attachedModelNode: TransformNode | null;
+  animGroups: AnimationGroup[];
 }
 
 export interface LootVisualEntity {
@@ -196,6 +212,7 @@ export class EntityVisualAdapter {
   private bladeContainer: AssetContainer | null = null;
   private bladeClips: Awaited<ReturnType<typeof loadBladeSlashClips>> | null = null;
   private optionalContainers = new Map<string, AssetContainer | null>();
+  private optionalContainerLoads = new Map<string, Promise<AssetContainer | null>>();
 
   readonly players = new Map<string, PlayerVisualEntity>();
   readonly monsters = new Map<string, MonsterVisualEntity>();
@@ -221,8 +238,8 @@ export class EntityVisualAdapter {
       this.bladeClips = clips;
 
       for (const p of this.players.values()) {
-        if (!p.modelAttached) {
-          this.attachBladeModelToPlayer(p);
+        if (!p.modelAttached && !p.modelLoading) {
+          void this.attachCharacterModelToPlayer(p);
         }
       }
     } catch (err) {
@@ -232,60 +249,198 @@ export class EntityVisualAdapter {
 
   buildNpcs(mapId: MapId): void {
     this.clearNpcs();
+    const glow = this.scene.getGlowLayerByName('inksnowGlow');
+
     for (const npc of getNpcsForMap(mapId)) {
       const root = new TransformNode(`npc_${npc.id}`, this.scene);
       const y = getTerrainHeight(mapId, npc.x, npc.z);
       root.position.set(npc.x, y, npc.z);
 
+      const fallbackNode = new TransformNode(`npc_fb_${npc.id}`, this.scene);
+      fallbackNode.parent = root;
+
       const robeColor =
         npc.factionScope === 'righteous'
-          ? new Color3(0.28, 0.65, 0.92)
+          ? new Color3(0.24, 0.58, 0.86)
           : npc.factionScope === 'evil'
-            ? new Color3(0.88, 0.3, 0.22)
+            ? new Color3(0.82, 0.26, 0.2)
             : npc.services.includes('forge')
-              ? new Color3(0.85, 0.52, 0.22)
+              ? new Color3(0.76, 0.44, 0.18)
               : npc.services.includes('shop')
-                ? new Color3(0.92, 0.76, 0.3)
-                : new Color3(0.32, 0.74, 0.62);
+                ? new Color3(0.84, 0.68, 0.26)
+                : new Color3(0.26, 0.66, 0.56);
 
-      const mat = new StandardMaterial(`npc_mat_${npc.id}`, this.scene);
-      mat.diffuseColor = robeColor;
-      mat.specularColor = new Color3(0.15, 0.15, 0.15);
+      const sashColor =
+        npc.factionScope === 'righteous'
+          ? new Color3(0.85, 0.92, 0.98)
+          : npc.factionScope === 'evil'
+            ? new Color3(0.95, 0.72, 0.25)
+            : new Color3(0.92, 0.84, 0.58);
 
-      const body = MeshBuilder.CreateCylinder(
-        `npc_body_${npc.id}`,
-        { diameterTop: 0.65, diameterBottom: 0.9, height: 1.4 },
+      const robeMat = new StandardMaterial(`npc_mat_${npc.id}`, this.scene);
+      robeMat.diffuseColor = robeColor;
+      robeMat.specularColor = new Color3(0.12, 0.12, 0.12);
+
+      const sashMat = new StandardMaterial(`npc_sash_mat_${npc.id}`, this.scene);
+      sashMat.diffuseColor = sashColor;
+      sashMat.specularColor = new Color3(0.15, 0.15, 0.15);
+
+      const skinMat = new StandardMaterial(`npc_head_mat_${npc.id}`, this.scene);
+      skinMat.diffuseColor = new Color3(0.96, 0.83, 0.7);
+
+      const hatMat = new StandardMaterial(`npc_hat_mat_${npc.id}`, this.scene);
+      hatMat.diffuseColor =
+        npc.services.includes('transfer') || npc.factionScope
+          ? new Color3(0.88, 0.7, 0.26)
+          : npc.services.includes('forge')
+            ? new Color3(0.28, 0.26, 0.28)
+            : new Color3(0.72, 0.56, 0.34);
+
+      // 脚下温润指示环
+      const baseRing = MeshBuilder.CreateTorus(
+        `npc_ring_${npc.id}`,
+        { diameter: 1.35, thickness: 0.06, tessellation: 24 },
         this.scene,
       );
-      body.position.y = 0.75;
-      body.material = mat;
-      body.parent = root;
+      baseRing.position.y = 0.04;
+      const ringMat = new StandardMaterial(`npc_ring_mat_${npc.id}`, this.scene);
+      ringMat.emissiveColor = robeColor.scale(0.55);
+      ringMat.diffuseColor = robeColor;
+      ringMat.alpha = 0.75;
+      baseRing.material = ringMat;
+      baseRing.parent = fallbackNode;
 
-      const headMat = new StandardMaterial(`npc_head_mat_${npc.id}`, this.scene);
-      headMat.diffuseColor = new Color3(0.98, 0.85, 0.72);
-      const head = MeshBuilder.CreateSphere(`npc_head_${npc.id}`, { diameter: 0.55 }, this.scene);
-      head.position.y = 1.7;
-      head.material = headMat;
-      head.parent = root;
+      // 分层武侠长袍轮廓：下摆 + 上衣 + 束腰飘带 + 双袖
+      const skirt = MeshBuilder.CreateCylinder(
+        `npc_skirt_${npc.id}`,
+        { diameterTop: 0.54, diameterBottom: 0.94, height: 0.9, tessellation: 12 },
+        this.scene,
+      );
+      skirt.position.y = 0.45;
+      skirt.material = robeMat;
+      skirt.parent = fallbackNode;
 
-      createNameplate(
+      const tunic = MeshBuilder.CreateCylinder(
+        `npc_tunic_${npc.id}`,
+        { diameterTop: 0.5, diameterBottom: 0.54, height: 0.55, tessellation: 12 },
+        this.scene,
+      );
+      tunic.position.y = 1.16;
+      tunic.material = robeMat;
+      tunic.parent = fallbackNode;
+
+      const sash = MeshBuilder.CreateCylinder(
+        `npc_sash_${npc.id}`,
+        { diameter: 0.6, height: 0.16, tessellation: 12 },
+        this.scene,
+      );
+      sash.position.y = 0.92;
+      sash.material = sashMat;
+      sash.parent = fallbackNode;
+
+      [-0.36, 0.36].forEach((sx, si) => {
+        const sleeve = MeshBuilder.CreateCylinder(
+          `npc_sleeve_${npc.id}_${si}`,
+          { diameterTop: 0.18, diameterBottom: 0.26, height: 0.52, tessellation: 8 },
+          this.scene,
+        );
+        sleeve.position.set(sx, 1.15, 0.03);
+        sleeve.rotation.z = sx < 0 ? 0.22 : -0.22;
+        sleeve.material = robeMat;
+        sleeve.parent = fallbackNode;
+      });
+
+      const head = MeshBuilder.CreateSphere(
+        `npc_head_${npc.id}`,
+        { diameter: 0.5, segments: 10 },
+        this.scene,
+      );
+      head.position.y = 1.69;
+      head.material = skinMat;
+      head.parent = fallbackNode;
+
+      // 按职责区分发冠 / 斗笠 / 铁匠额带 / 发髻
+      if (npc.services.includes('transfer') || npc.factionScope) {
+        const crown = MeshBuilder.CreateCylinder(
+          `npc_crown_${npc.id}`,
+          { diameterTop: 0.26, diameterBottom: 0.34, height: 0.26, tessellation: 8 },
+          this.scene,
+        );
+        crown.position.y = 1.98;
+        crown.material = hatMat;
+        crown.parent = fallbackNode;
+      } else if (npc.services.includes('teleport') || npc.services.includes('quests')) {
+        const douli = MeshBuilder.CreateCylinder(
+          `npc_douli_${npc.id}`,
+          { diameterTop: 0.08, diameterBottom: 0.9, height: 0.24, tessellation: 12 },
+          this.scene,
+        );
+        douli.position.y = 1.94;
+        douli.material = hatMat;
+        douli.parent = fallbackNode;
+      } else if (npc.services.includes('forge')) {
+        const band = MeshBuilder.CreateTorus(
+          `npc_band_${npc.id}`,
+          { diameter: 0.52, thickness: 0.07, tessellation: 16 },
+          this.scene,
+        );
+        band.position.y = 1.76;
+        band.material = hatMat;
+        band.parent = fallbackNode;
+      } else if (npc.services.includes('shop')) {
+        const cap = MeshBuilder.CreateCylinder(
+          `npc_cap_${npc.id}`,
+          { diameter: 0.44, height: 0.24, tessellation: 10 },
+          this.scene,
+        );
+        cap.position.y = 1.94;
+        cap.material = hatMat;
+        cap.parent = fallbackNode;
+      } else {
+        const bun = MeshBuilder.CreateSphere(`npc_bun_${npc.id}`, { diameter: 0.24, segments: 8 }, this.scene);
+        bun.position.y = 1.96;
+        bun.material = hatMat;
+        bun.parent = fallbackNode;
+        const pin = MeshBuilder.CreateBox(`npc_pin_${npc.id}`, { width: 0.56, height: 0.04, depth: 0.04 }, this.scene);
+        pin.position.y = 1.96;
+        pin.material = sashMat;
+        pin.parent = fallbackNode;
+      }
+
+      if (glow instanceof GlowLayer) {
+        for (const m of fallbackNode.getChildMeshes()) {
+          if (m instanceof Mesh) glow.addExcludedMesh(m);
+        }
+      }
+
+      const nameplate = createNameplate(
         this.scene,
         `npc_${npc.id}`,
         `${npc.name} · ${npc.title}`,
         '#fde047',
-        2.5,
+        2.62,
         root,
       );
       tagPickable(root, { kind: 'npc', id: npc.id });
 
-      this.npcs.set(npc.id, {
+      const npcVis: NpcVisualEntity = {
         id: npc.id,
         name: npc.name,
         title: npc.title,
         x: npc.x,
         z: npc.z,
         root,
-      });
+        fallbackNode,
+        nameplate,
+        attachedModelNode: null,
+        animGroups: [],
+      };
+      this.npcs.set(npc.id, npcVis);
+
+      const customNpcUrl = ENTITY_ASSET_MANIFEST.npcs[npc.id];
+      if (customNpcUrl) {
+        void this.attachOptionalNpcModel(npcVis, customNpcUrl);
+      }
     }
   }
 
@@ -305,6 +460,7 @@ export class EntityVisualAdapter {
         vis.targetZ = p.z;
         vis.targetYaw = p.yaw;
       }
+      vis.sect = ((p.sect as SectId) || 'blade');
       vis.level = p.level;
       vis.faction = p.faction;
       vis.hp = p.hp;
@@ -368,7 +524,7 @@ export class EntityVisualAdapter {
 
     for (const [id, mVis] of this.monsters.entries()) {
       if (!seenMonsters.has(id)) {
-        mVis.root.dispose(false, true);
+        this.disposeMonsterVisual(mVis);
         this.monsters.delete(id);
       }
     }
@@ -423,6 +579,7 @@ export class EntityVisualAdapter {
     data: {
       id: string;
       name: string;
+      sect?: string;
       faction: string;
       level: number;
       x: number;
@@ -479,12 +636,15 @@ export class EntityVisualAdapter {
       charId: data.id,
       isLocal,
       name: data.name,
+      sect: (data.sect as SectId) || 'blade',
       faction: data.faction,
       level: data.level,
       root,
       fallbackNode: fallback,
       nameplate,
       modelAttached: false,
+      modelLoading: false,
+      attachedModelNode: null,
       weaponItemId: data.weaponItemId || 'wood_blade',
       weaponEnhance: data.weaponEnhance,
       cloakId: data.cloakId || '',
@@ -526,8 +686,8 @@ export class EntityVisualAdapter {
       stallNode: null,
     };
 
-    if (this.bladeContainer) {
-      this.attachBladeModelToPlayer(vis);
+    if (this.bladeContainer || ENTITY_ASSET_MANIFEST.characters[vis.sect]) {
+      void this.attachCharacterModelToPlayer(vis);
     }
     this.updatePlayerStallVisual(vis, data.stallTitle ?? '');
     this.players.set(sessionId, vis);
@@ -604,19 +764,44 @@ export class EntityVisualAdapter {
     vis.stallNode = stallNode;
   }
 
-  private attachBladeModelToPlayer(vis: PlayerVisualEntity): void {
-    if (!this.bladeContainer || vis.modelAttached) return;
+  private async attachCharacterModelToPlayer(vis: PlayerVisualEntity): Promise<void> {
+    if (vis.modelAttached || vis.modelLoading) return;
+    vis.modelLoading = true;
+    try {
+      const sectUrl = ENTITY_ASSET_MANIFEST.characters[vis.sect];
+      let container: AssetContainer | null = null;
+      if (sectUrl) {
+        container = await this.loadOptionalContainer(sectUrl, { stripRootMotion: true });
+      }
+      container ??= this.bladeContainer;
+      if (
+        !container ||
+        this.players.get(vis.sessionId) !== vis ||
+        vis.modelAttached ||
+        vis.root.isDisposed()
+      ) {
+        return;
+      }
+      this.instantiatePlayerContainer(vis, container);
+    } finally {
+      vis.modelLoading = false;
+    }
+  }
+
+  private instantiatePlayerContainer(vis: PlayerVisualEntity, container: AssetContainer): void {
+    if (vis.modelAttached) return;
     const prefix = `${vis.sessionId}_`;
-    const instance = this.bladeContainer.instantiateModelsToScene((name) => `${prefix}${name}`);
+    const instance = container.instantiateModelsToScene((name) => `${prefix}${name}`);
     const modelRoot = new TransformNode(`model_${vis.sessionId}`, this.scene);
     modelRoot.parent = vis.root;
-    // Tripo/Mixamo 导出的 blade.glb 内部面朝 +X 且总高约 1.0，旋转 -90° 对齐 +Z 前向并缩放到约 1.75m
+    // Tripo/Mixamo 导出的角色内部面朝 +X 且总高约 1.0，旋转 -90° 对齐 +Z 前向并缩放到约 1.75m
     modelRoot.rotation.y = -Math.PI / 2;
     modelRoot.scaling.setAll(1.75);
 
     for (const node of instance.rootNodes) {
       node.parent = modelRoot;
     }
+    vis.attachedModelNode = modelRoot;
 
     vis.animGroups = instance.animationGroups;
     vis.builtinSlashAnims = [];
@@ -681,15 +866,15 @@ export class EntityVisualAdapter {
     modelRoot: TransformNode,
     prefix: string,
   ): void {
-    const cal = HUMANOID_MOUNT_CALIBRATION.blade;
+    const cal = HUMANOID_MOUNT_CALIBRATION[vis.sect] ?? HUMANOID_MOUNT_CALIBRATION.blade;
     const nodes = modelRoot.getChildTransformNodes(false);
     const findBone = (boneName: string) =>
       nodes.find((n) => n.name === `${prefix}${boneName}` || n.name === boneName) ?? null;
 
-    const rHand = findBone(cal.weapon.boneName);
-    if (rHand) {
+    const weaponBone = findBone(cal.weapon.boneName);
+    if (weaponBone) {
       const mount = new TransformNode(`weapon_mount_${vis.sessionId}`, this.scene);
-      mount.parent = rHand;
+      mount.parent = weaponBone;
       mount.position.set(...cal.weapon.position);
       mount.rotation.set(...cal.weapon.rotation);
       mount.scaling.setAll(cal.weapon.scale);
@@ -707,21 +892,104 @@ export class EntityVisualAdapter {
     }
   }
 
-  private async loadOptionalContainer(url: string): Promise<AssetContainer | null> {
+  private async loadOptionalContainer(
+    url: string,
+    options?: { stripRootMotion?: boolean },
+  ): Promise<AssetContainer | null> {
     if (this.optionalContainers.has(url)) {
       return this.optionalContainers.get(url) ?? null;
     }
-    try {
-      const container = await LoadAssetContainerAsync(url, this.scene);
-      for (const ag of container.animationGroups) {
-        ag.stop();
-      }
-      this.optionalContainers.set(url, container);
-      return container;
-    } catch {
-      this.optionalContainers.set(url, null);
-      return null;
+    const pending = this.optionalContainerLoads.get(url);
+    if (pending) {
+      return pending;
     }
+    const task = (async () => {
+      try {
+        const container = await LoadAssetContainerAsync(url, this.scene);
+        for (const ag of container.animationGroups) {
+          ag.stop();
+        }
+        if (options?.stripRootMotion) {
+          this.stripHorizontalRootMotion(container);
+        }
+        this.optionalContainers.set(url, container);
+        return container;
+      } catch {
+        this.optionalContainers.set(url, null);
+        return null;
+      } finally {
+        this.optionalContainerLoads.delete(url);
+      }
+    })();
+    this.optionalContainerLoads.set(url, task);
+    return task;
+  }
+
+  private async attachOptionalNpcModel(vis: NpcVisualEntity, url: string): Promise<void> {
+    const container = await this.loadOptionalContainer(url);
+    if (!container || this.npcs.get(vis.id) !== vis || vis.root.isDisposed()) return;
+    const prefix = `npc_${vis.id}_`;
+    const inst = container.instantiateModelsToScene((name) => `${prefix}${name}`);
+    const modelNode = new TransformNode(`npc_model_${vis.id}`, this.scene);
+    modelNode.parent = vis.root;
+    for (const n of inst.rootNodes) {
+      n.parent = modelNode;
+    }
+    vis.animGroups = inst.animationGroups;
+    let idleAnim: AnimationGroup | null = null;
+    for (const ag of vis.animGroups) {
+      ag.stop();
+      if (!idleAnim && ag.name.toLowerCase().includes('idle')) {
+        idleAnim = ag;
+      }
+    }
+    idleAnim?.start(true);
+
+    const glow = this.scene.getGlowLayerByName('inksnowGlow');
+    if (glow instanceof GlowLayer) {
+      for (const m of modelNode.getChildMeshes()) {
+        if (m instanceof Mesh) glow.addExcludedMesh(m);
+      }
+    }
+    tagPickable(modelNode, { kind: 'npc', id: vis.id });
+    vis.fallbackNode.setEnabled(false);
+    vis.attachedModelNode = modelNode;
+  }
+
+  private async attachOptionalMonsterModel(
+    vis: MonsterVisualEntity,
+    url: string,
+    scale: number,
+  ): Promise<void> {
+    const container = await this.loadOptionalContainer(url);
+    if (!container || this.monsters.get(vis.id) !== vis || vis.root.isDisposed()) return;
+    const prefix = `mon_${vis.id}_`;
+    const inst = container.instantiateModelsToScene((name) => `${prefix}${name}`);
+    const modelNode = new TransformNode(`mon_model_${vis.id}`, this.scene);
+    modelNode.parent = vis.root;
+    modelNode.scaling.setAll(scale);
+    for (const n of inst.rootNodes) {
+      n.parent = modelNode;
+    }
+    vis.animGroups = inst.animationGroups;
+    let idleAnim: AnimationGroup | null = null;
+    for (const ag of vis.animGroups) {
+      ag.stop();
+      if (!idleAnim && ag.name.toLowerCase().includes('idle')) {
+        idleAnim = ag;
+      }
+    }
+    idleAnim?.start(true);
+
+    const glow = this.scene.getGlowLayerByName('inksnowGlow');
+    if (glow instanceof GlowLayer) {
+      for (const m of modelNode.getChildMeshes()) {
+        if (m instanceof Mesh) glow.addExcludedMesh(m);
+      }
+    }
+    tagPickable(modelNode, { kind: 'monster', id: vis.id });
+    vis.fallbackNode.setEnabled(false);
+    vis.attachedModelNode = modelNode;
   }
 
   private async syncPlayerEquipmentVisuals(vis: PlayerVisualEntity): Promise<void> {
@@ -819,13 +1087,42 @@ export class EntityVisualAdapter {
     vis.weaponMountNode = null;
     vis.cloakMountNode?.dispose(false, false);
     vis.cloakMountNode = null;
+    vis.attachedModelNode?.dispose(false, false);
+    vis.attachedModelNode = null;
     vis.stallNode?.dispose(false, true);
     vis.stallNode = null;
     vis.auraRingMat?.dispose();
     vis.auraRing?.dispose(false, false);
     vis.fallbackNode.dispose(false, true);
     vis.nameplate?.dispose(false, true);
-    // 绝不对包含实例化 glTF 模型的 player root 传 disposeMaterialAndTextures=true，否则会销毁 bladeContainer 共享的贴图导致全场白模
+    // 绝不对包含实例化 glTF 模型的 player root 传 disposeMaterialAndTextures=true，否则会销毁共享的贴图导致全场白模
+    vis.root.dispose(false, false);
+  }
+
+  private disposeNpcVisual(vis: NpcVisualEntity): void {
+    for (const ag of vis.animGroups) {
+      ag.stop();
+      ag.dispose();
+    }
+    vis.attachedModelNode?.dispose(false, false);
+    vis.attachedModelNode = null;
+    vis.fallbackNode.dispose(false, true);
+    vis.nameplate?.dispose(false, true);
+    vis.root.dispose(false, false);
+  }
+
+  private disposeMonsterVisual(vis: MonsterVisualEntity): void {
+    for (const ag of vis.animGroups) {
+      ag.stop();
+      ag.dispose();
+    }
+    vis.attachedModelNode?.dispose(false, false);
+    vis.attachedModelNode = null;
+    vis.fallbackNode.dispose(false, true);
+    vis.nameplate?.dispose(false, true);
+    vis.hpBgMesh.dispose(false, true);
+    vis.bossRingMesh?.dispose(false, true);
+    vis.pickCylMesh.dispose(false, false);
     vis.root.dispose(false, false);
   }
 
@@ -918,36 +1215,101 @@ export class EntityVisualAdapter {
     root.position.set(data.x, y, data.z);
     root.rotation.y = data.yaw;
 
+    const fallbackNode = new TransformNode(`mon_fb_${id}`, this.scene);
+    fallbackNode.parent = root;
+
     const primary = Color3.FromHexString(tpl?.primaryColor ?? '#78909c');
     const accent = Color3.FromHexString(tpl?.accentColor ?? '#ffd54f');
 
     const mat = new StandardMaterial(`mon_mat_${id}`, this.scene);
     mat.diffuseColor = primary;
+    mat.specularColor = new Color3(0.12, 0.12, 0.12);
     if (data.isBoss) {
-      mat.emissiveColor = accent.scale(0.18);
+      mat.emissiveColor = accent.scale(0.15);
     }
+
+    const headMat = new StandardMaterial(`mon_hmat_${id}`, this.scene);
+    headMat.diffuseColor = accent;
+    headMat.specularColor = new Color3(0.15, 0.15, 0.15);
+
+    const glow = this.scene.getGlowLayerByName('inksnowGlow');
+
+    // 四足与立姿体态
+    [-0.3 * scale, 0.3 * scale].forEach((lx, li) => {
+      [-0.36 * scale, 0.36 * scale].forEach((lz, lzi) => {
+        const leg = MeshBuilder.CreateCylinder(
+          `mon_leg_${id}_${li}_${lzi}`,
+          { diameter: 0.24 * scale, height: 0.44 * scale, tessellation: 8 },
+          this.scene,
+        );
+        leg.position.set(lx, 0.22 * scale, lz);
+        leg.material = mat;
+        leg.parent = fallbackNode;
+      });
+    });
 
     const body = MeshBuilder.CreateBox(
       `mon_body_${id}`,
-      { width: 0.95 * scale, height: 1.05 * scale, depth: 1.2 * scale },
+      { width: 0.9 * scale, height: 0.84 * scale, depth: 1.24 * scale },
       this.scene,
     );
-    body.position.y = 0.65 * scale;
+    body.position.set(0, 0.74 * scale, -0.04 * scale);
     body.material = mat;
-    body.parent = root;
+    body.parent = fallbackNode;
+
+    const shoulder = MeshBuilder.CreateSphere(
+      `mon_shoulder_${id}`,
+      { diameter: 0.88 * scale, segments: 8 },
+      this.scene,
+    );
+    shoulder.position.set(0, 0.86 * scale, 0.32 * scale);
+    shoulder.material = mat;
+    shoulder.parent = fallbackNode;
 
     const head = MeshBuilder.CreateSphere(
       `mon_head_${id}`,
-      { diameter: 0.65 * scale },
+      { diameter: 0.66 * scale, segments: 10 },
       this.scene,
     );
-    head.position.set(0, 1.0 * scale, 0.52 * scale);
-    const headMat = new StandardMaterial(`mon_hmat_${id}`, this.scene);
-    headMat.diffuseColor = accent;
+    head.position.set(0, 1.08 * scale, 0.62 * scale);
     head.material = headMat;
-    head.parent = root;
+    head.parent = fallbackNode;
 
+    const snout = MeshBuilder.CreateBox(
+      `mon_snout_${id}`,
+      { width: 0.38 * scale, height: 0.26 * scale, depth: 0.32 * scale },
+      this.scene,
+    );
+    snout.position.set(0, 0.98 * scale, 0.92 * scale);
+    snout.material = mat;
+    snout.parent = fallbackNode;
+
+    [-0.22 * scale, 0.22 * scale].forEach((hx, hi) => {
+      const horn = MeshBuilder.CreateCylinder(
+        `mon_horn_${id}_${hi}`,
+        { diameterTop: 0.02, diameterBottom: 0.16 * scale, height: 0.36 * scale, tessellation: 6 },
+        this.scene,
+      );
+      horn.position.set(hx, 1.42 * scale, 0.56 * scale);
+      horn.rotation.z = hx < 0 ? 0.32 : -0.32;
+      horn.material = headMat;
+      horn.parent = fallbackNode;
+    });
+
+    let bossRingMesh: Mesh | null = null;
     if (data.isBoss) {
+      const crownMat = new StandardMaterial(`mon_crown_mat_${id}`, this.scene);
+      crownMat.diffuseColor = new Color3(1.0, 0.82, 0.24);
+      crownMat.emissiveColor = new Color3(0.45, 0.3, 0.05);
+      const crown = MeshBuilder.CreateCylinder(
+        `mon_crown_${id}`,
+        { diameterTop: 0.54 * scale, diameterBottom: 0.36 * scale, height: 0.28 * scale, tessellation: 6 },
+        this.scene,
+      );
+      crown.position.set(0, 1.48 * scale, 0.62 * scale);
+      crown.material = crownMat;
+      crown.parent = fallbackNode;
+
       const aura = MeshBuilder.CreateTorus(
         `mon_boss_ring_${id}`,
         { diameter: 2.8, thickness: 0.14, tessellation: 24 },
@@ -958,16 +1320,23 @@ export class EntityVisualAdapter {
       auraMat.emissiveColor = new Color3(1.0, 0.72, 0.18);
       aura.material = auraMat;
       aura.parent = root;
+      bossRingMesh = aura;
+    }
+
+    if (glow instanceof GlowLayer) {
+      for (const m of fallbackNode.getChildMeshes()) {
+        if (m instanceof Mesh) glow.addExcludedMesh(m);
+      }
     }
 
     const tag = data.isBoss ? '★首领' : data.isAggressive ? '[主动]' : '[被动]';
     const plateColor = data.isBoss ? '#fbbf24' : data.isAggressive ? '#f87171' : '#86efac';
-    createNameplate(
+    const nameplate = createNameplate(
       this.scene,
       `m_${id}`,
       `${tag} Lv.${data.level} ${data.name}`,
       plateColor,
-      1.9 * scale + 0.55,
+      1.95 * scale + 0.55,
       root,
     );
 
@@ -976,7 +1345,7 @@ export class EntityVisualAdapter {
       { width: 1.45, height: 0.14 },
       this.scene,
     );
-    hpBg.position.y = 1.9 * scale + 0.16;
+    hpBg.position.y = 1.95 * scale + 0.16;
     hpBg.billboardMode = Mesh.BILLBOARDMODE_ALL;
     hpBg.isPickable = false;
     hpBg.parent = root;
@@ -1000,7 +1369,6 @@ export class EntityVisualAdapter {
       : new Color3(0.92, 0.25, 0.28);
     hpMat.disableLighting = true;
     hpFill.material = hpMat;
-    const glow = this.scene.getGlowLayerByName('inksnowGlow');
     if (glow instanceof GlowLayer) {
       glow.addExcludedMesh(hpBg);
       glow.addExcludedMesh(hpFill);
@@ -1029,8 +1397,15 @@ export class EntityVisualAdapter {
       isBoss: data.isBoss,
       isAggressive: data.isAggressive,
       root,
+      fallbackNode,
+      nameplate,
+      hpBgMesh: hpBg,
       hpFillMesh: hpFill,
       hpFillMat: hpMat,
+      pickCylMesh: pickCyl,
+      bossRingMesh,
+      attachedModelNode: null,
+      animGroups: [],
       x: data.x,
       z: data.z,
       yaw: data.yaw,
@@ -1042,6 +1417,11 @@ export class EntityVisualAdapter {
       state: data.state,
     };
     this.monsters.set(id, vis);
+
+    const customMonsterUrl = ENTITY_ASSET_MANIFEST.monsters[data.templateId];
+    if (customMonsterUrl) {
+      void this.attachOptionalMonsterModel(vis, customMonsterUrl, scale);
+    }
     return vis;
   }
 
@@ -1114,7 +1494,7 @@ export class EntityVisualAdapter {
     this.players.clear();
 
     for (const m of this.monsters.values()) {
-      m.root.dispose(false, true);
+      this.disposeMonsterVisual(m);
     }
     this.monsters.clear();
 
@@ -1126,7 +1506,7 @@ export class EntityVisualAdapter {
 
   private clearNpcs(): void {
     for (const n of this.npcs.values()) {
-      n.root.dispose(false, true);
+      this.disposeNpcVisual(n);
     }
     this.npcs.clear();
   }
@@ -1140,5 +1520,6 @@ export class EntityVisualAdapter {
       container?.dispose();
     }
     this.optionalContainers.clear();
+    this.optionalContainerLoads.clear();
   }
 }

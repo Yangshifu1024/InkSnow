@@ -2,6 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Client as ColyseusClient } from 'colyseus.js';
 import { createGameServer, type GameServerHandle } from './app.js';
 import { spawnMonstersForMap } from './systems/MonsterAISystem.js';
+import { recalculatePlayerStats } from './systems/ProgressionSystem.js';
+import {
+  acceptQuest,
+  advanceKillQuest,
+  completeQuest,
+  isQuestReadyToTurnIn,
+} from './systems/QuestSystem.js';
+import type { ServerPlayerRuntime } from './systems/types.js';
 
 describe('P3 03-10 domains, level gates & paragon_realm layering', () => {
   let server: GameServerHandle;
@@ -180,5 +188,126 @@ describe('P3 03-10 domains, level gates & paragon_realm layering', () => {
     await r1.leave();
     await r2.leave();
     await r3.leave();
+  });
+
+  it('progresses 03-10 *_any bounties (B2/B10), exposes quests on wuji_jieyinshi, and links Q14 -> T3', async () => {
+    const { token, characterId } = await registerAndCreateChar('p3_quest_hero', '全域悬赏侠');
+    const coly = new ColyseusClient(wsUrl);
+    const roomPara = await coly.joinOrCreate('zone', {
+      token,
+      characterId,
+      mapId: 'paragon_realm',
+      paragonTier: 1,
+    });
+    const dlgPromise = onceMsg<{ npcId: string; services: string[] }>(roomPara, 'npc_dialogue');
+    roomPara.send('npc_interact', { npcId: 'wuji_jieyinshi' });
+    const dlg = await dlgPromise;
+    expect(dlg.npcId).toBe('wuji_jieyinshi');
+    expect(dlg.services).toContain('quests');
+    await roomPara.leave();
+
+    const full = server.repo.loadFullCharacter(characterId)!;
+    const player: ServerPlayerRuntime = {
+      sessionId: 'p3_quest_mock',
+      client: { send: () => {} } as never,
+      accountId: full.row.accountId,
+      characterId: full.row.id,
+      name: full.row.name,
+      sect: 'blade',
+      faction: 'righteous',
+      jobTier: 2,
+      level: 40,
+      exp: 0,
+      paragonLevel: 0,
+      paragonExp: 0,
+      paragonPoints: 0,
+      paragon: full.paragon,
+      qigongPoints: 0,
+      qigong: full.qigong,
+      gold: 50_000,
+      mapId: 'cuisong_forest',
+      x: 0,
+      z: 0,
+      yaw: 0,
+      hp: 500,
+      mp: 200,
+      rage: 0,
+      isRageActive: false,
+      rageEndsAt: 0,
+      isQinggongActive: false,
+      lastQinggongDrainAt: 0,
+      isMeditating: false,
+      lastMeditateTickAt: 0,
+      battleShoutBuffEndsAt: 0,
+      shieldHp: 0,
+      shieldEndsAt: 0,
+      guaranteedCritEndsAt: 0,
+      dodgeCounterEndsAt: 0,
+      pkMode: false,
+      pkEnabledAt: 0,
+      cloakDye: 'qingyun_blue',
+      activeTitle: full.row.activeTitle,
+      equipped: {},
+      inventory: [],
+      quests: full.quests,
+      cooldowns: {},
+      stats: null as never,
+      autoSettings: { autoPotionHpPct: 50, autoPotionMpPct: 50, autoHunt: false },
+      autoTargetMonsterId: null,
+      lastAutoAttackAt: 0,
+      lastAutoPotionAt: 0,
+      partyId: null,
+      pendingMove: null,
+      stall: null,
+      dirty: false,
+      isDead: false,
+    };
+    recalculatePlayerStats(player);
+
+    // 1. B2 (cuisong_any) advances on cuisong_ape kills, turns in at wei_changqing, and repeats
+    expect(acceptQuest(server.repo, player, 'B2').ok).toBe(true);
+    for (let i = 0; i < 15; i++) {
+      expect(advanceKillQuest(player, 'cuisong_ape')).toBe(true);
+    }
+    expect(isQuestReadyToTurnIn(player, 'B2')).toBe(true);
+    expect(
+      completeQuest({ repo: server.repo, player, questId: 'B2', npcId: 'wei_changqing' }).ok,
+    ).toBe(true);
+    expect(acceptQuest(server.repo, player, 'B2').ok).toBe(true);
+
+    // 2. Q13 -> Q14 awards transfer_token_3 satisfying T3
+    expect(acceptQuest(server.repo, player, 'Q13').ok).toBe(true);
+    for (let i = 0; i < 8; i++) {
+      advanceKillQuest(player, 'redmaple_disciple');
+      advanceKillQuest(player, 'redmaple_swordsman');
+    }
+    expect(
+      completeQuest({ repo: server.repo, player, questId: 'Q13', npcId: 'situ_jian' }).ok,
+    ).toBe(true);
+    expect(acceptQuest(server.repo, player, 'Q14').ok).toBe(true);
+    for (let i = 0; i < 8; i++) advanceKillQuest(player, 'redmaple_puppet');
+    advanceKillQuest(player, 'redmaple_guardian');
+    expect(
+      completeQuest({ repo: server.repo, player, questId: 'Q14', npcId: 'situ_jian' }).ok,
+    ).toBe(true);
+    expect(player.inventory.some((it) => it.itemId === 'transfer_token_3')).toBe(true);
+
+    expect(acceptQuest(server.repo, player, 'T3').ok).toBe(true);
+    expect(isQuestReadyToTurnIn(player, 'T3')).toBe(true);
+    expect(
+      completeQuest({ repo: server.repo, player, questId: 'T3', npcId: 'gu_qingchuan' }).ok,
+    ).toBe(true);
+    expect(player.jobTier).toBe(3);
+
+    // 3. B10 (paragon_any) advances on paragon_swordshadow kills and turns in at wuji_jieyinshi
+    player.level = 100;
+    player.jobTier = 5;
+    expect(acceptQuest(server.repo, player, 'B10').ok).toBe(true);
+    for (let i = 0; i < 15; i++) {
+      expect(advanceKillQuest(player, 'paragon_swordshadow')).toBe(true);
+    }
+    expect(
+      completeQuest({ repo: server.repo, player, questId: 'B10', npcId: 'wuji_jieyinshi' }).ok,
+    ).toBe(true);
   });
 });

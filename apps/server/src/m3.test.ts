@@ -342,6 +342,7 @@ describe('M3 party, voluntary PK, loot ownership, boss chests, and AOI culling',
 
     const snapA = await new Promise<PlayerSelfSnapshot>((resolve) => {
       roomA.onMessage('player_self', (s: PlayerSelfSnapshot) => resolve(s));
+      roomA.send('client_ready', {});
     });
     await new Promise((r) => setTimeout(r, 150));
 

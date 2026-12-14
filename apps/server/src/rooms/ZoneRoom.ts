@@ -151,8 +151,8 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
   private combatEventBuffer: CombatEvent[] = [];
   private visibleEntitiesBySession = new Map<string, Set<string>>();
   private wsRateLimiter = new SlidingWindowRateLimiter();
-  private lastAoiRefreshAt = 0;
-  private lastDirtyFlushAt = 0;
+  private aoiCursor = 0;
+  private lastFlushedAtBySession = new Map<string, number>();
 
   private get deps(): ZoneRoomDeps {
     if (!roomDeps) {
@@ -361,6 +361,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
     }
     this.runtimes.clear();
     this.visibleEntitiesBySession.clear();
+    this.lastFlushedAtBySession.clear();
     this.deps.onRoomDisposed?.(this.roomId);
   }
 
@@ -1703,31 +1704,43 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
     // 4. 分发 120m 范围内战斗浮字与技能特效事件
     if (this.combatEventBuffer.length > 0) {
       for (const player of this.runtimes.values()) {
-        const scoped = this.combatEventBuffer.filter(
-          (ev) => distance2D(player, ev) <= AOI_RADIUS + 15,
-        );
-        if (scoped.length > 0) {
+        let scoped: CombatEvent[] | null = null;
+        for (const ev of this.combatEventBuffer) {
+          if (distance2D(player, ev) <= AOI_RADIUS + 15) {
+            (scoped ??= []).push(ev);
+          }
+        }
+        if (scoped) {
           player.client.send('combat_events', { events: scoped });
         }
       }
       this.combatEventBuffer.length = 0;
     }
 
-    // 5. 500ms 周期更新 StateView 120m AOI
-    if (now - this.lastAoiRefreshAt >= 500) {
-      this.lastAoiRefreshAt = now;
-      this.refreshAoiForAllClients();
+    // 5. 按 10 帧滑窗切片更新 StateView 120m AOI（全量成员仍 <=500ms 完成一轮，平滑消除帧尖峰）
+    if (this.runtimes.size > 0) {
+      const sessionIds = Array.from(this.runtimes.keys());
+      const sliceSize = Math.max(4, Math.ceil(sessionIds.length / 10));
+      const start = this.aoiCursor % sessionIds.length;
+      const slice: string[] = [];
+      for (let i = 0; i < Math.min(sliceSize, sessionIds.length); i++) {
+        slice.push(sessionIds[(start + i) % sessionIds.length]);
+      }
+      this.aoiCursor = (start + slice.length) % sessionIds.length;
+      this.refreshAoiForSessions(slice);
     }
 
-    // 6. 5000ms 周期落盘脏数据 + 1000ms 周期推送 player_self 给属性变化者
-    if (now - this.lastDirtyFlushAt >= 5000) {
-      this.lastDirtyFlushAt = now;
-      for (const player of this.runtimes.values()) {
-        if (player.dirty) {
-          persistFullPlayer(this.deps.repo, player);
-          this.sendSelfSnapshot(player);
-        }
-      }
+    // 6. 分时限额异步周期落盘（单帧最多 2 名玩家脏数据写库并推送 snapshot，消除 5s 同步写库尖峰）
+    let flushedCount = 0;
+    for (const [sessionId, player] of this.runtimes.entries()) {
+      if (!player.dirty) continue;
+      const lastFlushed = this.lastFlushedAtBySession.get(sessionId) ?? 0;
+      if (now - lastFlushed < 5000) continue;
+      persistFullPlayer(this.deps.repo, player);
+      this.sendSelfSnapshot(player);
+      this.lastFlushedAtBySession.set(sessionId, now);
+      flushedCount += 1;
+      if (flushedCount >= 2) break;
     }
 
     this.deps.onRoomTickSample?.(
@@ -1740,6 +1753,11 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
   }
 
   private refreshAoiForAllClients(): void {
+    if (this.runtimes.size === 0) return;
+    this.refreshAoiForSessions(this.runtimes.keys());
+  }
+
+  private refreshAoiForSessions(targetSessions: Iterable<string>): void {
     const clientBySession = new Map<string, Client>();
     for (const c of this.clients) {
       clientBySession.set(c.sessionId, c);
@@ -1750,9 +1768,10 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       sessionByCharId.set(p.characterId, sid);
     }
 
-    for (const [viewerSession, viewerRuntime] of this.runtimes.entries()) {
+    for (const viewerSession of targetSessions) {
+      const viewerRuntime = this.runtimes.get(viewerSession);
       const viewerClient = clientBySession.get(viewerSession);
-      if (!viewerClient?.view) continue;
+      if (!viewerRuntime || !viewerClient?.view) continue;
 
       const nearby = this.grid.queryRadius(viewerRuntime.x, viewerRuntime.z, AOI_RADIUS);
       const nextVisibleKeys = new Set<string>();
@@ -1803,6 +1822,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
 
   private detachRuntime(sessionId: string, skipAoiRefresh = false): void {
     const runtime = this.runtimes.get(sessionId);
+    this.lastFlushedAtBySession.delete(sessionId);
     if (!runtime) {
       this.deps.sessions.unregister(sessionId);
       this.visibleEntitiesBySession.delete(sessionId);

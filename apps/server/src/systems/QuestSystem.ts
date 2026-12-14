@@ -170,7 +170,8 @@ export function advanceKillQuest(
       if (obj.type !== 'kill') return;
       const matched =
         obj.targetId === monsterTemplateId ||
-        (obj.targetId === 'taoxi_any' && monsterTemplateId.startsWith('taoxi_'));
+        (obj.targetId.endsWith('_any') &&
+          monsterTemplateId.startsWith(obj.targetId.slice(0, -3)));
       if (matched && q.counts[idx] < obj.required) {
         q.counts[idx] += 1;
         updated = true;
@@ -278,8 +279,8 @@ export function completeQuest(params: {
     }
   }
 
-  // B1 悬赏 25% 额外产出洗练石
-  if (def.id === 'B1' && Math.random() < 0.25) {
+  // 循环悬赏 B1–B10 均享有 25% 额外产出洗练石奖励
+  if (def.category === 'bounty' && Math.random() < 0.25) {
     addInventoryById(player, 'reroll_stone', 1);
   }
 

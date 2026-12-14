@@ -628,7 +628,7 @@ export const EXTENDED_WORLD_NPCS: Record<string, NpcDef> = {
     mapId: 'paragon_realm',
     x: 0,
     z: -14,
-    services: ['teleport'],
+    services: ['teleport', 'quests'],
     greeting: '选择相同层数的天下侠客皆会汇入同一座雪坛空间！可随时切换层数或回青墨镇。',
   },
   xuejing_xingshang: {

@@ -163,6 +163,10 @@ export function tickMonsters(params: {
   const paragonTier = params.paragonTier ?? 0;
   const rng = params.rng ?? Math.random;
   const forcePassive = WORLD_MAPS[mapId].allMonstersPassive;
+  const playerByCharId = new Map<string, ServerPlayerRuntime>();
+  for (const p of players.values()) {
+    playerByCharId.set(p.characterId, p);
+  }
 
   for (const m of monsters.values()) {
     const baseTpl = MONSTER_TEMPLATES[m.templateId];
@@ -198,13 +202,12 @@ export function tickMonsters(params: {
 
     if (m.state === 'idle' || m.state === 'walk') {
       const effectiveAggro = forcePassive ? 0 : tpl.aggroRange;
-      if (effectiveAggro > 0) {
+      if (effectiveAggro > 0 && players.size > 0) {
         let bestTarget: ServerPlayerRuntime | null = null;
         let bestDist = effectiveAggro;
-        const nearby = grid.queryRadius(m.x, m.z, effectiveAggro);
+        const nearby = grid.queryRadius(m.x, m.z, effectiveAggro, 'player');
         for (const entry of nearby) {
-          if (entry.kind !== 'player') continue;
-          const candidate = findPlayerByCharacterId(players, entry.id);
+          const candidate = playerByCharId.get(entry.id);
           if (!candidate || candidate.isDead) continue;
           if (isInsideSafeZone(mapId, candidate.x, candidate.z)) continue;
           const d = distance2D(m, candidate);
@@ -324,14 +327,4 @@ export function tickMonsters(params: {
       grid.upsert({ id: m.id, kind: 'monster', x: m.x, z: m.z });
     }
   }
-}
-
-function findPlayerByCharacterId(
-  players: Map<string, ServerPlayerRuntime>,
-  characterId: string,
-): ServerPlayerRuntime | undefined {
-  for (const p of players.values()) {
-    if (p.characterId === characterId) return p;
-  }
-  return undefined;
 }
