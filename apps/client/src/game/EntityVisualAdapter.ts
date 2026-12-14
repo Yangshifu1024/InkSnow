@@ -211,6 +211,33 @@ function createNameplate(
   return plane;
 }
 
+function enableGroupBlending(ag: AnimationGroup, blendingSpeed = 0.16): void {
+  for (const ta of ag.targetedAnimations) {
+    ta.animation.enableBlending = true;
+    ta.animation.blendingSpeed = blendingSpeed;
+  }
+}
+
+function updateNameplateText(
+  plane: Mesh | null,
+  line1: string,
+  color: string,
+): void {
+  if (!plane || !(plane.material instanceof StandardMaterial)) return;
+  const tex = plane.material.diffuseTexture;
+  if (!(tex instanceof DynamicTexture)) return;
+  const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
+  ctx.clearRect(0, 0, 320, 74);
+  ctx.fillStyle = 'rgba(10, 15, 28, 0.68)';
+  ctx.fillRect(10, 12, 300, 50);
+  ctx.font = 'bold 24px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = color;
+  ctx.fillText(line1, 160, 38);
+  tex.update();
+}
+
 function tagPickable(root: TransformNode, metadata: { kind: string; id: string }): void {
   for (const m of root.getChildMeshes()) {
     if (m.name.startsWith('plate_') || m.name.startsWith('hp_')) continue;
@@ -588,7 +615,16 @@ export class EntityVisualAdapter {
       const nextArmorEnhance = p.armorEnhance ?? 0;
       const nextMeditating = Boolean(p.isMeditating);
       const nextStallTitle = p.stallTitle ?? '';
+      const nameplateChanged = vis.level !== p.level || vis.name !== p.name;
       vis.level = p.level;
+      vis.name = p.name;
+      if (nameplateChanged) {
+        updateNameplateText(
+          vis.nameplate,
+          `Lv.${vis.level} ${vis.name}`,
+          vis.isLocal ? '#67e8f9' : '#f8fafc',
+        );
+      }
       vis.hp = p.hp;
       vis.maxHp = p.maxHp;
       vis.isDead = p.hp <= 0;
@@ -730,12 +766,12 @@ export class EntityVisualAdapter {
         vis.cloakMountNode.rotation.x += (targetPitch - vis.cloakMountNode.rotation.x) * Math.min(1, dt * 10);
       }
 
-      // 脚下阵环缓慢旋转
+      // 脚下阵环缓慢水平旋转
       if (vis.auraRing && vis.auraRing.isVisible) {
-        vis.auraRing.rotation.z += dt * 0.7;
+        vis.auraRing.rotation.y += dt * 0.7;
       }
       if (vis.auraRingInner && vis.auraRingInner.isVisible) {
-        vis.auraRingInner.rotation.z -= dt * 1.15;
+        vis.auraRingInner.rotation.y -= dt * 1.15;
       }
 
       // +13 ~ +15 无极七彩幻光实时色相流转
@@ -1134,6 +1170,9 @@ export class EntityVisualAdapter {
     if (!vis.namedAnims.idle) {
       this.retargetBaseAnimsToModel(vis, modelRoot, prefix);
     }
+    for (const ag of vis.animGroups) {
+      enableGroupBlending(ag, 0.16);
+    }
 
     if (this.bladeClips) {
       vis.slashGroups = buildBladeSlashGroups({
@@ -1143,6 +1182,9 @@ export class EntityVisualAdapter {
         clips: this.bladeClips,
         namePrefix: prefix,
       });
+      for (const sg of Object.values(vis.slashGroups)) {
+        if (sg) enableGroupBlending(sg, 0.2);
+      }
     }
 
     this.createBoneMountNodes(vis, modelRoot, prefix);
@@ -1574,7 +1616,6 @@ export class EntityVisualAdapter {
         { diameter: 1.38, thickness: 0.048, tessellation: 28 },
         this.scene,
       );
-      ring.rotation.x = Math.PI / 2;
       ring.position.y = 0.05;
       ring.parent = vis.root;
       ring.isPickable = false;
@@ -1592,7 +1633,6 @@ export class EntityVisualAdapter {
         { diameter: 0.96, thickness: 0.035, tessellation: 24 },
         this.scene,
       );
-      inner.rotation.x = Math.PI / 2;
       inner.position.y = 0.06;
       inner.parent = vis.root;
       inner.isPickable = false;

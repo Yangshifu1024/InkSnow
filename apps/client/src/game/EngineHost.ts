@@ -125,6 +125,9 @@ export class EngineHost {
 
   private inputSeq = 0;
   private lastInputSentAt = 0;
+  private wasMovingLocal = false;
+  private stoppedMovingAt = 0;
+  private lastSentMoving = false;
   private lastHudSyncAt = 0;
   private tryOnMode = false;
   private tryOnBlend = 0;
@@ -214,6 +217,9 @@ export class EngineHost {
     this.wasAutoMoving = false;
     this.hasServerPos = false;
     this.lastInputSentAt = 0;
+    this.wasMovingLocal = false;
+    this.stoppedMovingAt = 0;
+    this.lastSentMoving = false;
 
     this.disposeWorld?.();
     this.visuals.clearDynamicEntities();
@@ -626,12 +632,6 @@ export class EngineHost {
         if (dist <= this.moveTarget.stopDist) {
           const onArrive = this.moveTarget.onArrive;
           this.moveTarget = null;
-          this.callbacks.onMoveInput({
-            dx: 0,
-            dz: 0,
-            yaw: local.yaw,
-            seq: ++this.inputSeq,
-          });
           onArrive?.();
         } else {
           moveDx = dx / dist;
@@ -650,15 +650,7 @@ export class EngineHost {
         const m = this.visuals.monsters.get(this.autoAttackTarget.targetId);
         if (!m || m.state === 'dead' || m.hp <= 0) {
           this.autoAttackTarget = null;
-          if (this.wasAutoMoving) {
-            this.wasAutoMoving = false;
-            this.callbacks.onMoveInput({
-              dx: 0,
-              dz: 0,
-              yaw: local.yaw,
-              seq: ++this.inputSeq,
-            });
-          }
+          this.wasAutoMoving = false;
         } else {
           const dx = m.x - local.x;
           const dz = m.z - local.z;
@@ -684,15 +676,7 @@ export class EngineHost {
             local.z = next.z;
             this.wasAutoMoving = true;
           } else {
-            if (this.wasAutoMoving) {
-              this.wasAutoMoving = false;
-              this.callbacks.onMoveInput({
-                dx: 0,
-                dz: 0,
-                yaw: local.yaw,
-                seq: ++this.inputSeq,
-              });
-            }
+            this.wasAutoMoving = false;
             const cooldownMs = Math.max(450, Math.round((basicSkill?.cooldownSec ?? 0.8) * 1000));
             if (now - this.lastAutoBasicAttackAt >= cooldownMs) {
               this.lastAutoBasicAttackAt = now;
@@ -708,23 +692,41 @@ export class EngineHost {
       }
 
       const isMovingLocal = Math.abs(moveDx) > 0.01 || Math.abs(moveDz) > 0.01;
+      if (this.wasMovingLocal && !isMovingLocal) {
+        this.stoppedMovingAt = now;
+      }
+      this.wasMovingLocal = isMovingLocal;
+
       if (this.hasServerPos && !this.isAutoHuntActive && !this.localDead) {
         const driftX = this.serverTargetX - local.x;
         const driftZ = this.serverTargetZ - local.z;
         const drift = Math.hypot(driftX, driftZ);
-        const softThreshold = isMovingLocal ? 1.25 : 0.14;
+        const inStopSettle = !isMovingLocal && now - this.stoppedMovingAt < 300;
+        const softThreshold = isMovingLocal ? 1.4 : inStopSettle ? 2.2 : 0.65;
         if (drift > softThreshold) {
-          const pull = Math.min(1, dt * (isMovingLocal ? 3.5 : 8));
+          const pull = Math.min(1, dt * (isMovingLocal ? 3.0 : 3.5));
           local.x += driftX * pull;
           local.z += driftZ * pull;
         }
       }
 
-      if (now - this.lastInputSentAt >= 50) {
+      if (isMovingLocal) {
+        if (now - this.lastInputSentAt >= 50) {
+          this.lastInputSentAt = now;
+          this.lastSentMoving = true;
+          this.callbacks.onMoveInput({
+            dx: moveDx,
+            dz: moveDz,
+            yaw: local.yaw,
+            seq: ++this.inputSeq,
+          });
+        }
+      } else if (this.lastSentMoving) {
         this.lastInputSentAt = now;
+        this.lastSentMoving = false;
         this.callbacks.onMoveInput({
-          dx: moveDx,
-          dz: moveDz,
+          dx: 0,
+          dz: 0,
           yaw: local.yaw,
           seq: ++this.inputSeq,
         });

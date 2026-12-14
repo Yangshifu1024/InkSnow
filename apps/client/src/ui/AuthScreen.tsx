@@ -356,7 +356,7 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
         </main>
       ) : (
         /* ===== 墨雪堂 · 选角与六大门派拜师殿 ===== */
-        <main className="relative z-10 mx-auto flex min-h-full w-full max-w-6xl flex-col justify-center gap-5 px-5 py-6">
+        <main className="relative z-10 mx-auto flex min-h-full w-full max-w-6xl flex-col justify-center gap-3.5 px-5 py-3.5">
           {/* 顶部松烟漆器账号栏 */}
           <header className="inksnow-lacquer-panel inksnow-fade-up flex flex-wrap items-center justify-between gap-4 rounded-2xl px-6 py-4">
             <CornerOrnaments tone="gold" />
@@ -413,7 +413,7 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
           )}
 
           {/* 主体布局：左列已有角色名录 + 右侧 3D 展示台 & 六大门派创角殿 */}
-          <div className="grid gap-5 lg:grid-cols-12">
+          <div className="grid gap-4 lg:grid-cols-12">
             <section className="inksnow-lacquer-panel rounded-2xl p-5 lg:col-span-4">
               <CornerOrnaments tone="gold" />
               <div className="mb-4 flex items-center justify-between border-b border-[rgba(216,178,108,0.2)] pb-3">
@@ -536,7 +536,7 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
             </section>
 
             {/* 右侧：3D 侠客演武展台 + 拜师创角区 */}
-            <div className="flex flex-col gap-5 lg:col-span-8">
+            <div className="flex flex-col gap-3.5 lg:col-span-8">
               <section className="inksnow-lacquer-panel rounded-2xl p-4 sm:p-5">
                 <CornerOrnaments tone="gold" />
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(216,178,108,0.2)] pb-2.5">
@@ -598,7 +598,7 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
                   </div>
                 </div>
 
-                <div className="relative h-64 w-full overflow-hidden rounded-xl border border-[rgba(216,178,108,0.28)] bg-gradient-to-b from-[#172329]/90 to-[#0f161a]/95 sm:h-72">
+                <div className="relative h-52 w-full overflow-hidden rounded-xl border border-[rgba(216,178,108,0.28)] bg-gradient-to-b from-[#172329]/90 to-[#0f161a]/95 sm:h-56">
                   <CharacterPreviewCanvas
                     ref={previewRef}
                     state={previewState}
@@ -613,7 +613,7 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
               </section>
 
               {characters.length < MAX_CHARACTERS_PER_ACCOUNT && (
-                <section className="inksnow-paper-card rounded-2xl p-6">
+                <section className="inksnow-paper-card rounded-2xl p-4 sm:p-5">
                   <CornerOrnaments tone="bronze" />
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[rgba(154,114,54,0.25)] pb-3">
                     <div>

@@ -10,6 +10,8 @@ import {
   Matrix,
   type Scene,
 } from '@babylonjs/core';
+import '@babylonjs/core/Shaders/particles.vertex';
+import '@babylonjs/core/Shaders/particles.fragment';
 import {
   ALL_SKILLS,
   SECT_CONFIGS,

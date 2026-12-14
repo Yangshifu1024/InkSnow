@@ -257,7 +257,7 @@ export function ModalFrame({
     <div
       className={
         isRightDock
-          ? 'pointer-events-none fixed inset-0 z-40 flex items-center justify-end p-3 sm:p-5'
+          ? 'pointer-events-none fixed inset-0 z-40 flex items-center justify-end px-3 pb-4 pt-56 sm:px-5 sm:pb-5'
           : 'inksnow-modal-backdrop pointer-events-auto fixed inset-0 z-40 flex items-center justify-center p-4'
       }
       onMouseDown={(e) => {
@@ -269,7 +269,7 @@ export function ModalFrame({
       <div
         role="dialog"
         aria-modal="true"
-        className={`inksnow-modal-shell inksnow-fade-up pointer-events-auto flex max-h-[88vh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-2xl`}
+        className={`inksnow-modal-shell inksnow-fade-up pointer-events-auto flex ${isRightDock ? 'max-h-[calc(100vh-15rem)]' : 'max-h-[88vh]'} w-full ${maxWidthClass} flex-col overflow-hidden rounded-2xl`}
       >
         <CornerOrnaments tone="gold" />
 

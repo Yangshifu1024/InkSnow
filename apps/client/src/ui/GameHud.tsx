@@ -40,6 +40,17 @@ interface GameHudProps {
   onMinimapMove?: (x: number, z: number) => void;
 }
 
+const MP_POTION_SHORT_LABELS: Record<string, string> = {
+  mp_potion_small: '小蓝药',
+  mp_potion_mid: '山参精',
+};
+
+const HP_POTION_SHORT_LABELS: Record<string, string> = {
+  hp_potion_small: '小红药',
+  hp_potion_mid: '中红药',
+  hp_potion_large: '九转丹',
+};
+
 export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudProps) {
   const {
     self,
@@ -824,7 +835,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                           <span className="text-[#bce7f5]">×{mpCount}</span>
                         </div>
                         <span className="font-serif-wuxia w-full truncate text-center text-[10px] font-semibold">
-                          {(mpTpl?.name ?? '蓝药').slice(0, 4)}
+                          {MP_POTION_SHORT_LABELS[mpPotionId] ?? '蓝药'}
                         </span>
                         <span className="text-[8px] text-[#7fa4b3]">蓝药</span>
                       </button>
@@ -842,38 +853,40 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                       </button>
 
                       {potionPicker === 'mp' && (
-                        <div className="inksnow-lacquer-panel absolute bottom-13 left-0 z-30 w-44 rounded-xl p-1.5 text-xs shadow-2xl">
-                          <div className="px-2 py-1 text-[10px] font-bold text-[#9de1f5]">
-                            选择 [C] 绑定蓝药
-                          </div>
-                          {MP_POTION_ITEM_IDS.map((pid) => {
-                            const tpl = ITEM_TEMPLATES[pid];
-                            const cnt = countItem(pid);
-                            const active = pid === mpPotionId;
-                            return (
-                              <button
-                                key={pid}
-                                type="button"
-                                onClick={() => {
-                                  zoneClient.sendUpdateHotbar({ mpPotionId: pid });
-                                  setPotionPicker(null);
-                                }}
-                                className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[11px] transition ${
-                                  active
-                                    ? 'bg-[#5ec2dc]/20 font-bold text-[#fff8ea]'
-                                    : 'text-[#dcd1bf] hover:bg-white/5'
-                                }`}
-                              >
-                                <span>
-                                  {tpl?.name ?? pid}
-                                  <span className="ml-1 text-[9px] text-[#8ad0e8]">
-                                    +{tpl?.healMp ?? 0}
+                        <div className="absolute bottom-full left-0 z-30 mb-2">
+                          <div className="inksnow-lacquer-panel w-44 rounded-xl p-1.5 text-xs shadow-2xl">
+                            <div className="px-2 py-1 text-[10px] font-bold text-[#9de1f5]">
+                              选择 [C] 绑定蓝药
+                            </div>
+                            {MP_POTION_ITEM_IDS.map((pid) => {
+                              const tpl = ITEM_TEMPLATES[pid];
+                              const cnt = countItem(pid);
+                              const active = pid === mpPotionId;
+                              return (
+                                <button
+                                  key={pid}
+                                  type="button"
+                                  onClick={() => {
+                                    zoneClient.sendUpdateHotbar({ mpPotionId: pid });
+                                    setPotionPicker(null);
+                                  }}
+                                  className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[11px] transition ${
+                                    active
+                                      ? 'bg-[#5ec2dc]/20 font-bold text-[#fff8ea]'
+                                      : 'text-[#dcd1bf] hover:bg-white/5'
+                                  }`}
+                                >
+                                  <span>
+                                    {tpl?.name ?? pid}
+                                    <span className="ml-1 text-[9px] text-[#8ad0e8]">
+                                      +{tpl?.healMp ?? 0}
+                                    </span>
                                   </span>
-                                </span>
-                                <span className="text-[10px] text-[#b6aa96]">×{cnt}</span>
-                              </button>
-                            );
-                          })}
+                                  <span className="text-[10px] text-[#b6aa96]">×{cnt}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
                       )}
                     </div>
@@ -896,7 +909,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                           <span className="text-[#f8d0ca]">×{hpCount}</span>
                         </div>
                         <span className="font-serif-wuxia w-full truncate text-center text-[10px] font-semibold">
-                          {(hpTpl?.name ?? '红药').slice(0, 4)}
+                          {HP_POTION_SHORT_LABELS[hpPotionId] ?? '红药'}
                         </span>
                         <span className="text-[8px] text-[#b08782]">红药</span>
                       </button>
@@ -914,38 +927,40 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                       </button>
 
                       {potionPicker === 'hp' && (
-                        <div className="inksnow-lacquer-panel absolute bottom-13 left-0 z-30 w-48 rounded-xl p-1.5 text-xs shadow-2xl">
-                          <div className="px-2 py-1 text-[10px] font-bold text-[#f8b4aa]">
-                            选择 [V] 绑定红药
-                          </div>
-                          {HP_POTION_ITEM_IDS.map((pid) => {
-                            const tpl = ITEM_TEMPLATES[pid];
-                            const cnt = countItem(pid);
-                            const active = pid === hpPotionId;
-                            return (
-                              <button
-                                key={pid}
-                                type="button"
-                                onClick={() => {
-                                  zoneClient.sendUpdateHotbar({ hpPotionId: pid });
-                                  setPotionPicker(null);
-                                }}
-                                className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[11px] transition ${
-                                  active
-                                    ? 'bg-[#e05a47]/22 font-bold text-[#fff8ea]'
-                                    : 'text-[#dcd1bf] hover:bg-white/5'
-                                }`}
-                              >
-                                <span>
-                                  {tpl?.name ?? pid}
-                                  <span className="ml-1 text-[9px] text-[#f8b4aa]">
-                                    +{tpl?.healHp ?? 0}
+                        <div className="absolute bottom-full left-0 z-30 mb-2">
+                          <div className="inksnow-lacquer-panel w-48 rounded-xl p-1.5 text-xs shadow-2xl">
+                            <div className="px-2 py-1 text-[10px] font-bold text-[#f8b4aa]">
+                              选择 [V] 绑定红药
+                            </div>
+                            {HP_POTION_ITEM_IDS.map((pid) => {
+                              const tpl = ITEM_TEMPLATES[pid];
+                              const cnt = countItem(pid);
+                              const active = pid === hpPotionId;
+                              return (
+                                <button
+                                  key={pid}
+                                  type="button"
+                                  onClick={() => {
+                                    zoneClient.sendUpdateHotbar({ hpPotionId: pid });
+                                    setPotionPicker(null);
+                                  }}
+                                  className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[11px] transition ${
+                                    active
+                                      ? 'bg-[#e05a47]/22 font-bold text-[#fff8ea]'
+                                      : 'text-[#dcd1bf] hover:bg-white/5'
+                                  }`}
+                                >
+                                  <span>
+                                    {tpl?.name ?? pid}
+                                    <span className="ml-1 text-[9px] text-[#f8b4aa]">
+                                      +{tpl?.healHp ?? 0}
+                                    </span>
                                   </span>
-                                </span>
-                                <span className="text-[10px] text-[#b6aa96]">×{cnt}</span>
-                              </button>
-                            );
-                          })}
+                                  <span className="text-[10px] text-[#b6aa96]">×{cnt}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
                       )}
                     </div>

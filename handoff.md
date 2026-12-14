@@ -1,7 +1,7 @@
 # 《墨雪江湖（InkSnow）》研发交接与下一步计划
 
 > **更新时间**：2026-12-14  
-> **当前阶段**：Wave 0 主角换装、装备外观变化与 Tripo + Mixamo 全栈底座已落地并通过全量构建测试；下一步进入实机交互调优与分波次 3D 资产量产。
+> **当前阶段**：Wave 0 主角换装与 Tripo/Mixamo 底座、开发 `/ws` 代理、两行纯动作条（`ASDFG` + `ZXCV` + `Q/E`）与武功配置面板、右下角功能栏及 **P0 本地浏览器端到端冒烟与调优** 均已落地通过；下一步进入 **Wave 1 3D 资产量产入库** 或 **P3 江湖衣橱（外观幻化）**。
 
 ---
 
@@ -25,10 +25,19 @@
   - [`apps/client/src/game/CharacterPreviewHost.ts`](apps/client/src/game/CharacterPreviewHost.ts)、[`apps/client/src/ui/components/CharacterPreviewCanvas.tsx`](apps/client/src/ui/components/CharacterPreviewCanvas.tsx)、[`apps/client/src/ui/AuthScreen.tsx`](apps/client/src/ui/AuthScreen.tsx)、[`apps/client/src/ui/components/WuxiaChrome.tsx`](apps/client/src/ui/components/WuxiaChrome.tsx)、[`apps/client/src/ui/modals/InventoryModal.tsx`](apps/client/src/ui/modals/InventoryModal.tsx)、[`apps/client/src/ui/modals/NpcModal.tsx`](apps/client/src/ui/modals/NpcModal.tsx)、[`apps/client/src/App.tsx`](apps/client/src/App.tsx)：落地创角 3D 展示台（性别与 0 转/一转青云/一转赤霄试看、招式演示）及游戏内 `right-dock` 背包试衣与 11 色染坊界面。
   - [`scripts/check-assets.mjs`](scripts/check-assets.mjs)：角色 GLB 必需骨骼校检扩展至包含 `L_Hand`。
 
-### 3. 已通过的基线校验
+### 3. P0 联调修复、动作条重构与实机冒烟闭环
+- **开发模式 `/ws` WebSocket 代理修复（`fe8030b`）**：[colyseusClient.ts](apps/client/src/net/colyseusClient.ts) 端点统一附带 `/ws` 前缀，[vite.config.ts](apps/client/vite.config.ts) `/ws` 代理支持 HTTP `matchmake` 与 WebSocket 升级转发。
+- **两行纯动作条与专用武功配置面板（`e0dc48d`）**：
+  - [hotbar.ts](packages/shared/src/hotbar.ts)、[SkillsModal.tsx](apps/client/src/ui/modals/SkillsModal.tsx)、[GameHud.tsx](apps/client/src/ui/GameHud.tsx)、[EngineHost.ts](apps/client/src/game/EngineHost.ts)：拆分第一行 `A S D F G` 纯主动武功自由动作条与第二行 `Z` 打坐 / `X` 回城 / `C` 蓝药（可切换品级） / `V` 红药（可切换品级） + `Q` 轻功 / `E` 拾取；普攻由左键点怪自动触发，怒气满 100% 由服务端自动引燃；右下角独立「江湖百阁」面板展示快捷键标注；配置落盘至 SQLite `characters.hotbar_json`。
+- **P0 浏览器实机冒烟与调优**：
+  - [VfxPipeline.ts](apps/client/src/game/VfxPipeline.ts) 静态引入 `@babylonjs/core/Shaders/particles.vertex` 与 `particles.fragment`，消除开发模式粒子着色器动态导入报错；
+  - [EntityVisualAdapter.ts](apps/client/src/game/EntityVisualAdapter.ts) 新增 `updateNameplateText`，升级/改名时实时重绘 3D 头顶名牌；
+  - 优化 `C`/`V` 药水槽简称（`小蓝药` / `山参精` / `小红药` / `中红药` / `九转丹`）、弹层定位及 `1440×900` 视口下创角表单与右停靠背包边距。
+
+### 4. 已通过的基线校验
 - `pnpm build:shared && pnpm typecheck && pnpm test && pnpm build && pnpm check:assets` 全部通过：
-  - `@inksnow/shared`：`4` 个测试文件 `19` 条用例全部通过。
-  - `@inksnow/server`：`10` 个测试文件 `26` 条用例全部通过。
+  - `@inksnow/shared`：`5` 个测试文件 `23` 条用例全部通过。
+  - `@inksnow/server`：`11` 个测试文件 `29` 条用例全部通过。
   - `node scripts/check-assets.mjs` 输出 `"errors": []`；`apps/server/data/` 无测试污染。
 - [`docs/tripo-model-prompts-and-pipeline.md`](docs/tripo-model-prompts-and-pipeline.md) 全部 `165` 条模型提示词前缀/后缀校验 `0` 偏差，且全篇提示词严格符合阳光武侠风格。
 
@@ -36,12 +45,9 @@
 
 ## 二、下一步工作计划（按优先级排序）
 
-### P0：本地浏览器端到端实机冒烟与手感调优
-1. 执行 `pnpm dev` 启动全栈本地环境，在浏览器逐项实测：
-   - **创角 3D 展示台**：切换少侠 / 女侠与「0 转初入 / 一转青云 / 一转赤霄」、点击现有角色预览、点击招式演示按钮，进入游戏世界后确认展示台 WebGL 资源已彻底销毁无泄漏。
-   - **游戏内右侧停靠试衣**：按 `B` 打开背包或前往苏锦娘染坊面板，验证 `EngineHost.setTryOnCameraMode(true)` 平滑拉近与右侧停靠后左半屏 360° 右键旋转手感。
-   - **转职与战斗特效**：通过 GM 命令验证 `jobTier` 晋升瞬间「转职突破 · 战袍焕新！」金柱效果、兵器 `+1 ~ +15` 网格贴合流光与动态挥砍半月刀芒、防具达 `+7` 起激活护体粒子，以及打坐/摆摊期间自动暂隐手持兵器。
-2. 如实际握持偏角或披风贴背位置需微调，集中调整 [`packages/shared/src/constants/assets.ts`](packages/shared/src/constants/assets.ts) 中的 `HUMANOID_MOUNT_CALIBRATION`。
+### P0：已完成 ✅
+- 已通过 `http://localhost:5173` 本地浏览器端到端实机冒烟（注册创角 3D 预览、`/ws` 进图、两行动作条与 `SkillsModal` 装配、`C`/`V` 切药、右键/右停靠背包试衣、GM 转职与轻功/战斗），并完成粒子着色器、3D 名牌升级刷新与 `1440×900` 排版修复。
+- 后续若新入库门派兵器/披风需微调握持偏角或贴背位置，可继续调整 [`packages/shared/src/constants/assets.ts`](packages/shared/src/constants/assets.ts) 中的 `HUMANOID_MOUNT_CALIBRATION`。
 
 ### P1：Wave 1 美术资产量产与全 6 门派动作入库
 严格按照 [`docs/tripo-model-prompts-and-pipeline.md`](docs/tripo-model-prompts-and-pipeline.md) Step 1–7 执行：

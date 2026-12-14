@@ -175,7 +175,6 @@ export class CharacterPreviewHost {
       { diameter: 1.98, thickness: 0.038, tessellation: 40 },
       this.scene,
     );
-    ring.rotation.x = Math.PI / 2;
     ring.position.y = 0.01;
     ring.parent = this.stageRoot;
     ring.isPickable = false;

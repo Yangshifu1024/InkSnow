@@ -78,7 +78,7 @@ export function InventoryModal() {
       sealText="行囊"
       sealTone="gold"
       closeLabel="关闭 (B)"
-      maxWidthClass="max-w-2xl"
+      maxWidthClass="max-w-xl"
       placement="right-dock"
       onClose={() => setActiveModal(null)}
       headerActions={
