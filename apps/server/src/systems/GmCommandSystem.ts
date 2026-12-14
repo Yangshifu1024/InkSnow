@@ -65,23 +65,34 @@ export function executeGmCommand(params: {
     }
 
     case 'transfer': {
-      const tier = Math.max(1, Math.min(5, Number(parts[2] ?? 1)));
-      const campArg = (parts[3] ?? 'zheng').toLowerCase();
-      if (!Number.isFinite(tier)) {
+      const rawTier = Number(parts[2] ?? 1);
+      if (!Number.isFinite(rawTier)) {
         return {
           handled: true,
           ok: false,
-          message: '用法: /gm transfer <1-5> [zheng|xie]',
+          message: '用法: /gm transfer <0-5> [zheng|xie]',
         };
       }
-      const minLevelForTier = [1, 10, 20, 40, 60, 80][tier] ?? 10;
-      player.jobTier = tier;
-      player.level = Math.max(player.level, minLevelForTier);
-      player.exp = 0;
-      if (player.faction === 'none') {
-        player.faction = campArg === 'xie' ? 'evil' : 'righteous';
-        player.cloakDye =
-          player.faction === 'righteous' ? 'qingyun_blue' : 'chixiao_red';
+      const tier = Math.max(0, Math.min(5, Math.floor(rawTier)));
+      if (tier === 0) {
+        player.jobTier = 0;
+        player.faction = 'none';
+        player.cloakDye = 'default';
+      } else {
+        const minLevelForTier = [1, 10, 20, 40, 60, 80][tier] ?? 10;
+        player.jobTier = tier;
+        player.level = Math.max(player.level, minLevelForTier);
+        player.exp = 0;
+        const explicitCamp = parts[3]?.toLowerCase();
+        if (explicitCamp || player.faction === 'none') {
+          const nextFaction =
+            explicitCamp === 'xie' || explicitCamp === 'evil' ? 'evil' : 'righteous';
+          if (player.faction !== nextFaction) {
+            player.faction = nextFaction;
+            player.cloakDye =
+              nextFaction === 'righteous' ? 'qingyun_blue' : 'chixiao_red';
+          }
+        }
       }
       const spent = Object.values(player.qigong).reduce((a, b) => a + b, 0);
       player.qigongPoints = Math.max(
@@ -99,7 +110,10 @@ export function executeGmCommand(params: {
       return {
         handled: true,
         ok: true,
-        message: `[GM] 已晋升至 ${tier} 转（Lv.${player.level} · ${player.faction === 'righteous' ? '青云正盟' : '赤霄豪盟'}）`,
+        message:
+          tier === 0
+            ? `[GM] 已重置为 0 转无门派（Lv.${player.level}）`
+            : `[GM] 已切换至 ${tier} 转（Lv.${player.level} · ${player.faction === 'righteous' ? '青云正盟' : '赤霄豪盟'}）`,
       };
     }
 

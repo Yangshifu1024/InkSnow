@@ -42,6 +42,7 @@ function parseArgs(argv) {
     groundMode: 'foot',
     yOffset: 0,
     alignLegs: false,
+    uprightDeg: 0,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -61,6 +62,8 @@ function parseArgs(argv) {
       opts.stripRootMotion = false;
     } else if (a === '--align-legs') {
       opts.alignLegs = true;
+    } else if (a === '--upright-deg' && i + 1 < argv.length) {
+      opts.uprightDeg = Number(argv[++i]);
     } else if (a === '--ground-mode' && i + 1 < argv.length) {
       const mode = argv[++i];
       if (!['foot', 'hip', 'none'].includes(mode)) {
@@ -228,6 +231,17 @@ function computeAlignedTargetWorldQuat({ tBone, sBone, tName, sName, glbWrapper,
   return qAlign.multiply(qT);
 }
 
+const UPRIGHT_BONE_WEIGHTS = {
+  mixamorigSpine1: 0.55,
+  mixamorigSpine2: 1.0,
+  mixamorigNeck: 0.95,
+  mixamorigHead: 0.8,
+  Spine01: 0.55,
+  Spine02: 1.0,
+  NeckTwist01: 0.95,
+  Head: 0.8,
+};
+
 async function main() {
   const {
     inputPath,
@@ -242,6 +256,7 @@ async function main() {
     groundMode,
     yOffset,
     alignLegs,
+    uprightDeg,
   } = parseArgs(process.argv.slice(2));
   await MeshoptDecoder.ready;
 
@@ -297,6 +312,13 @@ async function main() {
     const qT = alignLegs
       ? computeAlignedTargetWorldQuat({ tBone, sBone, tName, sName, glbWrapper, srcRoot, isMixamoTarget })
       : tBone.getWorldQuaternion(new THREE.Quaternion());
+    if (uprightDeg !== 0 && UPRIGHT_BONE_WEIGHTS[tName]) {
+      const qLift = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(1, 0, 0),
+        (-uprightDeg * UPRIGHT_BONE_WEIGHTS[tName] * Math.PI) / 180,
+      );
+      qT.premultiply(qLift);
+    }
     sBone.getWorldQuaternion(qS);
     const qOff = qS.clone().invert().multiply(qT);
     pairs.push({ tName, sName, tBone, sBone, qOff });
@@ -479,6 +501,7 @@ async function main() {
         groundMode,
         yOffset,
         alignLegs,
+        uprightDeg,
         outputSizeKB: Number(sizeKb),
       },
       null,
