@@ -43,6 +43,9 @@ CREATE TABLE IF NOT EXISTS characters (
   pk_mode INTEGER NOT NULL,
   pk_enabled_at INTEGER NOT NULL,
   cloak_dye TEXT NOT NULL,
+  hide_cloak INTEGER NOT NULL DEFAULT 0,
+  cosmetic_overrides_json TEXT NOT NULL DEFAULT '{}',
+  gender TEXT NOT NULL DEFAULT 'male',
   active_title TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -135,6 +138,24 @@ CREATE TABLE IF NOT EXISTS mails (
 CREATE INDEX IF NOT EXISTS idx_mails_char_id ON mails(character_id, claimed);
 `;
 
+function ensureCharacterColumns(sqlite: Database.Database): void {
+  const cols = sqlite
+    .prepare('PRAGMA table_info(characters)')
+    .all() as Array<{ name: string }>;
+  const existing = new Set(cols.map((c) => c.name));
+  if (!existing.has('gender')) {
+    sqlite.exec(`ALTER TABLE characters ADD COLUMN gender TEXT NOT NULL DEFAULT 'male';`);
+  }
+  if (!existing.has('hide_cloak')) {
+    sqlite.exec(`ALTER TABLE characters ADD COLUMN hide_cloak INTEGER NOT NULL DEFAULT 0;`);
+  }
+  if (!existing.has('cosmetic_overrides_json')) {
+    sqlite.exec(
+      `ALTER TABLE characters ADD COLUMN cosmetic_overrides_json TEXT NOT NULL DEFAULT '{}';`,
+    );
+  }
+}
+
 export function createDatabase(databasePath: string): DatabaseContext {
   if (databasePath !== ':memory:') {
     fs.mkdirSync(path.dirname(path.resolve(databasePath)), { recursive: true });
@@ -146,6 +167,7 @@ export function createDatabase(databasePath: string): DatabaseContext {
   sqlite.pragma('busy_timeout = 5000');
   sqlite.pragma('foreign_keys = ON');
   sqlite.exec(INIT_SQL);
+  ensureCharacterColumns(sqlite);
 
   const db = drizzle(sqlite, { schema });
   return { sqlite, db };

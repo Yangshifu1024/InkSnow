@@ -46,9 +46,28 @@ export type ItemCategory =
   | 'material'
   | 'quest';
 
+export type Gender = 'male' | 'female';
+
 export type ItemRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 
-export type CloakDye = 'default' | 'qingyun_blue' | 'chixiao_red';
+export type CloakDye =
+  | 'default'
+  | 'qingyun_blue'
+  | 'qingyun_crane_blue'
+  | 'qingyun_emerald'
+  | 'qingyun_silver_snow'
+  | 'qingyun_starlight'
+  | 'chixiao_red'
+  | 'chixiao_amber_gold'
+  | 'chixiao_bronze_flame'
+  | 'chixiao_violet_flame'
+  | 'chixiao_sovereign';
+
+export interface CosmeticOverrides {
+  characterModelKey?: string | null;
+  weaponVisualId?: string | null;
+  cloakVisualId?: string | null;
+}
 
 export type BladeSkillId =
   | 'blade_putong_zhanji'
@@ -566,11 +585,13 @@ export interface CharacterSummary {
   accountId: string;
   name: string;
   sect: SectId;
+  gender: Gender;
   faction: Faction;
   jobTier: number;
   level: number;
   paragonLevel: number;
   cloakDye: CloakDye;
+  hideCloak: boolean;
   mapId: MapId;
   activeTitle: string;
   updatedAt: number;

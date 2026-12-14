@@ -1,11 +1,11 @@
 import {
-  CLOAK_DYE_LABELS,
+  ALL_CLOAK_DYES,
+  CLOAK_DYE_PALETTE,
   ITEM_TEMPLATES,
   NPC_SHOPS,
   QUEST_DEFS,
   QUEST_ORDER,
   WORLD_NPCS,
-  type CloakDye,
   type PlayerSelfSnapshot,
 } from '@inksnow/shared';
 import { zoneClient } from '../../net/colyseusClient.js';
@@ -45,6 +45,7 @@ export function NpcModal() {
 
   const npc = WORLD_NPCS[npcDialogue.npcId];
   const shopItems = NPC_SHOPS[npcDialogue.npcId] ?? [];
+  const isDyeNpc = npcDialogue.services.includes('dye');
 
   const turnInQuests = QUEST_ORDER.map((qId) => QUEST_DEFS[qId]).filter(
     (q) =>
@@ -76,7 +77,8 @@ export function NpcModal() {
       subtitle={`「${npcDialogue.greeting}」`}
       sealText="江湖"
       sealTone="vermilion"
-      maxWidthClass="max-w-3xl"
+      maxWidthClass={isDyeNpc ? 'max-w-xl' : 'max-w-3xl'}
+      placement={isDyeNpc ? 'right-dock' : 'center'}
       closeLabel="离开"
       onClose={() => setNpcDialogue(null)}
     >
@@ -118,7 +120,7 @@ export function NpcModal() {
           self.faction === 'none' && (
             <div className="rounded-xl border border-[#5ec2dc]/45 bg-[#14252e]/65 p-4">
               <div className="font-serif-wuxia text-sm font-bold text-[#9de1f5]">
-                Lv.10 一转分宗 · 择定正邪阵营（永久绑定技能光效）
+                Lv.10 一转分宗 · 择定正邪阵营（永久绑定战袍风格与技能光效）
               </div>
               <div className="mt-3 flex flex-wrap gap-3">
                 <button
@@ -139,29 +141,76 @@ export function NpcModal() {
             </div>
           )}
 
-        {/* 披风染坊 */}
-        {npcDialogue.services.includes('dye') && (
-          <div className="inksnow-lacquer-subcard rounded-xl p-4">
-            <div className="font-serif-wuxia mb-2 font-bold text-[#f6dfad]">
-              苏锦娘 · 披风染制
+        {/* 披风染坊 11 色双盟色板 */}
+        {isDyeNpc && (
+          <div className="inksnow-lacquer-subcard space-y-3 rounded-xl p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="font-serif-wuxia font-bold text-[#f6dfad]">
+                  苏锦娘 · 披风染坊（11 色双盟色板）
+                </div>
+                <div className="mt-0.5 text-[11px] text-[#b6aa96]">
+                  左侧主镜头已拉近，右键拖拽可 360° 试看披风着色与飘动效果
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => zoneClient.sendSetHideCloak(!self.hideCloak)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                  self.hideCloak ? 'inksnow-btn-ink text-[#d6cbb7]' : 'inksnow-btn-azure'
+                }`}
+              >
+                {self.hideCloak ? '显示披风' : '隐藏披风'}
+              </button>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {(['default', 'qingyun_blue', 'chixiao_red'] as CloakDye[]).map(
-                (dye) => (
+
+            <div className="grid grid-cols-2 gap-2">
+              {ALL_CLOAK_DYES.map((dye) => {
+                const spec = CLOAK_DYE_PALETTE[dye];
+                const locked =
+                  spec.faction !== 'any' && spec.faction !== self.faction;
+                const active = self.cloakDye === dye;
+                const factionTag =
+                  spec.faction === 'righteous'
+                    ? '青云'
+                    : spec.faction === 'evil'
+                      ? '赤霄'
+                      : '全盟';
+                return (
                   <button
                     key={dye}
                     type="button"
+                    disabled={locked}
                     onClick={() => zoneClient.sendDyeCloak(dye)}
-                    className={`rounded-lg px-3 py-1.5 font-semibold transition ${
-                      self.cloakDye === dye
-                        ? 'inksnow-btn-gold'
-                        : 'inksnow-btn-ink text-[#dcd1bf]'
+                    className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left transition ${
+                      active
+                        ? 'border-[#f2cf82] bg-[#d9a74a]/18 text-[#fff8ea]'
+                        : locked
+                          ? 'border-[rgba(216,178,108,0.12)] bg-[#141a1d]/60 text-[#6e665a] opacity-55'
+                          : 'inksnow-lacquer-subcard text-[#dcd1bf] hover:border-[rgba(242,207,130,0.45)]'
                     }`}
                   >
-                    {CLOAK_DYE_LABELS[dye]}
+                    <span className="flex items-center gap-2 truncate">
+                      <span
+                        className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/40"
+                        style={{ backgroundColor: spec.hex }}
+                      />
+                      <span className="truncate font-semibold">{spec.label}</span>
+                    </span>
+                    <span
+                      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${
+                        spec.faction === 'righteous'
+                          ? 'bg-[#38bdf8]/15 text-[#7dd3fc]'
+                          : spec.faction === 'evil'
+                            ? 'bg-[#ef4444]/15 text-[#fca5a5]'
+                            : 'bg-[#94a3b8]/15 text-[#cbd5e1]'
+                      }`}
+                    >
+                      {factionTag}
+                    </span>
                   </button>
-                ),
-              )}
+                );
+              })}
             </div>
           </div>
         )}

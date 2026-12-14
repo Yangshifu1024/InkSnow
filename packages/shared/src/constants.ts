@@ -1,6 +1,7 @@
 import type {
   CloakDye,
   Faction,
+  Gender,
   ItemRarity,
   MapId,
   PlayerTitleDef,
@@ -106,10 +107,115 @@ export const ALL_SECT_IDS: SectId[] = [
   'blade2',
 ];
 
+export const ALL_GENDERS: Gender[] = ['male', 'female'];
+
+export const GENDER_LABELS: Record<Gender, string> = {
+  male: '少侠',
+  female: '女侠',
+};
+
+export interface CloakDyeSpec {
+  id: CloakDye;
+  label: string;
+  hex: string;
+  emissiveHex: string;
+  faction: 'any' | 'righteous' | 'evil';
+}
+
+export const CLOAK_DYE_PALETTE: Record<CloakDye, CloakDyeSpec> = {
+  default: {
+    id: 'default',
+    label: '素雪本色',
+    hex: '#dce6f0',
+    emissiveHex: '#94a3b8',
+    faction: 'any',
+  },
+  qingyun_blue: {
+    id: 'qingyun_blue',
+    label: '晴雪苍穹蓝',
+    hex: '#38bdf8',
+    emissiveHex: '#0284c7',
+    faction: 'righteous',
+  },
+  qingyun_crane_blue: {
+    id: 'qingyun_crane_blue',
+    label: '鹤羽青云蓝',
+    hex: '#60a5fa',
+    emissiveHex: '#2563eb',
+    faction: 'righteous',
+  },
+  qingyun_emerald: {
+    id: 'qingyun_emerald',
+    label: '翠松晴岚青',
+    hex: '#34d399',
+    emissiveHex: '#059669',
+    faction: 'righteous',
+  },
+  qingyun_silver_snow: {
+    id: 'qingyun_silver_snow',
+    label: '飞瀑银雪白',
+    hex: '#e2e8f0',
+    emissiveHex: '#bae6fd',
+    faction: 'righteous',
+  },
+  qingyun_starlight: {
+    id: 'qingyun_starlight',
+    label: '太虚雪莲辉',
+    hex: '#93c5fd',
+    emissiveHex: '#38bdf8',
+    faction: 'righteous',
+  },
+  chixiao_red: {
+    id: 'chixiao_red',
+    label: '赤霄墨焰红',
+    hex: '#ef4444',
+    emissiveHex: '#dc2626',
+    faction: 'evil',
+  },
+  chixiao_amber_gold: {
+    id: 'chixiao_amber_gold',
+    label: '烈焰暗金纹',
+    hex: '#f59e0b',
+    emissiveHex: '#d97706',
+    faction: 'evil',
+  },
+  chixiao_bronze_flame: {
+    id: 'chixiao_bronze_flame',
+    label: '熔炉赤铜红',
+    hex: '#ea580c',
+    emissiveHex: '#c2410c',
+    faction: 'evil',
+  },
+  chixiao_violet_flame: {
+    id: 'chixiao_violet_flame',
+    label: '修罗紫焰金',
+    hex: '#c084fc',
+    emissiveHex: '#9333ea',
+    faction: 'evil',
+  },
+  chixiao_sovereign: {
+    id: 'chixiao_sovereign',
+    label: '九霄墨焰至尊',
+    hex: '#fb7185',
+    emissiveHex: '#e11d48',
+    faction: 'evil',
+  },
+};
+
+export const ALL_CLOAK_DYES: CloakDye[] = Object.keys(CLOAK_DYE_PALETTE) as CloakDye[];
+
 export const CLOAK_DYE_LABELS: Record<CloakDye, string> = {
-  default: '素雪本色',
-  qingyun_blue: '晴雪苍穹蓝',
-  chixiao_red: '赤霄墨焰红',
+  default: CLOAK_DYE_PALETTE.default.label,
+  qingyun_blue: CLOAK_DYE_PALETTE.qingyun_blue.label,
+  qingyun_crane_blue: CLOAK_DYE_PALETTE.qingyun_crane_blue.label,
+  qingyun_emerald: CLOAK_DYE_PALETTE.qingyun_emerald.label,
+  qingyun_silver_snow: CLOAK_DYE_PALETTE.qingyun_silver_snow.label,
+  qingyun_starlight: CLOAK_DYE_PALETTE.qingyun_starlight.label,
+  chixiao_red: CLOAK_DYE_PALETTE.chixiao_red.label,
+  chixiao_amber_gold: CLOAK_DYE_PALETTE.chixiao_amber_gold.label,
+  chixiao_bronze_flame: CLOAK_DYE_PALETTE.chixiao_bronze_flame.label,
+  chixiao_violet_flame: CLOAK_DYE_PALETTE.chixiao_violet_flame.label,
+  chixiao_sovereign: CLOAK_DYE_PALETTE.chixiao_sovereign.label,
 };
 
 export const RARITY_LABELS: Record<ItemRarity, string> = {

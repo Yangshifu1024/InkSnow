@@ -24,8 +24,10 @@ import {
   type AttackRequestMessage,
   type CloakDye,
   type CombatEvent,
+  type CosmeticOverrides,
   type EquipmentSlot,
   type Faction,
+  type Gender,
   type GuildRank,
   type ItemInstance,
   type LeaderboardCategory,
@@ -95,6 +97,7 @@ import {
   equipInventoryItem,
   healAtNpc,
   sellInventoryItem,
+  setHideCloak,
   tickMeditationAndSafeRegen,
   unequipSlot,
   useConsumableItem,
@@ -251,6 +254,13 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
     const clamped =
       row.mapId === this.mapId ? clampToMap(this.mapId, row.x, row.z) : spawn;
 
+    let cosmeticOverrides: CosmeticOverrides = {};
+    try {
+      cosmeticOverrides = JSON.parse(row.cosmeticOverridesJson || '{}') as CosmeticOverrides;
+    } catch {
+      cosmeticOverrides = {};
+    }
+
     const runtime: ServerPlayerRuntime = {
       sessionId: client.sessionId,
       client,
@@ -258,6 +268,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       characterId: row.id,
       name: row.name,
       sect: (row.sect as SectId) || 'blade',
+      gender: (row.gender === 'female' ? 'female' : 'male') as Gender,
       faction: (row.faction as Faction) || 'none',
       jobTier: row.jobTier,
       level: row.level,
@@ -290,6 +301,8 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       pkMode: row.pkMode === 1,
       pkEnabledAt: row.pkEnabledAt,
       cloakDye: (row.cloakDye as CloakDye) || 'default',
+      hideCloak: row.hideCloak === 1,
+      cosmeticOverrides,
       activeTitle: row.activeTitle || '初入青墨',
       equipped,
       inventory,
@@ -541,6 +554,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
     });
 
     handle<{ questId: string; npcId: string }>('complete_quest', (player, payload, ctx) => {
+      const prevJobTier = player.jobTier;
       const res = completeQuest({
         repo: this.deps.repo,
         player,
@@ -558,6 +572,17 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
           });
         },
       });
+      if (res.ok && player.jobTier > prevJobTier) {
+        ctx.emitCombatEvent({
+          id: crypto.randomUUID(),
+          mapId: this.mapId,
+          kind: 'levelup',
+          sourceId: player.characterId,
+          x: player.x,
+          z: player.z,
+          label: '转职突破 · 战袍焕新！',
+        });
+      }
       ctx.syncPlayerState(player);
       if (res.ok) ctx.sendNotice(player, res.message);
       else ctx.sendError(player, res.message);
@@ -734,6 +759,17 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
         repo: this.deps.repo,
         player,
         dye: payload?.dye,
+      });
+      ctx.syncPlayerState(player);
+      if (res.ok) ctx.sendNotice(player, res.message);
+      else ctx.sendError(player, res.message);
+    });
+
+    handle<{ hide: boolean }>('set_hide_cloak', (player, payload, ctx) => {
+      const res = setHideCloak({
+        repo: this.deps.repo,
+        player,
+        hide: Boolean(payload?.hide),
       });
       ctx.syncPlayerState(player);
       if (res.ok) ctx.sendNotice(player, res.message);
@@ -1864,6 +1900,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
     schema.id = player.characterId;
     schema.name = player.name;
     schema.sect = player.sect;
+    schema.gender = player.gender;
     schema.faction = player.faction;
     schema.jobTier = player.jobTier;
     schema.level = player.level;
@@ -1876,9 +1913,16 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
     schema.pkMode = player.pkMode;
     schema.cloakId = player.equipped.cloak?.itemId ?? '';
     schema.cloakDye = player.cloakDye;
+    schema.hideCloak = player.hideCloak;
     schema.weaponItemId =
       player.equipped.weapon?.itemId ?? SECT_CONFIGS[player.sect].starterWeaponId;
     schema.weaponEnhance = player.equipped.weapon?.enhanceLevel ?? 0;
+    schema.armorEnhance = Math.max(
+      player.equipped.armor?.enhanceLevel ?? 0,
+      player.equipped.gloves?.enhanceLevel ?? 0,
+      player.equipped.boots?.enhanceLevel ?? 0,
+      player.equipped.accessory?.enhanceLevel ?? 0,
+    );
     schema.isQinggong = player.isQinggongActive;
     schema.isRage = player.isRageActive;
     schema.isMeditating = player.isMeditating;
@@ -1896,6 +1940,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       id: player.characterId,
       name: player.name,
       sect: player.sect,
+      gender: player.gender,
       faction: player.faction,
       jobTier: player.jobTier,
       level: player.level,
@@ -1925,6 +1970,8 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       pkMode: player.pkMode,
       pkCooldownRemainingMs,
       cloakDye: player.cloakDye,
+      hideCloak: player.hideCloak,
+      cosmeticOverrides: player.cosmeticOverrides,
       activeTitle: player.activeTitle,
       equipped: player.equipped,
       inventory: player.inventory,

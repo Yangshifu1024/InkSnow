@@ -34,6 +34,7 @@ export interface ZoneStateLike {
       id: string;
       name: string;
       sect: string;
+      gender?: string;
       faction: string;
       jobTier: number;
       level: number;
@@ -46,8 +47,10 @@ export interface ZoneStateLike {
       pkMode: boolean;
       cloakId: string;
       cloakDye: string;
+      hideCloak?: boolean;
       weaponItemId: string;
       weaponEnhance: number;
+      armorEnhance?: number;
       isQinggong: boolean;
       isRage: boolean;
       isMeditating: boolean;
@@ -329,6 +332,9 @@ export class ColyseusZoneClient {
   }
   sendDyeCloak(dye: CloakDye): void {
     this.room?.send('dye_cloak', { dye });
+  }
+  sendSetHideCloak(hide: boolean): void {
+    this.room?.send('set_hide_cloak', { hide });
   }
   sendHealAtNpc(npcId: string): void {
     this.room?.send('heal_at_npc', { npcId });

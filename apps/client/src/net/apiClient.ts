@@ -3,6 +3,7 @@ import type {
   CharactersListResponse,
   CharacterSummary,
   CreateCharacterResponse,
+  Gender,
   SectId,
 } from '@inksnow/shared';
 
@@ -82,12 +83,13 @@ export async function createCharacter(
   token: string,
   name: string,
   sect: SectId = 'blade',
+  gender: Gender = 'male',
 ): Promise<CharacterSummary> {
   const data = await requestJson<CreateCharacterResponse>(
     '/api/characters',
     {
       method: 'POST',
-      body: JSON.stringify({ name, sect }),
+      body: JSON.stringify({ name, sect, gender }),
     },
     token,
   );

@@ -1,4 +1,5 @@
-import type { SectId } from '../types.js';
+import type { Faction, Gender, SectId } from '../types.js';
+import { ITEM_TEMPLATES } from './items.js';
 
 export interface BoneMountTransform {
   boneName: string;
@@ -9,6 +10,7 @@ export interface BoneMountTransform {
 
 export interface SectMountCalibration {
   weapon: BoneMountTransform;
+  offhandWeapon?: BoneMountTransform;
   cloak: BoneMountTransform;
 }
 
@@ -19,8 +21,10 @@ export interface EntityAssetManifest {
 }
 
 /**
- * 基于已验证的 blade.glb (Tripo/Mixamo 78 骨) 实测与全六门派骨骼挂点基准。
- * 当外部兵器或披风 GLB 制作完成并在 OPTIONAL_ASSET_MANIFEST 注册后，客户端即插即用。
+ * 基于已验证的 Tripo/Mixamo 78 骨人形骨架标定的六大门派兵器与披风挂点。
+ * - 重刀/轻剑/长枪/妙手医：右手 R_Hand 单持
+ * - 神机弓：左手 L_Hand 持弓
+ * - 影刃客：右手 R_Hand + 左手 L_Hand 双持短刃
  */
 export const HUMANOID_MOUNT_CALIBRATION: Record<SectId, SectMountCalibration> = {
   blade: {
@@ -42,7 +46,7 @@ export const HUMANOID_MOUNT_CALIBRATION: Record<SectId, SectMountCalibration> = 
       boneName: 'R_Hand',
       position: [0, 0.04, 0.02],
       rotation: [Math.PI / 2, 0, 0],
-      scale: 0.95,
+      scale: 1.0,
     },
     cloak: {
       boneName: 'Spine02',
@@ -54,9 +58,9 @@ export const HUMANOID_MOUNT_CALIBRATION: Record<SectId, SectMountCalibration> = 
   spear: {
     weapon: {
       boneName: 'R_Hand',
-      position: [0, 0.05, 0.03],
+      position: [0, 0.03, -0.12],
       rotation: [Math.PI / 2, 0, 0],
-      scale: 1.05,
+      scale: 1.0,
     },
     cloak: {
       boneName: 'Spine02',
@@ -69,7 +73,7 @@ export const HUMANOID_MOUNT_CALIBRATION: Record<SectId, SectMountCalibration> = 
     weapon: {
       boneName: 'R_Hand',
       position: [0, 0.04, 0.02],
-      rotation: [Math.PI / 2, 0, 0],
+      rotation: [Math.PI / 2, 0, Math.PI * 0.15],
       scale: 0.92,
     },
     cloak: {
@@ -82,9 +86,9 @@ export const HUMANOID_MOUNT_CALIBRATION: Record<SectId, SectMountCalibration> = 
   bow: {
     weapon: {
       boneName: 'L_Hand',
-      position: [0, 0.04, 0.02],
-      rotation: [Math.PI / 2, 0, 0],
-      scale: 0.96,
+      position: [0, 0.03, 0.02],
+      rotation: [Math.PI / 2, 0, Math.PI / 2],
+      scale: 1.0,
     },
     cloak: {
       boneName: 'Spine02',
@@ -98,7 +102,13 @@ export const HUMANOID_MOUNT_CALIBRATION: Record<SectId, SectMountCalibration> = 
       boneName: 'R_Hand',
       position: [0, 0.04, 0.02],
       rotation: [Math.PI / 2, 0, 0],
-      scale: 0.95,
+      scale: 0.88,
+    },
+    offhandWeapon: {
+      boneName: 'L_Hand',
+      position: [0, 0.04, 0.02],
+      rotation: [Math.PI / 2, Math.PI, 0],
+      scale: 0.88,
     },
     cloak: {
       boneName: 'Spine02',
@@ -110,8 +120,16 @@ export const HUMANOID_MOUNT_CALIBRATION: Record<SectId, SectMountCalibration> = 
 };
 
 /**
+ * 已入库的主角整模 GLB 清单（Key = <sect>_<gender>_t0 或 <sect>_<gender>_t<1..5>_<righteous|evil>）。
+ * 未入库的模型自动走 5 级降级链回退至已验证素体，绝不发 404 请求。
+ */
+export const CHARACTER_ASSET_MANIFEST: Record<string, string> = {
+  blade_male_t0: './assets/models/characters/blade.glb',
+};
+
+/**
  * 外部兵器/披风可选 GLB 运行时注册表：仅登记实际存在于 public/assets/ 下的成品，
- * 未登记条目自动保留脚下流光光环，杜绝多余的 404 网络请求与穿模方块。
+ * 支持登记具体 itemId（如 wood_blade）或通用阶位键（如 blade_wp_t1 / cloak_t1）。
  */
 export const OPTIONAL_ASSET_MANIFEST: {
   weapons: Record<string, string>;
@@ -130,3 +148,275 @@ export const ENTITY_ASSET_MANIFEST: EntityAssetManifest = {
   npcs: {},
   monsters: {},
 };
+
+export function buildCharacterModelKey(
+  sect: SectId,
+  gender: Gender,
+  jobTier: number,
+  faction: Faction,
+): string {
+  const safeTier = Math.max(0, Math.min(5, Math.floor(jobTier || 0)));
+  if (safeTier >= 1 && (faction === 'righteous' || faction === 'evil')) {
+    return `${sect}_${gender}_t${safeTier}_${faction}`;
+  }
+  return `${sect}_${gender}_t0`;
+}
+
+export interface ResolvedCharacterModel {
+  key: string;
+  requestedKey: string;
+  url: string;
+  isFallback: boolean;
+}
+
+export function resolveCharacterModelUrl(params: {
+  sect: SectId;
+  gender?: Gender;
+  jobTier: number;
+  faction: Faction;
+  overrideKey?: string | null;
+  manifest?: Record<string, string>;
+}): ResolvedCharacterModel {
+  const manifest = params.manifest ?? CHARACTER_ASSET_MANIFEST;
+  const gender: Gender = params.gender === 'female' ? 'female' : 'male';
+  const otherGender: Gender = gender === 'male' ? 'female' : 'male';
+  const safeTier = Math.max(0, Math.min(5, Math.floor(params.jobTier || 0)));
+  const requestedKey =
+    params.overrideKey ||
+    buildCharacterModelKey(params.sect, gender, safeTier, params.faction);
+
+  const candidates: string[] = [];
+  if (params.overrideKey) {
+    candidates.push(params.overrideKey);
+  }
+  if (safeTier >= 1 && (params.faction === 'righteous' || params.faction === 'evil')) {
+    for (let t = safeTier; t >= 1; t--) {
+      candidates.push(`${params.sect}_${gender}_t${t}_${params.faction}`);
+    }
+  }
+  candidates.push(`${params.sect}_${gender}_t0`);
+  candidates.push(`${params.sect}_${otherGender}_t0`);
+  candidates.push('blade_male_t0');
+
+  for (const key of candidates) {
+    const url = manifest[key];
+    if (url) {
+      return {
+        key,
+        requestedKey,
+        url,
+        isFallback: key !== requestedKey,
+      };
+    }
+  }
+
+  return {
+    key: 'blade_male_t0',
+    requestedKey,
+    url: CHARACTER_ASSET_MANIFEST.blade_male_t0,
+    isFallback: requestedKey !== 'blade_male_t0',
+  };
+}
+
+export type WeaponVisualTier = 1 | 2 | 3 | 4 | 5;
+export type CloakVisualTier = 1 | 2 | 3;
+
+export interface ResolvedWeaponVisual {
+  tier: WeaponVisualTier;
+  modelKey: string;
+  url: string | null;
+  tintHex: string;
+  metallicBoost: number;
+}
+
+function weaponTintByLevel(levelReq: number): string {
+  if (levelReq >= 100) return '#ffffff';
+  if (levelReq >= 90) return '#fde68a';
+  if (levelReq >= 80) return '#fcd34d';
+  if (levelReq >= 70) return '#c7d2fe';
+  if (levelReq >= 60) return '#99f6e4';
+  if (levelReq >= 50) return '#e0e7ff';
+  if (levelReq >= 40) return '#fed7aa';
+  if (levelReq >= 30) return '#a7f3d0';
+  if (levelReq >= 20) return '#cbd5e1';
+  if (levelReq >= 9) return '#bae6fd';
+  if (levelReq >= 7) return '#fecaca';
+  if (levelReq >= 5) return '#e2e8f0';
+  if (levelReq >= 3) return '#cbd5e1';
+  return '#f5e6d3';
+}
+
+export function resolveWeaponVisual(
+  itemId: string,
+  sect: SectId,
+  manifestOverride?: Record<string, string>,
+): ResolvedWeaponVisual {
+  const tpl = ITEM_TEMPLATES[itemId];
+  const levelReq = tpl?.levelReq ?? 1;
+  const effectiveSect = tpl?.sectReq ?? sect;
+  let tier: WeaponVisualTier = 1;
+  if (levelReq >= 100) tier = 5;
+  else if (levelReq >= 60) tier = 4;
+  else if (levelReq >= 20) tier = 3;
+  else if (levelReq >= 5) tier = 2;
+
+  const modelKey = `${effectiveSect}_wp_t${tier}`;
+  const manifest = manifestOverride ?? OPTIONAL_ASSET_MANIFEST.weapons;
+  const url = manifest[itemId] ?? manifest[modelKey] ?? null;
+
+  return {
+    tier,
+    modelKey,
+    url,
+    tintHex: weaponTintByLevel(levelReq),
+    metallicBoost: Number((0.05 + (tier - 1) * 0.08).toFixed(2)),
+  };
+}
+
+export interface ResolvedCloakVisual {
+  tier: CloakVisualTier;
+  modelKey: string;
+  url: string | null;
+}
+
+export function resolveCloakVisual(
+  cloakId: string,
+  manifestOverride?: Record<string, string>,
+): ResolvedCloakVisual {
+  if (!cloakId) {
+    return { tier: 1, modelKey: 'cloak_t1', url: null };
+  }
+  const levelReq = ITEM_TEMPLATES[cloakId]?.levelReq ?? 10;
+  let tier: CloakVisualTier = 1;
+  if (levelReq >= 80) tier = 3;
+  else if (levelReq >= 40) tier = 2;
+
+  const modelKey = `cloak_t${tier}`;
+  const manifest = manifestOverride ?? OPTIONAL_ASSET_MANIFEST.cloaks;
+  const url = manifest[cloakId] ?? manifest[modelKey] ?? null;
+  return { tier, modelKey, url };
+}
+
+export interface EnhanceVfxSpec {
+  tier: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  label: string;
+  primaryHex: string;
+  secondaryHex: string;
+  emissiveIntensity: number;
+  slashTrail: boolean;
+  auraRing: 'none' | 'single' | 'double';
+  particles: boolean;
+  rainbowCycle: boolean;
+}
+
+export const ENHANCE_VFX_TIERS: readonly EnhanceVfxSpec[] = [
+  {
+    tier: 0,
+    label: '未淬锋',
+    primaryHex: '#262d38',
+    secondaryHex: '#262d38',
+    emissiveIntensity: 0,
+    slashTrail: false,
+    auraRing: 'none',
+    particles: false,
+    rainbowCycle: false,
+  },
+  {
+    tier: 1,
+    label: '寒微白芒',
+    primaryHex: '#dce8f5',
+    secondaryHex: '#ffffff',
+    emissiveIntensity: 0.45,
+    slashTrail: false,
+    auraRing: 'none',
+    particles: false,
+    rainbowCycle: false,
+  },
+  {
+    tier: 2,
+    label: '晴雪蓝光',
+    primaryHex: '#52c7ff',
+    secondaryHex: '#bae6fd',
+    emissiveIntensity: 0.72,
+    slashTrail: true,
+    auraRing: 'single',
+    particles: false,
+    rainbowCycle: false,
+  },
+  {
+    tier: 3,
+    label: '朝阳金辉',
+    primaryHex: '#fbbf24',
+    secondaryHex: '#fef08a',
+    emissiveIntensity: 0.96,
+    slashTrail: true,
+    auraRing: 'single',
+    particles: false,
+    rainbowCycle: false,
+  },
+  {
+    tier: 4,
+    label: '墨焰炽红',
+    primaryHex: '#f9412f',
+    secondaryHex: '#fdba74',
+    emissiveIntensity: 1.2,
+    slashTrail: true,
+    auraRing: 'single',
+    particles: false,
+    rainbowCycle: false,
+  },
+  {
+    tier: 5,
+    label: '金红紫电双色流韵',
+    primaryHex: '#f59e0b',
+    secondaryHex: '#a855f7',
+    emissiveIntensity: 1.45,
+    slashTrail: true,
+    auraRing: 'double',
+    particles: false,
+    rainbowCycle: false,
+  },
+  {
+    tier: 6,
+    label: '双盟觉醒神芒',
+    primaryHex: '#7dd3fc',
+    secondaryHex: '#e0f2fe',
+    emissiveIntensity: 1.72,
+    slashTrail: true,
+    auraRing: 'double',
+    particles: true,
+    rainbowCycle: false,
+  },
+  {
+    tier: 7,
+    label: '无极七彩幻光 · 日月星辉',
+    primaryHex: '#38bdf8',
+    secondaryHex: '#fde047',
+    emissiveIntensity: 2.0,
+    slashTrail: true,
+    auraRing: 'double',
+    particles: true,
+    rainbowCycle: true,
+  },
+];
+
+export function getEnhanceVfxSpec(enhanceLevel: number, faction: Faction = 'none'): EnhanceVfxSpec {
+  const lv = Math.max(0, Math.floor(enhanceLevel || 0));
+  if (lv >= 13) return ENHANCE_VFX_TIERS[7];
+  if (lv >= 11) {
+    if (faction === 'evil') {
+      return {
+        ...ENHANCE_VFX_TIERS[6],
+        primaryHex: '#f43f5e',
+        secondaryHex: '#fbbf24',
+      };
+    }
+    return ENHANCE_VFX_TIERS[6];
+  }
+  if (lv >= 10) return ENHANCE_VFX_TIERS[5];
+  if (lv >= 8) return ENHANCE_VFX_TIERS[4];
+  if (lv >= 6) return ENHANCE_VFX_TIERS[3];
+  if (lv >= 4) return ENHANCE_VFX_TIERS[2];
+  if (lv >= 1) return ENHANCE_VFX_TIERS[1];
+  return ENHANCE_VFX_TIERS[0];
+}

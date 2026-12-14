@@ -35,6 +35,9 @@ export const characters = sqliteTable('characters', {
   pkMode: integer('pk_mode').notNull(),
   pkEnabledAt: integer('pk_enabled_at').notNull(),
   cloakDye: text('cloak_dye').notNull(),
+  hideCloak: integer('hide_cloak').notNull(),
+  cosmeticOverridesJson: text('cosmetic_overrides_json').notNull(),
+  gender: text('gender').notNull(),
   activeTitle: text('active_title').notNull(),
   updatedAt: integer('updated_at').notNull(),
 });

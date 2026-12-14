@@ -122,6 +122,11 @@ export class EngineHost {
   private inputSeq = 0;
   private lastInputSentAt = 0;
   private lastHudSyncAt = 0;
+  private tryOnMode = false;
+  private tryOnBlend = 0;
+  private tryOnCameraSnapUntil = 0;
+  private savedNormalRadius = 21;
+  private savedNormalBeta = Math.PI / 3.1;
   private disposed = false;
 
   constructor(params: EngineHostParams) {
@@ -262,6 +267,19 @@ export class EngineHost {
     }
   }
 
+  setTryOnCameraMode(enabled: boolean): void {
+    if (this.tryOnMode === enabled) return;
+    if (enabled) {
+      this.savedNormalRadius = this.camera.radius;
+      this.savedNormalBeta = this.camera.beta;
+      this.camera.lowerRadiusLimit = 3.2;
+    } else {
+      this.camera.lowerRadiusLimit = 5;
+    }
+    this.tryOnMode = enabled;
+    this.tryOnCameraSnapUntil = performance.now() + 450;
+  }
+
   moveToWorld(x: number, z: number): void {
     if (this.disposed || this.localDead || this.isStalling) return;
     const dest = clampToMap(this.mapId, x, z);
@@ -280,6 +298,16 @@ export class EngineHost {
         for (const p of this.visuals.players.values()) {
           if (p.charId === ev.sourceId) {
             this.visuals.triggerPlayerSlashAnim(p.sessionId);
+            const terrainY = getTerrainHeight(this.mapId, p.x, p.z);
+            this.vfx.spawnWeaponSlashArc(
+              p.x,
+              terrainY,
+              p.z,
+              p.yaw,
+              p.weaponEnhance,
+              p.faction,
+              p.sect,
+            );
             break;
           }
         }
@@ -697,7 +725,25 @@ export class EngineHost {
       const y = getTerrainHeight(this.mapId, local.x, local.z);
       local.root.position.set(local.x, y, local.z);
       local.root.rotation.y = local.yaw;
-      this.camera.target.set(local.x, y + 1.4, local.z);
+
+      const targetBlend = this.tryOnMode ? 1 : 0;
+      this.tryOnBlend += (targetBlend - this.tryOnBlend) * Math.min(1, dt * 10);
+      if (now < this.tryOnCameraSnapUntil) {
+        const goalRadius = this.tryOnMode ? 6.2 : this.savedNormalRadius;
+        const goalBeta = this.tryOnMode ? 1.28 : this.savedNormalBeta;
+        const camLerp = Math.min(1, dt * 9);
+        this.camera.radius += (goalRadius - this.camera.radius) * camLerp;
+        this.camera.beta += (goalBeta - this.camera.beta) * camLerp;
+      }
+      const rightOffset = 1.15 * this.tryOnBlend;
+      const offsetX = Math.sin(this.camera.alpha) * rightOffset;
+      const offsetZ = -Math.cos(this.camera.alpha) * rightOffset;
+      this.camera.target.set(
+        local.x + offsetX,
+        y + 1.4 - 0.25 * this.tryOnBlend,
+        local.z + offsetZ,
+      );
+
       this.playPlayerLocomotion(local, isMovingLocal, now);
 
       if (now - this.lastHudSyncAt >= 100) {
@@ -739,6 +785,7 @@ export class EngineHost {
       l.root.rotation.y += dt * 1.8;
     }
 
+    this.visuals.updateFrameVisuals(dt, local ? local.root.position : null);
     this.vfx.updateFrame();
   }
 

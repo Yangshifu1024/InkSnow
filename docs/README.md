@@ -25,6 +25,8 @@
 | [sects-qigong-and-gear.md](./sects-qigong-and-gear.md) | **已定稿** | **六大门派总览导览**：门派定位、防具归属、转职解锁与 7 键技能栏架构总览 |
 | [sect-skills.md](./sect-skills.md) | **已定稿** | **六大门派武学技能与气功全书**：全 `6` 门派 `7` 键技能施工级数值（ID/耗蓝/CD/射程/倍率/特效）、双盟光效与全部 `72` 项气功详表 |
 | [sect-equipment.md](./sect-equipment.md) | **已定稿** | **六大门派全百级装备与绝世词缀全书**：全 `6` 门派 `Lv.1–9` 新手装、`Lv.10–100` 逐件专属兵器/衣甲、三系护腕战靴、护心玉/披风与 `24` 条绝世词缀 |
+| [character-and-equipment-visuals.md](./character-and-equipment-visuals.md) | **已定稿** | **主角模型与装备外观变化规范**：男女双性别、转职正邪换装（`132` 套 + 5 级降级链）、6 槽 3D 外观分工、7 阶流光、11 色染坊与 3D 试衣预览 |
+| [tripo-model-prompts-and-pipeline.md](./tripo-model-prompts-and-pipeline.md) | **已定稿 · 美术手册** | **Tripo 165 模型全清单与 Mixamo 制作 SOP**：全部 `165` 个模型统一画风中文提示词、Tripo/Mixamo 重定向原理、`import-mixamo-anim.mjs` 与压包质检全流程 |
 | [characters-and-quests.md](./characters-and-quests.md) | 已同步 | **青墨镇人物志与任务线**：`640×640` 主城 8 位核心 NPC（含正邪特使与染坊）、全被动野怪生态摘要与全 6 条主支线任务 |
 | [items-and-forging.md](./items-and-forging.md) | 已收口 | **江湖经济、丹药与材料**：碎银收支循环、杂货药水、功能符箓与战利品材料回收表 |
 

@@ -126,7 +126,7 @@ async function main() {
         }
 
         const missingBones = [];
-        for (const reqBone of ['BoneRoot', 'Hip', 'R_Hand', 'Spine02']) {
+        for (const reqBone of ['BoneRoot', 'Hip', 'R_Hand', 'L_Hand', 'Spine02']) {
           if (!gltf.scene.getObjectByName(reqBone)) {
             missingBones.push(reqBone);
           }

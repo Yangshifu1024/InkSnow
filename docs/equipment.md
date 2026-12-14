@@ -128,6 +128,8 @@
 ## 延伸阅读
 
 - 六大门派 `Lv.1–100` 全装备逐件数值表与绝世专属词缀池 → [sect-equipment.md](./sect-equipment.md)
+- 主角转职正邪变装、6 槽 3D 外观映射、11 色染坊与试衣规范 → [character-and-equipment-visuals.md](./character-and-equipment-visuals.md)
+- Tripo 165 模型提示词与 Mixamo 动作制作 SOP → [tripo-model-prompts-and-pipeline.md](./tripo-model-prompts-and-pipeline.md)
 - 六大门派总览导览页 → [sects-qigong-and-gear.md](./sects-qigong-and-gear.md)
 - 百炼淬锋强化、祝福保底、继承与流光体系 → [forging-and-enhancement.md](./forging-and-enhancement.md)
 - 全疆域怪物掉落池与归属规则 → [monsters-and-drops.md](./monsters-and-drops.md)

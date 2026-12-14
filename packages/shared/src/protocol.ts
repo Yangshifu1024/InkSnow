@@ -6,9 +6,11 @@ import type {
   ChatMessageDTO,
   CloakDye,
   CombatEvent,
+  CosmeticOverrides,
   DerivedStats,
   EquipmentSlot,
   Faction,
+  Gender,
   ItemInstance,
   MapId,
   ParagonAllocation,
@@ -36,6 +38,7 @@ export interface AuthResponse {
 export interface CreateCharacterRequest {
   name: string;
   sect?: SectId;
+  gender?: Gender;
 }
 
 export interface CharactersListResponse {
@@ -70,6 +73,7 @@ export interface PlayerSelfSnapshot {
   id: string;
   name: string;
   sect: SectId;
+  gender: Gender;
   faction: Faction;
   jobTier: number;
   level: number;
@@ -99,6 +103,8 @@ export interface PlayerSelfSnapshot {
   pkMode: boolean;
   pkCooldownRemainingMs: number;
   cloakDye: CloakDye;
+  hideCloak: boolean;
+  cosmeticOverrides?: CosmeticOverrides;
   activeTitle: string;
   equipped: Partial<Record<EquipmentSlot, ItemInstance>>;
   inventory: ItemInstance[];

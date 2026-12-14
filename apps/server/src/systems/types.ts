@@ -3,9 +3,11 @@ import type {
   AutoSettings,
   CloakDye,
   CombatEvent,
+  CosmeticOverrides,
   DerivedStats,
   EquipmentSlot,
   Faction,
+  Gender,
   ItemInstance,
   MapId,
   ParagonAllocation,
@@ -22,6 +24,7 @@ export interface ServerPlayerRuntime {
   characterId: string;
   name: string;
   sect: SectId;
+  gender: Gender;
   faction: Faction;
   jobTier: number;
   level: number;
@@ -54,6 +57,8 @@ export interface ServerPlayerRuntime {
   pkMode: boolean;
   pkEnabledAt: number;
   cloakDye: CloakDye;
+  hideCloak: boolean;
+  cosmeticOverrides: CosmeticOverrides;
   activeTitle: string;
   equipped: Partial<Record<EquipmentSlot, ItemInstance>>;
   inventory: ItemInstance[];

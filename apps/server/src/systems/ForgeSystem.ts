@@ -44,6 +44,8 @@ export function buildCharacterSnapshotForDb(player: ServerPlayerRuntime) {
       pkMode: player.pkMode ? 1 : 0,
       pkEnabledAt: player.pkEnabledAt,
       cloakDye: player.cloakDye,
+      hideCloak: player.hideCloak ? 1 : 0,
+      cosmeticOverridesJson: JSON.stringify(player.cosmeticOverrides ?? {}),
       activeTitle: player.activeTitle,
     },
     items: findAllPlayerItems(player),

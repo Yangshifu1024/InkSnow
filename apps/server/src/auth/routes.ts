@@ -5,9 +5,11 @@ import {
   type Response,
 } from 'express';
 import {
+  ALL_GENDERS,
   ALL_SECT_IDS,
   type AuthResponse,
   type CreateCharacterRequest,
+  type Gender,
   type LoginRequest,
   type RegisterRequest,
   type SectId,
@@ -140,6 +142,7 @@ export function createAuthRouter(deps: {
     const body = req.body as Partial<CreateCharacterRequest>;
     const name = String(body.name ?? '').trim();
     const sect = (body.sect ?? 'blade') as SectId;
+    const gender = (body.gender ?? 'male') as Gender;
     if (!CHAR_NAME_RE.test(name)) {
       res.status(400).json({ error: '角色名须为 2–10 位汉字、字母或数字' });
       return;
@@ -148,9 +151,18 @@ export function createAuthRouter(deps: {
       res.status(400).json({ error: '无效的门派选择' });
       return;
     }
+    if (!ALL_GENDERS.includes(gender)) {
+      res.status(400).json({ error: '无效的性别选择' });
+      return;
+    }
 
     try {
-      const character = repo.createCharacter(req.claims!.accountId, name, sect);
+      const character = repo.createCharacter(
+        req.claims!.accountId,
+        name,
+        sect,
+        gender,
+      );
       res.status(201).json({ character });
     } catch (err) {
       res.status(400).json({ error: (err as Error).message });

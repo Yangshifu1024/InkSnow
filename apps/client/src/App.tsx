@@ -13,6 +13,8 @@ export function App() {
     token,
     inWorld,
     self,
+    activeModal,
+    npcDialogue,
     setSession,
     enterWorld,
     leaveWorld,
@@ -299,6 +301,14 @@ export function App() {
       }
     };
   }, [inWorld, self?.id, toggleModal, updateHudTick]);
+
+  useEffect(() => {
+    const tryOnOpen =
+      inWorld &&
+      (activeModal === 'inventory' ||
+        (activeModal === 'npc' && Boolean(npcDialogue?.services.includes('dye'))));
+    hostRef.current?.setTryOnCameraMode(tryOnOpen);
+  }, [inWorld, activeModal, npcDialogue]);
 
   return (
     <div className="relative h-full w-full select-none overflow-hidden bg-[#141a1d]">

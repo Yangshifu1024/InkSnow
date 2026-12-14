@@ -4,6 +4,7 @@ export class PlayerSchema extends Schema {
   @type('string') id = '';
   @type('string') name = '';
   @type('string') sect = 'blade';
+  @type('string') gender = 'male';
   @type('string') faction = 'none';
   @type('number') jobTier = 0;
   @type('number') level = 1;
@@ -16,8 +17,10 @@ export class PlayerSchema extends Schema {
   @type('boolean') pkMode = false;
   @type('string') cloakId = '';
   @type('string') cloakDye = 'default';
+  @type('boolean') hideCloak = false;
   @type('string') weaponItemId = 'wood_blade';
   @type('number') weaponEnhance = 0;
+  @type('number') armorEnhance = 0;
   @type('boolean') isQinggong = false;
   @type('boolean') isRage = false;
   @type('boolean') isMeditating = false;

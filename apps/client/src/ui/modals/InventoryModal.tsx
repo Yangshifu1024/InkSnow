@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import {
   BLADE_LEGENDARY_AFFIXES,
+  FACTION_LABELS,
+  GENDER_LABELS,
   ITEM_TEMPLATES,
   MAX_INVENTORY_SLOTS,
   RARITY_COLORS,
   RARITY_LABELS,
   SECT_CONFIGS,
+  getEnhanceVfxSpec,
   type EquipmentSlot,
   type ItemInstance,
 } from '@inksnow/shared';
@@ -52,6 +55,15 @@ export function InventoryModal() {
   const selectedTpl = selectedItem ? ITEM_TEMPLATES[selectedItem.itemId] : null;
   const isEquipped = Boolean(selectedItem?.equippedSlot);
 
+  const weaponEnhance = self.equipped.weapon?.enhanceLevel ?? 0;
+  const armorEnhance = Math.max(
+    self.equipped.armor?.enhanceLevel ?? 0,
+    self.equipped.gloves?.enhanceLevel ?? 0,
+    self.equipped.boots?.enhanceLevel ?? 0,
+    self.equipped.accessory?.enhanceLevel ?? 0,
+  );
+  const weaponGlowSpec = getEnhanceVfxSpec(weaponEnhance, self.faction);
+
   return (
     <ModalFrame
       title="侠客行囊与神兵装备"
@@ -66,6 +78,8 @@ export function InventoryModal() {
       sealText="行囊"
       sealTone="gold"
       closeLabel="关闭 (B)"
+      maxWidthClass="max-w-2xl"
+      placement="right-dock"
       onClose={() => setActiveModal(null)}
       headerActions={
         <button
@@ -77,46 +91,89 @@ export function InventoryModal() {
         </button>
       }
     >
-      <div className="inksnow-scroll grid flex-1 gap-5 overflow-y-auto p-5 md:grid-cols-12">
-        {/* 左侧 6 槽装备栏与选中详情 */}
-        <div className="space-y-3.5 md:col-span-4">
-          <div className="font-serif-wuxia text-xs font-bold text-[#f2cf82]">已穿戴六槽</div>
-          <div className="grid grid-cols-2 gap-2">
-            {SLOT_LABELS.map(({ slot, label }) => {
-              const displayLabel =
-                slot === 'weapon'
-                  ? `主手${SECT_CONFIGS[self.sect]?.weaponLabel ?? '兵器'}`
-                  : label;
-              const eq = self.equipped[slot];
-              const tpl = eq ? ITEM_TEMPLATES[eq.itemId] : null;
-              const active = eq && selectedItem?.uid === eq.uid;
-              return (
-                <button
-                  key={slot}
-                  type="button"
-                  onClick={() => eq && setSelectedUid(eq.uid)}
-                  className={`rounded-xl border p-2.5 text-left transition ${
-                    active
-                      ? 'border-[#f2cf82] bg-[#d9a74a]/15 shadow-[0_0_12px_rgba(217,167,74,0.2)]'
-                      : 'inksnow-lacquer-subcard hover:border-[rgba(242,207,130,0.45)]'
-                  }`}
-                >
-                  <div className="text-[11px] text-[#b6aa96]">{displayLabel}</div>
-                  {eq && tpl ? (
-                    <div
-                      className="mt-1 truncate text-xs font-semibold"
-                      style={{ color: RARITY_COLORS[eq.rarity] }}
-                    >
-                      {eq.enhanceLevel > 0 ? `+${eq.enhanceLevel} ` : ''}
-                      {tpl.name}
-                    </div>
-                  ) : (
-                    <div className="mt-1 text-xs text-[#6f675a]">未装备</div>
-                  )}
-                </button>
-              );
-            })}
+      <div className="inksnow-scroll flex-1 space-y-4 overflow-y-auto p-5">
+        {/* 实时 3D 试衣外观摘要栏（左侧主镜头已拉近，右键可旋转观赏） */}
+        <div className="inksnow-lacquer-subcard flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-xs">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2 font-semibold text-[#f6dfad]">
+              <span>{GENDER_LABELS[self.gender ?? 'male']}</span>
+              <span className="text-[#8a7d68]">·</span>
+              <span>
+                {self.jobTier}转{' '}
+                {self.faction === 'none'
+                  ? '初入江湖常服'
+                  : `${FACTION_LABELS[self.faction]}战袍`}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#b6aa96]">
+              <span>
+                兵器流光：
+                <strong className="text-[#9de1f5]">
+                  {weaponEnhance > 0 ? `+${weaponEnhance} ${weaponGlowSpec.label}` : '未淬锋'}
+                </strong>
+              </span>
+              <span>
+                防具护体：
+                <strong className={armorEnhance >= 7 ? 'text-[#9ae3c8]' : 'text-[#948977]'}>
+                  {armorEnhance >= 7 ? `+${armorEnhance} 已激活` : '防具 +7 激活'}
+                </strong>
+              </span>
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => zoneClient.sendSetHideCloak(!self.hideCloak)}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              self.hideCloak
+                ? 'inksnow-btn-ink text-[#d6cbb7]'
+                : 'inksnow-btn-azure'
+            }`}
+          >
+            {self.hideCloak ? '披风已隐藏 · 点击显示' : '披风显示中 · 点击隐藏'}
+          </button>
+        </div>
+
+        <div className="grid gap-5 md:grid-cols-12">
+          {/* 左侧 6 槽装备栏与选中详情 */}
+          <div className="space-y-3.5 md:col-span-5">
+            <div className="font-serif-wuxia text-xs font-bold text-[#f2cf82]">已穿戴六槽</div>
+            <div className="grid grid-cols-2 gap-2">
+              {SLOT_LABELS.map(({ slot, label }) => {
+                const displayLabel =
+                  slot === 'weapon'
+                    ? `主手${SECT_CONFIGS[self.sect]?.weaponLabel ?? '兵器'}`
+                    : label;
+                const eq = self.equipped[slot];
+                const tpl = eq ? ITEM_TEMPLATES[eq.itemId] : null;
+                const active = eq && selectedItem?.uid === eq.uid;
+                return (
+                  <button
+                    key={slot}
+                    type="button"
+                    onClick={() => eq && setSelectedUid(eq.uid)}
+                    className={`rounded-xl border p-2.5 text-left transition ${
+                      active
+                        ? 'border-[#f2cf82] bg-[#d9a74a]/15 shadow-[0_0_12px_rgba(217,167,74,0.2)]'
+                        : 'inksnow-lacquer-subcard hover:border-[rgba(242,207,130,0.45)]'
+                    }`}
+                  >
+                    <div className="text-[11px] text-[#b6aa96]">{displayLabel}</div>
+                    {eq && tpl ? (
+                      <div
+                        className="mt-1 truncate text-xs font-semibold"
+                        style={{ color: RARITY_COLORS[eq.rarity] }}
+                      >
+                        {eq.enhanceLevel > 0 ? `+${eq.enhanceLevel} ` : ''}
+                        {tpl.name}
+                      </div>
+                    ) : (
+                      <div className="mt-1 text-xs text-[#6f675a]">未装备</div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
 
           {selectedItem && selectedTpl && (
             <div className="inksnow-lacquer-subcard rounded-xl p-4 text-xs">
@@ -282,7 +339,7 @@ export function InventoryModal() {
         </div>
 
         {/* 右侧 60 格随身包裹 */}
-        <div className="md:col-span-8">
+        <div className="md:col-span-7">
           <div className="font-serif-wuxia mb-2.5 text-xs font-bold text-[#f2cf82]">
             随身包裹
           </div>
@@ -291,7 +348,7 @@ export function InventoryModal() {
               包裹空空如也，去青墨镇外历练打宝或拜会聚宝斋掌柜吧。
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {self.inventory.map((item) => {
                 const tpl = ITEM_TEMPLATES[item.itemId];
                 const active = selectedItem?.uid === item.uid;
@@ -326,6 +383,7 @@ export function InventoryModal() {
               })}
             </div>
           )}
+        </div>
         </div>
       </div>
     </ModalFrame>

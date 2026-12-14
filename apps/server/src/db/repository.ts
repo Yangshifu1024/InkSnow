@@ -13,6 +13,7 @@ import {
   type CloakDye,
   type EquipmentSlot,
   type Faction,
+  type Gender,
   type ItemCategory,
   type ItemInstance,
   type ItemRarity,
@@ -48,11 +49,13 @@ export function toCharacterSummary(row: CharacterRow): CharacterSummary {
     accountId: row.accountId,
     name: row.name,
     sect: row.sect as SectId,
+    gender: (row.gender === 'female' ? 'female' : 'male') as Gender,
     faction: row.faction as Faction,
     jobTier: row.jobTier,
     level: row.level,
     paragonLevel: row.paragonLevel,
     cloakDye: row.cloakDye as CloakDye,
+    hideCloak: row.hideCloak === 1,
     mapId: row.mapId as MapId,
     activeTitle: row.activeTitle,
     updatedAt: row.updatedAt,
@@ -207,7 +210,12 @@ export class GameRepository {
     return { row, paragon, qigong, items, quests };
   }
 
-  createCharacter(accountId: string, name: string, sect: SectId = 'blade'): CharacterSummary {
+  createCharacter(
+    accountId: string,
+    name: string,
+    sect: SectId = 'blade',
+    gender: Gender = 'male',
+  ): CharacterSummary {
     const existing = this.listCharactersByAccount(accountId);
     if (existing.length >= MAX_CHARACTERS_PER_ACCOUNT) {
       throw new Error(`每账号最多创建 ${MAX_CHARACTERS_PER_ACCOUNT} 个角色`);
@@ -217,6 +225,7 @@ export class GameRepository {
     }
 
     const cfg = SECT_CONFIGS[sect] ?? SECT_CONFIGS.blade;
+    const safeGender: Gender = gender === 'female' ? 'female' : 'male';
     const now = Date.now();
     const spawn = WORLD_MAPS[DEFAULT_MAP_ID].spawnPoint;
     const charRow: CharacterRow = {
@@ -224,6 +233,7 @@ export class GameRepository {
       accountId,
       name,
       sect: cfg.id,
+      gender: safeGender,
       faction: 'none',
       jobTier: 0,
       level: 1,
@@ -244,6 +254,8 @@ export class GameRepository {
       pkMode: 0,
       pkEnabledAt: 0,
       cloakDye: 'default',
+      hideCloak: 0,
+      cosmeticOverridesJson: '{}',
       activeTitle: '初入青墨',
       updatedAt: now,
     };

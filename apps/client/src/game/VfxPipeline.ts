@@ -13,6 +13,7 @@ import {
 import {
   ALL_SKILLS,
   SECT_CONFIGS,
+  getEnhanceVfxSpec,
   getTerrainHeight,
   type CombatEvent,
   type Faction,
@@ -123,6 +124,74 @@ export class VfxPipeline {
       },
       dispose: () => {
         ring.dispose();
+        mat.dispose();
+      },
+    });
+  }
+
+  spawnWeaponSlashArc(
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    enhanceLevel: number,
+    faction?: Faction,
+    sect?: SectId,
+  ): void {
+    if (this.disposed) return;
+    const spec = getEnhanceVfxSpec(enhanceLevel, faction ?? 'none');
+    const col =
+      enhanceLevel > 0
+        ? Color3.FromHexString(spec.primaryHex)
+        : this.getFactionColor(faction, sect);
+    const outerRadius = sect === 'spear' ? 2.45 : sect === 'blade' ? 2.15 : 1.9;
+    const innerRadius = sect === 'spear' ? 1.45 : 1.05;
+    const steps = 14;
+    const innerPath: Vector3[] = [];
+    const outerPath: Vector3[] = [];
+    const span = Math.PI * 0.78;
+
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const angle = (t - 0.5) * span;
+      const taper = Math.sin(t * Math.PI);
+      const rOut = innerRadius + (outerRadius - innerRadius) * taper;
+      const sinA = Math.sin(angle);
+      const cosA = Math.cos(angle);
+      innerPath.push(new Vector3(sinA * innerRadius, 0, cosA * innerRadius));
+      outerPath.push(new Vector3(sinA * rOut, 0, cosA * rOut));
+    }
+
+    const arc = MeshBuilder.CreateRibbon(
+      `fx_slash_${Date.now()}_${Math.random()}`,
+      { pathArray: [innerPath, outerPath] },
+      this.scene,
+    );
+    arc.position.set(x, y + 1.15, z);
+    const baseYaw = yaw - 0.35;
+    arc.rotation.y = baseYaw;
+    arc.rotation.z = (Math.random() - 0.5) * 0.48;
+    arc.isPickable = false;
+
+    const mat = new StandardMaterial(`fx_slash_mat_${arc.uniqueId}`, this.scene);
+    mat.emissiveColor = col.scale(enhanceLevel >= 6 ? 1.25 : 0.95);
+    mat.diffuseColor = col;
+    mat.alpha = enhanceLevel >= 6 ? 0.85 : 0.65;
+    mat.backFaceCulling = false;
+    mat.disableLighting = true;
+    arc.material = mat;
+
+    this.meshFxList.push({
+      createdAt: performance.now(),
+      durationMs: 240,
+      update: (p) => {
+        arc.rotation.y = baseYaw + p * 0.95;
+        const sc = 0.9 + p * 0.22;
+        arc.scaling.setAll(sc);
+        mat.alpha = Math.max(0, (enhanceLevel >= 6 ? 0.85 : 0.65) * (1 - p));
+      },
+      dispose: () => {
+        arc.dispose();
         mat.dispose();
       },
     });

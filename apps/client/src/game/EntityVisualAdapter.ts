@@ -1,28 +1,39 @@
 import {
+  AnimationGroup,
   Color3,
+  Color4,
   DynamicTexture,
   GlowLayer,
   LoadAssetContainerAsync,
+  Material,
   Mesh,
   MeshBuilder,
+  PBRMaterial,
+  ParticleSystem,
   Quaternion,
   StandardMaterial,
   TransformNode,
   Vector3,
-  type AnimationGroup,
   type AssetContainer,
   type Scene,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import {
-  ASSET_PATHS,
+  CHARACTER_ASSET_MANIFEST,
+  CLOAK_DYE_PALETTE,
   ENTITY_ASSET_MANIFEST,
   HUMANOID_MOUNT_CALIBRATION,
   MONSTER_TEMPLATES,
-  OPTIONAL_ASSET_MANIFEST,
   RARITY_COLORS,
+  getEnhanceVfxSpec,
   getNpcsForMap,
   getTerrainHeight,
+  resolveCharacterModelUrl,
+  resolveCloakVisual,
+  resolveWeaponVisual,
+  type CloakDye,
+  type Faction,
+  type Gender,
   type ItemRarity,
   type MapId,
   type SectId,
@@ -48,26 +59,40 @@ export interface PlayerVisualEntity {
   isLocal: boolean;
   name: string;
   sect: SectId;
-  faction: string;
+  gender: Gender;
+  jobTier: number;
+  faction: Faction;
   level: number;
   root: TransformNode;
+  modelRoot: TransformNode | null;
   fallbackNode: TransformNode;
   nameplate: Mesh | null;
   modelAttached: boolean;
-  modelLoading: boolean;
-  attachedModelNode: TransformNode | null;
+  currentModelUrl: string;
+  modelGen: number;
+  modelSyncToken: number;
+  equipSyncToken: number;
   weaponItemId: string;
   weaponEnhance: number;
+  armorEnhance: number;
   cloakId: string;
-  cloakDye: string;
+  cloakDye: CloakDye;
+  hideCloak: boolean;
   auraRing: Mesh | null;
   auraRingMat: StandardMaterial | null;
+  auraRingInner: Mesh | null;
+  auraRingInnerMat: StandardMaterial | null;
+  bodyAuraParticles: ParticleSystem | null;
+  bodyAuraKey: string;
   weaponMountNode: TransformNode | null;
+  offhandWeaponMountNode: TransformNode | null;
   cloakMountNode: TransformNode | null;
+  cloakBasePitch: number;
   attachedWeaponNode: TransformNode | null;
+  attachedOffhandWeaponNode: TransformNode | null;
   attachedCloakNode: TransformNode | null;
-  weaponGlowMesh: Mesh | null;
-  weaponGlowMat: StandardMaterial | null;
+  weaponClonedMaterials: Material[];
+  cloakClonedMaterials: Material[];
   animGroups: AnimationGroup[];
   namedAnims: PlayerNamedAnims;
   builtinSlashAnims: AnimationGroup[];
@@ -78,6 +103,9 @@ export interface PlayerVisualEntity {
   x: number;
   z: number;
   yaw: number;
+  lastFrameX: number;
+  lastFrameZ: number;
+  moveSpeedVisual: number;
   targetX: number;
   targetZ: number;
   targetYaw: number;
@@ -142,22 +170,6 @@ export interface LootVisualEntity {
   root: TransformNode;
 }
 
-function enhanceGlowColor(enhanceLevel: number): Color3 {
-  if (enhanceLevel >= 15) return new Color3(0.4, 1.0, 0.85);
-  if (enhanceLevel >= 13) return new Color3(1.0, 0.28, 0.25);
-  if (enhanceLevel >= 10) return new Color3(1.0, 0.78, 0.22);
-  if (enhanceLevel >= 7) return new Color3(0.55, 0.45, 1.0);
-  if (enhanceLevel >= 4) return new Color3(0.32, 0.78, 1.0);
-  if (enhanceLevel >= 1) return new Color3(0.75, 0.85, 0.95);
-  return new Color3(0.15, 0.18, 0.22);
-}
-
-function cloakDyeColor(dye: string): Color3 {
-  if (dye === 'qingyun_blue') return new Color3(0.24, 0.68, 0.96);
-  if (dye === 'chixiao_red') return new Color3(0.92, 0.24, 0.18);
-  return new Color3(0.86, 0.9, 0.94);
-}
-
 function createNameplate(
   scene: Scene,
   id: string,
@@ -207,12 +219,67 @@ function tagPickable(root: TransformNode, metadata: { kind: string; id: string }
   }
 }
 
+function safeCloakDye(raw?: string): CloakDye {
+  if (raw && raw in CLOAK_DYE_PALETTE) {
+    return raw as CloakDye;
+  }
+  return 'default';
+}
+
+function safeSect(raw?: string): SectId {
+  if (
+    raw === 'blade' ||
+    raw === 'sword' ||
+    raw === 'spear' ||
+    raw === 'medic' ||
+    raw === 'bow' ||
+    raw === 'blade2'
+  ) {
+    return raw;
+  }
+  return 'blade';
+}
+
+function safeFaction(raw?: string): Faction {
+  if (raw === 'righteous' || raw === 'evil') return raw;
+  return 'none';
+}
+
+function safeGender(raw?: string): Gender {
+  return raw === 'female' ? 'female' : 'male';
+}
+
+function hsvToColor3(h: number, s: number, v: number): Color3 {
+  const i = Math.floor(h * 6);
+  const f = h * 6 - i;
+  const p = v * (1 - s);
+  const q = v * (1 - f * s);
+  const t = v * (1 - (1 - f) * s);
+  switch (i % 6) {
+    case 0:
+      return new Color3(v, t, p);
+    case 1:
+      return new Color3(q, v, p);
+    case 2:
+      return new Color3(p, v, t);
+    case 3:
+      return new Color3(p, q, v);
+    case 4:
+      return new Color3(t, p, v);
+    default:
+      return new Color3(v, p, q);
+  }
+}
+
 export class EntityVisualAdapter {
   private readonly scene: Scene;
-  private bladeContainer: AssetContainer | null = null;
+  private characterContainers = new Map<string, AssetContainer | null>();
+  private pendingCharacterLoads = new Map<string, Promise<AssetContainer | null>>();
+  private baseAnimatedContainerUrl: string | null = null;
   private bladeClips: Awaited<ReturnType<typeof loadBladeSlashClips>> | null = null;
   private optionalContainers = new Map<string, AssetContainer | null>();
-  private optionalContainerLoads = new Map<string, Promise<AssetContainer | null>>();
+  private pendingOptionalLoads = new Map<string, Promise<AssetContainer | null>>();
+  private readonly bodyParticleTex: DynamicTexture;
 
   readonly players = new Map<string, PlayerVisualEntity>();
   readonly monsters = new Map<string, MonsterVisualEntity>();
@@ -221,30 +288,79 @@ export class EntityVisualAdapter {
 
   constructor(scene: Scene) {
     this.scene = scene;
+
+    // 同步 Canvas 2D 纹理，严禁使用 data:image/svg+xml 阻塞 Babylon 动画时钟
+    const pTex = new DynamicTexture('body_aura_ptex', { width: 32, height: 32 }, scene, false);
+    pTex.hasAlpha = true;
+    const ctx = pTex.getContext() as unknown as CanvasRenderingContext2D;
+    const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.5, 'rgba(255,255,255,0.65)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.clearRect(0, 0, 32, 32);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 32, 32);
+    pTex.update();
+    this.bodyParticleTex = pTex;
+
     void this.preloadAssets();
   }
 
   private async preloadAssets(): Promise<void> {
     try {
-      const [container, clips] = await Promise.all([
-        LoadAssetContainerAsync(ASSET_PATHS.characters.blade, this.scene),
+      const baseUrl = CHARACTER_ASSET_MANIFEST.blade_male_t0;
+      const [baseContainer, clips] = await Promise.all([
+        this.ensureCharacterContainer(baseUrl),
         loadBladeSlashClips(),
       ]);
-      for (const ag of container.animationGroups) {
-        ag.stop();
+      if (baseContainer) {
+        this.baseAnimatedContainerUrl = baseUrl;
       }
-      this.stripHorizontalRootMotion(container);
-      this.bladeContainer = container;
       this.bladeClips = clips;
 
       for (const p of this.players.values()) {
-        if (!p.modelAttached && !p.modelLoading) {
-          void this.attachCharacterModelToPlayer(p);
+        const resolved = resolveCharacterModelUrl({
+          sect: p.sect,
+          gender: p.gender,
+          jobTier: p.jobTier,
+          faction: p.faction,
+        });
+        if (!p.modelAttached || p.currentModelUrl !== resolved.url) {
+          void this.attachCharacterModel(p, resolved.url);
         }
       }
     } catch (err) {
       console.warn('3D 角色模型或动作资源加载降级为几何替身:', err);
     }
+  }
+
+  private async ensureCharacterContainer(url: string): Promise<AssetContainer | null> {
+    if (this.characterContainers.has(url)) {
+      return this.characterContainers.get(url) ?? null;
+    }
+    const inflight = this.pendingCharacterLoads.get(url);
+    if (inflight) return inflight;
+
+    const task = LoadAssetContainerAsync(url, this.scene)
+      .then((container) => {
+        for (const ag of container.animationGroups) {
+          ag.stop();
+        }
+        this.stripHorizontalRootMotion(container);
+        this.characterContainers.set(url, container);
+        return container;
+      })
+      .catch((err) => {
+        console.warn(`角色模型加载失败 (${url}):`, err);
+        this.characterContainers.set(url, null);
+        return null;
+      })
+      .finally(() => {
+        this.pendingCharacterLoads.delete(url);
+      });
+
+    this.pendingCharacterLoads.set(url, task);
+    return task;
   }
 
   buildNpcs(mapId: MapId): void {
@@ -446,6 +562,7 @@ export class EntityVisualAdapter {
 
   syncState(state: ZoneStateLike, mapId: MapId, localSessionId: string): void {
     if (!state?.players) return;
+
     // 1. 玩家
     const seenPlayers = new Set<string>();
     state.players.forEach((p, sessionId) => {
@@ -460,35 +577,81 @@ export class EntityVisualAdapter {
         vis.targetZ = p.z;
         vis.targetYaw = p.yaw;
       }
-      vis.sect = ((p.sect as SectId) || 'blade');
+      const nextSect = safeSect(p.sect);
+      const nextGender = safeGender(p.gender);
+      const nextFaction = safeFaction(p.faction);
+      const nextJobTier = p.jobTier ?? 0;
+      const nextWeaponId = p.weaponItemId || 'wood_blade';
+      const nextCloakId = p.cloakId || '';
+      const nextCloakDye = safeCloakDye(p.cloakDye);
+      const nextHideCloak = Boolean(p.hideCloak);
+      const nextArmorEnhance = p.armorEnhance ?? 0;
+      const nextMeditating = Boolean(p.isMeditating);
+      const nextStallTitle = p.stallTitle ?? '';
       vis.level = p.level;
-      vis.faction = p.faction;
       vis.hp = p.hp;
       vis.maxHp = p.maxHp;
       vis.isDead = p.hp <= 0;
-      vis.isMeditating = Boolean(p.isMeditating);
       vis.isQinggong = Boolean(p.isQinggong);
       vis.isRage = Boolean(p.isRage);
-      const nextStallTitle = p.stallTitle ?? '';
+
+      const identityChanged =
+        vis.sect !== nextSect ||
+        vis.gender !== nextGender ||
+        vis.jobTier !== nextJobTier ||
+        vis.faction !== nextFaction;
+
+      vis.sect = nextSect;
+      vis.gender = nextGender;
+      vis.jobTier = nextJobTier;
+      vis.faction = nextFaction;
+
       if (vis.stallTitle !== nextStallTitle) {
         this.updatePlayerStallVisual(vis, nextStallTitle);
       }
-      const nextWeaponId = p.weaponItemId || 'wood_blade';
-      const nextCloakId = p.cloakId || '';
-      if (
+
+      const weaponVisChanged =
         vis.weaponEnhance !== p.weaponEnhance ||
-        vis.cloakDye !== (p.cloakDye || 'default') ||
+        vis.armorEnhance !== nextArmorEnhance ||
+        vis.cloakDye !== nextCloakDye ||
+        vis.hideCloak !== nextHideCloak ||
         vis.weaponItemId !== nextWeaponId ||
-        vis.cloakId !== nextCloakId
-      ) {
-        vis.weaponEnhance = p.weaponEnhance;
-        vis.cloakDye = p.cloakDye || 'default';
-        vis.weaponItemId = nextWeaponId;
-        vis.cloakId = nextCloakId;
+        vis.cloakId !== nextCloakId;
+
+      const poseHoldChanged =
+        vis.isMeditating !== nextMeditating ||
+        Boolean(vis.stallTitle) !== Boolean(nextStallTitle);
+
+      vis.isMeditating = nextMeditating;
+      vis.weaponEnhance = p.weaponEnhance;
+      vis.armorEnhance = nextArmorEnhance;
+      vis.cloakDye = nextCloakDye;
+      vis.hideCloak = nextHideCloak;
+      vis.weaponItemId = nextWeaponId;
+      vis.cloakId = nextCloakId;
+
+      if (identityChanged) {
+        const resolved = resolveCharacterModelUrl({
+          sect: vis.sect,
+          gender: vis.gender,
+          jobTier: vis.jobTier,
+          faction: vis.faction,
+        });
+        if (resolved.url !== vis.currentModelUrl) {
+          void this.attachCharacterModel(vis, resolved.url);
+        } else {
+          this.updatePlayerAura(vis);
+          if (vis.modelAttached) {
+            void this.syncPlayerEquipmentVisuals(vis);
+          }
+        }
+      } else if (weaponVisChanged) {
         this.updatePlayerAura(vis);
         if (vis.modelAttached) {
           void this.syncPlayerEquipmentVisuals(vis);
         }
+      } else if (poseHoldChanged) {
+        this.updateWeaponVisibility(vis);
       }
     });
 
@@ -546,9 +709,87 @@ export class EntityVisualAdapter {
     }
   }
 
-  triggerPlayerSlashAnim(sessionId: string): void {
+  updateFrameVisuals(dt: number, localPos: Vector3 | null): void {
+    const nowSec = performance.now() * 0.001;
+    const particleCandidates: Array<{ vis: PlayerVisualEntity; distSq: number }> = [];
+
+    for (const vis of this.players.values()) {
+      const dx = vis.x - vis.lastFrameX;
+      const dz = vis.z - vis.lastFrameZ;
+      const instSpeed = dt > 0.0001 ? Math.hypot(dx, dz) / dt : 0;
+      vis.moveSpeedVisual = vis.moveSpeedVisual * 0.8 + Math.min(18, instSpeed) * 0.2;
+      vis.lastFrameX = vis.x;
+      vis.lastFrameZ = vis.z;
+
+      // 披风随速度与轻功动态后扬及轻风正弦摆动
+      if (vis.cloakMountNode && !vis.cloakMountNode.isDisposed()) {
+        const speedNorm = Math.min(1, vis.moveSpeedVisual / 11);
+        const qinggongLift = vis.isQinggong ? 0.24 : 0;
+        const sway = Math.sin(nowSec * (3.2 + speedNorm * 4.5) + vis.x * 0.2) * (0.03 + speedNorm * 0.05);
+        const targetPitch = vis.cloakBasePitch + speedNorm * 0.34 + qinggongLift + sway;
+        vis.cloakMountNode.rotation.x += (targetPitch - vis.cloakMountNode.rotation.x) * Math.min(1, dt * 10);
+      }
+
+      // 脚下阵环缓慢旋转
+      if (vis.auraRing && vis.auraRing.isVisible) {
+        vis.auraRing.rotation.z += dt * 0.7;
+      }
+      if (vis.auraRingInner && vis.auraRingInner.isVisible) {
+        vis.auraRingInner.rotation.z -= dt * 1.15;
+      }
+
+      // +13 ~ +15 无极七彩幻光实时色相流转
+      const peakEnhance = Math.max(vis.weaponEnhance, vis.armorEnhance);
+      if (peakEnhance >= 13) {
+        const hue = (nowSec * 0.32) % 1;
+        const rainbowCol = hsvToColor3(hue, 0.85, 1.0);
+        if (vis.auraRingMat) {
+          vis.auraRingMat.emissiveColor = rainbowCol.scale(0.85);
+        }
+        if (vis.auraRingInnerMat) {
+          vis.auraRingInnerMat.emissiveColor = hsvToColor3((hue + 0.35) % 1, 0.85, 1.0).scale(0.85);
+        }
+        if (vis.weaponEnhance >= 13) {
+          for (const mat of vis.weaponClonedMaterials) {
+            if (mat instanceof PBRMaterial || mat instanceof StandardMaterial) {
+              mat.emissiveColor = rainbowCol.scale(0.95);
+            }
+          }
+        }
+      }
+
+      if (vis.bodyAuraParticles) {
+        const dSq = localPos
+          ? (vis.x - localPos.x) * (vis.x - localPos.x) + (vis.z - localPos.z) * (vis.z - localPos.z)
+          : 0;
+        particleCandidates.push({ vis, distSq: vis.isLocal ? -1 : dSq });
+      }
+    }
+
+    // 百人同屏粒子 LOD：仅本地玩家及 35m 内最多 8 名近距高强角色保持粒子开启
+    if (particleCandidates.length > 0) {
+      particleCandidates.sort((a, b) => a.distSq - b.distSq);
+      let activeCount = 0;
+      for (const item of particleCandidates) {
+        const ps = item.vis.bodyAuraParticles;
+        if (!ps) continue;
+        const withinRange = item.vis.isLocal || item.distSq <= 35 * 35;
+        const shouldEmit = withinRange && activeCount < 8 && !item.vis.isDead;
+        if (shouldEmit) {
+          activeCount++;
+          if (!ps.isStarted()) {
+            ps.start();
+          }
+        } else if (ps.isStarted()) {
+          ps.stop();
+        }
+      }
+    }
+  }
+
+  triggerPlayerSlashAnim(sessionId: string): PlayerVisualEntity | undefined {
     const vis = this.players.get(sessionId);
-    if (!vis || !vis.modelAttached) return;
+    if (!vis || !vis.modelAttached) return vis;
 
     let chosen: AnimationGroup | undefined;
     if (vis.builtinSlashAnims.length > 0) {
@@ -572,6 +813,7 @@ export class EntityVisualAdapter {
       vis.activeAnim = 'slash';
       vis.slashUntil = performance.now() + 650;
     }
+    return vis;
   }
 
   private createPlayerVisual(
@@ -580,7 +822,9 @@ export class EntityVisualAdapter {
       id: string;
       name: string;
       sect?: string;
+      gender?: string;
       faction: string;
+      jobTier?: number;
       level: number;
       x: number;
       z: number;
@@ -588,8 +832,10 @@ export class EntityVisualAdapter {
       hp: number;
       maxHp: number;
       cloakDye: string;
+      hideCloak?: boolean;
       weaponItemId?: string;
       weaponEnhance: number;
+      armorEnhance?: number;
       cloakId?: string;
       stallTitle?: string;
     },
@@ -631,32 +877,47 @@ export class EntityVisualAdapter {
       tagPickable(root, { kind: 'player', id: data.id });
     }
 
+    const sect = safeSect(data.sect);
     const vis: PlayerVisualEntity = {
       sessionId,
       charId: data.id,
       isLocal,
       name: data.name,
-      sect: (data.sect as SectId) || 'blade',
-      faction: data.faction,
+      sect,
+      gender: safeGender(data.gender),
+      jobTier: data.jobTier ?? 0,
+      faction: safeFaction(data.faction),
       level: data.level,
       root,
+      modelRoot: null,
       fallbackNode: fallback,
       nameplate,
       modelAttached: false,
-      modelLoading: false,
-      attachedModelNode: null,
+      currentModelUrl: '',
+      modelGen: 0,
+      modelSyncToken: 0,
+      equipSyncToken: 0,
       weaponItemId: data.weaponItemId || 'wood_blade',
       weaponEnhance: data.weaponEnhance,
+      armorEnhance: data.armorEnhance ?? 0,
       cloakId: data.cloakId || '',
-      cloakDye: data.cloakDye || 'default',
+      cloakDye: safeCloakDye(data.cloakDye),
+      hideCloak: Boolean(data.hideCloak),
       auraRing: null,
       auraRingMat: null,
+      auraRingInner: null,
+      auraRingInnerMat: null,
+      bodyAuraParticles: null,
+      bodyAuraKey: '',
       weaponMountNode: null,
+      offhandWeaponMountNode: null,
       cloakMountNode: null,
+      cloakBasePitch: 0,
       attachedWeaponNode: null,
+      attachedOffhandWeaponNode: null,
       attachedCloakNode: null,
-      weaponGlowMesh: null,
-      weaponGlowMat: null,
+      weaponClonedMaterials: [],
+      cloakClonedMaterials: [],
       animGroups: [],
       namedAnims: {
         idle: null,
@@ -673,6 +934,9 @@ export class EntityVisualAdapter {
       x: data.x,
       z: data.z,
       yaw: data.yaw,
+      lastFrameX: data.x,
+      lastFrameZ: data.z,
+      moveSpeedVisual: 0,
       targetX: data.x,
       targetZ: data.z,
       targetYaw: data.yaw,
@@ -686,11 +950,17 @@ export class EntityVisualAdapter {
       stallNode: null,
     };
 
-    if (this.bladeContainer || ENTITY_ASSET_MANIFEST.characters[vis.sect]) {
-      void this.attachCharacterModelToPlayer(vis);
-    }
     this.updatePlayerStallVisual(vis, data.stallTitle ?? '');
     this.players.set(sessionId, vis);
+
+    const resolved = resolveCharacterModelUrl({
+      sect: vis.sect,
+      gender: vis.gender,
+      jobTier: vis.jobTier,
+      faction: vis.faction,
+    });
+    void this.attachCharacterModel(vis, resolved.url);
+
     return vis;
   }
 
@@ -700,7 +970,10 @@ export class EntityVisualAdapter {
       vis.stallNode.dispose(false, true);
       vis.stallNode = null;
     }
-    if (!title) return;
+    if (!title) {
+      this.updateWeaponVisibility(vis);
+      return;
+    }
 
     const stallNode = new TransformNode(`stall_${vis.sessionId}`, this.scene);
     stallNode.parent = vis.root;
@@ -762,47 +1035,78 @@ export class EntityVisualAdapter {
     }
     tagPickable(stallNode, { kind: 'stall', id: vis.charId });
     vis.stallNode = stallNode;
+    this.updateWeaponVisibility(vis);
   }
 
-  private async attachCharacterModelToPlayer(vis: PlayerVisualEntity): Promise<void> {
-    if (vis.modelAttached || vis.modelLoading) return;
-    vis.modelLoading = true;
-    try {
-      const sectUrl = ENTITY_ASSET_MANIFEST.characters[vis.sect];
-      let container: AssetContainer | null = null;
-      if (sectUrl) {
-        container = await this.loadOptionalContainer(sectUrl, { stripRootMotion: true });
-      }
-      container ??= this.bladeContainer;
-      if (
-        !container ||
-        this.players.get(vis.sessionId) !== vis ||
-        vis.modelAttached ||
-        vis.root.isDisposed()
-      ) {
-        return;
-      }
-      this.instantiatePlayerContainer(vis, container);
-    } finally {
-      vis.modelLoading = false;
+  private clearAttachedEquipment(vis: PlayerVisualEntity): void {
+    vis.attachedWeaponNode?.dispose(false, false);
+    vis.attachedWeaponNode = null;
+    vis.attachedOffhandWeaponNode?.dispose(false, false);
+    vis.attachedOffhandWeaponNode = null;
+    vis.attachedCloakNode?.dispose(false, false);
+    vis.attachedCloakNode = null;
+    for (const mat of vis.weaponClonedMaterials) {
+      mat.dispose(false, false);
     }
+    vis.weaponClonedMaterials = [];
+    for (const mat of vis.cloakClonedMaterials) {
+      mat.dispose(false, false);
+    }
+    vis.cloakClonedMaterials = [];
   }
 
-  private instantiatePlayerContainer(vis: PlayerVisualEntity, container: AssetContainer): void {
-    if (vis.modelAttached) return;
-    const prefix = `${vis.sessionId}_`;
+  private cleanupModelInstance(vis: PlayerVisualEntity): void {
+    for (const ag of vis.animGroups) {
+      ag.stop();
+      ag.dispose();
+    }
+    vis.animGroups = [];
+    for (const sg of Object.values(vis.slashGroups)) {
+      sg?.stop();
+      sg?.dispose();
+    }
+    vis.slashGroups = {};
+    vis.builtinSlashAnims = [];
+    vis.namedAnims = { idle: null, run: null, walk: null, sit: null, fall: null };
+
+    this.clearAttachedEquipment(vis);
+    vis.weaponMountNode?.dispose(false, false);
+    vis.weaponMountNode = null;
+    vis.offhandWeaponMountNode?.dispose(false, false);
+    vis.offhandWeaponMountNode = null;
+    vis.cloakMountNode?.dispose(false, false);
+    vis.cloakMountNode = null;
+
+    // 绝不对包含实例化 glTF 模型的节点传 disposeMaterialAndTextures=true，否则销毁共享贴图导致全场白模
+    vis.modelRoot?.dispose(false, false);
+    vis.modelRoot = null;
+    vis.modelAttached = false;
+  }
+
+  private async attachCharacterModel(vis: PlayerVisualEntity, url: string): Promise<void> {
+    const token = ++vis.modelSyncToken;
+    const container = await this.ensureCharacterContainer(url);
+    if (!container || this.players.get(vis.sessionId) !== vis || vis.modelSyncToken !== token) {
+      return;
+    }
+
+    this.cleanupModelInstance(vis);
+
+    const gen = ++vis.modelGen;
+    const prefix = `${vis.sessionId}_g${gen}_`;
     const instance = container.instantiateModelsToScene((name) => `${prefix}${name}`);
-    const modelRoot = new TransformNode(`model_${vis.sessionId}`, this.scene);
+    const modelRoot = new TransformNode(`model_${vis.sessionId}_g${gen}`, this.scene);
     modelRoot.parent = vis.root;
-    // Tripo/Mixamo 导出的角色内部面朝 +X 且总高约 1.0，旋转 -90° 对齐 +Z 前向并缩放到约 1.75m
+    // Tripo/Mixamo 导出的 glTF 内部面朝 +X 且总高约 1.0，旋转 -90° 对齐 +Z 前向并缩放到约 1.75m
     modelRoot.rotation.y = -Math.PI / 2;
     modelRoot.scaling.setAll(1.75);
 
     for (const node of instance.rootNodes) {
       node.parent = modelRoot;
     }
-    vis.attachedModelNode = modelRoot;
 
+    vis.modelRoot = modelRoot;
+    vis.currentModelUrl = url;
     vis.animGroups = instance.animationGroups;
     vis.builtinSlashAnims = [];
     vis.namedAnims = { idle: null, run: null, walk: null, sit: null, fall: null };
@@ -826,6 +1130,11 @@ export class EntityVisualAdapter {
       }
     }
 
+    // 未来高转 t1~t5 素体不重复内嵌动画时，自动从基准素体按骨名复刻通用动画
+    if (!vis.namedAnims.idle) {
+      this.retargetBaseAnimsToModel(vis, modelRoot, prefix);
+    }
+
     if (this.bladeClips) {
       vis.slashGroups = buildBladeSlashGroups({
         scene: this.scene,
@@ -836,8 +1145,8 @@ export class EntityVisualAdapter {
       });
     }
 
-    this.updatePlayerAura(vis);
     this.createBoneMountNodes(vis, modelRoot, prefix);
+    this.updatePlayerAura(vis);
     void this.syncPlayerEquipmentVisuals(vis);
 
     const glow = this.scene.getGlowLayerByName('inksnowGlow');
@@ -858,6 +1167,58 @@ export class EntityVisualAdapter {
       for (const m of vis.root.getChildMeshes()) {
         m.isPickable = false;
       }
+    } else {
+      tagPickable(modelRoot, { kind: 'player', id: vis.charId });
+    }
+  }
+
+  private retargetBaseAnimsToModel(
+    vis: PlayerVisualEntity,
+    modelRoot: TransformNode,
+    prefix: string,
+  ): void {
+    const baseContainer = this.baseAnimatedContainerUrl
+      ? this.characterContainers.get(this.baseAnimatedContainerUrl)
+      : null;
+    if (!baseContainer) return;
+
+    const nodeByCleanName = new Map<string, TransformNode>();
+    for (const tn of modelRoot.getChildTransformNodes(false)) {
+      const clean = tn.name.startsWith(prefix) ? tn.name.slice(prefix.length) : tn.name;
+      nodeByCleanName.set(clean, tn);
+    }
+
+    for (const srcAg of baseContainer.animationGroups) {
+      const cleanName = srcAg.name.trim().toLowerCase();
+      const targetKey =
+        cleanName === 'idle' || cleanName.includes('idle')
+          ? 'idle'
+          : cleanName === 'run' || cleanName.includes('run')
+            ? 'run'
+            : cleanName === 'walk' || cleanName.includes('walk')
+              ? 'walk'
+              : cleanName === 'sit' || cleanName.includes('sit')
+                ? 'sit'
+                : cleanName === 'fall' || cleanName.includes('fall')
+                  ? 'fall'
+                  : null;
+      if (!targetKey || vis.namedAnims[targetKey]) continue;
+
+      const cloned = new AnimationGroup(`${prefix}retarget_${srcAg.name}`, this.scene);
+      for (const ta of srcAg.targetedAnimations) {
+        const srcNodeName = (ta.target as { name?: string } | null)?.name;
+        if (!srcNodeName) continue;
+        const destNode = nodeByCleanName.get(srcNodeName);
+        if (destNode) {
+          cloned.addTargetedAnimation(ta.animation.clone(), destNode);
+        }
+      }
+      if (cloned.targetedAnimations.length > 0) {
+        vis.animGroups.push(cloned);
+        vis.namedAnims[targetKey] = cloned;
+      } else {
+        cloned.dispose();
+      }
     }
   }
 
@@ -871,25 +1232,49 @@ export class EntityVisualAdapter {
     const findBone = (boneName: string) =>
       nodes.find((n) => n.name === `${prefix}${boneName}` || n.name === boneName) ?? null;
 
-    const weaponBone = findBone(cal.weapon.boneName);
-    if (weaponBone) {
-      const mount = new TransformNode(`weapon_mount_${vis.sessionId}`, this.scene);
-      mount.parent = weaponBone;
+    const mainBone = findBone(cal.weapon.boneName);
+    if (mainBone) {
+      const mount = new TransformNode(`weapon_mount_${vis.sessionId}_${vis.modelGen}`, this.scene);
+      mount.parent = mainBone;
       mount.position.set(...cal.weapon.position);
       mount.rotation.set(...cal.weapon.rotation);
       mount.scaling.setAll(cal.weapon.scale);
       vis.weaponMountNode = mount;
     }
 
+    if (cal.offhandWeapon) {
+      const offBone = findBone(cal.offhandWeapon.boneName);
+      if (offBone) {
+        const mount = new TransformNode(
+          `offhand_weapon_mount_${vis.sessionId}_${vis.modelGen}`,
+          this.scene,
+        );
+        mount.parent = offBone;
+        mount.position.set(...cal.offhandWeapon.position);
+        mount.rotation.set(...cal.offhandWeapon.rotation);
+        mount.scaling.setAll(cal.offhandWeapon.scale);
+        vis.offhandWeaponMountNode = mount;
+      }
+    }
+
     const spine02 = findBone(cal.cloak.boneName);
     if (spine02) {
-      const mount = new TransformNode(`cloak_mount_${vis.sessionId}`, this.scene);
+      const mount = new TransformNode(`cloak_mount_${vis.sessionId}_${vis.modelGen}`, this.scene);
       mount.parent = spine02;
       mount.position.set(...cal.cloak.position);
       mount.rotation.set(...cal.cloak.rotation);
       mount.scaling.setAll(cal.cloak.scale);
+      vis.cloakBasePitch = cal.cloak.rotation[0];
       vis.cloakMountNode = mount;
     }
+
+    this.updateWeaponVisibility(vis);
+  }
+
+  private updateWeaponVisibility(vis: PlayerVisualEntity): void {
+    const visible = !vis.isMeditating && !vis.stallTitle;
+    vis.weaponMountNode?.setEnabled(visible);
+    vis.offhandWeaponMountNode?.setEnabled(visible);
   }
 
   private async loadOptionalContainer(
@@ -899,13 +1284,11 @@ export class EntityVisualAdapter {
     if (this.optionalContainers.has(url)) {
       return this.optionalContainers.get(url) ?? null;
     }
-    const pending = this.optionalContainerLoads.get(url);
-    if (pending) {
-      return pending;
-    }
-    const task = (async () => {
-      try {
-        const container = await LoadAssetContainerAsync(url, this.scene);
+    const inflight = this.pendingOptionalLoads.get(url);
+    if (inflight) return inflight;
+
+    const task = LoadAssetContainerAsync(url, this.scene)
+      .then((container) => {
         for (const ag of container.animationGroups) {
           ag.stop();
         }
@@ -914,15 +1297,69 @@ export class EntityVisualAdapter {
         }
         this.optionalContainers.set(url, container);
         return container;
-      } catch {
+      })
+      .catch(() => {
         this.optionalContainers.set(url, null);
         return null;
-      } finally {
-        this.optionalContainerLoads.delete(url);
-      }
-    })();
-    this.optionalContainerLoads.set(url, task);
+      })
+      .finally(() => {
+        this.pendingOptionalLoads.delete(url);
+      });
+
+    this.pendingOptionalLoads.set(url, task);
     return task;
+  }
+
+  private applyClonedMaterialTint(params: {
+    meshes: ReturnType<TransformNode['getChildMeshes']>;
+    tag: string;
+    tintHex: string;
+    emissiveHex?: string;
+    emissiveIntensity?: number;
+    metallicBoost?: number;
+    excludeFromGlow?: boolean;
+    outList: Material[];
+  }): void {
+    const glow = this.scene.getGlowLayerByName('inksnowGlow');
+    const tintCol = Color3.FromHexString(params.tintHex);
+    const emCol = params.emissiveHex
+      ? Color3.FromHexString(params.emissiveHex).scale(params.emissiveIntensity ?? 0)
+      : null;
+
+    let idx = 0;
+    for (const m of params.meshes) {
+      if (m instanceof Mesh) {
+        m.isPickable = false;
+        if (glow instanceof GlowLayer) {
+          if (params.excludeFromGlow) {
+            glow.addExcludedMesh(m);
+          } else {
+            glow.removeExcludedMesh(m);
+          }
+        }
+      }
+      if (!m.material) continue;
+      const cloned = m.material.clone(`${params.tag}_mat_${idx++}`);
+      if (!cloned) continue;
+      if (cloned instanceof PBRMaterial) {
+        cloned.albedoColor = cloned.albedoColor
+          ? cloned.albedoColor.multiply(tintCol)
+          : tintCol;
+        if (emCol) {
+          cloned.emissiveColor = emCol;
+        }
+        if (params.metallicBoost && typeof cloned.metallic === 'number') {
+          cloned.metallic = Math.min(1, cloned.metallic + params.metallicBoost);
+        }
+      } else if (cloned instanceof StandardMaterial) {
+        cloned.diffuseColor = cloned.diffuseColor.multiply(tintCol);
+        if (emCol) {
+          cloned.emissiveColor = emCol;
+        }
+      }
+      m.material = cloned;
+      params.outList.push(cloned);
+    }
   }
 
   private async attachOptionalNpcModel(vis: NpcVisualEntity, url: string): Promise<void> {
@@ -994,108 +1431,112 @@ export class EntityVisualAdapter {
 
   private async syncPlayerEquipmentVisuals(vis: PlayerVisualEntity): Promise<void> {
     if (!vis.modelAttached) return;
-    vis.attachedWeaponNode?.dispose(false, false);
-    vis.attachedWeaponNode = null;
-    vis.attachedCloakNode?.dispose(false, false);
-    vis.attachedCloakNode = null;
-    vis.weaponGlowMesh?.dispose(false, false);
-    vis.weaponGlowMesh = null;
-    vis.weaponGlowMat?.dispose();
-    vis.weaponGlowMat = null;
+    const token = ++vis.equipSyncToken;
+    this.clearAttachedEquipment(vis);
+    this.updateWeaponVisibility(vis);
 
-    const glow = this.scene.getGlowLayerByName('inksnowGlow');
-    const weaponUrl = OPTIONAL_ASSET_MANIFEST.weapons[vis.weaponItemId];
-    if (weaponUrl && vis.weaponMountNode) {
-      const container = await this.loadOptionalContainer(weaponUrl);
-      if (container && this.players.get(vis.sessionId) === vis && !vis.weaponMountNode.isDisposed()) {
-        const inst = container.instantiateModelsToScene(
-          (name) => `${vis.sessionId}_wp_${name}`,
-        );
-        const wNode = new TransformNode(`wp_inst_${vis.sessionId}`, this.scene);
-        wNode.parent = vis.weaponMountNode;
-        for (const n of inst.rootNodes) {
-          n.parent = wNode;
-        }
-        if (glow instanceof GlowLayer) {
-          for (const m of wNode.getChildMeshes()) {
-            if (m instanceof Mesh) glow.addExcludedMesh(m);
-          }
-        }
-        vis.attachedWeaponNode = wNode;
+    const weaponSpec = resolveWeaponVisual(vis.weaponItemId, vis.sect);
+    const enhSpec = getEnhanceVfxSpec(vis.weaponEnhance, vis.faction);
 
-        if (vis.weaponEnhance >= 7) {
-          const strip = MeshBuilder.CreateBox(
-            `wp_glow_${vis.sessionId}`,
-            { width: 0.04, height: 0.95, depth: 0.08 },
-            this.scene,
+    if (weaponSpec.url && (vis.weaponMountNode || vis.offhandWeaponMountNode)) {
+      const container = await this.loadOptionalContainer(weaponSpec.url);
+      if (
+        container &&
+        this.players.get(vis.sessionId) === vis &&
+        vis.equipSyncToken === token
+      ) {
+        if (vis.weaponMountNode && !vis.weaponMountNode.isDisposed()) {
+          const inst = container.instantiateModelsToScene(
+            (name) => `${vis.sessionId}_g${vis.modelGen}_wp_${name}`,
           );
-          strip.position.set(0, 0.55, 0);
-          strip.parent = vis.weaponMountNode;
-          strip.isPickable = false;
-          const gMat = new StandardMaterial(`wp_glow_mat_${vis.sessionId}`, this.scene);
-          const col = enhanceGlowColor(vis.weaponEnhance);
-          gMat.emissiveColor = col;
-          gMat.diffuseColor = col;
-          gMat.alpha = 0.55;
-          strip.material = gMat;
-          vis.weaponGlowMesh = strip;
-          vis.weaponGlowMat = gMat;
+          const wNode = new TransformNode(`wp_inst_${vis.sessionId}`, this.scene);
+          wNode.parent = vis.weaponMountNode;
+          for (const n of inst.rootNodes) {
+            n.parent = wNode;
+          }
+          this.applyClonedMaterialTint({
+            meshes: wNode.getChildMeshes(),
+            tag: `${vis.sessionId}_wp`,
+            tintHex: weaponSpec.tintHex,
+            emissiveHex: enhSpec.primaryHex,
+            emissiveIntensity: vis.weaponEnhance > 0 ? enhSpec.emissiveIntensity * 0.55 : 0,
+            metallicBoost: weaponSpec.metallicBoost,
+            excludeFromGlow: vis.weaponEnhance <= 0,
+            outList: vis.weaponClonedMaterials,
+          });
+          vis.attachedWeaponNode = wNode;
+        }
+
+        if (vis.offhandWeaponMountNode && !vis.offhandWeaponMountNode.isDisposed()) {
+          const instOff = container.instantiateModelsToScene(
+            (name) => `${vis.sessionId}_g${vis.modelGen}_wpoff_${name}`,
+          );
+          const oNode = new TransformNode(`wp_off_inst_${vis.sessionId}`, this.scene);
+          oNode.parent = vis.offhandWeaponMountNode;
+          for (const n of instOff.rootNodes) {
+            n.parent = oNode;
+          }
+          this.applyClonedMaterialTint({
+            meshes: oNode.getChildMeshes(),
+            tag: `${vis.sessionId}_wpoff`,
+            tintHex: weaponSpec.tintHex,
+            emissiveHex: enhSpec.primaryHex,
+            emissiveIntensity: vis.weaponEnhance > 0 ? enhSpec.emissiveIntensity * 0.55 : 0,
+            metallicBoost: weaponSpec.metallicBoost,
+            excludeFromGlow: vis.weaponEnhance <= 0,
+            outList: vis.weaponClonedMaterials,
+          });
+          vis.attachedOffhandWeaponNode = oNode;
         }
       }
     }
 
-    const cloakUrl = vis.cloakId ? OPTIONAL_ASSET_MANIFEST.cloaks[vis.cloakId] : undefined;
-    if (cloakUrl && vis.cloakMountNode) {
-      const container = await this.loadOptionalContainer(cloakUrl);
-      if (container && this.players.get(vis.sessionId) === vis && !vis.cloakMountNode.isDisposed()) {
+    const cloakSpec = !vis.hideCloak ? resolveCloakVisual(vis.cloakId) : null;
+    if (cloakSpec?.url && vis.cloakMountNode) {
+      const container = await this.loadOptionalContainer(cloakSpec.url);
+      if (
+        container &&
+        this.players.get(vis.sessionId) === vis &&
+        vis.equipSyncToken === token &&
+        !vis.cloakMountNode.isDisposed()
+      ) {
         const inst = container.instantiateModelsToScene(
-          (name) => `${vis.sessionId}_ck_${name}`,
+          (name) => `${vis.sessionId}_g${vis.modelGen}_ck_${name}`,
         );
         const cNode = new TransformNode(`ck_inst_${vis.sessionId}`, this.scene);
         cNode.parent = vis.cloakMountNode;
         for (const n of inst.rootNodes) {
           n.parent = cNode;
         }
-        if (glow instanceof GlowLayer) {
-          for (const m of cNode.getChildMeshes()) {
-            if (m instanceof Mesh) glow.addExcludedMesh(m);
-          }
-        }
+        const dyePalette = CLOAK_DYE_PALETTE[vis.cloakDye] ?? CLOAK_DYE_PALETTE.default;
+        this.applyClonedMaterialTint({
+          meshes: cNode.getChildMeshes(),
+          tag: `${vis.sessionId}_ck`,
+          tintHex: dyePalette.hex,
+          emissiveHex: dyePalette.emissiveHex,
+          emissiveIntensity: vis.cloakDye === 'default' ? 0.05 : 0.16,
+          excludeFromGlow: true,
+          outList: vis.cloakClonedMaterials,
+        });
         vis.attachedCloakNode = cNode;
       }
     }
   }
 
   private disposePlayerVisual(vis: PlayerVisualEntity): void {
-    for (const ag of vis.animGroups) {
-      ag.stop();
-      ag.dispose();
-    }
-    for (const sg of Object.values(vis.slashGroups)) {
-      sg?.stop();
-      sg?.dispose();
-    }
-    vis.attachedWeaponNode?.dispose(false, false);
-    vis.attachedWeaponNode = null;
-    vis.attachedCloakNode?.dispose(false, false);
-    vis.attachedCloakNode = null;
-    vis.weaponGlowMat?.dispose();
-    vis.weaponGlowMat = null;
-    vis.weaponGlowMesh?.dispose(false, false);
-    vis.weaponGlowMesh = null;
-    vis.weaponMountNode?.dispose(false, false);
-    vis.weaponMountNode = null;
-    vis.cloakMountNode?.dispose(false, false);
-    vis.cloakMountNode = null;
-    vis.attachedModelNode?.dispose(false, false);
-    vis.attachedModelNode = null;
+    vis.bodyAuraParticles?.stop();
+    vis.bodyAuraParticles?.dispose(false);
+    vis.bodyAuraParticles = null;
+    this.cleanupModelInstance(vis);
     vis.stallNode?.dispose(false, true);
     vis.stallNode = null;
     vis.auraRingMat?.dispose();
     vis.auraRing?.dispose(false, false);
+    vis.auraRingInnerMat?.dispose();
+    vis.auraRingInner?.dispose(false, false);
     vis.fallbackNode.dispose(false, true);
     vis.nameplate?.dispose(false, true);
-    // 绝不对包含实例化 glTF 模型的 player root 传 disposeMaterialAndTextures=true，否则会销毁共享的贴图导致全场白模
+    // 绝不对包含实例化 glTF 模型的 player root 传 disposeMaterialAndTextures=true，否则销毁共享贴图导致全场白模
     vis.root.dispose(false, false);
   }
 
@@ -1130,7 +1571,7 @@ export class EntityVisualAdapter {
     if (!vis.auraRing || !vis.auraRingMat) {
       const ring = MeshBuilder.CreateTorus(
         `aura_ring_${vis.sessionId}`,
-        { diameter: 1.32, thickness: 0.05, tessellation: 28 },
+        { diameter: 1.38, thickness: 0.048, tessellation: 28 },
         this.scene,
       );
       ring.rotation.x = Math.PI / 2;
@@ -1145,14 +1586,92 @@ export class EntityVisualAdapter {
       vis.auraRingMat = mat;
     }
 
-    const baseColor =
-      vis.cloakDye !== 'default'
-        ? cloakDyeColor(vis.cloakDye)
-        : vis.weaponEnhance > 0
-          ? enhanceGlowColor(vis.weaponEnhance)
-          : new Color3(0.25, 0.75, 0.92);
-    vis.auraRingMat.emissiveColor = baseColor.scale(0.65);
-    vis.auraRing.isVisible = vis.weaponEnhance > 0 || vis.cloakDye !== 'default';
+    if (!vis.auraRingInner || !vis.auraRingInnerMat) {
+      const inner = MeshBuilder.CreateTorus(
+        `aura_ring_inner_${vis.sessionId}`,
+        { diameter: 0.96, thickness: 0.035, tessellation: 24 },
+        this.scene,
+      );
+      inner.rotation.x = Math.PI / 2;
+      inner.position.y = 0.06;
+      inner.parent = vis.root;
+      inner.isPickable = false;
+      const mat = new StandardMaterial(`aura_mat_inner_${vis.sessionId}`, this.scene);
+      mat.disableLighting = true;
+      mat.alpha = 0.78;
+      inner.material = mat;
+      vis.auraRingInner = inner;
+      vis.auraRingInnerMat = mat;
+    }
+
+    const effectiveEnhance = Math.max(vis.weaponEnhance, vis.armorEnhance);
+    const spec = getEnhanceVfxSpec(effectiveEnhance, vis.faction);
+    const dyeSpec = CLOAK_DYE_PALETTE[vis.cloakDye] ?? CLOAK_DYE_PALETTE.default;
+
+    if (spec.auraRing !== 'none') {
+      vis.auraRingMat.emissiveColor = Color3.FromHexString(spec.primaryHex).scale(0.75);
+      vis.auraRing.isVisible = true;
+    } else if (vis.cloakDye !== 'default') {
+      vis.auraRingMat.emissiveColor = Color3.FromHexString(dyeSpec.hex).scale(0.6);
+      vis.auraRing.isVisible = true;
+    } else {
+      vis.auraRing.isVisible = false;
+    }
+
+    if (spec.auraRing === 'double') {
+      vis.auraRingInnerMat.emissiveColor = Color3.FromHexString(spec.secondaryHex).scale(0.8);
+      vis.auraRingInner.isVisible = true;
+    } else {
+      vis.auraRingInner.isVisible = false;
+    }
+
+    // 武器 +11+ 或 防具 +7+ 触发周身护体雪华 / 墨焰火星粒子
+    const needParticles = vis.weaponEnhance >= 11 || vis.armorEnhance >= 7;
+    const nextParticleKey = needParticles
+      ? `${vis.faction}_${vis.weaponEnhance >= 13 || vis.armorEnhance >= 13 ? 'rainbow' : vis.weaponEnhance >= 11 ? 'high' : 'mid'}`
+      : '';
+
+    if (nextParticleKey !== vis.bodyAuraKey) {
+      vis.bodyAuraParticles?.stop();
+      vis.bodyAuraParticles?.dispose(false);
+      vis.bodyAuraParticles = null;
+      vis.bodyAuraKey = nextParticleKey;
+
+      if (needParticles) {
+        const ps = new ParticleSystem(`body_aura_ps_${vis.sessionId}`, 28, this.scene);
+        ps.particleTexture = this.bodyParticleTex;
+        ps.emitter = vis.root.position;
+        ps.minEmitBox = new Vector3(-0.48, 0.25, -0.48);
+        ps.maxEmitBox = new Vector3(0.48, 1.55, 0.48);
+
+        const isRainbow = vis.weaponEnhance >= 13 || vis.armorEnhance >= 13;
+        const primary = isRainbow
+          ? new Color3(0.35, 0.9, 1.0)
+          : vis.faction === 'evil'
+            ? new Color3(1.0, 0.36, 0.22)
+            : new Color3(0.55, 0.88, 1.0);
+        const secondary = isRainbow
+          ? new Color3(1.0, 0.85, 0.32)
+          : vis.faction === 'evil'
+            ? new Color3(1.0, 0.78, 0.25)
+            : new Color3(0.95, 0.98, 1.0);
+
+        ps.color1 = new Color4(primary.r, primary.g, primary.b, 0.95);
+        ps.color2 = new Color4(secondary.r, secondary.g, secondary.b, 0.85);
+        ps.colorDead = new Color4(primary.r, primary.g, primary.b, 0);
+        ps.minSize = 0.08;
+        ps.maxSize = isRainbow ? 0.22 : 0.16;
+        ps.minLifeTime = 0.65;
+        ps.maxLifeTime = 1.25;
+        ps.emitRate = isRainbow ? 18 : 10;
+        ps.minEmitPower = 0.15;
+        ps.maxEmitPower = 0.55;
+        ps.direction1 = new Vector3(-0.25, 0.6, -0.25);
+        ps.direction2 = new Vector3(0.25, 1.2, 0.25);
+        ps.gravity = new Vector3(0, vis.faction === 'evil' ? 0.35 : -0.45, 0);
+        vis.bodyAuraParticles = ps;
+      }
+    }
   }
 
   private stripHorizontalRootMotion(container: AssetContainer): void {
@@ -1514,12 +2033,17 @@ export class EntityVisualAdapter {
   dispose(): void {
     this.clearDynamicEntities();
     this.clearNpcs();
-    this.bladeContainer?.dispose();
-    this.bladeContainer = null;
+    for (const container of this.characterContainers.values()) {
+      container?.dispose();
+    }
+    this.characterContainers.clear();
+    this.pendingCharacterLoads.clear();
+    this.baseAnimatedContainerUrl = null;
     for (const container of this.optionalContainers.values()) {
       container?.dispose();
     }
     this.optionalContainers.clear();
-    this.optionalContainerLoads.clear();
+    this.pendingOptionalLoads.clear();
+    this.bodyParticleTex.dispose();
   }
 }

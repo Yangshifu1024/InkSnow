@@ -1,5 +1,6 @@
 import {
   CLOAK_DYE_LABELS,
+  CLOAK_DYE_PALETTE,
   ITEM_TEMPLATES,
   NPC_SHOPS,
   SECT_CONFIGS,
@@ -177,14 +178,38 @@ export function dyeCloak(params: {
   dye: CloakDye;
 }): { ok: boolean; message: string } {
   const { repo, player, dye } = params;
+  const spec = CLOAK_DYE_PALETTE[dye];
+  if (!spec) {
+    return { ok: false, message: '未知的披风染色配方' };
+  }
   if (player.faction === 'none' && dye !== 'default') {
     return { ok: false, message: '完成 Lv.10 一转分宗后方可染制正邪披风配色' };
+  }
+  if (spec.faction !== 'any' && spec.faction !== player.faction) {
+    return {
+      ok: false,
+      message: `「${spec.label}」为${spec.faction === 'righteous' ? '青云正盟' : '赤霄豪盟'}专属染制配色`,
+    };
   }
   player.cloakDye = dye;
   persistFullPlayer(repo, player);
   return {
     ok: true,
     message: `苏锦娘巧手染制完成：当前披风「${CLOAK_DYE_LABELS[dye]}」`,
+  };
+}
+
+export function setHideCloak(params: {
+  repo: GameRepository;
+  player: ServerPlayerRuntime;
+  hide: boolean;
+}): { ok: boolean; message: string } {
+  const { repo, player, hide } = params;
+  player.hideCloak = Boolean(hide);
+  persistFullPlayer(repo, player);
+  return {
+    ok: true,
+    message: player.hideCloak ? '已隐藏披风外观（属性加成依然保留）' : '已重新显示披风外观',
   };
 }
 

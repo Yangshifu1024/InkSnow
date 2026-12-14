@@ -225,6 +225,7 @@ interface ModalFrameProps {
   onClose: () => void;
   closeLabel?: string;
   maxWidthClass?: string;
+  placement?: 'center' | 'right-dock';
   children: ReactNode;
 }
 
@@ -237,6 +238,7 @@ export function ModalFrame({
   onClose,
   closeLabel = '关闭',
   maxWidthClass = 'max-w-4xl',
+  placement = 'center',
   children,
 }: ModalFrameProps) {
   useEffect(() => {
@@ -249,11 +251,17 @@ export function ModalFrame({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
+  const isRightDock = placement === 'right-dock';
+
   return (
     <div
-      className="inksnow-modal-backdrop pointer-events-auto fixed inset-0 z-40 flex items-center justify-center p-4"
+      className={
+        isRightDock
+          ? 'pointer-events-none fixed inset-0 z-40 flex items-center justify-end p-3 sm:p-5'
+          : 'inksnow-modal-backdrop pointer-events-auto fixed inset-0 z-40 flex items-center justify-center p-4'
+      }
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        if (!isRightDock && e.target === e.currentTarget) {
           onClose();
         }
       }}
@@ -261,7 +269,7 @@ export function ModalFrame({
       <div
         role="dialog"
         aria-modal="true"
-        className={`inksnow-modal-shell inksnow-fade-up flex max-h-[88vh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-2xl`}
+        className={`inksnow-modal-shell inksnow-fade-up pointer-events-auto flex max-h-[88vh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-2xl`}
       >
         <CornerOrnaments tone="gold" />
 
