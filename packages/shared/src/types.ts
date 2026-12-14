@@ -594,6 +594,9 @@ export interface CharacterSummary {
   hideCloak: boolean;
   mapId: MapId;
   activeTitle: string;
+  weaponItemId?: string;
+  weaponEnhance?: number;
+  cloakId?: string;
   updatedAt: number;
 }
 

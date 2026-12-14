@@ -45,6 +45,7 @@ import {
   buildSharedBaseAnimGroups,
   loadBladeSlashClips,
   loadSharedBaseClips,
+  resolveHumanoidFacingYaw,
   type BladeClipName,
 } from './BladeAnimLoader.js';
 
@@ -179,6 +180,9 @@ export interface LootVisualEntity {
   root: TransformNode;
 }
 
+const SONGTI_CANVAS_FONT_FAMILY =
+  '"Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "NSimSun", "SimSun", serif';
+
 function createNameplate(
   scene: Scene,
   id: string,
@@ -199,7 +203,7 @@ function createNameplate(
   ctx.clearRect(0, 0, 320, 74);
   ctx.fillStyle = 'rgba(10, 15, 28, 0.68)';
   ctx.fillRect(10, 12, 300, 50);
-  ctx.font = 'bold 24px sans-serif';
+  ctx.font = `bold 24px ${SONGTI_CANVAS_FONT_FAMILY}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
@@ -239,7 +243,7 @@ function updateNameplateText(
   ctx.clearRect(0, 0, 320, 74);
   ctx.fillStyle = 'rgba(10, 15, 28, 0.68)';
   ctx.fillRect(10, 12, 300, 50);
-  ctx.font = 'bold 24px sans-serif';
+  ctx.font = `bold 24px ${SONGTI_CANVAS_FONT_FAMILY}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
@@ -1102,7 +1106,7 @@ export class EntityVisualAdapter {
     ctx.strokeStyle = '#fbbf24';
     ctx.lineWidth = 3;
     ctx.strokeRect(10, 12, 340, 60);
-    ctx.font = 'bold 23px sans-serif';
+    ctx.font = `bold 23px ${SONGTI_CANVAS_FONT_FAMILY}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#fef3c7';
@@ -1191,16 +1195,13 @@ export class EntityVisualAdapter {
     const prefix = `${vis.sessionId}_g${gen}_`;
     const instance = container.instantiateModelsToScene((name) => `${prefix}${name}`);
     const modelRoot = new TransformNode(`model_${vis.sessionId}_g${gen}`, this.scene);
-    modelRoot.parent = vis.root;
     for (const node of instance.rootNodes) {
       node.parent = modelRoot;
     }
-    const isMixamoRig = modelRoot
-      .getChildTransformNodes(false)
-      .some((n) => n.name.includes('mixamorig'));
-    // Tripo 78骨模型默认面朝 +X 需转 -90° 对齐 +Z；Mixamo 53骨模型原生面朝 +Z
-    modelRoot.rotation.y = isMixamoRig ? 0 : -Math.PI / 2;
+    // 根据左右手 T-Pose 横展方向自动将模型正面统一对齐 +Z，随后再挂入 vis.root
+    modelRoot.rotation.y = resolveHumanoidFacingYaw(modelRoot, prefix);
     modelRoot.scaling.setAll(1.75);
+    modelRoot.parent = vis.root;
 
     vis.modelRoot = modelRoot;
     vis.currentModelUrl = url;

@@ -248,3 +248,34 @@ export function buildSharedBaseAnimGroups(params: {
 
   return result;
 }
+
+/**
+ * 在模型未挂载到角色旋转节点前，依据左右手骨节点连线方向自动校准局部偏航角至角色朝向 +Z。
+ */
+export function resolveHumanoidFacingYaw(modelRoot: TransformNode, prefix: string): number {
+  const nodes = modelRoot.getChildTransformNodes(false);
+  const findHand = (candidates: string[]) =>
+    nodes.find((n) => {
+      const clean = n.name.startsWith(prefix) ? n.name.slice(prefix.length) : n.name;
+      const bare = clean.replace(/:/g, '');
+      return candidates.includes(clean) || candidates.includes(bare);
+    }) ?? null;
+
+  const lHand = findHand(['mixamorigLeftHand', 'L_Hand']);
+  const rHand = findHand(['mixamorigRightHand', 'R_Hand']);
+  if (lHand && rHand) {
+    lHand.computeWorldMatrix(true);
+    rHand.computeWorldMatrix(true);
+    const lPos = lHand.getAbsolutePosition();
+    const rPos = rHand.getAbsolutePosition();
+    const spanX = lPos.x - rPos.x;
+    const spanZ = lPos.z - rPos.z;
+    if (Math.abs(spanZ) > Math.abs(spanX)) {
+      return spanZ < 0 ? -Math.PI / 2 : Math.PI / 2;
+    }
+    return spanX >= 0 ? 0 : Math.PI;
+  }
+
+  const isMixamoRig = nodes.some((n) => n.name.includes('mixamorig'));
+  return isMixamoRig ? 0 : -Math.PI / 2;
+}

@@ -1,7 +1,7 @@
 # Tripo 3D 全模型清单、统一中文提示词与 Mixamo 动画制作完全手册
 
 > **适用范围**：《墨雪江湖（InkSnow）》全部主角转职装、六大门派兵器与通用披风（共 **`165`** 个 3D 资产）。  
-> **核心理念**：用「**固定画风前缀 + 门派剪影/阶梯视觉 + 双盟色盘 + 固定技术后缀**」锁死 100% 统一 Q 版武侠画风，再通过「**Tripo 统一 78 骨 + Mixamo 无皮肤动作 + 离线骨骼重定向脚本**」实现 `1` 套动画库驱动全 `132` 套主角模型。
+> **核心理念**：用「**固定画风前缀 + 标尺垫图参考 + 门派剪影/阶梯视觉 + 双盟色盘 + 固定技术后缀**」锁死 100% 统一 4.5 头身 Q 版武侠比例，再通过「**Tripo HD v3.5 + Mixamo 标准 53 骨（`animations: 0` 纯静态绑骨 GLB）+ 100% 外部轻量化动作 JSON**」实现 `1` 套通用动作库驱动全门派 `132` 套主角模型。
 
 ---
 
@@ -22,9 +22,35 @@
 | **独立兵器 (`30`)** | `Q版国风武侠3D游戏武器道具，阳光明快手绘金属与玉木PBR质感，干净利落棱线与雕纹，` | `，无人物手持，独立居中竖直摆放，握柄中心位于底部坐标原点，刃尖或弓梢朝正上方，纯白单色背景，无底座，无文字` |
 | **独立披风 (`3`)** | `Q版国风武侠3D游戏披风背饰，柔和手绘布料PBR质感，` | `，无人体模型占位，领口对称居中，整体呈微向外扬起18度自然垂坠防穿腿版型，浅灰白素雪基底布料方便程序染色，纯白单色背景，无底座，无文字` |
 
-### 1.3 两条生成工作流对比（推荐「图生 3D」为主）
-1. **高一致性工作流（强烈推荐）**：先用 2D 生图模型（Nano Banana / Flux / Midjourney 等）把下面的中文提示词生成「正面标准 T-Pose、严格 4.5 头身纯白底立绘」，肉眼挑出脸型、五官、衣着最符合 [blade.glb](../apps/client/public/assets/models/characters/blade.glb) 风格的一张图（必要时把已有刀客截图作为垫图参考 `Reference`），再上传至 Tripo 使用 **Image to 3D** 生成模型。**可控性比纯文生 3D 高 3 倍**。
-2. **快捷工作流（兵器/披风/补量）**：兵器、披风结构简单，直接将下面完整中文提示词粘贴进 Tripo **Text to 3D** 即可一次出模。
+### 1.3 两条生成工作流对比（必须「标尺垫图 + 图生 3D」）
+1. **标准高一致性工作流（全主角模型强制执行）**：先以已定版的重刀标尺渲染图（推荐 [blade_male_t4_righteous.glb](../apps/client/public/assets/models/characters/blade_male_t4_righteous.glb) 与 [blade_male_t0.glb](../apps/client/public/assets/models/characters/blade_male_t0.glb) 的正面参考图）作为垫图 `Reference`，用 2D 生图模型搭配第 2 节中文提示词生成「正面水平 T-Pose、纯白单色背景」立绘；核验头身比与四转刀客一致（无大头短腿漂移）后，上传至 Tripo 通过 **Image to 3D（HD `v3.5`）** 生成模型。**严禁脱离垫图裸跑纯文生 3D 生成主角**。
+2. **快捷工作流（仅限兵器/披风）**：独立兵器、披风无骨骼且结构简单，可直接将完整中文提示词输入 Tripo **Text to 3D** 或结合参考图 **Image to 3D** 出模，再按 Step 2B/2C 校准原点与朝向。
+
+### 1.4 重刀少侠实战定版：跨门派比例标尺与 MCP 自动化黄金参数
+
+重刀少侠全套（`t0` + `t1–t5` 青云/赤霄共 `11` 套角色 + `5` 把重刀 + `10` 段外部动作 JSON）已作为全门派实战基线通过实机验收。后续重刀女侠及剑/枪/医/弓/刃五大门派必须严格对齐以下实测指标与 Tripo Studio MCP 参数：
+
+#### A. 跨门派 4.5 头身骨架比例标尺（归一化网格 `Y ∈ [-1, 1]`）
+
+| 实测指标 | `blade_male_t0.glb`（初入重铸版） | `blade_male_t4_righteous.glb`（四转青云标尺） | 后续门派目标区间 |
+| :--- | :---: | :---: | :--- |
+| 运行时体积（2K WebP + Meshopt） | `359.13 KB` | `686.74 KB` | `≤ 1.5 MB`（`1,572,864` B） |
+| 三角面数 | `13,796` | `13,486` | `12,000 – 15,000`（硬上限 `25,000`） |
+| `mixamorigHips` 高度 `hipsY` | `0.385` | `0.412` | `0.380 – 0.420` |
+| `mixamorigNeck` 高度 `neckY` | `0.604` | `0.600` | `0.595 – 0.610` |
+| `mixamorigHeadTop_End` 高度 | `0.736` | `0.732` | `0.725 – 0.745` |
+| 骨架估算比 `approxHeadRatio` | `5.57` | `5.54` | `5.40 – 5.70`（视觉对应 4.5 头身） |
+| 原始手腕坐标（面向 `+X`） | `L.z=-0.285 / R.z=+0.282` | `L.z=-0.276 / R.z=+0.278` | 由 `resolveHumanoidFacingYaw` 自动对齐 `+Z` |
+
+> **自检提示**：新角色 GLB 导出压缩后，可用 Node 读取 `mixamorigHips`、`mixamorigNeck`、`mixamorigHeadTop_End` 的世界坐标 Y 值，若 `neckY < 0.57` 或 `approxHeadRatio < 5.0` 说明出现“大头短腿”比例漂移，必须重新以 `blade_male_t4_righteous` 垫图重出 2D 原画再生成 3D。
+
+#### B. Tripo Studio MCP 五步自动化黄金参数
+
+1. **上传参考图**：调用 `tripo_create_image_upload_grant` 获取预签名 `upload_url`，在 Windows/Node 环境必须使用 `fetch(url, { method: 'PUT', headers, body: jpegBuffer })` 上传（`curl.exe --upload-file` 会因默认附加头触发 S3 `403`，且**严禁**将签名 URL 输出到日志或回复）。
+2. **图生 3D（HD v3.5）**：调用 `tripo_image_to_model`，固定参数：`model_family: "hd"`、`model_version: "v3.5-20261108"`、`texture_quality: "standard"`、`pbr: true`、`delight: true`，角色 `face_limit: 14000`（兵器 `2500`）。
+3. **标准 Mixamo 绑骨**：对生成好的静模调用 `tripo_rig_model(topology: "biped", spec: "mixamo")`，产出标准 `53` 骨 `mixamorig:*` 骨架（`animations: 0`，绝不内嵌任何动画）。
+4. **导出 2K GLB**：调用 `tripo_export_model(format: "glb", texture_size: 2048)`，轮询 `tripo_get_model_task` 完成后通过 `tripo_get_model_export` 静默下载至 `assets/characters/<sect>/<key>_rigged.glb`（Windows `curl.exe` 禁用 `--http2`）。
+5. **防剥骨压包**：执行 `npx @gltf-transform/cli optimize <raw_rigged.glb> <public_out.glb> --compress meshopt --texture-compress webp --texture-size 2048 --prune false`（详见 Step 6）。
 
 ---
 
@@ -36,11 +62,11 @@
 
 #### ① 重刀侠客 `blade`（`22` 套 · 特征：高束马尾/武士髻、厚实护肩短甲、护腕捆带、阔袖劲装战靴）
 
-> **已有基准**：`blade_male_t0` 已有现成资产 [blade.glb](../apps/client/public/assets/models/characters/blade.glb)，请将其渲染截图作为后续全门派风格对标基准。
+> **已有基准（已完成定版入库）**：重刀少侠 `blade_male_t0` 与 `blade_male_t1–t5`（青云/赤霄共 `11` 套角色 + `5` 把重刀）已全部使用 HD `v3.5` + Mixamo 53 骨定版，请将 [blade_male_t4_righteous.glb](../apps/client/public/assets/models/characters/blade_male_t4_righteous.glb) 与 [blade_male_t0.glb](../apps/client/public/assets/models/characters/blade_male_t0.glb) 的渲染图作为后续全门派、全性别风格与比例对标基准。
 
 | 文件名（`.glb`） | 波次 | 阶段 / 阵营 | 完整中文提示词（可直接复制粘贴） |
 | --- | :---: | :---: | --- |
-| `blade_male_t0` | 已有 | 0转 少侠（复用 `blade.glb`） | 严格4.5头身Q版比例（大头小身、头身比严格1:4.5、偏矮萌Q版身形、绝非写实7头身）明快武侠游戏角色，阳光手绘国风PBR质感，干净利落布料与甲片褶皱，柔和低对比漫反射光影，少年侠客，高束黑发马尾配红色发带，身穿红金镶边青墨粗布短打武服、皮质护腰与厚实护腕战靴，神态朝气蓬勃，双手空手五指自然微张，双臂水平向两侧完全平伸呈标准T-Pose正面朝前站立，双脚平齐微开踩地，纯白单色背景，无底座，无阴影，无漂浮饰物，无文字 |
+| `blade_male_t0` | 已定版 | 0转 少侠（参照 `t4_righteous` 比例重铸） | 严格4.5头身Q版比例（大头小身、头身比严格1:4.5、偏矮萌Q版身形、绝非写实7头身）明快武侠游戏角色，阳光手绘国风PBR质感，干净利落布料与甲片褶皱，柔和低对比漫反射光影，少年侠客，高束黑发马尾配红色发带，身穿红金镶边青墨粗布短打武服、皮质护腰与厚实护腕战靴，神态朝气蓬勃，双手空手五指自然微张，双臂水平向两侧完全平伸呈标准T-Pose正面朝前站立，双脚平齐微开踩地，纯白单色背景，无底座，无阴影，无漂浮饰物，无文字 |
 | `blade_female_t0` | W1 | 0转 女侠 | 严格4.5头身Q版比例（大头小身、头身比严格1:4.5、偏矮萌Q版身形、绝非写实7头身）明快武侠游戏角色，阳光手绘国风PBR质感，干净利落布料与甲片褶皱，柔和低对比漫反射光影，英气少女侠客，高束高马尾配朱红发带，身穿青墨粗布短打武服、皮质轻甲护腰、利落护腕与短战靴，双眸灵动阳光，双手空手五指自然微张，双臂水平向两侧完全平伸呈标准T-Pose正面朝前站立，双脚平齐微开踩地，纯白单色背景，无底座，无阴影，无漂浮饰物，无文字 |
 | `blade_male_t1_righteous` | W2 | 1转 青云 少侠 | 严格4.5头身Q版比例（大头小身、头身比严格1:4.5、偏矮萌Q版身形、绝非写实7头身）明快武侠游戏角色，阳光手绘国风PBR质感，干净利落布料与甲片褶皱，柔和低对比漫反射光影，少年重刀侠客，束发银冠配青色抹额，身穿青云正盟晴雪素白与苍穹蓝交领短打战袍、银边轻铁护肩与护腕战靴，双手空手五指自然微张，双臂水平向两侧完全平伸呈标准T-Pose正面朝前站立，双脚平齐微开踩地，纯白单色背景，无底座，无阴影，无漂浮饰物，无文字 |
 | `blade_female_t1_righteous` | W2 | 1转 青云 女侠 | 严格4.5头身Q版比例（大头小身、头身比严格1:4.5、偏矮萌Q版身形、绝非写实7头身）明快武侠游戏角色，阳光手绘国风PBR质感，干净利落布料与甲片褶皱，柔和低对比漫反射光影，少女重刀女侠，利落马尾配银雪发冠，身穿青云正盟晴雪白与浅天蓝齐腰武服短甲、精致银边护肩与短战靴，双手空手五指自然微张，双臂水平向两侧完全平伸呈标准T-Pose正面朝前站立，双脚平齐微开踩地，纯白单色背景，无底座，无阴影，无漂浮饰物，无文字 |
@@ -278,83 +304,72 @@
 
 ```mermaid
 flowchart TD
-    A["Tripo 3D 自动绑骨输出<br/>(78 骨 Tripo 骨架: BoneRoot / Hip / R_Hand...)"] --> D["scripts/import-mixamo-anim.mjs<br/>离线骨骼重定向脚本"]
-    B["Mixamo 上传同角色生成<br/>*_mixamo_rig.fbx (参考尺: 52 骨 mixamorig*)"] --> D
+    A["Tripo HD v3.5 自动绑骨输出<br/>(Mixamo 53 骨静态 GLB: mixamorig:* / animations: 0)"] --> D["scripts/import-mixamo-anim.mjs<br/>离线骨骼重定向脚本"]
+    B["通用参考骨架<br/>assets/animations/mixamo/mixamo_ref_tpose.fbx (T-Pose)"] --> D
     C["Mixamo 选动作下载<br/>Without Skin · 30 FPS .fbx"] --> D
-    D -->|"1. 计算每根骨头 Rest Pose 世界旋转差 qOff = qS⁻¹ × qT<br/>2. 按头胯高度比缩放 Hip 位置<br/>3. 自动测量脚底最低 Y 对齐地面<br/>4. 剥离水平 X/Z 根位移防走路滑步"| E["轻量化纯动作 JSON (~80 KB)<br/>anims/humanoid/<sect>/<anim>.json"]
-    E --> F["游戏运行时 BladeAnimLoader.ts<br/>按骨名绑定至任意 t0~t5 同骨架主角播放"]
+    D -->|"1. detectWrapperYawToPlusZ 自动识别模型朝向(+X/+Z)<br/>2. 计算 Rest Pose 世界旋转差 qOff = qS⁻¹ × qT<br/>3. 仅缩放 Hips 位移 + 脚底最低 Y 对齐地面<br/>4. 支持 --upright-deg / --align-legs / 剥离水平位移"| E["纯外部轻量动作 JSON (< 512 KB)<br/>anims/humanoid/shared/*.json & <sect>/*.json"]
+    E --> F["运行时 BladeAnimLoader.ts<br/>resolveHumanoidFacingYaw + 忽略冒号匹配任意 t0~t5 主角"]
 ```
 
 ### 3.1 四步核心机制拆解
-1. **Tripo 78 骨 vs Mixamo 52 骨**：
-   - Tripo Humanoid 自动绑骨始终生成一套固定的 `78` 根骨骼命名体系（根 `BoneRoot` → 胯 `Hip` → 脊柱 `Spine02` → 头部 `Head`、右手 `R_Hand`、左手 `L_Hand` 等）；
-   - Mixamo 导出的是 `mixamorigHips`、`mixamorigRightHand` 等 `52` 根主要关节名。
-2. **为什么需要一个 `*_mixamo_rig.fbx` 作为「参考尺」**：
-   - 为了节省流量，我们在 Mixamo 挑选几百个动作时只下载 **Without Skin（无网格纯骨骼动作，只有几百 KB）**；但无皮肤动作里有些父节点比例或初始朝向信息不完整。
-   - 因此，每个体型/门派只需在 Mixamo **上传模型一次**，下载一个带网格的 T-Pose `*_mixamo_rig.fbx` 放进 `assets/characters/<sect>/` 作为「参考骨架尺」。[scripts/import-mixamo-anim.mjs](../scripts/import-mixamo-anim.mjs) 会用它读取源骨架 `qS` 与目标 Tripo 骨架 `qT` 的初始旋转差 `qOff = qS⁻¹ × qT`，从而精确把 Mixamo 动作拧到 Tripo 骨架上不扭曲。
-3. **脚本自动帮你干了哪些防翻车脏活**：
-   - **自动接地对齐**：对比目标 GLB 待机脚掌最低点 `targetGroundFootY` 与动画脚掌最低点，修正 `Hip.position.y`，防止人物“浮空或陷地半条腿”。
-   - **剥离水平根位移（Strip Horizontal Root Motion）**：Mixamo 很多挥刀/跑步动画自己带向前冲几米，不去掉的话网游里角色会脱离脚下位置。脚本默认清零世界水平 `X/Z` 偏移而保留垂直 `Y` 起伏。
-   - **极轻 JSON 输出**：最终生成的只是纯关键帧 JSON（约 `70–95 KB`），不包含任何贴图和网格。
-4. **为什么 132 套主角不需要每套都去 Mixamo 折腾**：
-   - 只要同门派/同体型的 `t0~t5` 模型都使用 **Tripo Humanoid 自动绑骨**，它们内部的 78 根骨头名字完全相同！
-   - 通用动作（`idle/walk/run/sit/fall/hurt`）全全服共用；每门派只需重定向自己专属的 `3–5` 个挥刀/刺枪/拉弓/挥扇动作 JSON，以后新做的 `t1–t5` 战袍放进游戏**立刻能直接播全套动画**。
+1. **统一 Mixamo `53` 骨静态模型（`animations: 0`）**：
+   - 所有门派 `t0~t5` 主角一律通过 Tripo `spec: "mixamo"` 绑定标准 `53` 根 `mixamorig:*` 人形骨骼（导出后保留静态绑骨网格，**零内嵌动画**）；
+   - 注意：Three.js `GLTFLoader` 解析时会剥离骨骼名中的冒号（`mixamorigHips`），而 Babylon.js 8 会保留冒号（`mixamorig:Hips`），[BladeAnimLoader.ts](../apps/client/src/game/BladeAnimLoader.ts) 与离线脚本均已按忽略 `:` 的规范做 1:1 映射。
+2. **通用参考尺 `mixamo_ref_tpose.fbx` 与多门派复用**：
+   - 无需每个门派重复上传 Mixamo 绑骨；[scripts/import-mixamo-anim.mjs](../scripts/import-mixamo-anim.mjs) 默认使用仓库中已验证的通用 T-Pose 参考骨架 `assets/animations/mixamo/mixamo_ref_tpose.fbx`（结合各门派 `*_t0.glb` 作为 `--target` 测量地面高度与旋转差 `qOff = qS⁻¹ × qT`），即可导出平滑贴合的动作 JSON。
+3. **脚本与运行时自动帮做的防翻车校准**：
+   - **朝向自动对齐（`+X` / `+Z` 通吃）**：Tripo MCP 导出模型默认面朝 `+X`（`LeftHand.z < 0, RightHand.z > 0`），而网页手动导出可能面朝 `+Z`；离线脚本 `detectWrapperYawToPlusZ` 与客户端 `resolveHumanoidFacingYaw` 会根据左右手骨架位置自动将人物拧回 `+Z`，无需人工硬编码朝向；
+   - **自动接地与去滑步**：对比目标待机脚掌最低点 `targetGroundFootY` 与动画最低脚底 Y 修正 `Hips.position.y`；默认剥离水平 `X/Z` 根位移而保留垂直 `Y` 轴起伏，防止网游跑动漂移；
+   - **实战姿态修偏开关**：支持 `--upright-deg 16`（抬升 `idle` 脊柱与头部俯仰，避免 Q 版大头角色待机含胸低头）、`--align-legs`（压平跑走大腿内外旋，消除背后视角“鸭子腿”外撇）及 `--fps 20`（压低超长坐姿/跳舞体积到 `512 KB` 门限以内）。
+4. **为什么全门派基础动作只需导出一次**：
+   - `apps/client/public/assets/anims/humanoid/shared/` 下的 7 个基础动作（`idle`、`walk`、`run`、`sit`、`fall`、`dance_male`、`dance_female`）已面向标准 Mixamo 53 骨全部定版；
+   - 制作剑/枪/医/弓/刃五大新门派时，**基础 7 动作直接全套共用，零重复工作**，只需为该门派额外重定向 `3` 个专属攻击招式（`slash_01..03.json`）即可让 `t0~t5` 全档位即刻开打！
 
 ---
 
-## 四、零基础手把手操作 SOP（Step 1 – Step 7）
+## 四、零基础手把手操作 SOP（Step 1 – Step 7，MCP 自动流程优先）
 
-### Step 1：Tripo 生成模型与智能减面
-1. 打开 Tripo 网页端（推荐使用 **图生 3D / Image to 3D** 搭配第 2 节中文提示词生成的白底正面图）。
-2. 生成高清初模后：
-   - **贴图设置**：开启 PBR 材质，主贴图 `1024×1024`（主角）或 `512×512`（兵器/披风）。
-   - **智能减面（Smart Low Poly / Retopology）**：
-     - 主角素体目标 **`8,000 – 15,000` 三角面**（硬上限 `25,000`）。
-     - 独立兵器 / 披风目标 **`1,000 – 3,000` 三角面**。
-3. 下载静模备份保存至上游源码目录（绝不进 `public/`）：
-   - 主角：`assets/characters/<sect>/<modelKey>_static.glb`
+### Step 1：参考图垫图与 Tripo HD v3.5 生成静态网格
+1. **2D 立绘垫图（主角必做）**：以 `blade_male_t4_righteous`（高转标尺）与 `blade_male_t0`（初入标尺）的正面渲染图为参考，搭配第 2 节完整中文提示词生成**纯白底、双臂水平平伸 T-Pose、4.5 头身**的正面立绘，保存至 `assets/characters/<sect>/<modelKey>_concept.jpg`。
+2. **Tripo HD `v3.5` 出模（MCP 优先 / 网页次之）**：
+   - 推荐直接调用 Tripo Studio MCP `tripo_image_to_model`：`model_family: "hd"`、`model_version: "v3.5-20261108"`、`texture_quality: "standard"`、`pbr: true`、`delight: true`。
+   - **面数目标**：主角 `face_limit: 14000`（硬上限 `25,000`）；独立兵器/披风 `face_limit: 2500`（硬上限 `3,000`）。
+3. 静模与源文件统一存放至 `assets/` 上游目录（绝不进 `public/`）：
+   - 主角：`assets/characters/<sect>/<modelKey>_rigged.glb`（绑骨直出）
    - 兵器：`assets/weapons/<sect>/<modelKey>_raw.glb`
    - 披风：`assets/cloaks/<modelKey>_raw.glb`
 
-### Step 2：Tripo 自动绑骨（仅主角）与 Blender 坐标系校准
-- **A. 主角模型（必须绑骨）**：
-  1. 在 Tripo 中点击 **Auto-Rigging → Humanoid**（人形自动绑骨）。
-  2. 如果是该门派首个基准素体（如 `blade_male_t0` / `sword_female_t0`），可勾上基础动作（`Idle / Walk / Run / Sit / Fall / Hurt`）一并导出为带动画 GLB；
-  3. 如果是 `t1–t5` 高转战袍，**只需要绑骨后直接导出 Static Rigged GLB（不勾选内嵌动作）**，运行时会自动从基准款继承动作，省下 60% 体积！
-  4. 导出后在 Blender 或代码里确认必须包含 `BoneRoot`、`Hip`、`R_Hand`、`L_Hand`、`Spine02` 五根关键骨骼。
-- **B. 独立兵器（严禁绑骨，必须校准原点与朝向）**：
+### Step 2：Tripo Mixamo 自动绑骨（主角）与 Blender 坐标系校准（兵器/披风）
+- **A. 主角模型（统一标准 53 骨，绝不内嵌动画）**：
+  1. 对生成好的主角静模调用 `tripo_rig_model(topology: "biped", spec: "mixamo")`（网页端同理选择 **Auto-Rigging → Mixamo 规范**）；
+  2. **无论 `t0` 还是 `t1–t5`，一律导出静态绑骨 `.glb`（`animations: 0`，不勾选任何内置动作）**，通过 `tripo_export_model(format: "glb", texture_size: 2048)` 导出保存为 `<modelKey>_rigged.glb`；
+  3. 确认包含完整 `mixamorig:*` 骨骼链（`Hips`、`Spine`、`Spine2`、`Neck`、`Head`、`HeadTop_End`、`LeftHand`、`RightHand` 等 `53` 个节点），并按 `1.4` 节标尺核验头身高度（`hipsY ~0.40`、`neckY ~0.60`、`headTopY ~0.73`）。
+- **B. 独立兵器（严禁绑骨，必须校准原点、朝向与双态持握）**：
   1. 用 Blender 打开 `<modelKey>_raw.glb`；
   2. 选中兵器网格，进入编辑模式移动顶点，使**手握柄中心恰好位于世界原点 `(0, 0, 0)`**；
   3. 旋转网格使**刀尖/剑尖/枪尖/弓梢/扇面朝向正上方 `+Y`**，长度按实际手感调整为 **`0.85m – 1.45m`**（长枪可 `1.8m–2.1m` 握在杆身中前段）；
-  4. `Ctrl+A` 应用全部位置与旋转（`Apply All Transforms`），导出 `.glb`（不勾选动画与骨骼）。
+  4. `Ctrl+A` 应用全部位置与旋转（`Apply All Transforms`），导出 `.glb`（不勾选动画与骨骼），且需进游戏在 `idle` 与 `walk` 两个动作下验证右手持武不穿模、不斜偏（如 `EntityVisualAdapter.ts` 中重刀 Mixamo 右手挂载校准为旋转 `(0, 35°, -90°)`、缩放 `0.72`）。
 - **C. 独立披风（严禁绑骨，校准领口挂点）**：
   1. 用 Blender 打开 `cloak_t*_raw.glb`；
   2. 将披风**领口中心最上缘对齐世界原点 `(0, 0, 0)`**，披风外表面背面朝向 `-Z`，整体向下（`-Y`）并向后（`-Z`）自然外倾约 `15°–20°`，避开小腿运动包络；
   3. `Ctrl+A` 应用全部变换并导出 `.glb`。
 
-### Step 3：为该门派制作 Mixamo 参考骨架（每门派 / 体型只需做一次）
-1. 在 Blender 打开第 1 步保存的**未绑骨静模** `*_static.glb`，导出为 `.fbx`（`Path Mode: Copy` + 内嵌贴图）。
-2. 登录 [Mixamo.com](https://www.mixamo.com)，点击 **Upload Character** 上传该 `.fbx`：
-   - 旋转角色确认正面朝前；
-   - 按屏幕指示拖拽 5 个定位圆点：`Chin`（下巴）、`Wrists`（左右腕）、`Elbows`（左右肘）、`Knees`（左右膝）、`Groin`（胯下）；
-   - 骨架选项保持 **`Standard Skeleton (65)`** 完成自动绑骨。
-3. 绑好后**不要选任何动作（保持 T-Pose）**，点击右上角 **Download**：
-   - `Format`: `FBX Binary (.fbx)`
-   - `Pose`: `T-Pose`
-4. 保存至：`assets/characters/<sect>/<sect>_<gender>_mixamo_rig.fbx`（后续全部动作重定向都复用这一个参考文件）。
+### Step 3：Mixamo 通用参考骨架（已固定，新门派可跳过）
+- 仓库已沉淀通过实机校准的通用 53 骨参考尺：`assets/animations/mixamo/mixamo_ref_tpose.fbx`；
+- 除非未来引入非人形骨骼体系，**制作女侠与剑/枪/医/弓/刃五大门派均无需再向 Mixamo 上传字符 FBX**，直接下载纯动作并在下一步传入 `--ref assets/animations/mixamo/mixamo_ref_tpose.fbx` 即可。
 
-### Step 4：在 Mixamo 挑选动作并下载
-确保 Mixamo 右侧窗口载入的是你刚上传的角色，在 **Animations** 标签页搜索以下动作：
+### Step 4：在 Mixamo 挑选门派专属攻击动作（通用 7 动作已全局共享）
+基础 7 个通用动作（`idle`、`walk`、`run`、`sit`、`fall`、`dance_male`、`dance_female`）已在 `apps/client/public/assets/anims/humanoid/shared/` 定版共享，**新门派只需下载专属 `3` 式招式**（如需扩充通用动作再按首行关键词挑选）：
 
-| 用途 / 门派 | 推荐 Mixamo 英文搜索关键词 | 下载 `In Place` 设置 |
-| --- | --- | :---: |
-| **通用基础动作** | `Standing Idle`、`Walking`、`Running`、`Sitting Idle`、`Falling Back Death`、`Hit Reaction` | 跑/走**必须勾选 `In Place`** |
-| **重刀 `blade`** | `Great Sword Slash`、`Sword And Shield Slash`、`Great Sword High Spin Attack` | 不勾选 |
-| **轻剑 `sword`** | `Sword Slash`、`Standing Melee Attack Horizontal`、`Combo Slash` | 不勾选 |
-| **长枪 `spear`** | `Standing Melee Attack Thrust`、`Spear Thrust`、`Polearm Attack` | 不勾选 |
-| **妙手医 `medic`** | `Spell Cast`、`Magic Heal`、`Standing 1H Magic Attack` | 不勾选 |
-| **神机弓 `bow`** | `Standing Draw Arrow`、`Standing Aim Recoil`、`Archery Shoot` | 不勾选 |
-| **影刃客 `blade2`** | `Dual Weapon Combo`、`Dagger Slash`、`Quick Spin Slash` | 不勾选 |
+| 用途 / 门派 | 推荐 Mixamo 英文搜索关键词 | 下载 `In Place` 设置 | 实战脚本校正参数 |
+| --- | --- | :---: | :--- |
+| **通用基础动作（全门派共用）** | `Standing Idle`、`Walking`、`Running`、`Sitting Idle`、`Falling Back Death`、`Dance` | 跑/走**必须勾选 `In Place`** | `idle`: `--upright-deg 16`；`walk/run`: `--align-legs`；`sit`: `--fps 20` |
+| **重刀 `blade`（已定版）** | `Great Sword Slash`、`Sword And Shield Slash`、`Great Sword High Spin Attack` | 不勾选 | `--fps 30` |
+| **轻剑 `sword`** | `Sword Slash`、`Standing Melee Attack Horizontal`、`Combo Slash` | 不勾选 | `--fps 30` |
+| **长枪 `spear`** | `Standing Melee Attack Thrust`、`Spear Thrust`、`Polearm Attack` | 不勾选 | `--fps 30` |
+| **妙手医 `medic`** | `Spell Cast`、`Magic Heal`、`Standing 1H Magic Attack` | 不勾选 | `--fps 30` |
+| **神机弓 `bow`** | `Standing Draw Arrow`、`Standing Aim Recoil`、`Archery Shoot` | 不勾选 | `--fps 30` |
+| **影刃客 `blade2`** | `Dual Weapon Combo`、`Dagger Slash`、`Quick Spin Slash` | 不勾选 | `--fps 30` |
 
 点击 **Download** 使用固定参数：
 - `Format`: **`FBX Binary (.fbx)`**
@@ -368,54 +383,57 @@ flowchart TD
 在项目根目录运行 [scripts/import-mixamo-anim.mjs](../scripts/import-mixamo-anim.mjs)：
 
 ```bash
-# 示例：为轻剑客导入第一式横扫动作（若需裁掉前后收招空帧，可加 --start 与 --end）
+# 示例1：为轻剑客导入第一式横扫动作（若需裁掉前后收招空帧，可加 --start 与 --end）
 node scripts/import-mixamo-anim.mjs \
   assets/animations/mixamo/sword_slash_01.fbx \
   apps/client/public/assets/anims/humanoid/sword/slash_01.json \
   --name slash_01 \
   --fps 30 \
-  --start 0.15 \
-  --end 1.35 \
   --target apps/client/public/assets/models/characters/sword_male_t0.glb \
-  --ref assets/characters/sword/sword_male_mixamo_rig.fbx
+  --ref assets/animations/mixamo/mixamo_ref_tpose.fbx
+
+# 示例2：若重导全局 shared 基础动作，务必保留各自经过实机验证的校正参数
+node scripts/import-mixamo-anim.mjs assets/animations/mixamo/shared_idle.fbx apps/client/public/assets/anims/humanoid/shared/idle.json --name idle --fps 30 --upright-deg 16 --target apps/client/public/assets/models/characters/blade_male_t0.glb --ref assets/animations/mixamo/mixamo_ref_tpose.fbx
+node scripts/import-mixamo-anim.mjs assets/animations/mixamo/shared_walk.fbx apps/client/public/assets/anims/humanoid/shared/walk.json --name walk --fps 30 --align-legs --target apps/client/public/assets/models/characters/blade_male_t0.glb --ref assets/animations/mixamo/mixamo_ref_tpose.fbx
+node scripts/import-mixamo-anim.mjs assets/animations/mixamo/shared_run.fbx apps/client/public/assets/anims/humanoid/shared/run.json --name run --fps 30 --align-legs --target apps/client/public/assets/models/characters/blade_male_t0.glb --ref assets/animations/mixamo/mixamo_ref_tpose.fbx
+node scripts/import-mixamo-anim.mjs assets/animations/mixamo/shared_sit.fbx apps/client/public/assets/anims/humanoid/shared/sit.json --name sit --fps 20 --target apps/client/public/assets/models/characters/blade_male_t0.glb --ref assets/animations/mixamo/mixamo_ref_tpose.fbx
 ```
 
 **终端输出验收指标**：
-- `mappedBones`: 应为 **`52`** 左右；
-- `maxRHandErrMeters`: 一般 `< 0.08` 米，越大说明 Mixamo 参考骨架点位标偏了；
-- `alignedMinFootY` 与 `targetGroundFootY` 误差应接近 `0.000`（说明脚底完全对齐地面无悬空）；
-- `outputSizeKB`: 应 `< 120 KB`。
+- `mappedBones`: **`52`**，`tracks`: **`53`**；
+- `maxRHandErrMeters`: 一般 `< 0.08` 米；
+- `alignedMinFootY` 与 `targetGroundFootY` 误差应为 **`0.000`**（无浮空/陷地）；
+- `outputSizeKB`: 必须 **`< 512 KB`**（`check-assets.mjs` 硬上限；超长动作优先将 `--fps` 调降至 `20`）。
 
-### Step 6：`gltf-transform` 压缩优化（控制体积不卡加载）
-安装一次全局或临时工具 `@gltf-transform/cli` 后执行压包：
+### Step 6：`gltf-transform` 压缩优化（必须加 `--prune false` 防剥骨）
+执行 Meshopt + WebP 压包（**主角务必加 `--prune false`**，否则因为模型无内嵌动画，默认 prune 会误删末端骨骼导致动画缺失）：
 
 ```bash
-# 1. 压缩带动画的基准角色（WebP 贴图最大 1024 + Meshopt 几何压缩）
-npx @gltf-transform/cli optimize \
+# 1. 压缩静态绑骨主角（优先 2K WebP + Meshopt，且必须带 --prune false；若产物 > 1.5 MB 再改用 --texture-size 1024）
+npx --yes @gltf-transform/cli optimize \
   assets/characters/sword/sword_male_t0_rigged.glb \
   apps/client/public/assets/models/characters/sword_male_t0.glb \
-  --compress meshopt --texture-compress webp --texture-size 1024
+  --compress meshopt --texture-compress webp --texture-size 2048 --prune false
 
-# 2. 压缩独立兵器 / 披风（贴图最大 512）
-npx @gltf-transform/cli optimize \
+# 2. 压缩独立兵器 / 披风（贴图最大 1024，预算 ≤ 500 KB）
+npx --yes @gltf-transform/cli optimize \
   assets/weapons/sword/sword_wp_t5_calibrated.glb \
   apps/client/public/assets/models/weapons/sword/sword_wp_t5.glb \
-  --compress meshopt --texture-compress webp --texture-size 512
+  --compress meshopt --texture-compress webp --texture-size 1024
 ```
 
-> **提示**：高转 `t1–t5` 战袍如果在 Tripo 下载时带了冗余动画，可在压缩前用 Blender 删掉 NLA/Action 再导出，或仅保留骨骼与蒙皮网格压至 `≤ 800 KB`。
-
-### Step 7：登记注册表、跑质检并进游戏验收
+### Step 7：登记注册表、跑质检并同屏对比验收
 1. 打开 [packages/shared/src/constants/assets.ts](../packages/shared/src/constants/assets.ts)：
    - 主角模型登记进 `CHARACTER_ASSET_MANIFEST`（例如 `'sword_male_t0': './assets/models/characters/sword_male_t0.glb'`）；
-   - 兵器模型登记进 `OPTIONAL_ASSET_MANIFEST.weapons`（按视觉档位键 `'sword_wp_t5'` 或指定 `itemId`）；
+   - 门派攻击动作登记进 `SECT_SLASH_ANIM_MANIFEST`；
+   - 兵器模型登记进 `OPTIONAL_ASSET_MANIFEST.weapons`（按视觉档位键 `'sword_wp_t5'`）；
    - 披风模型登记进 `OPTIONAL_ASSET_MANIFEST.cloaks`（如 `'cloak_t1': './assets/models/cloaks/cloak_t1.glb'`）。
-2. 在根目录运行全自动质检与编译：
-   ```bash
-   pnpm check:assets && pnpm build:shared
-   ```
-   确认 `check:assets` 输出 `"errors": []`（自动检查命名小写蛇形、体积预算、三角面数、必需骨骼与动画 JSON 合法性）。
-3. 运行 `pnpm dev` 打开浏览器，在创角界面「3D 旋转展示台」或游戏内按 `B` 打开背包试衣，零刷新即可验收入库效果！
+2. 在根目录运行全自动质检与全栈构建验证：
+   - PowerShell 5.1：`pnpm check:assets; pnpm build:shared; pnpm typecheck; pnpm test; pnpm build`
+   - 确认 `check:assets` 输出 `"errors": []`、`"warnings": []`。
+3. 运行 `pnpm dev` 打开浏览器进入创角 3D 展示台：
+   - 同屏切换 `0转初入` 与 `4转`，确认均正面直视镜头、与 `blade_male_t4_righteous` 保持统一 4.5 头身高度与比例；
+   - 拖拽 360° 与点击「演示招式」确认待机不驼背、行走/跑步腿型与持武角度自然、招式挥砍连贯无穿模。
 
 ---
 
@@ -425,8 +443,12 @@ npx @gltf-transform/cli optimize \
 | :--- | :--- | :--- |
 | **角色进游戏 T-Pose 完全不动** | 场景存在 `data:image/svg+xml` 纹理卡住 `scene._pendingData`，或容器加载后未触发 `idle.start(true)` | 检查 [pitfalls-and-fixes.md](./pitfalls-and-fixes.md) 第 1 条；新模型确认有 `idle` 动作或共用基准动画源 |
 | **跑动时人物往前飘/循环回弹** | `run`/`walk` 轨道里的 `Hip.position` 带水平 Root Motion | 确保 Mixamo 跑走动作勾选 `In Place`，或由 [EntityVisualAdapter.ts](../apps/client/src/game/EntityVisualAdapter.ts) `stripHorizontalRootMotion` 自动剥离 |
-| **角色背对或侧对行进方向** | Tripo 导出模型朝 `+X` 而非 `+Z` | 已由引擎层 `modelRoot.rotation.y = -Math.PI / 2` 统一对齐；如自建模型本就朝 `+Z` 请在导出前旋转回 `+X` 或在配置注明 |
-| **兵器插在手臂外/倒插手背** | Blender 导出兵器时原点没放在握柄中心或刃尖没朝 `+Y` | 按 Step 2B 在 Blender 重置原点到握柄并 `Apply All Transforms`，或微调 `HUMANOID_MOUNT_CALIBRATION` |
+| **角色背对或侧对镜头/行进方向** | Tripo MCP 模型面向 `+X` 而网页模型面向 `+Z` 导致 `90°` 偏差 | 已由 [BladeAnimLoader.ts](../apps/client/src/game/BladeAnimLoader.ts) `resolveHumanoidFacingYaw` 与脚本 `detectWrapperYawToPlusZ` 自动检测左右手轴统一拧回 `+Z` |
+| **待机低头驼背 / 跑步鸭子腿 / 兵器斜偏** | Mixamo 原始姿态含胸、股骨外旋未拉正，或右手挂载旋转未匹配刀柄朝向 | `idle` 重导加 `--upright-deg 16`，`walk`/`run` 加 `--align-legs`，长动作降 `--fps 20`；并校准 `RightHand` 挂载欧拉角确保行走刀尖向前 |
+| **跨转职切换头大身短比例跳变** | 裸跑文生 3D 或未参照标尺图导致 `neckY` / `approxHeadRatio` 漂移 | 严禁裸文生 3D！必须以 `blade_male_t4_righteous` 为垫图先出白底 T-Pose 2D 立绘并验证 `hipsY/neckY` 后再建 3D |
+| **`gltf-transform` 压包后缺骨或动画不动** | 静态绑骨 GLB 没动画，默认 `prune` 把末端骨骼节点剪除 | 压包命令必须加 **`--prune false`** |
+| **Windows 下上传 Tripo S3 报 `403`** | `curl.exe --upload-file` 附带不兼容签名头 | 改用 Node `fetch(url, { method: 'PUT', headers, body })` 静默上传，下载禁传 `--http2` |
+| **兵器插在手臂外/倒插手背** | Blender 导出兵器时原点没放在握柄中心或刃尖没朝 `+Y` | 按 Step 2B 在 Blender 重置原点到握柄并 `Apply All Transforms`，结合 `idle`/`walk` 校准挂载欧拉角 |
 | **披风跑动时穿透小腿** | 披风网格呈纯垂直平板、下摆贴身体太近 | 生成和修模时下摆必须向后（`-Z`）倾角 `15°–20°`，游戏内已附带随速度增大倾角摆动 |
 | **切换地图或有人出视野全场变白模** | 销毁实例化节点时误传 `dispose(false, true)` 毁掉了共享材质贴图 | 严禁传 `true`！仅释放克隆材质，根节点一律 `dispose(false, false)` |
-| **`pnpm check:assets` 报体积超标** | Tripo 原始贴图为 2K/4K PNG 且未做 Meshopt | 按 Step 6 用 `gltf-transform optimize --compress meshopt --texture-compress webp` 降到 `1024/512` 即可 |
+| **`pnpm check:assets` 报体积超标** | 角色贴图超 `1.5 MB` 或超长动作 JSON 超过 `512 KB` | 角色保持 `--prune false` 并降 `--texture-size 1024`（兵器 `1024/512`），超长动作降 `--fps 20` |

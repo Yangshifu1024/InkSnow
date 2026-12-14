@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import {
   DEFAULT_MAP_ID,
   MAX_CHARACTERS_PER_ACCOUNT,
@@ -144,7 +144,39 @@ export class GameRepository {
       .where(eq(characters.accountId, accountId))
       .orderBy(desc(characters.updatedAt))
       .all();
-    return rows.map(toCharacterSummary);
+    if (rows.length === 0) return [];
+
+    const charIds = rows.map((r) => r.id);
+    const equippedRows = this.ctx.db
+      .select()
+      .from(characterItems)
+      .where(
+        and(
+          inArray(characterItems.characterId, charIds),
+          isNotNull(characterItems.equippedSlot),
+        ),
+      )
+      .all();
+
+    const equipByChar = new Map<
+      string,
+      { weaponItemId?: string; weaponEnhance?: number; cloakId?: string }
+    >();
+    for (const item of equippedRows) {
+      const cur = equipByChar.get(item.characterId) ?? {};
+      if (item.equippedSlot === 'weapon') {
+        cur.weaponItemId = item.itemId;
+        cur.weaponEnhance = item.enhanceLevel;
+      } else if (item.equippedSlot === 'cloak') {
+        cur.cloakId = item.itemId;
+      }
+      equipByChar.set(item.characterId, cur);
+    }
+
+    return rows.map((row) => ({
+      ...toCharacterSummary(row),
+      ...equipByChar.get(row.id),
+    }));
   }
 
   findCharacterById(id: string): CharacterRow | undefined {
@@ -317,7 +349,11 @@ export class GameRepository {
     });
     tx();
 
-    return toCharacterSummary(charRow);
+    return {
+      ...toCharacterSummary(charRow),
+      weaponItemId: cfg.starterWeaponId,
+      weaponEnhance: 0,
+    };
   }
 
   deleteCharacter(accountId: string, characterId: string): boolean {

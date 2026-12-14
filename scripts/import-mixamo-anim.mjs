@@ -141,10 +141,29 @@ function hasSkinnedMesh(obj) {
   return found;
 }
 
-function measureIdleGroundFootY(scene, animations, isMixamoTarget) {
+function detectWrapperYawToPlusZ(scene, isMixamoTarget) {
+  scene.updateMatrixWorld(true);
+  const lFoot = scene.getObjectByName(isMixamoTarget ? 'mixamorigLeftFoot' : 'L_Foot');
+  const lToe = scene.getObjectByName(isMixamoTarget ? 'mixamorigLeftToeBase' : 'L_ToeBase');
+  if (lFoot && lToe) {
+    const pFoot = new THREE.Vector3();
+    const pToe = new THREE.Vector3();
+    lFoot.getWorldPosition(pFoot);
+    lToe.getWorldPosition(pToe);
+    const dx = pToe.x - pFoot.x;
+    const dz = pToe.z - pFoot.z;
+    if (Math.abs(dx) > Math.abs(dz)) {
+      return dx > 0 ? -Math.PI / 2 : Math.PI / 2;
+    }
+    return dz >= 0 ? 0 : Math.PI;
+  }
+  return isMixamoTarget ? 0 : -Math.PI / 2;
+}
+
+function measureIdleGroundFootY(scene, animations, isMixamoTarget, wrapperYaw) {
   const clone = SkeletonUtils.clone(scene);
   const wrapper = new THREE.Group();
-  wrapper.rotation.y = isMixamoTarget ? 0 : -Math.PI / 2;
+  wrapper.rotation.y = wrapperYaw;
   wrapper.add(clone);
 
   const idleClip = animations.find((a) => a.name.toLowerCase() === 'idle') ?? animations[0];
@@ -270,12 +289,18 @@ async function main() {
   );
 
   const isMixamoTarget = Boolean(gltf.scene.getObjectByName('mixamorigHips'));
+  const wrapperYaw = detectWrapperYawToPlusZ(gltf.scene, isMixamoTarget);
 
   // Measure target ground foot Y on a clone so gltf.scene rest pose stays untouched
-  const targetGroundFootY = measureIdleGroundFootY(gltf.scene, gltf.animations, isMixamoTarget);
+  const targetGroundFootY = measureIdleGroundFootY(
+    gltf.scene,
+    gltf.animations,
+    isMixamoTarget,
+    wrapperYaw,
+  );
 
   const glbWrapper = new THREE.Group();
-  glbWrapper.rotation.y = isMixamoTarget ? 0 : -Math.PI / 2;
+  glbWrapper.rotation.y = wrapperYaw;
   glbWrapper.add(gltf.scene);
   glbWrapper.updateMatrixWorld(true);
 

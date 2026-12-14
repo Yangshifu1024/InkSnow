@@ -16,6 +16,7 @@ export function App() {
     activeModal,
     npcDialogue,
     setSession,
+    setCharacters,
     enterWorld,
     leaveWorld,
     setSelf,
@@ -243,6 +244,11 @@ export function App() {
     hostRef.current = null;
     await zoneClient.leave();
     leaveWorld(null);
+    if (token) {
+      fetchCharacters(token)
+        .then((list) => setCharacters(list))
+        .catch(() => {});
+    }
   }
 
   const handleCastSkill = useCallback((skillId: AnySkillId) => {

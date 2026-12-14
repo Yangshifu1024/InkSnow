@@ -1,6 +1,36 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans:
+    'Noto Serif SC',
+    'Source Han Serif SC',
+    'Source Han Serif CN',
+    'Songti SC',
+    'STSong',
+    'NSimSun',
+    'SimSun',
+    serif;
+  --font-serif:
+    'Noto Serif SC',
+    'Source Han Serif SC',
+    'Source Han Serif CN',
+    'Songti SC',
+    'STSong',
+    'NSimSun',
+    'SimSun',
+    serif;
+}
+
 :root {
+  --ink-font-songti:
+    'Noto Serif SC',
+    'Source Han Serif SC',
+    'Source Han Serif CN',
+    'Songti SC',
+    'STSong',
+    'NSimSun',
+    'SimSun',
+    serif;
   --ink-bg: #141a1d;
   --ink-lacquer: rgba(19, 25, 29, 0.84);
   --ink-lacquer-strong: rgba(16, 22, 26, 0.94);
@@ -29,13 +59,14 @@ body,
   overflow: hidden;
   background-color: var(--ink-bg);
   color: var(--ink-text);
-  font-family:
-    'PingFang SC',
-    'Microsoft YaHei',
-    'Noto Sans SC',
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: var(--ink-font-songti);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 .font-calligraphy {
@@ -49,12 +80,7 @@ body,
 }
 
 .font-serif-wuxia {
-  font-family:
-    'Noto Serif SC',
-    'Songti SC',
-    'STSong',
-    'SimSun',
-    serif;
+  font-family: var(--ink-font-songti);
 }
 
 /* ===== 宣纸画卷表面（登录 / 选角） ===== */
@@ -120,7 +146,7 @@ body,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Noto Serif SC', 'Songti SC', serif;
+  font-family: var(--ink-font-songti);
   font-weight: 700;
   letter-spacing: 0.08em;
   border-radius: 6px;

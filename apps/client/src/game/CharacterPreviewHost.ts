@@ -13,14 +13,12 @@ import {
   MeshBuilder,
   PBRMaterial,
   PointLight,
-  PointerEventTypes,
   Quaternion,
   Scene,
   StandardMaterial,
   TransformNode,
   Vector3,
   type AssetContainer,
-  type PointerInfo,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import {
@@ -43,6 +41,7 @@ import {
   buildSharedBaseAnimGroups,
   loadBladeSlashClips,
   loadSharedBaseClips,
+  resolveHumanoidFacingYaw,
   type BladeClipName,
 } from './BladeAnimLoader.js';
 
@@ -98,8 +97,6 @@ export class CharacterPreviewHost {
 
   private pedestalRingMat: StandardMaterial;
   private state: CharacterPreviewState;
-  private userDragging = false;
-  private autoRotatePauseUntil = 0;
   private disposed = false;
 
   constructor(params: {
@@ -133,7 +130,9 @@ export class CharacterPreviewHost {
     this.camera.upperRadiusLimit = 7.2;
     this.camera.lowerBetaLimit = 0.45;
     this.camera.upperBetaLimit = Math.PI / 2 - 0.04;
-    this.camera.inertia = 0.2;
+    this.camera.angularSensibilityX = 240;
+    this.camera.angularSensibilityY = 300;
+    this.camera.inertia = 0.55;
     this.camera.panningSensibility = 0;
     this.camera.wheelDeltaPercentage = 0.08;
     this.camera.attachControl(this.canvas, true);
@@ -186,19 +185,14 @@ export class CharacterPreviewHost {
     this.pedestalRingMat.emissiveColor = new Color3(0.85, 0.65, 0.3);
     ring.material = this.pedestalRingMat;
 
-    this.scene.onPointerObservable.add(this.handlePointer);
     window.addEventListener('resize', this.handleResize);
 
     void this.initAssets();
 
     this.engine.runRenderLoop(() => {
       if (this.disposed) return;
-      const dt = Math.min(0.05, this.engine.getDeltaTime() / 1000);
       const now = performance.now();
 
-      if (!this.userDragging && now > this.autoRotatePauseUntil) {
-        this.charRoot.rotation.y += dt * 0.42;
-      }
       if (this.isPlayingSlash && now >= this.slashUntil) {
         this.isPlayingSlash = false;
         this.stopAllAnims(this.idleAnim);
@@ -208,15 +202,6 @@ export class CharacterPreviewHost {
       this.scene.render();
     });
   }
-
-  private handlePointer = (info: PointerInfo): void => {
-    if (info.type === PointerEventTypes.POINTERDOWN) {
-      this.userDragging = true;
-    } else if (info.type === PointerEventTypes.POINTERUP) {
-      this.userDragging = false;
-      this.autoRotatePauseUntil = performance.now() + 2000;
-    }
-  };
 
   private handleResize = (): void => {
     this.engine.resize();
@@ -377,13 +362,10 @@ export class CharacterPreviewHost {
       const prefix = `preview_g${gen}_`;
       const inst = container.instantiateModelsToScene((name) => `${prefix}${name}`);
       const modelRoot = new TransformNode(`previewModel_${gen}`, this.scene);
-      modelRoot.parent = this.charRoot;
       for (const n of inst.rootNodes) n.parent = modelRoot;
-      const isMixamoRig = modelRoot
-        .getChildTransformNodes(false)
-        .some((n) => n.name.includes('mixamorig'));
-      modelRoot.rotation.y = isMixamoRig ? 0 : -Math.PI / 2;
+      modelRoot.rotation.y = resolveHumanoidFacingYaw(modelRoot, prefix);
       modelRoot.scaling.setAll(1.75);
+      modelRoot.parent = this.charRoot;
 
       this.modelRoot = modelRoot;
       this.currentUrl = resolved.url;
@@ -665,7 +647,6 @@ export class CharacterPreviewHost {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.scene.onPointerObservable.removeCallback(this.handlePointer);
     window.removeEventListener('resize', this.handleResize);
     this.clearCurrentModel();
     this.stageRoot.dispose(false, true);
