@@ -13,11 +13,21 @@ globalThis.document = {
 };
 globalThis.self = globalThis;
 globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
+globalThis.Image = class {
+  height = 1;
+  onload = null;
+  onerror = null;
+  set src(_v) {
+    queueMicrotask(() => {
+      this.onload?.();
+    });
+  }
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
-const DEFAULT_TARGET_GLB_PATH = path.join(ROOT_DIR, 'apps/client/public/assets/models/characters/blade.glb');
-const DEFAULT_MIXAMO_RIG_PATH = path.join(ROOT_DIR, 'assets/characters/blade/blade_mixamo_rig.fbx');
+const DEFAULT_TARGET_GLB_PATH = path.join(ROOT_DIR, 'apps/client/public/assets/models/characters/blade_male_t0.glb');
+const DEFAULT_MIXAMO_RIG_PATH = path.join(ROOT_DIR, 'assets/animations/mixamo/mixamo_ref_tpose.fbx');
 
 function parseArgs(argv) {
   const positional = [];
@@ -29,6 +39,9 @@ function parseArgs(argv) {
     target: DEFAULT_TARGET_GLB_PATH,
     ref: DEFAULT_MIXAMO_RIG_PATH,
     stripRootMotion: true,
+    groundMode: 'foot',
+    yOffset: 0,
+    alignLegs: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -46,6 +59,16 @@ function parseArgs(argv) {
       opts.ref = path.resolve(process.cwd(), argv[++i]);
     } else if (a === '--keep-root-motion') {
       opts.stripRootMotion = false;
+    } else if (a === '--align-legs') {
+      opts.alignLegs = true;
+    } else if (a === '--ground-mode' && i + 1 < argv.length) {
+      const mode = argv[++i];
+      if (!['foot', 'hip', 'none'].includes(mode)) {
+        throw new Error(`Invalid --ground-mode: ${mode}`);
+      }
+      opts.groundMode = mode;
+    } else if (a === '--y-offset' && i + 1 < argv.length) {
+      opts.yOffset = Number(argv[++i]);
     } else {
       positional.push(a);
     }
@@ -115,16 +138,22 @@ function hasSkinnedMesh(obj) {
   return found;
 }
 
-function measureIdleGroundFootY(scene, animations) {
+function measureIdleGroundFootY(scene, animations, isMixamoTarget) {
   const clone = SkeletonUtils.clone(scene);
   const wrapper = new THREE.Group();
-  wrapper.rotation.y = -Math.PI / 2;
+  wrapper.rotation.y = isMixamoTarget ? 0 : -Math.PI / 2;
   wrapper.add(clone);
 
   const idleClip = animations.find((a) => a.name.toLowerCase() === 'idle') ?? animations[0];
-  const lFoot = wrapper.getObjectByName('L_Foot');
-  const rFoot = wrapper.getObjectByName('R_Foot');
-  if (!idleClip || !lFoot || !rFoot) return 0.04;
+  const lFoot = wrapper.getObjectByName(isMixamoTarget ? 'mixamorigLeftFoot' : 'L_Foot');
+  const rFoot = wrapper.getObjectByName(isMixamoTarget ? 'mixamorigRightFoot' : 'R_Foot');
+  if (!lFoot || !rFoot) return 0.04;
+  if (!idleClip) {
+    wrapper.updateMatrixWorld(true);
+    const vRest = new THREE.Vector3();
+    const restMinY = Math.min(lFoot.getWorldPosition(vRest).y, rFoot.getWorldPosition(vRest).y);
+    return Number.isFinite(restMinY) ? restMinY : 0.04;
+  }
 
   const mixer = new THREE.AnimationMixer(wrapper);
   mixer.clipAction(idleClip).play();
@@ -147,8 +176,73 @@ function roundArray(arr, decimals = 4) {
   });
 }
 
+function computeAlignedTargetWorldQuat({ tBone, sBone, tName, sName, glbWrapper, srcRoot, isMixamoTarget }) {
+  const qT = new THREE.Quaternion();
+  tBone.getWorldQuaternion(qT);
+
+  const legChildMap = isMixamoTarget
+    ? {
+        mixamorigLeftUpLeg: { tChild: 'mixamorigLeftLeg', sChild: 'mixamorigLeftLeg', xzOnly: false },
+        mixamorigLeftLeg: { tChild: 'mixamorigLeftFoot', sChild: 'mixamorigLeftFoot', xzOnly: false },
+        mixamorigLeftFoot: { tChild: 'mixamorigLeftToeBase', sChild: 'mixamorigLeftToeBase', xzOnly: true },
+        mixamorigRightUpLeg: { tChild: 'mixamorigRightLeg', sChild: 'mixamorigRightLeg', xzOnly: false },
+        mixamorigRightLeg: { tChild: 'mixamorigRightFoot', sChild: 'mixamorigRightFoot', xzOnly: false },
+        mixamorigRightFoot: { tChild: 'mixamorigRightToeBase', sChild: 'mixamorigRightToeBase', xzOnly: true },
+      }
+    : {
+        L_Thigh: { tChild: 'L_Calf', sChild: 'mixamorigLeftLeg', xzOnly: false },
+        L_Calf: { tChild: 'L_Foot', sChild: 'mixamorigLeftFoot', xzOnly: false },
+        L_Foot: { tChild: 'L_ToeBase', sChild: 'mixamorigLeftToeBase', xzOnly: true },
+        R_Thigh: { tChild: 'R_Calf', sChild: 'mixamorigRightLeg', xzOnly: false },
+        R_Calf: { tChild: 'R_Foot', sChild: 'mixamorigRightFoot', xzOnly: false },
+        R_Foot: { tChild: 'R_ToeBase', sChild: 'mixamorigRightToeBase', xzOnly: true },
+      };
+
+  const spec = legChildMap[tName];
+  if (!spec) return qT;
+
+  const tChild = glbWrapper.getObjectByName(spec.tChild);
+  const sChild = srcRoot.getObjectByName(spec.sChild);
+  if (!tChild || !sChild) return qT;
+
+  const pT0 = new THREE.Vector3();
+  const pT1 = new THREE.Vector3();
+  const pS0 = new THREE.Vector3();
+  const pS1 = new THREE.Vector3();
+  tBone.getWorldPosition(pT0);
+  tChild.getWorldPosition(pT1);
+  sBone.getWorldPosition(pS0);
+  sChild.getWorldPosition(pS1);
+
+  const dT = pT1.sub(pT0);
+  const dS = pS1.sub(pS0);
+  if (spec.xzOnly) {
+    dT.y = 0;
+    dS.y = 0;
+  }
+  if (dT.lengthSq() < 1e-8 || dS.lengthSq() < 1e-8) return qT;
+  dT.normalize();
+  dS.normalize();
+
+  const qAlign = new THREE.Quaternion().setFromUnitVectors(dT, dS);
+  return qAlign.multiply(qT);
+}
+
 async function main() {
-  const { inputPath, outputPath, name, fps, start, end, target, ref, stripRootMotion } = parseArgs(process.argv.slice(2));
+  const {
+    inputPath,
+    outputPath,
+    name,
+    fps,
+    start,
+    end,
+    target,
+    ref,
+    stripRootMotion,
+    groundMode,
+    yOffset,
+    alignLegs,
+  } = parseArgs(process.argv.slice(2));
   await MeshoptDecoder.ready;
 
   // Load target GLB
@@ -160,11 +254,13 @@ async function main() {
     '',
   );
 
+  const isMixamoTarget = Boolean(gltf.scene.getObjectByName('mixamorigHips'));
+
   // Measure target ground foot Y on a clone so gltf.scene rest pose stays untouched
-  const targetGroundFootY = measureIdleGroundFootY(gltf.scene, gltf.animations);
+  const targetGroundFootY = measureIdleGroundFootY(gltf.scene, gltf.animations, isMixamoTarget);
 
   const glbWrapper = new THREE.Group();
-  glbWrapper.rotation.y = -Math.PI / 2;
+  glbWrapper.rotation.y = isMixamoTarget ? 0 : -Math.PI / 2;
   glbWrapper.add(gltf.scene);
   glbWrapper.updateMatrixWorld(true);
 
@@ -192,24 +288,26 @@ async function main() {
 
   // Map 52 bones and capture world-space rest offsets
   const pairs = [];
-  const qT = new THREE.Quaternion();
   const qS = new THREE.Quaternion();
-  for (const [tName, sName] of buildBoneMap()) {
+  const boneMap = isMixamoTarget ? buildBoneMap().map(([, sName]) => [sName, sName]) : buildBoneMap();
+  for (const [tName, sName] of boneMap) {
     const tBone = glbWrapper.getObjectByName(tName);
     const sBone = srcRoot.getObjectByName(sName);
     if (!tBone || !sBone) continue;
-    tBone.getWorldQuaternion(qT);
+    const qT = alignLegs
+      ? computeAlignedTargetWorldQuat({ tBone, sBone, tName, sName, glbWrapper, srcRoot, isMixamoTarget })
+      : tBone.getWorldQuaternion(new THREE.Quaternion());
     sBone.getWorldQuaternion(qS);
     const qOff = qS.clone().invert().multiply(qT);
     pairs.push({ tName, sName, tBone, sBone, qOff });
   }
 
-  const glbBoneRoot = glbWrapper.getObjectByName('BoneRoot');
-  const glbHip = glbWrapper.getObjectByName('Hip');
-  const glbHead = glbWrapper.getObjectByName('Head');
-  const glbLFoot = glbWrapper.getObjectByName('L_Foot');
-  const glbRFoot = glbWrapper.getObjectByName('R_Foot');
-  const glbRHand = glbWrapper.getObjectByName('R_Hand');
+  const glbBoneRoot = isMixamoTarget ? null : glbWrapper.getObjectByName('BoneRoot');
+  const glbHip = glbWrapper.getObjectByName(isMixamoTarget ? 'mixamorigHips' : 'Hip');
+  const glbHead = glbWrapper.getObjectByName(isMixamoTarget ? 'mixamorigHead' : 'Head');
+  const glbLFoot = glbWrapper.getObjectByName(isMixamoTarget ? 'mixamorigLeftFoot' : 'L_Foot');
+  const glbRFoot = glbWrapper.getObjectByName(isMixamoTarget ? 'mixamorigRightFoot' : 'R_Foot');
+  const glbRHand = glbWrapper.getObjectByName(isMixamoTarget ? 'mixamorigRightHand' : 'R_Hand');
 
   const srcHips = srcRoot.getObjectByName('mixamorigHips');
   const srcHead = srcRoot.getObjectByName('mixamorigHead');
@@ -238,7 +336,7 @@ async function main() {
     quatVals.set(p.tName, new Float32Array(numFrames * 4));
   }
 
-  const boneRootRestQ = glbBoneRoot.quaternion.clone();
+  const boneRootRestQ = glbBoneRoot ? glbBoneRoot.quaternion.clone() : null;
   const srcMixer = new THREE.AnimationMixer(srcRoot);
   srcMixer.clipAction(fbxClip).play();
 
@@ -266,9 +364,11 @@ async function main() {
     srcMixer.setTime(srcTime);
     srcRoot.updateMatrixWorld(true);
 
-    boneRootRestQ.toArray(boneRootQuatVals, f * 4);
-    glbBoneRoot.quaternion.copy(boneRootRestQ);
-    glbBoneRoot.updateMatrixWorld(true);
+    if (glbBoneRoot && boneRootRestQ) {
+      boneRootRestQ.toArray(boneRootQuatVals, f * 4);
+      glbBoneRoot.quaternion.copy(boneRootRestQ);
+      glbBoneRoot.updateMatrixWorld(true);
+    }
 
     srcHips.getWorldPosition(pSHip);
     pTHipWorld.copy(pSHip).sub(pSHipRest).multiplyScalar(scaleRatio).add(pTHipRest);
@@ -308,17 +408,18 @@ async function main() {
   }
 
   // Pass 2: Apply vertical ground alignment to Hip.position
-  const groundDeltaY = targetGroundFootY - minAnimFootY;
-  glbBoneRoot.quaternion.copy(boneRootRestQ);
-  glbBoneRoot.updateMatrixWorld(true);
+  const groundDeltaY =
+    groundMode === 'foot' ? targetGroundFootY - minAnimFootY + yOffset : yOffset;
+  if (glbBoneRoot && boneRootRestQ) {
+    glbBoneRoot.quaternion.copy(boneRootRestQ);
+    glbBoneRoot.updateMatrixWorld(true);
+  }
 
-  const baseHipX = provisionalHipWorlds[0]?.x ?? 0;
-  const baseHipZ = provisionalHipWorlds[0]?.z ?? 0;
   for (let f = 0; f < numFrames; f++) {
     const adjustedHipWorld = provisionalHipWorlds[f].clone();
     if (stripRootMotion) {
-      adjustedHipWorld.x = baseHipX;
-      adjustedHipWorld.z = baseHipZ;
+      adjustedHipWorld.x = pTHipRest.x;
+      adjustedHipWorld.z = pTHipRest.z;
     }
     adjustedHipWorld.y += groundDeltaY;
     pTHipLocal.copy(adjustedHipWorld);
@@ -327,10 +428,11 @@ async function main() {
   }
 
   // Verify final aligned foot Y at first frame
-  const tracks = [
-    new THREE.QuaternionKeyframeTrack('BoneRoot.quaternion', times, boneRootQuatVals),
-    new THREE.VectorKeyframeTrack('Hip.position', times, hipPosVals),
-  ];
+  const tracks = [];
+  if (glbBoneRoot) {
+    tracks.push(new THREE.QuaternionKeyframeTrack('BoneRoot.quaternion', times, boneRootQuatVals));
+  }
+  tracks.push(new THREE.VectorKeyframeTrack(`${glbHip.name}.position`, times, hipPosVals));
   for (const p of pairs) {
     tracks.push(new THREE.QuaternionKeyframeTrack(`${p.tName}.quaternion`, times, quatVals.get(p.tName)));
   }
@@ -374,6 +476,9 @@ async function main() {
         maxRHandErrMeters: Number(maxRHandErr.toFixed(5)),
         targetGroundFootY: Number(targetGroundFootY.toFixed(4)),
         alignedMinFootY: Number(alignedMinFootY.toFixed(4)),
+        groundMode,
+        yOffset,
+        alignLegs,
         outputSizeKB: Number(sizeKb),
       },
       null,

@@ -124,7 +124,7 @@ export const HUMANOID_MOUNT_CALIBRATION: Record<SectId, SectMountCalibration> = 
  * 未入库的模型自动走 5 级降级链回退至已验证素体，绝不发 404 请求。
  */
 export const CHARACTER_ASSET_MANIFEST: Record<string, string> = {
-  blade_male_t0: './assets/models/characters/blade.glb',
+  blade_male_t0: './assets/models/characters/blade_male_t0.glb',
 };
 
 /**
@@ -147,6 +147,44 @@ export const ENTITY_ASSET_MANIFEST: EntityAssetManifest = {
   characters: {},
   npcs: {},
   monsters: {},
+};
+
+export type SharedBaseAnimName =
+  | 'idle'
+  | 'walk'
+  | 'run'
+  | 'sit'
+  | 'fall'
+  | 'dance_male'
+  | 'dance_female';
+export type BladeSlashAnimName = 'slash_01' | 'slash_02' | 'slash_03';
+
+/**
+ * 全门派共享人形基础动作外部 JSON 注册表（anims/humanoid/shared/*.json）。
+ * 登记条目将优先覆盖角色 GLB 内置动画，未登记条目自动回退 GLB 内置且不产生 404。
+ */
+export const SHARED_ANIM_MANIFEST: Partial<Record<SharedBaseAnimName, string>> = {
+  idle: './assets/anims/humanoid/shared/idle.json',
+  walk: './assets/anims/humanoid/shared/walk.json',
+  run: './assets/anims/humanoid/shared/run.json',
+  sit: './assets/anims/humanoid/shared/sit.json',
+  fall: './assets/anims/humanoid/shared/fall.json',
+  dance_male: './assets/anims/humanoid/shared/dance_male.json',
+  dance_female: './assets/anims/humanoid/shared/dance_female.json',
+};
+
+/**
+ * 门派专属战斗动作外部 JSON 注册表（anims/humanoid/<sect>/*.json）。
+ * 仅登记已入库文件，杜绝启动时无意义 404 请求。
+ */
+export const SECT_SLASH_ANIM_MANIFEST: Partial<
+  Record<SectId, Partial<Record<BladeSlashAnimName, string>>>
+> = {
+  blade: {
+    slash_01: './assets/anims/humanoid/blade/slash_01.json',
+    slash_02: './assets/anims/humanoid/blade/slash_02.json',
+    slash_03: './assets/anims/humanoid/blade/slash_03.json',
+  },
 };
 
 export function buildCharacterModelKey(

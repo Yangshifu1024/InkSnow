@@ -49,6 +49,7 @@ export interface ServerPlayerRuntime {
   isQinggongActive: boolean;
   lastQinggongDrainAt: number;
   isMeditating: boolean;
+  isDancing: boolean;
   lastMeditateTickAt: number;
   battleShoutBuffEndsAt: number;
   shieldHp: number;

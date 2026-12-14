@@ -37,11 +37,14 @@ import {
   type ItemRarity,
   type MapId,
   type SectId,
+  type SharedBaseAnimName,
 } from '@inksnow/shared';
 import type { ZoneStateLike } from '../net/colyseusClient.js';
 import {
   buildBladeSlashGroups,
+  buildSharedBaseAnimGroups,
   loadBladeSlashClips,
+  loadSharedBaseClips,
   type BladeClipName,
 } from './BladeAnimLoader.js';
 
@@ -51,6 +54,7 @@ export interface PlayerNamedAnims {
   walk: AnimationGroup | null;
   sit: AnimationGroup | null;
   fall: AnimationGroup | null;
+  dance: AnimationGroup | null;
 }
 
 export interface PlayerVisualEntity {
@@ -97,7 +101,7 @@ export interface PlayerVisualEntity {
   namedAnims: PlayerNamedAnims;
   builtinSlashAnims: AnimationGroup[];
   slashGroups: Partial<Record<BladeClipName, AnimationGroup>>;
-  activeAnim: 'idle' | 'run' | 'sit' | 'fall' | 'slash' | null;
+  activeAnim: 'idle' | 'walk' | 'run' | 'sit' | 'fall' | 'dance' | 'slash' | null;
   slashIndex: number;
   slashUntil: number;
   x: number;
@@ -113,6 +117,7 @@ export interface PlayerVisualEntity {
   maxHp: number;
   isDead: boolean;
   isMeditating: boolean;
+  isDancing: boolean;
   isQinggong: boolean;
   isRage: boolean;
   stallTitle: string;
@@ -304,6 +309,7 @@ export class EntityVisualAdapter {
   private pendingCharacterLoads = new Map<string, Promise<AssetContainer | null>>();
   private baseAnimatedContainerUrl: string | null = null;
   private bladeClips: Awaited<ReturnType<typeof loadBladeSlashClips>> | null = null;
+  private sharedBaseClips: Awaited<ReturnType<typeof loadSharedBaseClips>> | null = null;
   private optionalContainers = new Map<string, AssetContainer | null>();
   private pendingOptionalLoads = new Map<string, Promise<AssetContainer | null>>();
   private readonly bodyParticleTex: DynamicTexture;
@@ -336,14 +342,16 @@ export class EntityVisualAdapter {
   private async preloadAssets(): Promise<void> {
     try {
       const baseUrl = CHARACTER_ASSET_MANIFEST.blade_male_t0;
-      const [baseContainer, clips] = await Promise.all([
+      const [baseContainer, clips, sharedClips] = await Promise.all([
         this.ensureCharacterContainer(baseUrl),
         loadBladeSlashClips(),
+        loadSharedBaseClips(),
       ]);
       if (baseContainer) {
         this.baseAnimatedContainerUrl = baseUrl;
       }
       this.bladeClips = clips;
+      this.sharedBaseClips = sharedClips;
 
       for (const p of this.players.values()) {
         const resolved = resolveCharacterModelUrl({
@@ -352,7 +360,7 @@ export class EntityVisualAdapter {
           jobTier: p.jobTier,
           faction: p.faction,
         });
-        if (!p.modelAttached || p.currentModelUrl !== resolved.url) {
+        if (!p.modelAttached || p.currentModelUrl !== resolved.url || !p.namedAnims.idle) {
           void this.attachCharacterModel(p, resolved.url);
         }
       }
@@ -614,6 +622,7 @@ export class EntityVisualAdapter {
       const nextHideCloak = Boolean(p.hideCloak);
       const nextArmorEnhance = p.armorEnhance ?? 0;
       const nextMeditating = Boolean(p.isMeditating);
+      const nextDancing = Boolean(p.isDancing);
       const nextStallTitle = p.stallTitle ?? '';
       const nameplateChanged = vis.level !== p.level || vis.name !== p.name;
       vis.level = p.level;
@@ -656,9 +665,11 @@ export class EntityVisualAdapter {
 
       const poseHoldChanged =
         vis.isMeditating !== nextMeditating ||
+        vis.isDancing !== nextDancing ||
         Boolean(vis.stallTitle) !== Boolean(nextStallTitle);
 
       vis.isMeditating = nextMeditating;
+      vis.isDancing = nextDancing;
       vis.weaponEnhance = p.weaponEnhance;
       vis.armorEnhance = nextArmorEnhance;
       vis.cloakDye = nextCloakDye;
@@ -873,6 +884,8 @@ export class EntityVisualAdapter {
       weaponEnhance: number;
       armorEnhance?: number;
       cloakId?: string;
+      isMeditating?: boolean;
+      isDancing?: boolean;
       stallTitle?: string;
     },
     mapId: MapId,
@@ -961,6 +974,7 @@ export class EntityVisualAdapter {
         walk: null,
         sit: null,
         fall: null,
+        dance: null,
       },
       builtinSlashAnims: [],
       slashGroups: {},
@@ -979,7 +993,8 @@ export class EntityVisualAdapter {
       hp: data.hp,
       maxHp: data.maxHp,
       isDead: data.hp <= 0,
-      isMeditating: false,
+      isMeditating: Boolean(data.isMeditating),
+      isDancing: Boolean(data.isDancing),
       isQinggong: false,
       isRage: false,
       stallTitle: '',
@@ -1103,7 +1118,7 @@ export class EntityVisualAdapter {
     }
     vis.slashGroups = {};
     vis.builtinSlashAnims = [];
-    vis.namedAnims = { idle: null, run: null, walk: null, sit: null, fall: null };
+    vis.namedAnims = { idle: null, run: null, walk: null, sit: null, fall: null, dance: null };
 
     this.clearAttachedEquipment(vis);
     vis.weaponMountNode?.dispose(false, false);
@@ -1121,10 +1136,16 @@ export class EntityVisualAdapter {
 
   private async attachCharacterModel(vis: PlayerVisualEntity, url: string): Promise<void> {
     const token = ++vis.modelSyncToken;
-    const container = await this.ensureCharacterContainer(url);
+    const [container, clips, sharedClips] = await Promise.all([
+      this.ensureCharacterContainer(url),
+      loadBladeSlashClips(),
+      loadSharedBaseClips(),
+    ]);
     if (!container || this.players.get(vis.sessionId) !== vis || vis.modelSyncToken !== token) {
       return;
     }
+    this.bladeClips = clips;
+    this.sharedBaseClips = sharedClips;
 
     this.cleanupModelInstance(vis);
 
@@ -1133,19 +1154,21 @@ export class EntityVisualAdapter {
     const instance = container.instantiateModelsToScene((name) => `${prefix}${name}`);
     const modelRoot = new TransformNode(`model_${vis.sessionId}_g${gen}`, this.scene);
     modelRoot.parent = vis.root;
-    // Tripo/Mixamo 导出的 glTF 内部面朝 +X 且总高约 1.0，旋转 -90° 对齐 +Z 前向并缩放到约 1.75m
-    modelRoot.rotation.y = -Math.PI / 2;
-    modelRoot.scaling.setAll(1.75);
-
     for (const node of instance.rootNodes) {
       node.parent = modelRoot;
     }
+    const isMixamoRig = modelRoot
+      .getChildTransformNodes(false)
+      .some((n) => n.name.includes('mixamorig'));
+    // Tripo 78骨模型默认面朝 +X 需转 -90° 对齐 +Z；Mixamo 53骨模型原生面朝 +Z
+    modelRoot.rotation.y = isMixamoRig ? 0 : -Math.PI / 2;
+    modelRoot.scaling.setAll(1.75);
 
     vis.modelRoot = modelRoot;
     vis.currentModelUrl = url;
     vis.animGroups = instance.animationGroups;
     vis.builtinSlashAnims = [];
-    vis.namedAnims = { idle: null, run: null, walk: null, sit: null, fall: null };
+    vis.namedAnims = { idle: null, run: null, walk: null, sit: null, fall: null, dance: null };
     for (const ag of vis.animGroups) {
       ag.stop();
       const clean = (ag.name.startsWith(prefix) ? ag.name.slice(prefix.length) : ag.name)
@@ -1169,6 +1192,43 @@ export class EntityVisualAdapter {
     // 未来高转 t1~t5 素体不重复内嵌动画时，自动从基准素体按骨名复刻通用动画
     if (!vis.namedAnims.idle) {
       this.retargetBaseAnimsToModel(vis, modelRoot, prefix);
+    }
+    if (this.sharedBaseClips && Object.keys(this.sharedBaseClips).length > 0) {
+      const clipsForPlayer: typeof this.sharedBaseClips = {};
+      for (const k of ['idle', 'walk', 'run', 'sit', 'fall'] as const) {
+        if (this.sharedBaseClips[k]) {
+          clipsForPlayer[k] = this.sharedBaseClips[k];
+        }
+      }
+      const preferredDanceKey: SharedBaseAnimName =
+        vis.gender === 'female' ? 'dance_female' : 'dance_male';
+      const fallbackDanceKey: SharedBaseAnimName =
+        vis.gender === 'female' ? 'dance_male' : 'dance_female';
+      if (this.sharedBaseClips[preferredDanceKey]) {
+        clipsForPlayer[preferredDanceKey] = this.sharedBaseClips[preferredDanceKey];
+      } else if (this.sharedBaseClips[fallbackDanceKey]) {
+        clipsForPlayer[fallbackDanceKey] = this.sharedBaseClips[fallbackDanceKey];
+      }
+
+      const sharedGroups = buildSharedBaseAnimGroups({
+        scene: this.scene,
+        root: modelRoot,
+        skeleton: instance.skeletons[0] ?? null,
+        clips: clipsForPlayer,
+        namePrefix: prefix,
+      });
+      for (const [key, overrideGroup] of Object.entries(sharedGroups) as [
+        SharedBaseAnimName,
+        AnimationGroup | undefined,
+      ][]) {
+        if (!overrideGroup) continue;
+        vis.animGroups.push(overrideGroup);
+        if (key === 'dance_male' || key === 'dance_female') {
+          vis.namedAnims.dance = overrideGroup;
+        } else {
+          vis.namedAnims[key] = overrideGroup;
+        }
+      }
     }
     for (const ag of vis.animGroups) {
       enableGroupBlending(ag, 0.16);
@@ -1271,8 +1331,27 @@ export class EntityVisualAdapter {
   ): void {
     const cal = HUMANOID_MOUNT_CALIBRATION[vis.sect] ?? HUMANOID_MOUNT_CALIBRATION.blade;
     const nodes = modelRoot.getChildTransformNodes(false);
-    const findBone = (boneName: string) =>
-      nodes.find((n) => n.name === `${prefix}${boneName}` || n.name === boneName) ?? null;
+    const aliases: Record<string, string[]> = {
+      R_Hand: ['R_Hand', 'mixamorigRightHand'],
+      L_Hand: ['L_Hand', 'mixamorigLeftHand'],
+      Spine02: ['Spine02', 'mixamorigSpine2'],
+      Hip: ['Hip', 'mixamorigHips'],
+    };
+    const findBone = (boneName: string) => {
+      const names = aliases[boneName] ?? [boneName];
+      for (const candidate of names) {
+        const hit = nodes.find((n) => {
+          const clean = n.name.startsWith(prefix) ? n.name.slice(prefix.length) : n.name;
+          return (
+            clean === candidate ||
+            clean.replace(/:/g, '') === candidate ||
+            n.name === candidate
+          );
+        });
+        if (hit) return hit;
+      }
+      return null;
+    };
 
     const mainBone = findBone(cal.weapon.boneName);
     if (mainBone) {
@@ -1314,7 +1393,7 @@ export class EntityVisualAdapter {
   }
 
   private updateWeaponVisibility(vis: PlayerVisualEntity): void {
-    const visible = !vis.isMeditating && !vis.stallTitle;
+    const visible = !vis.isMeditating && !vis.isDancing && !vis.stallTitle;
     vis.weaponMountNode?.setEnabled(visible);
     vis.offhandWeaponMountNode?.setEnabled(visible);
   }

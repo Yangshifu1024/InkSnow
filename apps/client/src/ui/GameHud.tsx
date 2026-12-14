@@ -1092,6 +1092,15 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
             })}
             <button
               type="button"
+              onClick={() => zoneClient.sendToggleDance()}
+              className={`whitespace-nowrap rounded-lg px-1.5 py-1.5 ${
+                self.isDancing ? 'inksnow-btn-gold font-bold' : 'inksnow-btn-ink text-[#f2cf82]'
+              }`}
+            >
+              {self.isDancing ? '停舞(N)' : '起舞(N)'}
+            </button>
+            <button
+              type="button"
               onClick={() => void onLeaveWorld()}
               className="inksnow-btn-ink col-span-1 whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[#f0a599] hover:border-[#e05a47]/65"
             >

@@ -182,6 +182,8 @@ export function handlePlayerDeath(player: ServerPlayerRuntime): {
   player.isDead = true;
   player.isRageActive = false;
   player.isQinggongActive = false;
+  player.isMeditating = false;
+  player.isDancing = false;
   player.autoSettings.autoHunt = false;
   player.autoTargetMonsterId = null;
   player.hp = 0;

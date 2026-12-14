@@ -343,6 +343,7 @@ export function executePlayerAttack(params: {
 
   attacker.yaw = Math.atan2(primaryX - attacker.x, primaryZ - attacker.z);
   attacker.isMeditating = false;
+  attacker.isDancing = false;
   attacker.mp -= mpCost;
 
   let skillCd = skill.cooldownSec;

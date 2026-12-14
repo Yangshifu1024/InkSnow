@@ -72,7 +72,7 @@ export const PLAYER_TITLE_CATALOG: PlayerTitleDef[] = [
 
 export const ASSET_PATHS = {
   characters: {
-    blade: './assets/models/characters/blade.glb',
+    blade: './assets/models/characters/blade_male_t0.glb',
   },
   anims: {
     blade: {

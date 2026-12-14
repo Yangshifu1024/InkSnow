@@ -11,6 +11,16 @@ globalThis.document = {
 };
 globalThis.self = globalThis;
 globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
+globalThis.Image = class {
+  height = 1;
+  onload = null;
+  onerror = null;
+  set src(_v) {
+    queueMicrotask(() => {
+      this.onload?.();
+    });
+  }
+};
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
@@ -125,14 +135,27 @@ async function main() {
           warnings.push(`Character triangles slightly above 15k target (${triangles}): ${rel}`);
         }
 
-        const missingBones = [];
-        for (const reqBone of ['BoneRoot', 'Hip', 'R_Hand', 'L_Hand', 'Spine02']) {
-          if (!gltf.scene.getObjectByName(reqBone)) {
-            missingBones.push(reqBone);
-          }
-        }
-        if (missingBones.length > 0) {
-          errors.push(`Character GLB missing required bones [${missingBones.join(', ')}]: ${rel}`);
+        const nodeExists = (name) => Boolean(gltf.scene.getObjectByName(name));
+        const hasTripoRig = ['BoneRoot', 'Hip', 'R_Hand', 'L_Hand', 'Spine02'].every(nodeExists);
+        const hasMixamoRig = [
+          'mixamorigHips',
+          'mixamorigRightHand',
+          'mixamorigLeftHand',
+          'mixamorigSpine2',
+        ].every(nodeExists);
+        if (!hasTripoRig && !hasMixamoRig) {
+          const missingTripo = ['BoneRoot', 'Hip', 'R_Hand', 'L_Hand', 'Spine02'].filter(
+            (b) => !nodeExists(b),
+          );
+          const missingMixamo = [
+            'mixamorigHips',
+            'mixamorigRightHand',
+            'mixamorigLeftHand',
+            'mixamorigSpine2',
+          ].filter((b) => !nodeExists(b));
+          errors.push(
+            `Character GLB missing required bones (Tripo missing [${missingTripo.join(', ')}] / Mixamo missing [${missingMixamo.join(', ')}]): ${rel}`,
+          );
         }
       }
 

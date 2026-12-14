@@ -362,7 +362,7 @@ InkSnow/
    - Babylon.js 8 场景启用 `scene.useRightHandedSystem = true`（与 glTF 右手坐标系一致），直接加载现有 `blade.glb`（含 `9` 段内嵌动画与已验证的 `R_Hand`、`Spine02` 骨骼挂点）及 `slash_01..03.json` 三段斩击动作，实现角色首版即具备高品质骨骼动画，仅其余未建模 NPC/怪物/兵器先由程序化几何体占位。
    - 保留 `three` 仅作为根工作区 `devDependencies`（不进入客户端运行包），维持 `scripts/import-mixamo-anim.mjs`（补充 `--target` / `--ref` 参数支持任意门派骨骼）继续将免费 Mixamo 动作离线重定向为游戏动画。
 2. **后续量产标准流水线**：
-   - **2D 锁画风**（`image-generator` 固定「4.5 头身 Q 版明快武侠、纯白底、标准 A-Pose、空手」设定图）→ **Tripo 3D 生成/减面/绑骨**（`tripo_multiview_to_model` / `tripo_smart_low_poly_model` / `tripo_rig_model`）→ **Mixamo / Tripo 动作复用** → **`gltf-transform` 离线压包**（Meshopt 几何压缩 + WebP 贴图 + 脚底归 `y=0` + 朝向 `+Z`）。
+   - **2D 锁画风**（`image-generator` 固定「严格 4.5 头身 Q 版明快武侠、纯白底、标准 T-Pose、空手」设定图）→ **Tripo 3D 生成/减面/绑骨**（`tripo_multiview_to_model` / `tripo_smart_low_poly_model` / `tripo_rig_model`）→ **Mixamo / Tripo 动作复用** → **`gltf-transform` 离线压包**（Meshopt 几何压缩 + WebP 贴图 + 脚底归 `y=0` + 朝向 `+Z`）。
 3. **浏览器百人同屏性能预算**：
 
 | 资产类型 | 三角面预算 | 贴图分辨率 | 压缩后单文件上限 |

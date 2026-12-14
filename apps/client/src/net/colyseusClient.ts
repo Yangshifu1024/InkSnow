@@ -55,6 +55,7 @@ export interface ZoneStateLike {
       isQinggong: boolean;
       isRage: boolean;
       isMeditating: boolean;
+      isDancing?: boolean;
       partyId: string;
       activeTitle: string;
       stallTitle?: string;
@@ -272,6 +273,9 @@ export class ColyseusZoneClient {
   }
   sendToggleMeditate(): void {
     this.room?.send('meditate', {});
+  }
+  sendToggleDance(): void {
+    this.room?.send('dance', {});
   }
   sendNpcInteract(npcId: string): void {
     this.room?.send('npc_interact', { npcId });

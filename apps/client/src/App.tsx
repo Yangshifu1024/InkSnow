@@ -277,6 +277,7 @@ export function App() {
       onToggleQinggong: () => zoneClient.sendToggleQinggong(),
       onActivateRage: () => zoneClient.sendActivateRage(),
       onToggleMeditate: () => zoneClient.sendToggleMeditate(),
+      onToggleDance: () => zoneClient.sendToggleDance(),
       onPickupLoot: (lootId) => zoneClient.sendPickupLoot(lootId),
       onNpcInteract: (npcId) => zoneClient.sendNpcInteract(npcId),
       onStallInspect: (ownerId) => zoneClient.sendStallInspect(ownerId),

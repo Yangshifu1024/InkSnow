@@ -101,6 +101,7 @@ export interface PlayerSelfSnapshot {
   isRageActive: boolean;
   isQinggongActive: boolean;
   isMeditating: boolean;
+  isDancing: boolean;
   pkMode: boolean;
   pkCooldownRemainingMs: number;
   cloakDye: CloakDye;

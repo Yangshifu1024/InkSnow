@@ -40,7 +40,9 @@ import {
 } from '@inksnow/shared';
 import {
   buildBladeSlashGroups,
+  buildSharedBaseAnimGroups,
   loadBladeSlashClips,
+  loadSharedBaseClips,
   type BladeClipName,
 } from './BladeAnimLoader.js';
 
@@ -70,6 +72,7 @@ export class CharacterPreviewHost {
   private pendingLoads = new Map<string, Promise<AssetContainer | null>>();
   private baseAnimatedUrl: string | null = null;
   private slashClips: Awaited<ReturnType<typeof loadBladeSlashClips>> | null = null;
+  private sharedBaseClips: Awaited<ReturnType<typeof loadSharedBaseClips>> | null = null;
 
   private modelRoot: TransformNode | null = null;
   private currentUrl = '';
@@ -220,15 +223,17 @@ export class CharacterPreviewHost {
   };
 
   private async initAssets(): Promise<void> {
-    const [baseContainer, clips] = await Promise.all([
+    const [baseContainer, clips, sharedClips] = await Promise.all([
       this.ensureContainer(CHARACTER_ASSET_MANIFEST.blade_male_t0),
       loadBladeSlashClips(),
+      loadSharedBaseClips(),
     ]);
     if (this.disposed) return;
     if (baseContainer) {
       this.baseAnimatedUrl = CHARACTER_ASSET_MANIFEST.blade_male_t0;
     }
     this.slashClips = clips;
+    this.sharedBaseClips = sharedClips;
     await this.refreshModel();
   }
 
@@ -348,10 +353,20 @@ export class CharacterPreviewHost {
     });
     this.onResolvedChange?.(resolved);
 
-    if (resolved.url !== this.currentUrl || !this.modelRoot) {
+    if (
+      resolved.url !== this.currentUrl ||
+      !this.modelRoot ||
+      (!this.idleAnim && this.sharedBaseClips?.idle)
+    ) {
       const token = ++this.syncToken;
-      const container = await this.ensureContainer(resolved.url);
+      const [container, clips, sharedClips] = await Promise.all([
+        this.ensureContainer(resolved.url),
+        loadBladeSlashClips(),
+        loadSharedBaseClips(),
+      ]);
       if (this.disposed || this.syncToken !== token || !container) return;
+      this.slashClips = clips;
+      this.sharedBaseClips = sharedClips;
 
       this.clearCurrentModel();
       const gen = ++this.modelGen;
@@ -359,9 +374,12 @@ export class CharacterPreviewHost {
       const inst = container.instantiateModelsToScene((name) => `${prefix}${name}`);
       const modelRoot = new TransformNode(`previewModel_${gen}`, this.scene);
       modelRoot.parent = this.charRoot;
-      modelRoot.rotation.y = -Math.PI / 2;
-      modelRoot.scaling.setAll(1.75);
       for (const n of inst.rootNodes) n.parent = modelRoot;
+      const isMixamoRig = modelRoot
+        .getChildTransformNodes(false)
+        .some((n) => n.name.includes('mixamorig'));
+      modelRoot.rotation.y = isMixamoRig ? 0 : -Math.PI / 2;
+      modelRoot.scaling.setAll(1.75);
 
       this.modelRoot = modelRoot;
       this.currentUrl = resolved.url;
@@ -405,6 +423,20 @@ export class CharacterPreviewHost {
         }
       }
 
+      if (this.sharedBaseClips?.idle) {
+        const sharedGroups = buildSharedBaseAnimGroups({
+          scene: this.scene,
+          root: modelRoot,
+          skeleton: inst.skeletons[0] ?? null,
+          clips: { idle: this.sharedBaseClips.idle },
+          namePrefix: prefix,
+        });
+        if (sharedGroups.idle) {
+          this.animGroups.push(sharedGroups.idle);
+          this.idleAnim = sharedGroups.idle;
+        }
+      }
+
       if (this.slashClips) {
         this.slashGroups = buildBladeSlashGroups({
           scene: this.scene,
@@ -434,8 +466,27 @@ export class CharacterPreviewHost {
   private buildMounts(modelRoot: TransformNode, prefix: string): void {
     const cal = HUMANOID_MOUNT_CALIBRATION[this.state.sect] ?? HUMANOID_MOUNT_CALIBRATION.blade;
     const nodes = modelRoot.getChildTransformNodes(false);
-    const findBone = (b: string) =>
-      nodes.find((n) => n.name === `${prefix}${b}` || n.name === b) ?? null;
+    const aliases: Record<string, string[]> = {
+      R_Hand: ['R_Hand', 'mixamorigRightHand'],
+      L_Hand: ['L_Hand', 'mixamorigLeftHand'],
+      Spine02: ['Spine02', 'mixamorigSpine2'],
+      Hip: ['Hip', 'mixamorigHips'],
+    };
+    const findBone = (b: string) => {
+      const names = aliases[b] ?? [b];
+      for (const candidate of names) {
+        const hit = nodes.find((n) => {
+          const clean = n.name.startsWith(prefix) ? n.name.slice(prefix.length) : n.name;
+          return (
+            clean === candidate ||
+            clean.replace(/:/g, '') === candidate ||
+            n.name === candidate
+          );
+        });
+        if (hit) return hit;
+      }
+      return null;
+    };
 
     const mainBone = findBone(cal.weapon.boneName);
     if (mainBone) {

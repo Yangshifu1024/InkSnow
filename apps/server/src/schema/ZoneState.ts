@@ -24,6 +24,7 @@ export class PlayerSchema extends Schema {
   @type('boolean') isQinggong = false;
   @type('boolean') isRage = false;
   @type('boolean') isMeditating = false;
+  @type('boolean') isDancing = false;
   @type('string') partyId = '';
   @type('string') activeTitle = '初入青墨';
   @type('string') stallTitle = '';

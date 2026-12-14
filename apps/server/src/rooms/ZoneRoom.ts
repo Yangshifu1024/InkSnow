@@ -314,6 +314,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       isQinggongActive: false,
       lastQinggongDrainAt: 0,
       isMeditating: false,
+      isDancing: false,
       lastMeditateTickAt: 0,
       battleShoutBuffEndsAt: 0,
       shieldHp: 0,
@@ -481,6 +482,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       }
       if (len > 0.05) {
         player.isMeditating = false;
+        player.isDancing = false;
       }
       if (len <= 0.001) {
         player.pendingMove = null;
@@ -501,6 +503,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
         ctx.sendError(player, '摆摊中无法出招，请先收摊');
         return;
       }
+      player.isDancing = false;
       const res = executePlayerAttack({
         ctx,
         monsterSchemas: this.state.monsters,
@@ -541,12 +544,31 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       }
       player.isMeditating = !player.isMeditating;
       if (player.isMeditating) {
+        player.isDancing = false;
         player.autoSettings.autoHunt = false;
       }
       ctx.syncPlayerState(player);
       ctx.sendNotice(
         player,
         player.isMeditating ? '开始打坐调息，气血与内力快速回复中' : '结束打坐调息',
+      );
+    });
+
+    handle('dance', (player, _p, ctx) => {
+      if (player.isDead) return;
+      if (player.stall) {
+        ctx.sendError(player, '摆摊中请先收摊');
+        return;
+      }
+      player.isDancing = !player.isDancing;
+      if (player.isDancing) {
+        player.isMeditating = false;
+        player.autoSettings.autoHunt = false;
+      }
+      ctx.syncPlayerState(player);
+      ctx.sendNotice(
+        player,
+        player.isDancing ? '翩翩起舞，尽显江湖风采' : '收势停舞',
       );
     });
 
@@ -914,6 +936,25 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       (player, payload, ctx) => {
         const text = String(payload?.content ?? '').trim();
         if (!text) return;
+
+        if (text === '/dance' || text === '/跳舞') {
+          if (player.isDead) return;
+          if (player.stall) {
+            ctx.sendError(player, '摆摊中请先收摊');
+            return;
+          }
+          player.isDancing = !player.isDancing;
+          if (player.isDancing) {
+            player.isMeditating = false;
+            player.autoSettings.autoHunt = false;
+          }
+          ctx.syncPlayerState(player);
+          ctx.sendNotice(
+            player,
+            player.isDancing ? '翩翩起舞，尽显江湖风采' : '收势停舞',
+          );
+          return;
+        }
 
         if (text.startsWith('/gm')) {
           const gmRes = executeGmCommand({
@@ -1983,6 +2024,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
     schema.isQinggong = player.isQinggongActive;
     schema.isRage = player.isRageActive;
     schema.isMeditating = player.isMeditating;
+    schema.isDancing = player.isDancing;
     schema.partyId = player.partyId ?? '';
     schema.activeTitle = player.activeTitle;
     schema.stallTitle = player.stall?.title ?? '';
@@ -2024,6 +2066,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       isRageActive: player.isRageActive,
       isQinggongActive: player.isQinggongActive,
       isMeditating: player.isMeditating,
+      isDancing: player.isDancing,
       pkMode: player.pkMode,
       pkCooldownRemainingMs,
       cloakDye: player.cloakDye,

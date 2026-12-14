@@ -71,6 +71,7 @@ export interface EngineHostParams {
   onToggleQinggong?: () => void;
   onActivateRage?: () => void;
   onToggleMeditate?: () => void;
+  onToggleDance?: () => void;
   onPickupLoot?: (lootId: string) => void;
   onNpcInteract?: (npcId: string) => void;
   onStallInspect?: (ownerCharacterId: string) => void;
@@ -878,15 +879,17 @@ export class EngineHost {
   ): void {
     if (!vis.modelAttached) return;
 
-    let desired: 'idle' | 'run' | 'sit' | 'fall';
+    let desired: 'idle' | 'walk' | 'run' | 'sit' | 'fall' | 'dance';
     if (vis.isDead) {
       desired = 'fall';
     } else if (vis.activeAnim === 'slash' && now < vis.slashUntil) {
       return;
     } else if (isMoving) {
-      desired = 'run';
+      desired = vis.isQinggong ? 'run' : 'walk';
     } else if (vis.isMeditating) {
       desired = 'sit';
+    } else if (vis.isDancing) {
+      desired = 'dance';
     } else {
       desired = 'idle';
     }
@@ -899,9 +902,13 @@ export class EngineHost {
         ? vis.namedAnims.fall ?? vis.namedAnims.idle
         : desired === 'run'
           ? vis.namedAnims.run ?? vis.namedAnims.walk ?? vis.namedAnims.idle
-          : desired === 'sit'
-            ? vis.namedAnims.sit ?? vis.namedAnims.idle
-            : vis.namedAnims.idle;
+          : desired === 'walk'
+            ? vis.namedAnims.walk ?? vis.namedAnims.run ?? vis.namedAnims.idle
+            : desired === 'sit'
+              ? vis.namedAnims.sit ?? vis.namedAnims.idle
+              : desired === 'dance'
+                ? vis.namedAnims.dance ?? vis.namedAnims.idle
+                : vis.namedAnims.idle;
 
     for (const ag of vis.animGroups) {
       if (ag !== targetAg) ag.stop();
@@ -942,6 +949,9 @@ export class EngineHost {
         break;
       case 'KeyZ':
         this.callbacks.onToggleMeditate?.();
+        break;
+      case 'KeyN':
+        this.callbacks.onToggleDance?.();
         break;
       case 'KeyX':
         this.callbacks.onQuickUseItem?.('return_scroll');

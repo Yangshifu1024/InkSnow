@@ -86,6 +86,7 @@ export function openStall(
   const title = sanitizeStallTitle(player.name, rawTitle);
   player.pendingMove = null;
   player.isMeditating = false;
+  player.isDancing = false;
   player.isQinggongActive = false;
 
   if (player.stall) {
