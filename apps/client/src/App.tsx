@@ -301,7 +301,7 @@ export function App() {
   }, [inWorld, self?.id, toggleModal, updateHudTick]);
 
   return (
-    <div className="relative h-full w-full select-none overflow-hidden bg-slate-950">
+    <div className="relative h-full w-full select-none overflow-hidden bg-[#141a1d]">
       <canvas
         ref={canvasRef}
         className={`block h-full w-full outline-none ${inWorld ? '' : 'hidden'}`}

@@ -1,30 +1,43 @@
 import { MAX_LEVEL, type ParagonAllocation } from '@inksnow/shared';
 import { zoneClient } from '../../net/colyseusClient.js';
 import { useHudStore } from '../../state/hudStore.js';
+import { ModalFrame, SealStamp } from '../components/WuxiaChrome.js';
 
 const NODES: Array<{
   stat: keyof ParagonAllocation;
   name: string;
+  seal: string;
+  tone: 'jade' | 'vermilion' | 'gold';
   desc: string;
-  color: string;
+  cardCls: string;
+  titleCls: string;
 }> = [
   {
     stat: 'vitality',
     name: '生存星脉 · 磐石长生',
+    seal: '磐石',
+    tone: 'jade',
     desc: '每点永久提供：+65 气血上限、+8 基础防御',
-    color: 'text-emerald-300 border-emerald-500/40 bg-emerald-950/30',
+    cardCls: 'border-[#6ec6a6]/38 bg-[#182c26]/55',
+    titleCls: 'text-[#9ae3c8]',
   },
   {
     stat: 'might',
     name: '输出星脉 · 碎岳断浪',
+    seal: '断浪',
+    tone: 'vermilion',
     desc: '每点永久提供：+6 最小攻击、+9 最大攻击、+0.15% 暴击率（超出100%暴击率按1:2折算暴伤）',
-    color: 'text-rose-300 border-rose-500/40 bg-rose-950/30',
+    cardCls: 'border-[#e05a47]/38 bg-[#311b18]/55',
+    titleCls: 'text-[#f8c2ba]',
   },
   {
     stat: 'fortune',
     name: '机缘星脉 · 踏雪逢春',
+    seal: '逢春',
+    tone: 'gold',
     desc: '每点永久提供：+0.25% 移速（上限+60%）、+0.6% 碎银、+0.3% 掉落爆率',
-    color: 'text-amber-300 border-amber-500/40 bg-amber-950/30',
+    cardCls: 'border-[#d9a74a]/42 bg-[#2b2314]/55',
+    titleCls: 'text-[#f6dfad]',
   },
 ];
 
@@ -34,82 +47,76 @@ export function ParagonModal() {
   const unlocked = self.level >= MAX_LEVEL;
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-purple-500/40 bg-slate-900/95 text-slate-100 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
-          <div>
-            <h2 className="text-lg font-bold text-purple-300">
-              墨雪巅峰星盘（Lv.100 后无上限线性成长）
-            </h2>
-            <p className="text-xs text-slate-400">
-              巅峰等级：{self.paragonLevel} · 可分配潜能点：
-              <span className="ml-1 font-bold text-amber-300">
-                {self.paragonPoints} 点
-              </span>
-            </p>
+    <ModalFrame
+      title="墨雪巅峰星盘（Lv.100 后无上限线性成长）"
+      subtitle={
+        <>
+          巅峰等级：<span className="font-semibold text-[#c8e4ee]">{self.paragonLevel}</span> ·
+          可分配潜能点：
+          <span className="ml-1 font-bold text-[#f2cf82]">{self.paragonPoints} 点</span>
+        </>
+      }
+      sealText="巅峰"
+      sealTone="gold"
+      maxWidthClass="max-w-2xl"
+      closeLabel="关闭 (P)"
+      onClose={() => setActiveModal(null)}
+      headerActions={
+        <button
+          type="button"
+          disabled={!unlocked}
+          onClick={() => zoneClient.sendResetParagon()}
+          className="inksnow-btn-ink rounded-lg px-3 py-1.5 text-xs font-semibold text-[#c8e4ee] disabled:opacity-40"
+        >
+          免费洗点
+        </button>
+      }
+    >
+      <div className="inksnow-scroll space-y-3 overflow-y-auto p-5">
+        {!unlocked && (
+          <div className="rounded-xl border border-[#d9a74a]/45 bg-[#2a2214]/70 p-3.5 text-xs text-[#f6dfad]">
+            尚未达到 Lv.100 满级（当前 Lv.{self.level}），满百级后所有溢出经验将自动转化为巅峰星盘潜能。
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={!unlocked}
-              onClick={() => zoneClient.sendResetParagon()}
-              className="rounded-lg border border-purple-500/40 bg-purple-500/15 px-3 py-1.5 text-xs font-semibold text-purple-200 hover:bg-purple-500/25 disabled:opacity-40"
-            >
-              免费洗点
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveModal(null)}
-              className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
-            >
-              关闭 (P)
-            </button>
-          </div>
-        </div>
+        )}
 
-        <div className="space-y-3 p-5">
-          {!unlocked && (
-            <div className="rounded-xl border border-amber-500/40 bg-amber-950/40 p-3 text-xs text-amber-200">
-              尚未达到 Lv.100 满级（当前 Lv.{self.level}），满百级后所有溢出经验将自动转化为巅峰星盘潜能。
-            </div>
-          )}
-
-          {NODES.map((node) => {
-            const val = self.paragon[node.stat] ?? 0;
-            return (
-              <div
-                key={node.stat}
-                className={`flex items-center justify-between rounded-xl border p-4 ${node.color}`}
-              >
-                <div className="pr-4">
-                  <div className="text-sm font-bold">
+        {NODES.map((node) => {
+          const val = self.paragon[node.stat] ?? 0;
+          return (
+            <div
+              key={node.stat}
+              className={`flex items-center justify-between gap-4 rounded-xl border p-4 ${node.cardCls}`}
+            >
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <SealStamp text={node.seal} tone={node.tone} size="sm" />
+                  <span className={`font-serif-wuxia text-sm font-bold ${node.titleCls}`}>
                     {node.name}（已投 {val} 点）
-                  </div>
-                  <div className="mt-1 text-xs text-slate-300">{node.desc}</div>
+                  </span>
                 </div>
-                <div className="flex shrink-0 gap-2">
-                  <button
-                    type="button"
-                    disabled={!unlocked || self.paragonPoints < 1}
-                    onClick={() => zoneClient.sendAllocateParagon(node.stat, 1)}
-                    className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 disabled:opacity-40"
-                  >
-                    +1
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!unlocked || self.paragonPoints < 10}
-                    onClick={() => zoneClient.sendAllocateParagon(node.stat, 10)}
-                    className="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-purple-500 disabled:opacity-40"
-                  >
-                    +10
-                  </button>
-                </div>
+                <div className="text-xs text-[#dcd1bf]">{node.desc}</div>
               </div>
-            );
-          })}
-        </div>
+              <div className="flex shrink-0 gap-2">
+                <button
+                  type="button"
+                  disabled={!unlocked || self.paragonPoints < 1}
+                  onClick={() => zoneClient.sendAllocateParagon(node.stat, 1)}
+                  className="inksnow-btn-ink rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
+                >
+                  +1
+                </button>
+                <button
+                  type="button"
+                  disabled={!unlocked || self.paragonPoints < 10}
+                  onClick={() => zoneClient.sendAllocateParagon(node.stat, 10)}
+                  className="inksnow-btn-gold rounded-lg px-3 py-1.5 text-xs font-bold disabled:opacity-40"
+                >
+                  +10
+                </button>
+              </div>
+            </div>
+          );
+        })}
       </div>
-    </div>
+    </ModalFrame>
   );
 }

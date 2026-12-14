@@ -1,116 +1,104 @@
 import { QUEST_DEFS, QUEST_ORDER, WORLD_NPCS } from '@inksnow/shared';
 import { zoneClient } from '../../net/colyseusClient.js';
 import { useHudStore } from '../../state/hudStore.js';
+import { ModalFrame, SealStamp } from '../components/WuxiaChrome.js';
 
 export function QuestModal() {
   const { self, setActiveModal } = useHudStore();
   if (!self) return null;
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-emerald-500/40 bg-slate-900/95 text-slate-100 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
-          <div>
-            <h2 className="text-lg font-bold text-emerald-300">
-              江湖历程 · 全章任务日志（Q1–Q10 / T1–T5 / B1）
-            </h2>
-            <p className="text-xs text-slate-400">
-              点击可前往交谈的本地图 NPC 可快速寻访或交付
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setActiveModal(null)}
-            className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
-          >
-            关闭 (L)
-          </button>
-        </div>
+    <ModalFrame
+      title="江湖历程 · 全章任务日志（Q1–Q10 / T1–T5 / B1）"
+      subtitle="点击可前往交谈的本地图 NPC 可快速寻访或交付"
+      sealText="悬赏"
+      sealTone="jade"
+      maxWidthClass="max-w-3xl"
+      closeLabel="关闭 (L)"
+      onClose={() => setActiveModal(null)}
+    >
+      <div className="inksnow-scroll flex-1 space-y-2.5 overflow-y-auto p-5 text-xs">
+        {QUEST_ORDER.map((qId) => {
+          const def = QUEST_DEFS[qId];
+          if (!def) return null;
+          const prog = self.quests.find((p) => p.questId === qId);
+          const giver = WORLD_NPCS[def.giverNpcId];
+          const turnIn = WORLD_NPCS[def.turnInNpcId];
 
-        <div className="flex-1 space-y-2.5 overflow-y-auto p-5 text-xs">
-          {QUEST_ORDER.map((qId) => {
-            const def = QUEST_DEFS[qId];
-            if (!def) return null;
-            const prog = self.quests.find((p) => p.questId === qId);
-            const giver = WORLD_NPCS[def.giverNpcId];
-            const turnIn = WORLD_NPCS[def.turnInNpcId];
+          const isActive = prog?.status === 'active';
+          const isCompleted = prog?.status === 'completed';
 
-            return (
-              <div
-                key={qId}
-                className={`rounded-xl border p-3.5 ${
-                  prog?.status === 'active'
-                    ? 'border-amber-500/50 bg-amber-950/20'
-                    : prog?.status === 'completed'
-                      ? 'border-emerald-700/40 bg-emerald-950/15 opacity-75'
-                      : 'border-slate-800 bg-slate-950/60'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="font-bold text-slate-100">
-                    [{def.code}] {def.title}{' '}
-                    <span className="ml-2 text-[11px] font-normal text-slate-400">
-                      (Lv.{def.minLevel})
-                    </span>
-                  </div>
-                  <span
-                    className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
-                      prog?.status === 'active'
-                        ? 'bg-amber-500/20 text-amber-200'
-                        : prog?.status === 'completed'
-                          ? 'bg-emerald-500/20 text-emerald-300'
-                          : 'bg-slate-800 text-slate-400'
-                    }`}
-                  >
-                    {prog?.status === 'active'
-                      ? '进行中'
-                      : prog?.status === 'completed'
-                        ? `已完成 (${prog.completedCount})`
-                        : '未接取'}
+          return (
+            <div
+              key={qId}
+              className={`rounded-xl border p-4 transition ${
+                isActive
+                  ? 'border-[#d9a74a]/55 bg-[#2a2214]/55'
+                  : isCompleted
+                    ? 'border-[#6ec6a6]/35 bg-[#162822]/45 opacity-80'
+                    : 'inksnow-lacquer-subcard'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-serif-wuxia text-sm font-bold text-[#f6dfad]">
+                  [{def.code}] {def.title}{' '}
+                  <span className="ml-2 font-sans text-[11px] font-normal text-[#b6aa96]">
+                    (Lv.{def.minLevel})
                   </span>
                 </div>
+                <SealStamp
+                  text={
+                    isActive
+                      ? '进行中'
+                      : isCompleted
+                        ? `已完成 (${prog.completedCount})`
+                        : '未接取'
+                  }
+                  tone={isActive ? 'gold' : isCompleted ? 'jade' : 'azure'}
+                  size="sm"
+                />
+              </div>
 
-                <p className="mt-1 text-slate-400">{def.description}</p>
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <div className="text-slate-300">
-                    {def.objectives.map((o, idx) => (
-                      <span key={idx} className="mr-3">
-                        · {o.label}
-                        {prog ? ` (${prog.counts[idx] ?? 0}/${o.required})` : ''}
-                      </span>
-                    ))}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-amber-300">
-                      {def.rewardExp} 经验 / {def.rewardGold} 两
+              <p className="mt-1.5 text-[#dcd1bf]">{def.description}</p>
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="text-[#b6aa96]">
+                  {def.objectives.map((o, idx) => (
+                    <span key={idx} className="mr-3">
+                      · {o.label}
+                      {prog ? ` (${prog.counts[idx] ?? 0}/${o.required})` : ''}
                     </span>
-                    {giver && giver.mapId === self.mapId && !prog && (
+                  ))}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-[#f2cf82]">
+                    {def.rewardExp} 经验 / {def.rewardGold} 两
+                  </span>
+                  {giver && giver.mapId === self.mapId && !prog && (
+                    <button
+                      type="button"
+                      onClick={() => zoneClient.sendNpcInteract(giver.id)}
+                      className="inksnow-btn-jade rounded-lg px-2.5 py-1 font-semibold"
+                    >
+                      传唤 {giver.name}
+                    </button>
+                  )}
+                  {turnIn &&
+                    turnIn.mapId === self.mapId &&
+                    prog?.status === 'active' && (
                       <button
                         type="button"
-                        onClick={() => zoneClient.sendNpcInteract(giver.id)}
-                        className="rounded bg-emerald-600 px-2.5 py-1 font-semibold text-white hover:bg-emerald-500"
+                        onClick={() => zoneClient.sendNpcInteract(turnIn.id)}
+                        className="inksnow-btn-gold rounded-lg px-2.5 py-1 font-bold"
                       >
-                        传唤 {giver.name}
+                        对话 {turnIn.name}
                       </button>
                     )}
-                    {turnIn &&
-                      turnIn.mapId === self.mapId &&
-                      prog?.status === 'active' && (
-                        <button
-                          type="button"
-                          onClick={() => zoneClient.sendNpcInteract(turnIn.id)}
-                          className="rounded bg-amber-500 px-2.5 py-1 font-bold text-slate-950 hover:bg-amber-400"
-                        >
-                          对话 {turnIn.name}
-                        </button>
-                      )}
-                  </div>
                 </div>
               </div>
-            );
-          })}
-        </div>
+            </div>
+          );
+        })}
       </div>
-    </div>
+    </ModalFrame>
   );
 }
