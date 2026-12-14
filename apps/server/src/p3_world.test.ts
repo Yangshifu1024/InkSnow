@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Client as ColyseusClient } from 'colyseus.js';
+import { createDefaultHotbar } from '@inksnow/shared';
 import { createGameServer, type GameServerHandle } from './app.js';
 import { spawnMonstersForMap } from './systems/MonsterAISystem.js';
 import { recalculatePlayerStats } from './systems/ProgressionSystem.js';
@@ -252,6 +253,7 @@ describe('P3 03-10 domains, level gates & paragon_realm layering', () => {
       quests: full.quests,
       cooldowns: {},
       stats: null as never,
+      hotbar: createDefaultHotbar('blade', 40, 2),
       autoSettings: { autoPotionHpPct: 50, autoPotionMpPct: 50, autoHunt: false },
       autoTargetMonsterId: null,
       lastAutoAttackAt: 0,

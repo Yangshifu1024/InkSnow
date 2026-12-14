@@ -1,3 +1,4 @@
+import type { HotbarConfig } from './hotbar.js';
 import type {
   AccountDTO,
   AnySkillId,
@@ -112,6 +113,7 @@ export interface PlayerSelfSnapshot {
   cooldowns: Partial<Record<AnySkillId, number>>;
   stats: DerivedStats;
   shieldHp?: number;
+  hotbar: HotbarConfig;
   autoSettings: AutoSettings;
   party: PartyStateDTO | null;
   stall: StallSnapshotDTO | null;

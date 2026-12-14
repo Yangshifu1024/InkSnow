@@ -29,6 +29,7 @@ export type ActiveModalType =
   | null
   | 'inventory'
   | 'forge'
+  | 'skills'
   | 'qigong'
   | 'paragon'
   | 'quests'

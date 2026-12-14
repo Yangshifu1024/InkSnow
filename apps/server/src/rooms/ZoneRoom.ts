@@ -13,11 +13,13 @@ import {
   WORLD_MAPS,
   WORLD_NPCS,
   clampToMap,
+  createDefaultHotbar,
   distance2D,
   expRequiredForParagon,
   expToNextLevel,
   isInsideSafeZone,
   isLevelLockedByTier,
+  sanitizeHotbarConfig,
   scaleMonsterTemplateForParagonTier,
   type AnyQigongId,
   type AnySkillId,
@@ -29,6 +31,7 @@ import {
   type Faction,
   type Gender,
   type GuildRank,
+  type HotbarConfig,
   type ItemInstance,
   type LeaderboardCategory,
   type MapId,
@@ -261,13 +264,32 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       cosmeticOverrides = {};
     }
 
+    const sectId = (row.sect as SectId) || 'blade';
+    let parsedHotbar: unknown = null;
+    if (row.hotbarJson) {
+      try {
+        parsedHotbar = JSON.parse(row.hotbarJson);
+      } catch {
+        parsedHotbar = null;
+      }
+    }
+    const hotbar = sanitizeHotbarConfig(
+      parsedHotbar,
+      sectId,
+      row.level,
+      row.jobTier,
+    );
+    if (!row.hotbarJson) {
+      this.deps.repo.saveCharacterHotbar(row.id, hotbar);
+    }
+
     const runtime: ServerPlayerRuntime = {
       sessionId: client.sessionId,
       client,
       accountId: row.accountId,
       characterId: row.id,
       name: row.name,
-      sect: (row.sect as SectId) || 'blade',
+      sect: sectId,
       gender: (row.gender === 'female' ? 'female' : 'male') as Gender,
       faction: (row.faction as Faction) || 'none',
       jobTier: row.jobTier,
@@ -309,6 +331,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       quests,
       cooldowns: {},
       stats: null as never,
+      hotbar,
       autoSettings: {
         autoPotionHpPct: 50,
         autoPotionMpPct: 50,
@@ -645,6 +668,23 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       ctx.syncPlayerState(player);
     });
 
+    handle<Partial<HotbarConfig>>('update_hotbar', (player, payload, ctx) => {
+      const candidate = {
+        skills: Array.isArray(payload?.skills) ? payload.skills : player.hotbar.skills,
+        mpPotionId: payload?.mpPotionId ?? player.hotbar.mpPotionId,
+        hpPotionId: payload?.hpPotionId ?? player.hotbar.hpPotionId,
+      };
+      const nextHotbar = sanitizeHotbarConfig(
+        candidate,
+        player.sect,
+        player.level,
+        player.jobTier,
+      );
+      player.hotbar = nextHotbar;
+      this.deps.repo.saveCharacterHotbar(player.characterId, nextHotbar);
+      ctx.syncPlayerState(player);
+    });
+
     handle<{ sourceUid: string; targetUid: string }>('inherit', (player, payload, ctx) => {
       const res = inheritEnhancement({
         repo: this.deps.repo,
@@ -849,6 +889,23 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
           if (!payload.autoHunt) player.autoTargetMonsterId = null;
         }
       }
+      ctx.syncPlayerState(player);
+    });
+
+    handle<Partial<HotbarConfig>>('update_hotbar', (player, payload, ctx) => {
+      const candidate = {
+        skills: Array.isArray(payload?.skills) ? payload.skills : player.hotbar.skills,
+        mpPotionId: payload?.mpPotionId ?? player.hotbar.mpPotionId,
+        hpPotionId: payload?.hpPotionId ?? player.hotbar.hpPotionId,
+      };
+      const nextHotbar = sanitizeHotbarConfig(
+        candidate,
+        player.sect,
+        player.level,
+        player.jobTier,
+      );
+      player.hotbar = nextHotbar;
+      this.deps.repo.saveCharacterHotbar(player.characterId, nextHotbar);
       ctx.syncPlayerState(player);
     });
 
@@ -1979,6 +2036,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       cooldowns: player.cooldowns,
       stats: player.stats,
       shieldHp: player.shieldEndsAt > now ? player.shieldHp : 0,
+      hotbar: player.hotbar,
       autoSettings: player.autoSettings,
       party: this.deps.parties.getPartyDTOForCharacter(player.characterId),
       stall: buildStallSnapshot(player),

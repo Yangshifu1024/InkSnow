@@ -1,11 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ALL_SKILLS,
   FACTION_LABELS,
+  HOTBAR_SKILL_KEYS,
+  HP_POTION_ITEM_IDS,
+  ITEM_TEMPLATES,
+  MP_POTION_ITEM_IDS,
   QUEST_DEFS,
   SECT_LABELS,
-  SKILL_ORDER_BY_SECT,
   WORLD_MAPS,
+  getQinggongSkillForSect,
+  isSkillUnlocked,
   type AnySkillId,
 } from '@inksnow/shared';
 import { zoneClient } from '../net/colyseusClient.js';
@@ -24,6 +29,7 @@ import { ParagonModal } from './modals/ParagonModal.js';
 import { PartyModal } from './modals/PartyModal.js';
 import { QigongModal } from './modals/QigongModal.js';
 import { QuestModal } from './modals/QuestModal.js';
+import { SkillsModal } from './modals/SkillsModal.js';
 import { SocialModal } from './modals/SocialModal.js';
 import { StallModal } from './modals/StallModal.js';
 import { WorldMapModal } from './modals/WorldMapModal.js';
@@ -58,6 +64,22 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
   const [chatChannel, setChatChannel] = useState<'world' | 'party' | 'guild'>('world');
   const [chatInput, setChatInput] = useState('');
   const [audioCfg, setAudioCfg] = useState<AudioSettings>(() => audioEngine.getSettings());
+  const [potionPicker, setPotionPicker] = useState<'mp' | 'hp' | null>(null);
+  const potionAreaRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!potionPicker) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        potionAreaRef.current &&
+        !potionAreaRef.current.contains(e.target as Node)
+      ) {
+        setPotionPicker(null);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => window.removeEventListener('pointerdown', onPointerDown);
+  }, [potionPicker]);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 100);
@@ -98,18 +120,20 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
   const navButtons: Array<{
     key: Parameters<typeof toggleModal>[0];
     label: string;
+    hotkey?: string;
     accent?: 'gold' | 'azure' | 'jade';
     badge?: number;
   }> = [
-    { key: 'inventory', label: '背包' },
+    { key: 'inventory', label: '背包', hotkey: 'B' },
     { key: 'forge', label: '百炼', accent: 'gold' },
-    { key: 'qigong', label: '气功' },
-    { key: 'paragon', label: '巅峰' },
-    { key: 'quests', label: '任务' },
-    { key: 'party', label: '组队' },
+    { key: 'skills', label: '武功', hotkey: 'J', accent: 'gold' },
+    { key: 'qigong', label: '气功', hotkey: 'K' },
+    { key: 'paragon', label: '巅峰', hotkey: 'P' },
+    { key: 'quests', label: '任务', hotkey: 'L' },
+    { key: 'party', label: '组队', hotkey: 'T' },
     { key: 'social', label: '社交', accent: 'azure' },
     { key: 'endgame', label: '风云', accent: 'gold', badge: unclaimedMailCount },
-    { key: 'map', label: '舆图', accent: 'jade' },
+    { key: 'map', label: '舆图', hotkey: 'M', accent: 'jade' },
     { key: 'stall', label: '摆摊' },
   ];
 
@@ -202,7 +226,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
             <div>
               <div className="mb-0.5 flex items-center justify-between text-[#f7ce86]">
                 <span className="font-medium">
-                  墨焰怒气{self.isRageActive ? '（沸血狂暴中）' : ''}
+                  墨焰怒气{self.isRageActive ? '（自动爆发中）' : '（满100%自动爆发）'}
                 </span>
                 <span className="tabular-nums">{ragePct}%</span>
               </div>
@@ -354,10 +378,48 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
           </div>
         </div>
 
-        {/* 右上罗盘小地图与江湖菜单 */}
+        {/* 右上区域、罗盘小地图与江湖任务 */}
         <div className="pointer-events-auto flex flex-col items-end gap-2.5">
-          <div className="inksnow-lacquer-panel relative flex items-center gap-3.5 rounded-2xl p-3">
+          <div className="inksnow-lacquer-panel relative flex w-68 flex-col items-center gap-2 rounded-2xl p-3">
             <CornerOrnaments tone="gold" />
+
+            <div className="flex w-full items-center justify-between gap-2 text-xs">
+              <span className="font-serif-wuxia truncate text-sm font-bold text-[#9ae3c8]">
+                {mapCfg.name}
+                {self.mapId === 'paragon_realm' && self.paragonTier
+                  ? ` · T${self.paragonTier}`
+                  : ''}
+              </span>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setAudioCfg(audioEngine.toggleMute())}
+                  className="inksnow-btn-ink rounded px-1.5 py-0.5 text-[10px]"
+                  title="开关战斗与交易音效"
+                >
+                  {audioCfg.muted ? '静音' : '音效'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAudioCfg(audioEngine.toggleBgm())}
+                  className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                    audioCfg.bgmEnabled && !audioCfg.muted
+                      ? 'inksnow-btn-gold'
+                      : 'inksnow-btn-ink text-[#948977]'
+                  }`}
+                  title="开关五声音阶江湖雅乐"
+                >
+                  雅乐
+                </button>
+              </div>
+            </div>
+
+            <div className="flex w-full items-center justify-between text-[11px] text-[#b6aa96]">
+              <span>
+                坐标 ({coords.x}, {coords.z})
+              </span>
+              <span>同屏 {visiblePlayerCount} 人</span>
+            </div>
 
             {/* 指南罗盘小地图（保留 112x112 坐标投影） */}
             <div className="relative shrink-0 p-1.5">
@@ -425,80 +487,6 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                   strokeWidth="1.2"
                 />
               </svg>
-            </div>
-
-            <div className="space-y-1.5 text-right text-xs">
-              <div className="flex items-center justify-end gap-1.5">
-                <span className="font-serif-wuxia text-sm font-bold text-[#9ae3c8]">
-                  {mapCfg.name}
-                  {self.mapId === 'paragon_realm' && self.paragonTier
-                    ? ` · T${self.paragonTier}`
-                    : ''}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setAudioCfg(audioEngine.toggleMute())}
-                  className="inksnow-btn-ink rounded px-1.5 py-0.5 text-[10px]"
-                  title="开关战斗与交易音效"
-                >
-                  {audioCfg.muted ? '静音' : '音效'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAudioCfg(audioEngine.toggleBgm())}
-                  className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                    audioCfg.bgmEnabled && !audioCfg.muted
-                      ? 'inksnow-btn-gold'
-                      : 'inksnow-btn-ink text-[#948977]'
-                  }`}
-                  title="开关五声音阶江湖雅乐"
-                >
-                  雅乐
-                </button>
-              </div>
-
-              <div className="text-[11px] text-[#b6aa96]">
-                ({coords.x}, {coords.z}) · 同屏 {visiblePlayerCount} 人
-              </div>
-
-              <div className="grid grid-cols-4 gap-1 pt-0.5 text-[11px]">
-                {navButtons.map((btn) => {
-                  const isActive = activeModal === btn.key;
-                  const isStallActive = btn.key === 'stall' && Boolean(self.stall);
-                  const cls =
-                    isActive || isStallActive
-                      ? 'inksnow-btn-gold font-bold'
-                      : btn.accent === 'gold'
-                        ? 'inksnow-btn-ink text-[#f2cf82]'
-                        : btn.accent === 'azure'
-                          ? 'inksnow-btn-ink text-[#9de1f5]'
-                          : btn.accent === 'jade'
-                            ? 'inksnow-btn-ink text-[#9ae3c8]'
-                            : 'inksnow-btn-ink';
-                  return (
-                    <button
-                      key={btn.key}
-                      type="button"
-                      onClick={() => toggleModal(btn.key)}
-                      className={`relative rounded-lg px-2 py-1 ${cls}`}
-                    >
-                      {btn.label}
-                      {btn.badge && btn.badge > 0 ? (
-                        <span className="ml-0.5 rounded-full bg-[#c84333] px-1 text-[9px] font-bold text-[#fff8ee]">
-                          {btn.badge}
-                        </span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-                <button
-                  type="button"
-                  onClick={() => void onLeaveWorld()}
-                  className="inksnow-btn-ink col-span-2 rounded-lg px-2 py-1 text-[#f0a599] hover:border-[#e05a47]/65"
-                >
-                  返回选角
-                </button>
-              </div>
             </div>
           </div>
 
@@ -576,10 +564,10 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
         </div>
       </div>
 
-      {/* 底部：左下传音卷轴 + 中央七键招式栏与分段经验条 */}
+      {/* 底部：左下传音卷轴 + 中央两行纯动作条与经验条 + 右下江湖功能菜单 */}
       <div className="flex items-end justify-between gap-4">
         {/* 聊天与 GM 指令框 */}
-        <div className="inksnow-lacquer-panel pointer-events-auto w-[340px] rounded-2xl p-3 text-xs">
+        <div className="inksnow-lacquer-panel pointer-events-auto w-[310px] shrink-0 rounded-2xl p-3 text-xs xl:w-[340px]">
           <div className="flex items-center gap-1.5 text-[11px]">
             {(
               [
@@ -673,110 +661,355 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
         </div>
 
         {/* 中下招式技能栏 + 快捷丹药 + 经验刻度条 */}
-        <div className="pointer-events-auto flex flex-1 flex-col items-center gap-2">
+        <div className="pointer-events-auto flex min-w-0 flex-1 flex-col items-center gap-2">
           {self.isLevelLocked && (
             <div className="inksnow-lacquer-panel rounded-full border-[#d9a74a]/70 px-4 py-1 text-xs font-bold text-[#f6dfad]">
               已达 Lv.{self.level} 转职瓶颈 · 请前往墨雪堂「沈青崖 / 顾清川 / 烈千山」完成转职试炼
             </div>
           )}
 
-          <div className="inksnow-lacquer-panel flex flex-wrap items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5">
-            {SKILL_ORDER_BY_SECT[self.sect].map((skillId) => {
-              const sk = ALL_SKILLS[skillId];
-              if (!sk) return null;
-              const unlocked =
-                self.level >= sk.unlockLevel && self.jobTier >= sk.requiredJobTier;
-              const cdRemain = Math.max(0, (self.cooldowns[skillId] ?? 0) - nowMs);
-              const isToggleActive =
-                (sk.isToggle && self.isQinggongActive) ||
-                (sk.isBurst && self.isRageActive);
+          {/* 两行纯动作条：第一行 ASDFG 自由武功，第二行 ZXCV 固定功能 + Q 轻功 / E 拾取 */}
+          <div className="inksnow-lacquer-panel flex flex-col items-center gap-1.5 rounded-2xl px-3 py-2">
+            {/* 第一行：A S D F G 主动武功动作槽 + 武功配置入口 */}
+            <div className="flex items-center justify-center gap-1.5">
+              {HOTBAR_SKILL_KEYS.map((keyLabel, idx) => {
+                const skillId = self.hotbar.skills[idx] ?? null;
+                const sk = skillId ? ALL_SKILLS[skillId] : null;
+                if (!skillId || !sk) {
+                  return (
+                    <button
+                      key={keyLabel}
+                      type="button"
+                      onClick={() => toggleModal('skills')}
+                      title={`[${keyLabel}] 空动作槽，点击打开武功面板配置 (J)`}
+                      className="flex h-13 w-16 flex-col items-center justify-between rounded-xl border border-dashed border-[rgba(216,178,108,0.28)] bg-[#11181c]/70 px-1 py-1 text-[10px] text-[#7f7668] transition hover:border-[rgba(242,207,130,0.55)] hover:text-[#d6cbb7]"
+                    >
+                      <div className="flex w-full items-center justify-between px-0.5 text-[9px]">
+                        <span className="font-bold text-[#d9a74a]">{keyLabel}</span>
+                      </div>
+                      <span className="font-serif-wuxia text-[11px]">空</span>
+                      <span className="text-[8px] text-[#847a6c]">点击配置</span>
+                    </button>
+                  );
+                }
 
-              return (
-                <button
-                  key={skillId}
-                  type="button"
-                  disabled={!unlocked}
-                  onClick={() => onCastSkill(skillId)}
-                  title={`${sk.name} (MP:${sk.mpCost}) - ${sk.description}`}
-                  className={`relative flex h-14 w-15 flex-col items-center justify-between rounded-xl px-1 py-1.5 text-[10px] ${
-                    isToggleActive
-                      ? 'inksnow-skill-slot-active text-[#fff6df]'
-                      : unlocked
+                const unlocked = isSkillUnlocked(skillId, self.level, self.jobTier);
+                const cdRemain = Math.max(0, (self.cooldowns[skillId] ?? 0) - nowMs);
+                return (
+                  <button
+                    key={keyLabel}
+                    type="button"
+                    disabled={!unlocked}
+                    onClick={() => onCastSkill(skillId)}
+                    title={`[${keyLabel}] ${sk.name} (MP:${sk.mpCost}) - ${sk.description}`}
+                    className={`relative flex h-13 w-16 flex-col items-center justify-between rounded-xl px-1 py-1 text-[10px] ${
+                      unlocked
                         ? 'inksnow-skill-slot text-[#f4ede0]'
                         : 'inksnow-skill-slot-locked border'
-                  }`}
-                >
-                  <div className="flex w-full items-center justify-between px-0.5 text-[9px]">
-                    <span className="font-bold text-[#f2cf82]">{sk.hotkey}</span>
-                    {sk.mpCost > 0 && (
-                      <span className="text-[#8ad0e8]">{sk.mpCost}</span>
-                    )}
-                  </div>
-                  <span className="font-serif-wuxia w-full truncate text-center text-[11px] font-semibold">
-                    {sk.name.slice(0, 4)}
-                  </span>
-                  <span className="text-[8px] text-[#9e9482]">
-                    {unlocked ? `${sk.cooldownSec}s` : `Lv.${sk.unlockLevel}`}
-                  </span>
-
-                  {cdRemain > 0 && (
-                    <span className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-xl bg-[#0c1114]/70 text-xs font-bold text-[#f6dfad]">
-                      <span
-                        className="absolute inset-x-0 bottom-0 bg-[#0a0e11]/85 transition-[height] duration-100"
-                        style={{
-                          height: `${Math.min(100, Math.max(0, (cdRemain / Math.max(100, sk.cooldownSec * 1000)) * 100))}%`,
-                        }}
-                      />
-                      <span className="relative z-10">{(cdRemain / 1000).toFixed(1)}</span>
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between px-0.5 text-[9px]">
+                      <span className="font-bold text-[#f2cf82]">{keyLabel}</span>
+                      {sk.mpCost > 0 && (
+                        <span className="text-[#8ad0e8]">{sk.mpCost}</span>
+                      )}
+                    </div>
+                    <span className="font-serif-wuxia w-full truncate text-center text-[11px] font-semibold">
+                      {sk.name.slice(0, 4)}
                     </span>
-                  )}
-                </button>
-              );
-            })}
+                    <span className="text-[8px] text-[#9e9482]">
+                      {unlocked ? `${sk.cooldownSec}s` : `Lv.${sk.unlockLevel}`}
+                    </span>
 
-            <div className="mx-1 h-9 w-px bg-[rgba(216,178,108,0.22)]" />
+                    {cdRemain > 0 && (
+                      <span className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-xl bg-[#0c1114]/70 text-xs font-bold text-[#f6dfad]">
+                        <span
+                          className="absolute inset-x-0 bottom-0 bg-[#0a0e11]/85 transition-[height] duration-100"
+                          style={{
+                            height: `${Math.min(100, Math.max(0, (cdRemain / Math.max(100, sk.cooldownSec * 1000)) * 100))}%`,
+                          }}
+                        />
+                        <span className="relative z-10">{(cdRemain / 1000).toFixed(1)}</span>
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
 
-            <button
-              type="button"
-              onClick={() => zoneClient.sendToggleMeditate()}
-              className={`h-14 rounded-xl px-2.5 text-[10px] font-semibold ${
-                self.isMeditating ? 'inksnow-btn-jade' : 'inksnow-skill-slot text-[#dcd1bf]'
-              }`}
-            >
-              [Z] 打坐
-            </button>
-
-            {nearestLootId && (
               <button
                 type="button"
-                onClick={() => zoneClient.sendPickupLoot(nearestLootId)}
-                className="inksnow-btn-gold h-14 rounded-xl px-3 text-[10px] font-bold"
+                onClick={() => toggleModal('skills')}
+                title="打开武功配置面板 (J)"
+                className={`flex h-13 w-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold ${
+                  activeModal === 'skills'
+                    ? 'inksnow-btn-gold'
+                    : 'inksnow-btn-ink text-[#f2cf82]'
+                }`}
               >
-                拾取附近 (G)
+                <span className="font-serif-wuxia text-[11px]">武功</span>
+                <span className="text-[9px] text-[#b6aa96]">[J]</span>
               </button>
-            )}
+            </div>
 
-            <button
-              type="button"
-              onClick={() => zoneClient.sendUseItem('hp_potion_small')}
-              className="inksnow-skill-slot h-14 rounded-xl px-2.5 text-[10px] font-medium text-[#f8b4aa]"
-            >
-              [7] 红药
-            </button>
-            <button
-              type="button"
-              onClick={() => zoneClient.sendUseItem('mp_potion_small')}
-              className="inksnow-skill-slot h-14 rounded-xl px-2.5 text-[10px] font-medium text-[#9de1f5]"
-            >
-              [8] 蓝药
-            </button>
-            <button
-              type="button"
-              onClick={() => zoneClient.sendUseItem('return_scroll')}
-              className="inksnow-skill-slot h-14 rounded-xl px-2.5 text-[10px] font-medium text-[#9ae3c8]"
-            >
-              [9] 回城
-            </button>
+            {/* 第二行：Z 打坐 / X 回城 / C 蓝药 / V 红药 | Q 轻功 / E 拾取 */}
+            <div ref={potionAreaRef} className="relative flex items-center justify-center gap-1.5">
+              {(() => {
+                const countItem = (itemId: string) =>
+                  self.inventory
+                    .filter((i) => i.itemId === itemId)
+                    .reduce((acc, i) => acc + i.quantity, 0);
+                const returnCount = countItem('return_scroll');
+                const mpPotionId = self.hotbar.mpPotionId;
+                const hpPotionId = self.hotbar.hpPotionId;
+                const mpTpl = ITEM_TEMPLATES[mpPotionId];
+                const hpTpl = ITEM_TEMPLATES[hpPotionId];
+                const mpCount = countItem(mpPotionId);
+                const hpCount = countItem(hpPotionId);
+                const qinggongId = getQinggongSkillForSect(self.sect);
+                const qinggongSkill = qinggongId ? ALL_SKILLS[qinggongId] : null;
+                const qinggongUnlocked = qinggongId
+                  ? isSkillUnlocked(qinggongId, self.level, self.jobTier)
+                  : false;
+
+                return (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => zoneClient.sendToggleMeditate()}
+                      title="[Z] 盘膝打坐调息，快速恢复气血与内力"
+                      className={`flex h-11 w-14 flex-col items-center justify-between rounded-xl px-1 py-1 text-[10px] font-semibold ${
+                        self.isMeditating
+                          ? 'inksnow-btn-jade'
+                          : 'inksnow-skill-slot text-[#dcd1bf]'
+                      }`}
+                    >
+                      <span className="self-start px-0.5 text-[9px] font-bold text-[#f2cf82]">Z</span>
+                      <span className="font-serif-wuxia text-[11px]">打坐</span>
+                      <span className="text-[8px] text-[#9e9482]">
+                        {self.isMeditating ? '调息中' : '回血蓝'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => zoneClient.sendUseItem('return_scroll')}
+                      title="[X] 使用青墨回城符返回青墨镇安全广场"
+                      className={`inksnow-skill-slot flex h-11 w-14 flex-col items-center justify-between rounded-xl px-1 py-1 text-[10px] font-medium text-[#9ae3c8] ${
+                        returnCount === 0 ? 'opacity-60' : ''
+                      }`}
+                    >
+                      <div className="flex w-full items-center justify-between px-0.5 text-[9px]">
+                        <span className="font-bold text-[#f2cf82]">X</span>
+                        <span className="text-[#b6aa96]">×{returnCount}</span>
+                      </div>
+                      <span className="font-serif-wuxia text-[11px]">回城</span>
+                      <span className="text-[8px] text-[#7c9c90]">回城符</span>
+                    </button>
+
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => zoneClient.sendUseItem(mpPotionId)}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          setPotionPicker((cur) => (cur === 'mp' ? null : 'mp'));
+                        }}
+                        title={`[C] 使用 ${mpTpl?.name ?? mpPotionId}（右键或点 ▾ 切换蓝药品级）`}
+                        className={`inksnow-skill-slot flex h-11 w-16 flex-col items-center justify-between rounded-xl px-1 py-1 text-[10px] font-medium text-[#9de1f5] ${
+                          mpCount === 0 ? 'opacity-65' : ''
+                        }`}
+                      >
+                        <div className="flex w-full items-center justify-between px-0.5 text-[9px]">
+                          <span className="font-bold text-[#f2cf82]">C</span>
+                          <span className="text-[#bce7f5]">×{mpCount}</span>
+                        </div>
+                        <span className="font-serif-wuxia w-full truncate text-center text-[10px] font-semibold">
+                          {(mpTpl?.name ?? '蓝药').slice(0, 4)}
+                        </span>
+                        <span className="text-[8px] text-[#7fa4b3]">蓝药</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="切换绑定蓝药"
+                        title="切换绑定蓝药品级"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPotionPicker((cur) => (cur === 'mp' ? null : 'mp'));
+                        }}
+                        className="absolute right-0.5 bottom-0.5 rounded px-1 text-[9px] leading-tight text-[#9de1f5] hover:bg-[#5ec2dc]/25"
+                      >
+                        ▾
+                      </button>
+
+                      {potionPicker === 'mp' && (
+                        <div className="inksnow-lacquer-panel absolute bottom-13 left-0 z-30 w-44 rounded-xl p-1.5 text-xs shadow-2xl">
+                          <div className="px-2 py-1 text-[10px] font-bold text-[#9de1f5]">
+                            选择 [C] 绑定蓝药
+                          </div>
+                          {MP_POTION_ITEM_IDS.map((pid) => {
+                            const tpl = ITEM_TEMPLATES[pid];
+                            const cnt = countItem(pid);
+                            const active = pid === mpPotionId;
+                            return (
+                              <button
+                                key={pid}
+                                type="button"
+                                onClick={() => {
+                                  zoneClient.sendUpdateHotbar({ mpPotionId: pid });
+                                  setPotionPicker(null);
+                                }}
+                                className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[11px] transition ${
+                                  active
+                                    ? 'bg-[#5ec2dc]/20 font-bold text-[#fff8ea]'
+                                    : 'text-[#dcd1bf] hover:bg-white/5'
+                                }`}
+                              >
+                                <span>
+                                  {tpl?.name ?? pid}
+                                  <span className="ml-1 text-[9px] text-[#8ad0e8]">
+                                    +{tpl?.healMp ?? 0}
+                                  </span>
+                                </span>
+                                <span className="text-[10px] text-[#b6aa96]">×{cnt}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => zoneClient.sendUseItem(hpPotionId)}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          setPotionPicker((cur) => (cur === 'hp' ? null : 'hp'));
+                        }}
+                        title={`[V] 使用 ${hpTpl?.name ?? hpPotionId}（右键或点 ▾ 切换红药品级）`}
+                        className={`inksnow-skill-slot flex h-11 w-16 flex-col items-center justify-between rounded-xl px-1 py-1 text-[10px] font-medium text-[#f8b4aa] ${
+                          hpCount === 0 ? 'opacity-65' : ''
+                        }`}
+                      >
+                        <div className="flex w-full items-center justify-between px-0.5 text-[9px]">
+                          <span className="font-bold text-[#f2cf82]">V</span>
+                          <span className="text-[#f8d0ca]">×{hpCount}</span>
+                        </div>
+                        <span className="font-serif-wuxia w-full truncate text-center text-[10px] font-semibold">
+                          {(hpTpl?.name ?? '红药').slice(0, 4)}
+                        </span>
+                        <span className="text-[8px] text-[#b08782]">红药</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="切换绑定红药"
+                        title="切换绑定红药品级"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPotionPicker((cur) => (cur === 'hp' ? null : 'hp'));
+                        }}
+                        className="absolute right-0.5 bottom-0.5 rounded px-1 text-[9px] leading-tight text-[#f8b4aa] hover:bg-[#e05a47]/25"
+                      >
+                        ▾
+                      </button>
+
+                      {potionPicker === 'hp' && (
+                        <div className="inksnow-lacquer-panel absolute bottom-13 left-0 z-30 w-48 rounded-xl p-1.5 text-xs shadow-2xl">
+                          <div className="px-2 py-1 text-[10px] font-bold text-[#f8b4aa]">
+                            选择 [V] 绑定红药
+                          </div>
+                          {HP_POTION_ITEM_IDS.map((pid) => {
+                            const tpl = ITEM_TEMPLATES[pid];
+                            const cnt = countItem(pid);
+                            const active = pid === hpPotionId;
+                            return (
+                              <button
+                                key={pid}
+                                type="button"
+                                onClick={() => {
+                                  zoneClient.sendUpdateHotbar({ hpPotionId: pid });
+                                  setPotionPicker(null);
+                                }}
+                                className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[11px] transition ${
+                                  active
+                                    ? 'bg-[#e05a47]/22 font-bold text-[#fff8ea]'
+                                    : 'text-[#dcd1bf] hover:bg-white/5'
+                                }`}
+                              >
+                                <span>
+                                  {tpl?.name ?? pid}
+                                  <span className="ml-1 text-[9px] text-[#f8b4aa]">
+                                    +{tpl?.healHp ?? 0}
+                                  </span>
+                                </span>
+                                <span className="text-[10px] text-[#b6aa96]">×{cnt}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mx-0.5 h-8 w-px bg-[rgba(216,178,108,0.22)]" />
+
+                    <button
+                      type="button"
+                      disabled={!qinggongUnlocked}
+                      onClick={() => zoneClient.sendToggleQinggong()}
+                      title={
+                        qinggongSkill
+                          ? `[Q] ${qinggongSkill.name} - ${qinggongSkill.description}`
+                          : '[Q] 轻功开关'
+                      }
+                      className={`flex h-11 w-14 flex-col items-center justify-between rounded-xl px-1 py-1 text-[10px] font-semibold ${
+                        self.isQinggongActive
+                          ? 'inksnow-skill-slot-active text-[#fff6df]'
+                          : qinggongUnlocked
+                            ? 'inksnow-skill-slot text-[#9de1f5]'
+                            : 'inksnow-skill-slot-locked border'
+                      }`}
+                    >
+                      <span className="self-start px-0.5 text-[9px] font-bold text-[#f2cf82]">Q</span>
+                      <span className="font-serif-wuxia text-[11px]">轻功</span>
+                      <span className="text-[8px] text-[#9e9482]">
+                        {qinggongUnlocked
+                          ? self.isQinggongActive
+                            ? '御风中'
+                            : '开关'
+                          : `Lv.${qinggongSkill?.unlockLevel ?? 20}`}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => zoneClient.sendPickupLoot(nearestLootId ?? '')}
+                      title="[E] 一键拾取周围 8m 内的掉落碎银与物品"
+                      className={`flex h-11 w-14 flex-col items-center justify-between rounded-xl px-1 py-1 text-[10px] font-semibold ${
+                        nearestLootId
+                          ? 'inksnow-btn-gold'
+                          : 'inksnow-skill-slot text-[#dcd1bf]'
+                      }`}
+                    >
+                      <span
+                        className={`self-start px-0.5 text-[9px] font-bold ${
+                          nearestLootId ? 'text-[#2b1d07]' : 'text-[#f2cf82]'
+                        }`}
+                      >
+                        E
+                      </span>
+                      <span className="font-serif-wuxia text-[11px]">拾取</span>
+                      <span
+                        className={`text-[8px] ${
+                          nearestLootId ? 'text-[#3c290a]' : 'text-[#9e9482]'
+                        }`}
+                      >
+                        {nearestLootId ? '有掉落' : '附近'}
+                      </span>
+                    </button>
+                  </>
+                );
+              })()}
+            </div>
           </div>
 
           {/* 经验刻度条 */}
@@ -803,7 +1036,54 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
           </div>
         </div>
 
-        <div className="hidden w-36 xl:block" />
+        {/* 右下角：江湖百阁功能菜单（背包、百炼、武功等） */}
+        <div className="inksnow-lacquer-panel pointer-events-auto relative w-[296px] shrink-0 rounded-2xl p-3 xl:w-[316px]">
+          <CornerOrnaments tone="gold" />
+          <div className="mb-2 flex items-center justify-between border-b border-[rgba(216,178,108,0.18)] pb-1.5 text-[11px]">
+            <span className="font-serif-wuxia font-bold text-[#f2cf82]">江湖百阁</span>
+            <span className="text-[10px] text-[#948977]">功能总览</span>
+          </div>
+
+          <div className="grid grid-cols-4 gap-1.5 text-[11px]">
+            {navButtons.map((btn) => {
+              const isActive = activeModal === btn.key;
+              const isStallActive = btn.key === 'stall' && Boolean(self.stall);
+              const cls =
+                isActive || isStallActive
+                  ? 'inksnow-btn-gold font-bold'
+                  : btn.accent === 'gold'
+                    ? 'inksnow-btn-ink text-[#f2cf82]'
+                    : btn.accent === 'azure'
+                      ? 'inksnow-btn-ink text-[#9de1f5]'
+                      : btn.accent === 'jade'
+                        ? 'inksnow-btn-ink text-[#9ae3c8]'
+                        : 'inksnow-btn-ink';
+              return (
+                <button
+                  key={btn.key}
+                  type="button"
+                  onClick={() => toggleModal(btn.key)}
+                  className={`relative whitespace-nowrap rounded-lg px-1.5 py-1.5 ${cls}`}
+                >
+                  {btn.label}
+                  {btn.hotkey ? `(${btn.hotkey})` : ''}
+                  {btn.badge && btn.badge > 0 ? (
+                    <span className="ml-0.5 rounded-full bg-[#c84333] px-1 text-[9px] font-bold text-[#fff8ee]">
+                      {btn.badge}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => void onLeaveWorld()}
+              className="inksnow-btn-ink col-span-1 whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[#f0a599] hover:border-[#e05a47]/65"
+            >
+              返回选角
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* 重伤力竭 · 墨雪盟约回城复原弹窗 */}
@@ -833,6 +1113,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
 
       {activeModal === 'inventory' && <InventoryModal />}
       {activeModal === 'forge' && <ForgeModal />}
+      {activeModal === 'skills' && <SkillsModal />}
       {activeModal === 'qigong' && <QigongModal />}
       {activeModal === 'paragon' && <ParagonModal />}
       {activeModal === 'quests' && <QuestModal />}

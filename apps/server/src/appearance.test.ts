@@ -87,6 +87,7 @@ describe('Character appearance, gender, 11-color dye, hideCloak, and armorEnhanc
     expect(cols).toContain('gender');
     expect(cols).toContain('hide_cloak');
     expect(cols).toContain('cosmetic_overrides_json');
+    expect(cols).toContain('hotbar_json');
     ctx.sqlite.close();
   });
 

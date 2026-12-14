@@ -3,6 +3,7 @@ import {
   ALL_SECT_IDS,
   QIGONG_ORDER_BY_SECT,
   SECT_CONFIGS,
+  createDefaultHotbar,
   type CombatEvent,
   type SectId,
 } from '@inksnow/shared';
@@ -124,6 +125,7 @@ describe('P2-2 6-sect creation, qigong/equip guards, and multi-sect combat mecha
       quests: [],
       cooldowns: {},
       stats: null as never,
+      hotbar: createDefaultHotbar(full.row.sect as SectId, 80, 5),
       autoSettings: { autoPotionHpPct: 50, autoPotionMpPct: 50, autoHunt: false },
       autoTargetMonsterId: null,
       lastAutoAttackAt: 0,

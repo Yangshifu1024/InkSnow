@@ -16,6 +16,7 @@ import {
   type AnySkillId,
   type AttackRequestMessage,
   type CombatEvent,
+  type HotbarConfig,
   type MapId,
   type MoveInputMessage,
   type SectId,
@@ -74,7 +75,9 @@ export interface EngineHostParams {
   onNpcInteract?: (npcId: string) => void;
   onStallInspect?: (ownerCharacterId: string) => void;
   onQuickUseItem?: (itemId: string) => void;
-  onHotkeyPanel?: (panel: 'inventory' | 'qigong' | 'quests' | 'party' | 'map' | 'paragon') => void;
+  onHotkeyPanel?: (
+    panel: 'inventory' | 'skills' | 'qigong' | 'quests' | 'party' | 'map' | 'paragon',
+  ) => void;
 }
 
 export class EngineHost {
@@ -110,6 +113,7 @@ export class EngineHost {
   private wasAutoMoving = false;
 
   private localSect: SectId = 'blade';
+  private localHotbar: HotbarConfig | null = null;
   private moveSpeed = BASE_MOVE_SPEED;
   private isAutoHuntActive = false;
   private isStalling = false;
@@ -248,6 +252,7 @@ export class EngineHost {
 
   setSelfMeta(meta: {
     sect?: SectId;
+    hotbar?: HotbarConfig;
     moveSpeed: number;
     isAutoHunt: boolean;
     isDead: boolean;
@@ -255,6 +260,9 @@ export class EngineHost {
   }): void {
     if (meta.sect) {
       this.localSect = meta.sect;
+    }
+    if (meta.hotbar) {
+      this.localHotbar = meta.hotbar;
     }
     this.moveSpeed = meta.moveSpeed;
     this.isAutoHuntActive = meta.isAutoHunt;
@@ -902,11 +910,10 @@ export class EngineHost {
     targetAg?.start(true);
   }
 
-  private castSkillByHotkey(hotkey: string): void {
-    const order = SKILL_ORDER_BY_SECT[this.localSect];
-    const matched = order.find((id) => ALL_SKILLS[id]?.hotkey === hotkey);
-    if (matched) {
-      this.triggerSkillHotkey(matched);
+  private triggerHotbarSkillSlot(index: number): void {
+    const skillId = this.localHotbar?.skills[index];
+    if (skillId) {
+      this.triggerSkillHotkey(skillId);
     }
   }
 
@@ -916,39 +923,41 @@ export class EngineHost {
 
     if (e.repeat) return;
     switch (e.code) {
-      case 'Space':
       case 'KeyA':
-        e.preventDefault();
-        this.castSkillByHotkey('A');
+        this.triggerHotbarSkillSlot(0);
         break;
-      case 'Digit1':
-        this.castSkillByHotkey('1');
+      case 'KeyS':
+        this.triggerHotbarSkillSlot(1);
         break;
-      case 'Digit2':
-        this.castSkillByHotkey('2');
-        break;
-      case 'KeyR':
-        this.castSkillByHotkey('R');
-        break;
-      case 'Digit3':
-        this.castSkillByHotkey('3');
-        break;
-      case 'Digit4':
-        this.castSkillByHotkey('4');
-        break;
-      case 'Digit5':
-        this.castSkillByHotkey('5');
-        break;
-      case 'Digit6':
-        this.castSkillByHotkey('6');
+      case 'KeyD':
+        this.triggerHotbarSkillSlot(2);
         break;
       case 'KeyF':
-        this.castSkillByHotkey('F');
+        this.triggerHotbarSkillSlot(3);
+        break;
+      case 'KeyG':
+        this.triggerHotbarSkillSlot(4);
         break;
       case 'KeyZ':
         this.callbacks.onToggleMeditate?.();
         break;
-      case 'KeyG': {
+      case 'KeyX':
+        this.callbacks.onQuickUseItem?.('return_scroll');
+        break;
+      case 'KeyC':
+        this.callbacks.onQuickUseItem?.(
+          this.localHotbar?.mpPotionId ?? 'mp_potion_small',
+        );
+        break;
+      case 'KeyV':
+        this.callbacks.onQuickUseItem?.(
+          this.localHotbar?.hpPotionId ?? 'hp_potion_small',
+        );
+        break;
+      case 'KeyQ':
+        this.callbacks.onToggleQinggong?.();
+        break;
+      case 'KeyE': {
         const local = this.visuals.players.get(this.localSessionId);
         if (local) {
           const snap = this.buildHudSnapshot(local);
@@ -956,17 +965,11 @@ export class EngineHost {
         }
         break;
       }
-      case 'Digit7':
-        this.callbacks.onQuickUseItem?.('hp_potion_small');
-        break;
-      case 'Digit8':
-        this.callbacks.onQuickUseItem?.('mp_potion_small');
-        break;
-      case 'Digit9':
-        this.callbacks.onQuickUseItem?.('return_scroll');
-        break;
       case 'KeyB':
         this.callbacks.onHotkeyPanel?.('inventory');
+        break;
+      case 'KeyJ':
+        this.callbacks.onHotkeyPanel?.('skills');
         break;
       case 'KeyK':
         this.callbacks.onHotkeyPanel?.('qigong');

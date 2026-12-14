@@ -79,6 +79,7 @@ export function App() {
         onSelfSnapshot: (snap) => {
           hostRef.current?.setSelfMeta({
             sect: snap.sect,
+            hotbar: snap.hotbar,
             moveSpeed: snap.stats.moveSpeed,
             isAutoHunt: snap.autoSettings.autoHunt,
             isDead: snap.hp <= 0,
@@ -284,6 +285,7 @@ export function App() {
     });
     host.setSelfMeta({
       sect: self.sect,
+      hotbar: self.hotbar,
       moveSpeed: self.stats.moveSpeed,
       isAutoHunt: self.autoSettings.autoHunt,
       isDead: self.hp <= 0,

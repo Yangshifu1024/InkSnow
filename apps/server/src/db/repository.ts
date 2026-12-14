@@ -7,6 +7,7 @@ import {
   WORLD_MAPS,
   createDefaultParagon,
   createDefaultQigongForSect,
+  createDefaultHotbar,
   type AccountDTO,
   type Affix,
   type CharacterSummary,
@@ -14,6 +15,7 @@ import {
   type EquipmentSlot,
   type Faction,
   type Gender,
+  type HotbarConfig,
   type ItemCategory,
   type ItemInstance,
   type ItemRarity,
@@ -256,6 +258,7 @@ export class GameRepository {
       cloakDye: 'default',
       hideCloak: 0,
       cosmeticOverridesJson: '{}',
+      hotbarJson: JSON.stringify(createDefaultHotbar(cfg.id, 1, 0)),
       activeTitle: '初入青墨',
       updatedAt: now,
     };
@@ -345,6 +348,17 @@ export class GameRepository {
       .update(characters)
       .set({
         ...patch,
+        updatedAt: Date.now(),
+      })
+      .where(eq(characters.id, characterId))
+      .run();
+  }
+
+  saveCharacterHotbar(characterId: string, hotbar: HotbarConfig): void {
+    this.ctx.db
+      .update(characters)
+      .set({
+        hotbarJson: JSON.stringify(hotbar),
         updatedAt: Date.now(),
       })
       .where(eq(characters.id, characterId))

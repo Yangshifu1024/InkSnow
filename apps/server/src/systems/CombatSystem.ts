@@ -658,6 +658,12 @@ function applySingleHitToMonster(params: {
         : 9;
     const rageGain = baseRage * attacker.stats.rageGainMult;
     attacker.rage = Math.min(100, Math.round(attacker.rage + rageGain));
+    if (attacker.rage >= 100 && !attacker.isDead && attacker.hp > 0) {
+      const rageRes = activatePlayerRage(ctx, attacker);
+      if (rageRes.ok && rageRes.message) {
+        ctx.sendNotice(attacker, rageRes.message);
+      }
+    }
   }
 
   let healed = 0;

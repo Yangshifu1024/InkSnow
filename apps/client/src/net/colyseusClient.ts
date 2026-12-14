@@ -12,6 +12,7 @@ import type {
   GuildInfoDTO,
   GuildRank,
   GuildSummaryDTO,
+  HotbarConfig,
   LeaderboardCategory,
   LeaderboardSnapshotDTO,
   MailDTO,
@@ -357,6 +358,9 @@ export class ColyseusZoneClient {
     autoHunt?: boolean;
   }): void {
     this.room?.send('update_auto_settings', patch);
+  }
+  sendUpdateHotbar(patch: Partial<HotbarConfig>): void {
+    this.room?.send('update_hotbar', patch);
   }
   sendChat(channel: 'world' | 'party' | 'guild', content: string): void {
     this.room?.send('chat', { channel, content });

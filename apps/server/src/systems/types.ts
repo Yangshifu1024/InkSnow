@@ -8,6 +8,7 @@ import type {
   EquipmentSlot,
   Faction,
   Gender,
+  HotbarConfig,
   ItemInstance,
   MapId,
   ParagonAllocation,
@@ -65,6 +66,7 @@ export interface ServerPlayerRuntime {
   quests: QuestProgressDTO[];
   cooldowns: Partial<Record<AnySkillId, number>>;
   stats: DerivedStats;
+  hotbar: HotbarConfig;
   autoSettings: AutoSettings;
   autoTargetMonsterId: string | null;
   lastAutoAttackAt: number;

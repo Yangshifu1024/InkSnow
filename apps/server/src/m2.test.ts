@@ -4,6 +4,7 @@ import { Client } from 'colyseus.js';
 import {
   MAX_BLESSING,
   MAX_LEVEL,
+  createDefaultHotbar,
   getSpawnZonesForMap,
   type PlayerSelfSnapshot,
 } from '@inksnow/shared';
@@ -137,6 +138,7 @@ describe('M2 authoritative progression, combat, quests, forging, auto-hunt & GM'
       quests: full.quests,
       cooldowns: {},
       stats: null as never,
+      hotbar: createDefaultHotbar(full.row.sect as 'blade', full.row.level, full.row.jobTier),
       autoSettings: { autoPotionHpPct: 50, autoPotionMpPct: 50, autoHunt: false },
       autoTargetMonsterId: null,
       lastAutoAttackAt: 0,

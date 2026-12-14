@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS characters (
   cloak_dye TEXT NOT NULL,
   hide_cloak INTEGER NOT NULL DEFAULT 0,
   cosmetic_overrides_json TEXT NOT NULL DEFAULT '{}',
+  hotbar_json TEXT NOT NULL DEFAULT '',
   gender TEXT NOT NULL DEFAULT 'male',
   active_title TEXT NOT NULL,
   updated_at INTEGER NOT NULL
@@ -153,6 +154,9 @@ function ensureCharacterColumns(sqlite: Database.Database): void {
     sqlite.exec(
       `ALTER TABLE characters ADD COLUMN cosmetic_overrides_json TEXT NOT NULL DEFAULT '{}';`,
     );
+  }
+  if (!existing.has('hotbar_json')) {
+    sqlite.exec(`ALTER TABLE characters ADD COLUMN hotbar_json TEXT NOT NULL DEFAULT '';`);
   }
 }
 

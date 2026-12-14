@@ -11,4 +11,5 @@ export * from './constants/sect_skills.js';
 export * from './constants/sect_items.js';
 export * from './collision.js';
 export * from './formulas.js';
+export * from './hotbar.js';
 export * from './protocol.js';
