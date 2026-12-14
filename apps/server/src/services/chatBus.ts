@@ -9,7 +9,10 @@ export class ChatBus {
     this.clients.set(characterId, client);
   }
 
-  unregisterClient(characterId: string): void {
+  unregisterClient(characterId: string, client?: Client): void {
+    if (client && this.clients.get(characterId) !== client) {
+      return;
+    }
     this.clients.delete(characterId);
   }
 

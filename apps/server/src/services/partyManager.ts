@@ -62,14 +62,20 @@ export class PartyManager {
     }
   }
 
-  unregisterOnlinePlayer(characterId: string): void {
+  unregisterOnlinePlayer(characterId: string, client?: Client): void {
+    if (client) {
+      const current = this.online.get(characterId);
+      if (current && current.client !== client) {
+        return;
+      }
+    }
     const partyId = this.characterToParty.get(characterId);
     this.online.delete(characterId);
     if (!partyId) return;
     const party = this.parties.get(partyId);
     if (!party) return;
     const member = party.members.get(characterId);
-    if (member) {
+    if (member && (!client || member.client === client)) {
       member.online = false;
       member.client = undefined;
       this.broadcastPartyUpdate(party);

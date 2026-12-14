@@ -164,6 +164,37 @@ describe('M0 foundation (Auth, SQLite WAL, 4-char limit, Colyseus ZoneRoom)', ()
     await new Promise((r) => setTimeout(r, 150));
     expect(kickedCode).toBe(4001);
 
+    const player2State = room2.state.players.get(room2.sessionId);
+    expect(player2State).toBeDefined();
+    expect(player2State.x).toBeGreaterThan(0);
+
+    const healthAfterKickRes = await fetch(`${baseUrl}/api/health`);
+    const healthAfterKick = (await healthAfterKickRes.json()) as {
+      ok: boolean;
+      playersOnline: number;
+    };
+    expect(healthAfterKick.ok).toBe(true);
+    expect(healthAfterKick.playersOnline).toBe(1);
+
+    const chatDelivered = new Promise<{ content: string; channel: string }>(
+      (resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error('ChatBus did not deliver message to room2 after duplicate kick')),
+          1000,
+        );
+        room2.onMessage('chat_message', (payload: { message?: { content: string; channel: string } }) => {
+          if (payload?.message?.content === '顶号后发言测试') {
+            clearTimeout(timer);
+            resolve(payload.message);
+          }
+        });
+      },
+    );
+    room2.send('chat', { channel: 'world', content: '顶号后发言测试' });
+    const receivedChat = await chatDelivered;
+    expect(receivedChat.channel).toBe('world');
+    expect(receivedChat.content).toBe('顶号后发言测试');
+
     // Character moved position should persist on leave
     await room2.leave(true);
     await new Promise((r) => setTimeout(r, 100));

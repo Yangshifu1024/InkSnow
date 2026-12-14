@@ -213,7 +213,30 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
     _options: unknown,
     auth: NonNullable<ReturnType<GameRepository['loadFullCharacter']>>,
   ): Promise<void> {
-    const { row, paragon, qigong, items, quests } = auth;
+    await this.deps.sessions.register({
+      accountId: auth.row.accountId,
+      characterId: auth.row.id,
+      sessionId: client.sessionId,
+      disconnect: (code, reason) => {
+        client.leave(code, reason);
+      },
+      flushSave: () => {
+        this.detachRuntime(client.sessionId);
+      },
+    });
+
+    if (!this.deps.sessions.isActive(client.sessionId)) {
+      return;
+    }
+
+    const fresh = this.deps.repo.loadFullCharacter(auth.row.id);
+    if (!fresh || fresh.row.accountId !== auth.row.accountId) {
+      this.deps.sessions.unregister(client.sessionId);
+      client.leave(4002, '角色不存在或无权使用');
+      return;
+    }
+
+    const { row, paragon, qigong, items, quests } = fresh;
     const equipped: Partial<Record<EquipmentSlot, ItemInstance>> = {};
     const inventory: ItemInstance[] = [];
     for (const item of items) {
@@ -292,18 +315,6 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
     runtime.hp = Math.min(runtime.stats.maxHp, Math.max(1, row.hp));
     runtime.mp = Math.min(runtime.stats.maxMp, Math.max(0, row.mp));
 
-    await this.deps.sessions.register({
-      accountId: row.accountId,
-      characterId: row.id,
-      sessionId: client.sessionId,
-      disconnect: (code, reason) => {
-        client.leave(code, reason);
-      },
-      flushSave: () => {
-        this.flushSingleRuntime(client.sessionId);
-      },
-    });
-
     this.deps.chat.registerClient(runtime.characterId, client);
     this.deps.parties.registerOnlinePlayer({
       characterId: runtime.characterId,
@@ -341,30 +352,12 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
   }
 
   onLeave(client: Client): void {
-    const runtime = this.runtimes.get(client.sessionId);
-    if (runtime) {
-      if (runtime.stall) {
-        closeStall(this.deps.repo, runtime);
-      }
-      this.grid.remove(runtime.characterId);
-      this.deps.chat.unregisterClient(runtime.characterId);
-      this.deps.parties.unregisterOnlinePlayer(runtime.characterId);
-    }
-    this.flushSingleRuntime(client.sessionId);
-    this.deps.sessions.unregister(client.sessionId);
-    this.runtimes.delete(client.sessionId);
-    this.visibleEntitiesBySession.delete(client.sessionId);
-    this.state.players.delete(client.sessionId);
-    this.refreshAoiForAllClients();
+    this.detachRuntime(client.sessionId);
   }
 
   onDispose(): void {
-    for (const [sessionId, runtime] of this.runtimes.entries()) {
-      if (runtime.stall) {
-        closeStall(this.deps.repo, runtime);
-      }
-      this.flushSingleRuntime(sessionId);
-      this.deps.sessions.unregister(sessionId);
+    for (const sessionId of Array.from(this.runtimes.keys())) {
+      this.detachRuntime(sessionId, true);
     }
     this.runtimes.clear();
     this.visibleEntitiesBySession.clear();
@@ -1808,10 +1801,40 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
     return undefined;
   }
 
-  private flushSingleRuntime(sessionId: string): void {
+  private detachRuntime(sessionId: string, skipAoiRefresh = false): void {
     const runtime = this.runtimes.get(sessionId);
-    if (!runtime) return;
+    if (!runtime) {
+      this.deps.sessions.unregister(sessionId);
+      this.visibleEntitiesBySession.delete(sessionId);
+      this.state.players.delete(sessionId);
+      return;
+    }
+
+    if (runtime.stall) {
+      closeStall(this.deps.repo, runtime);
+    }
     persistFullPlayer(this.deps.repo, runtime);
+
+    this.runtimes.delete(sessionId);
+    this.visibleEntitiesBySession.delete(sessionId);
+    this.state.players.delete(sessionId);
+    this.deps.sessions.unregister(sessionId);
+
+    let hasOtherRuntimeForChar = false;
+    for (const other of this.runtimes.values()) {
+      if (other.characterId === runtime.characterId) {
+        hasOtherRuntimeForChar = true;
+        break;
+      }
+    }
+    if (!hasOtherRuntimeForChar) {
+      this.grid.remove(runtime.characterId);
+    }
+    this.deps.chat.unregisterClient(runtime.characterId, runtime.client);
+    this.deps.parties.unregisterOnlinePlayer(runtime.characterId, runtime.client);
+    if (!skipAoiRefresh) {
+      this.refreshAoiForAllClients();
+    }
   }
 
   private applyRuntimeToPlayerSchema(

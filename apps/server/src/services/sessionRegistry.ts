@@ -16,8 +16,20 @@ export class SessionRegistry {
     return this.byCharacterId.size;
   }
 
+  isActive(sessionId: string): boolean {
+    for (const session of this.byCharacterId.values()) {
+      if (session.sessionId === sessionId) return true;
+    }
+    return false;
+  }
+
   async register(session: ActiveSession): Promise<void> {
     const prevByAccount = this.byAccountId.get(session.accountId);
+    const prevByChar = this.byCharacterId.get(session.characterId);
+
+    this.byAccountId.set(session.accountId, session);
+    this.byCharacterId.set(session.characterId, session);
+
     if (prevByAccount && prevByAccount.sessionId !== session.sessionId) {
       prevByAccount.flushSave();
       await prevByAccount.disconnect(
@@ -27,8 +39,11 @@ export class SessionRegistry {
       this.unregister(prevByAccount.sessionId);
     }
 
-    const prevByChar = this.byCharacterId.get(session.characterId);
-    if (prevByChar && prevByChar.sessionId !== session.sessionId) {
+    if (
+      prevByChar &&
+      prevByChar.sessionId !== session.sessionId &&
+      prevByChar.sessionId !== prevByAccount?.sessionId
+    ) {
       prevByChar.flushSave();
       await prevByChar.disconnect(
         KICK_DUPLICATE_LOGIN_CODE,
@@ -36,9 +51,6 @@ export class SessionRegistry {
       );
       this.unregister(prevByChar.sessionId);
     }
-
-    this.byAccountId.set(session.accountId, session);
-    this.byCharacterId.set(session.characterId, session);
   }
 
   async kickCharacter(characterId: string, reason: string): Promise<void> {
