@@ -203,4 +203,58 @@ describe('M0 foundation (Auth, SQLite WAL, 4-char limit, Colyseus ZoneRoom)', ()
     expect(saved).toBeDefined();
     expect(saved!.x).toBeGreaterThan(0);
   });
+
+  it('supports joining ZoneRoom via /ws path prefix', async () => {
+    const server = await bootTestServer();
+    const baseUrl = `http://127.0.0.1:${server.port}`;
+
+    const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'ws_prefix_tester', password: 'password123' }),
+    });
+    expect(regRes.status).toBe(201);
+    const { token } = (await regRes.json()) as { token: string };
+
+    const charRes = await fetch(`${baseUrl}/api/characters`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ name: '青墨行者' }),
+    });
+    expect(charRes.status).toBe(201);
+    const { character } = (await charRes.json()) as {
+      character: { id: string; name: string };
+    };
+
+    const sdk = new Client(`ws://127.0.0.1:${server.port}/ws`);
+    const room = await sdk.joinOrCreate('zone', {
+      token,
+      characterId: character.id,
+      mapId: 'starter_village',
+    });
+
+    const selfSnapshot = await new Promise<{ id: string; name: string }>(
+      (resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error('Timed out waiting for player_self over /ws prefix')),
+          2000,
+        );
+        room.onMessage('player_self', (snap: { id: string; name: string }) => {
+          if (snap?.id === character.id) {
+            clearTimeout(timer);
+            resolve(snap);
+          }
+        });
+        room.send('client_ready', {});
+      },
+    );
+
+    expect(selfSnapshot.id).toBe(character.id);
+    expect(selfSnapshot.name).toBe('青墨行者');
+
+    await room.leave(true);
+  });
 });

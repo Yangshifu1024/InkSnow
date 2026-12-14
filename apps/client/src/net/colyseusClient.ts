@@ -142,7 +142,7 @@ export interface JoinZoneCallbacks {
 
 function resolveWsEndpoint(): string {
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${proto}//${window.location.host}`;
+  return `${proto}//${window.location.host}/ws`;
 }
 
 export class ColyseusZoneClient {
