@@ -135,6 +135,7 @@ export class EngineHost {
   private tryOnCameraSnapUntil = 0;
   private savedNormalRadius = 21;
   private savedNormalBeta = Math.PI / 3.1;
+  private pendingTimedVfx: Array<{ fireAt: number; run: () => void }> = [];
   private disposed = false;
 
   constructor(params: EngineHostParams) {
@@ -221,6 +222,7 @@ export class EngineHost {
     this.wasMovingLocal = false;
     this.stoppedMovingAt = 0;
     this.lastSentMoving = false;
+    this.pendingTimedVfx = [];
 
     this.disposeWorld?.();
     this.visuals.clearDynamicEntities();
@@ -307,25 +309,65 @@ export class EngineHost {
 
   handleCombatEvents(events: CombatEvent[]): void {
     if (this.disposed) return;
+    const now = performance.now();
     for (const ev of events) {
-      this.vfx.playCombatEvent(ev);
       if (ev.kind === 'skill') {
+        let matchedPlayer: PlayerVisualEntity | undefined;
         for (const p of this.visuals.players.values()) {
           if (p.charId === ev.sourceId) {
-            this.visuals.triggerPlayerSlashAnim(p.sessionId);
-            const terrainY = getTerrainHeight(this.mapId, p.x, p.z);
-            this.vfx.spawnWeaponSlashArc(
-              p.x,
-              terrainY,
-              p.z,
-              p.yaw,
-              p.weaponEnhance,
-              p.faction,
-              p.sect,
-            );
+            matchedPlayer = p;
             break;
           }
         }
+        if (matchedPlayer) {
+          this.visuals.triggerPlayerSlashAnim(matchedPlayer.sessionId, {
+            reuseWithinMs: matchedPlayer.isLocal ? 320 : 0,
+          });
+          const fireAt = matchedPlayer.slashVfxAt;
+          const clipKey = matchedPlayer.slashClipKey;
+          const sessionId = matchedPlayer.sessionId;
+          const fireSkillFx = () => {
+            this.vfx.playCombatEvent(ev);
+            const cur = this.visuals.players.get(sessionId);
+            if (!cur || cur.isDead) return;
+            const terrainY = getTerrainHeight(this.mapId, cur.x, cur.z);
+            this.vfx.spawnWeaponSlashArc(
+              cur.x,
+              terrainY,
+              cur.z,
+              cur.yaw,
+              cur.weaponEnhance,
+              cur.faction,
+              cur.sect,
+              clipKey,
+            );
+          };
+          if (fireAt <= now + 16) {
+            fireSkillFx();
+          } else {
+            this.pendingTimedVfx.push({ fireAt, run: fireSkillFx });
+          }
+        } else {
+          this.vfx.playCombatEvent(ev);
+        }
+      } else if (ev.kind === 'damage') {
+        let windupAt = 0;
+        for (const p of this.visuals.players.values()) {
+          if (p.charId === ev.sourceId && p.activeAnim === 'slash' && now < p.slashVfxAt) {
+            windupAt = p.slashVfxAt;
+            break;
+          }
+        }
+        if (windupAt > now + 16) {
+          this.pendingTimedVfx.push({
+            fireAt: windupAt,
+            run: () => this.vfx.playCombatEvent(ev),
+          });
+        } else {
+          this.vfx.playCombatEvent(ev);
+        }
+      } else {
+        this.vfx.playCombatEvent(ev);
       }
     }
   }
@@ -797,6 +839,16 @@ export class EngineHost {
     }
 
     this.visuals.updateFrameVisuals(dt, local ? local.root.position : null);
+    if (this.pendingTimedVfx.length > 0) {
+      const fxNow = performance.now();
+      for (let i = this.pendingTimedVfx.length - 1; i >= 0; i--) {
+        const item = this.pendingTimedVfx[i];
+        if (fxNow >= item.fireAt) {
+          this.pendingTimedVfx.splice(i, 1);
+          item.run();
+        }
+      }
+    }
     this.vfx.updateFrame();
   }
 
@@ -882,7 +934,11 @@ export class EngineHost {
     let desired: 'idle' | 'walk' | 'run' | 'sit' | 'fall' | 'dance';
     if (vis.isDead) {
       desired = 'fall';
-    } else if (vis.activeAnim === 'slash' && now < vis.slashUntil) {
+    } else if (
+      vis.activeAnim === 'slash' &&
+      now < vis.slashUntil &&
+      (!isMoving || now < vis.slashCancelAfter)
+    ) {
       return;
     } else if (isMoving) {
       desired = vis.isQinggong ? 'run' : 'walk';
@@ -1024,6 +1080,7 @@ export class EngineHost {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.pendingTimedVfx = [];
     this.canvas.removeEventListener('contextmenu', this.handleContextMenu);
     this.scene.onPointerObservable.removeCallback(this.handlePointer);
     window.removeEventListener('keydown', this.handleKeyDown);

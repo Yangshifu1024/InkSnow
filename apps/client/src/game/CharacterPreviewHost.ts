@@ -281,11 +281,15 @@ export class CharacterPreviewHost {
     }
     this.slashIndex++;
     if (!chosen) return;
+    const playSpeed = this.builtinSlashAnims.length > 0 ? 1.3 : 1.45;
+    const clipFps = chosen.targetedAnimations[0]?.animation.framePerSecond || 30;
+    const rawDurationSec = Math.max(0.4, (chosen.to - chosen.from) / clipFps);
+    const durationMs = Math.round((rawDurationSec / playSpeed) * 1000);
     this.stopAllAnims(chosen);
     chosen.stop();
-    chosen.start(false, 1.3);
+    chosen.start(false, playSpeed);
     this.isPlayingSlash = true;
-    this.slashUntil = performance.now() + 1000;
+    this.slashUntil = performance.now() + durationMs;
   }
 
   private updatePedestalColor(): void {
@@ -466,6 +470,7 @@ export class CharacterPreviewHost {
   private buildMounts(modelRoot: TransformNode, prefix: string): void {
     const cal = HUMANOID_MOUNT_CALIBRATION[this.state.sect] ?? HUMANOID_MOUNT_CALIBRATION.blade;
     const nodes = modelRoot.getChildTransformNodes(false);
+    const isMixamoRig = nodes.some((n) => n.name.includes('mixamorig'));
     const aliases: Record<string, string[]> = {
       R_Hand: ['R_Hand', 'mixamorigRightHand'],
       L_Hand: ['L_Hand', 'mixamorigLeftHand'],
@@ -492,9 +497,15 @@ export class CharacterPreviewHost {
     if (mainBone) {
       const m = new TransformNode(`p_wmount_${this.modelGen}`, this.scene);
       m.parent = mainBone;
-      m.position.set(...cal.weapon.position);
-      m.rotation.set(...cal.weapon.rotation);
-      m.scaling.setAll(cal.weapon.scale);
+      if (isMixamoRig && cal.weapon.boneName === 'R_Hand' && !cal.offhandWeapon) {
+        m.position.set(0, 0.045, 0.015);
+        m.rotation.set(0, (35 * Math.PI) / 180, -Math.PI / 2);
+        m.scaling.setAll(0.72);
+      } else {
+        m.position.set(...cal.weapon.position);
+        m.rotation.set(...cal.weapon.rotation);
+        m.scaling.setAll(cal.weapon.scale);
+      }
       this.weaponMountNode = m;
     }
     if (cal.offhandWeapon) {

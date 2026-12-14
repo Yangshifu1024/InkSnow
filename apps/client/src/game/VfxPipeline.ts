@@ -139,6 +139,7 @@ export class VfxPipeline {
     enhanceLevel: number,
     faction?: Faction,
     sect?: SectId,
+    slashKey?: 'slash_01' | 'slash_02' | 'slash_03' | 'builtin',
   ): void {
     if (this.disposed) return;
     const spec = getEnhanceVfxSpec(enhanceLevel, faction ?? 'none');
@@ -146,12 +147,12 @@ export class VfxPipeline {
       enhanceLevel > 0
         ? Color3.FromHexString(spec.primaryHex)
         : this.getFactionColor(faction, sect);
-    const outerRadius = sect === 'spear' ? 2.45 : sect === 'blade' ? 2.15 : 1.9;
+    const outerRadius = sect === 'spear' ? 2.45 : sect === 'blade' ? 2.2 : 1.9;
     const innerRadius = sect === 'spear' ? 1.45 : 1.05;
     const steps = 14;
     const innerPath: Vector3[] = [];
     const outerPath: Vector3[] = [];
-    const span = Math.PI * 0.78;
+    const span = slashKey === 'slash_03' ? Math.PI * 0.88 : Math.PI * 0.78;
 
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
@@ -169,10 +170,19 @@ export class VfxPipeline {
       { pathArray: [innerPath, outerPath] },
       this.scene,
     );
-    arc.position.set(x, y + 1.15, z);
-    const baseYaw = yaw - 0.35;
+    const pose =
+      slashKey === 'slash_01'
+        ? { yOff: 1.12, yawOff: -0.52, sweepRad: 1.12, roll: 0.22, scaleBoost: 1.0, durationMs: 240 }
+        : slashKey === 'slash_02'
+          ? { yOff: 1.18, yawOff: 0.52, sweepRad: -1.12, roll: -0.34, scaleBoost: 1.02, durationMs: 240 }
+          : slashKey === 'slash_03'
+            ? { yOff: 1.25, yawOff: -0.12, sweepRad: 0.36, roll: Math.PI * 0.44, scaleBoost: 1.18, durationMs: 270 }
+            : { yOff: 1.15, yawOff: -0.35, sweepRad: 0.95, roll: (Math.random() - 0.5) * 0.48, scaleBoost: 1.0, durationMs: 240 };
+
+    arc.position.set(x, y + pose.yOff, z);
+    const baseYaw = yaw + pose.yawOff;
     arc.rotation.y = baseYaw;
-    arc.rotation.z = (Math.random() - 0.5) * 0.48;
+    arc.rotation.z = pose.roll;
     arc.isPickable = false;
 
     const mat = new StandardMaterial(`fx_slash_mat_${arc.uniqueId}`, this.scene);
@@ -185,10 +195,10 @@ export class VfxPipeline {
 
     this.meshFxList.push({
       createdAt: performance.now(),
-      durationMs: 240,
+      durationMs: pose.durationMs,
       update: (p) => {
-        arc.rotation.y = baseYaw + p * 0.95;
-        const sc = 0.9 + p * 0.22;
+        arc.rotation.y = baseYaw + p * pose.sweepRad;
+        const sc = (0.9 + p * 0.22) * pose.scaleBoost;
         arc.scaling.setAll(sc);
         mat.alpha = Math.max(0, (enhanceLevel >= 6 ? 0.85 : 0.65) * (1 - p));
       },

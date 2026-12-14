@@ -135,7 +135,13 @@ export const OPTIONAL_ASSET_MANIFEST: {
   weapons: Record<string, string>;
   cloaks: Record<string, string>;
 } = {
-  weapons: {},
+  weapons: {
+    blade_wp_t1: './assets/models/weapons/blade/blade_wp_t1.glb',
+    blade_wp_t2: './assets/models/weapons/blade/blade_wp_t2.glb',
+    blade_wp_t3: './assets/models/weapons/blade/blade_wp_t3.glb',
+    blade_wp_t4: './assets/models/weapons/blade/blade_wp_t4.glb',
+    blade_wp_t5: './assets/models/weapons/blade/blade_wp_t5.glb',
+  },
   cloaks: {},
 };
 

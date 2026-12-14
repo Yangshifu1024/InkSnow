@@ -103,7 +103,11 @@ export interface PlayerVisualEntity {
   slashGroups: Partial<Record<BladeClipName, AnimationGroup>>;
   activeAnim: 'idle' | 'walk' | 'run' | 'sit' | 'fall' | 'dance' | 'slash' | null;
   slashIndex: number;
+  slashStartedAt: number;
   slashUntil: number;
+  slashVfxAt: number;
+  slashCancelAfter: number;
+  slashClipKey: BladeClipName | 'builtin';
   x: number;
   z: number;
   yaw: number;
@@ -834,17 +838,31 @@ export class EntityVisualAdapter {
     }
   }
 
-  triggerPlayerSlashAnim(sessionId: string): PlayerVisualEntity | undefined {
+  triggerPlayerSlashAnim(
+    sessionId: string,
+    options?: { reuseWithinMs?: number },
+  ): PlayerVisualEntity | undefined {
     const vis = this.players.get(sessionId);
     if (!vis || !vis.modelAttached) return vis;
 
+    const now = performance.now();
+    if (
+      options?.reuseWithinMs &&
+      vis.activeAnim === 'slash' &&
+      now - vis.slashStartedAt <= options.reuseWithinMs
+    ) {
+      return vis;
+    }
+
     let chosen: AnimationGroup | undefined;
+    let clipKey: BladeClipName | 'builtin' = 'builtin';
     if (vis.builtinSlashAnims.length > 0) {
       chosen = vis.builtinSlashAnims[vis.slashIndex % vis.builtinSlashAnims.length];
     } else {
       const keys: BladeClipName[] = ['slash_01', 'slash_02', 'slash_03'];
-      const clipKey = keys[vis.slashIndex % keys.length];
-      chosen = vis.slashGroups[clipKey];
+      const picked = keys[vis.slashIndex % keys.length];
+      chosen = vis.slashGroups[picked];
+      clipKey = picked;
     }
     vis.slashIndex++;
 
@@ -855,10 +873,26 @@ export class EntityVisualAdapter {
       for (const sg of Object.values(vis.slashGroups)) {
         if (sg && sg !== chosen) sg.stop();
       }
+      const playSpeed = vis.builtinSlashAnims.length > 0 ? 1.35 : 1.65;
+      const clipFps = chosen.targetedAnimations[0]?.animation.framePerSecond || 30;
+      const rawDurationSec = Math.max(0.4, (chosen.to - chosen.from) / clipFps);
+      const durationMs = Math.round((rawDurationSec / playSpeed) * 1000);
+      const timing =
+        clipKey === 'slash_01'
+          ? { vfxRatio: 0.33, cancelRatio: 0.53 }
+          : clipKey === 'slash_02'
+            ? { vfxRatio: 0.435, cancelRatio: 0.61 }
+            : clipKey === 'slash_03'
+              ? { vfxRatio: 0.48, cancelRatio: 0.61 }
+              : { vfxRatio: 0.35, cancelRatio: 0.55 };
       chosen.stop();
-      chosen.start(false, 1.35);
+      chosen.start(false, playSpeed);
       vis.activeAnim = 'slash';
-      vis.slashUntil = performance.now() + 650;
+      vis.slashStartedAt = now;
+      vis.slashUntil = now + durationMs;
+      vis.slashVfxAt = now + Math.round(durationMs * timing.vfxRatio);
+      vis.slashCancelAfter = now + Math.round(durationMs * timing.cancelRatio);
+      vis.slashClipKey = clipKey;
     }
     return vis;
   }
@@ -980,7 +1014,11 @@ export class EntityVisualAdapter {
       slashGroups: {},
       activeAnim: null,
       slashIndex: 0,
+      slashStartedAt: 0,
       slashUntil: 0,
+      slashVfxAt: 0,
+      slashCancelAfter: 0,
+      slashClipKey: 'slash_01',
       x: data.x,
       z: data.z,
       yaw: data.yaw,
@@ -1249,7 +1287,6 @@ export class EntityVisualAdapter {
 
     this.createBoneMountNodes(vis, modelRoot, prefix);
     this.updatePlayerAura(vis);
-    void this.syncPlayerEquipmentVisuals(vis);
 
     const glow = this.scene.getGlowLayerByName('inksnowGlow');
     if (glow instanceof GlowLayer) {
@@ -1262,6 +1299,7 @@ export class EntityVisualAdapter {
 
     vis.fallbackNode.setEnabled(false);
     vis.modelAttached = true;
+    void this.syncPlayerEquipmentVisuals(vis);
     // 异步模型挂载完成后立即复位并启动待机动画，避免先前锁在 activeAnim='idle' 导致 T-pose
     vis.activeAnim = 'idle';
     vis.namedAnims.idle?.start(true);
@@ -1331,6 +1369,7 @@ export class EntityVisualAdapter {
   ): void {
     const cal = HUMANOID_MOUNT_CALIBRATION[vis.sect] ?? HUMANOID_MOUNT_CALIBRATION.blade;
     const nodes = modelRoot.getChildTransformNodes(false);
+    const isMixamoRig = nodes.some((n) => n.name.includes('mixamorig'));
     const aliases: Record<string, string[]> = {
       R_Hand: ['R_Hand', 'mixamorigRightHand'],
       L_Hand: ['L_Hand', 'mixamorigLeftHand'],
@@ -1357,9 +1396,15 @@ export class EntityVisualAdapter {
     if (mainBone) {
       const mount = new TransformNode(`weapon_mount_${vis.sessionId}_${vis.modelGen}`, this.scene);
       mount.parent = mainBone;
-      mount.position.set(...cal.weapon.position);
-      mount.rotation.set(...cal.weapon.rotation);
-      mount.scaling.setAll(cal.weapon.scale);
+      if (isMixamoRig && cal.weapon.boneName === 'R_Hand' && !cal.offhandWeapon) {
+        mount.position.set(0, 0.045, 0.015);
+        mount.rotation.set(0, (35 * Math.PI) / 180, -Math.PI / 2);
+        mount.scaling.setAll(0.72);
+      } else {
+        mount.position.set(...cal.weapon.position);
+        mount.rotation.set(...cal.weapon.rotation);
+        mount.scaling.setAll(cal.weapon.scale);
+      }
       vis.weaponMountNode = mount;
     }
 
@@ -1585,6 +1630,9 @@ export class EntityVisualAdapter {
             excludeFromGlow: vis.weaponEnhance <= 0,
             outList: vis.weaponClonedMaterials,
           });
+          if (vis.isLocal) {
+            for (const m of wNode.getChildMeshes()) m.isPickable = false;
+          }
           vis.attachedWeaponNode = wNode;
         }
 
@@ -1607,6 +1655,9 @@ export class EntityVisualAdapter {
             excludeFromGlow: vis.weaponEnhance <= 0,
             outList: vis.weaponClonedMaterials,
           });
+          if (vis.isLocal) {
+            for (const m of oNode.getChildMeshes()) m.isPickable = false;
+          }
           vis.attachedOffhandWeaponNode = oNode;
         }
       }
@@ -1639,6 +1690,9 @@ export class EntityVisualAdapter {
           excludeFromGlow: true,
           outList: vis.cloakClonedMaterials,
         });
+        if (vis.isLocal) {
+          for (const m of cNode.getChildMeshes()) m.isPickable = false;
+        }
         vis.attachedCloakNode = cNode;
       }
     }

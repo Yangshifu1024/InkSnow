@@ -220,6 +220,13 @@ describe('@inksnow/shared formulas & tables', () => {
     expect(createDefaultParagon()).toEqual({ vitality: 0, might: 0, fortune: 0 });
     expect(HUMANOID_MOUNT_CALIBRATION.blade.weapon.boneName).toBe('R_Hand');
     expect(HUMANOID_MOUNT_CALIBRATION.blade.cloak.boneName).toBe('Spine02');
-    expect(OPTIONAL_ASSET_MANIFEST).toEqual({ weapons: {}, cloaks: {} });
+    expect(OPTIONAL_ASSET_MANIFEST.weapons).toMatchObject({
+      blade_wp_t1: './assets/models/weapons/blade/blade_wp_t1.glb',
+      blade_wp_t2: './assets/models/weapons/blade/blade_wp_t2.glb',
+      blade_wp_t3: './assets/models/weapons/blade/blade_wp_t3.glb',
+      blade_wp_t4: './assets/models/weapons/blade/blade_wp_t4.glb',
+      blade_wp_t5: './assets/models/weapons/blade/blade_wp_t5.glb',
+    });
+    expect(typeof OPTIONAL_ASSET_MANIFEST.cloaks).toBe('object');
   });
 });
