@@ -93,9 +93,20 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
   }, [potionPicker]);
 
   useEffect(() => {
-    const id = window.setInterval(() => setNowMs(Date.now()), 100);
+    const maxCdEnd = self ? Math.max(0, ...Object.values(self.cooldowns)) : 0;
+    if (maxCdEnd <= Date.now()) {
+      return;
+    }
+    setNowMs(Date.now());
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      setNowMs(now);
+      if (now > maxCdEnd + 150) {
+        window.clearInterval(id);
+      }
+    }, 100);
     return () => window.clearInterval(id);
-  }, []);
+  }, [self?.cooldowns]);
 
   useEffect(() => {
     if (toasts.length === 0) return;

@@ -173,11 +173,17 @@ describe('character & equipment visual resolvers', () => {
   });
 
   it('resolves optional scene GLB assets cleanly without 404 defaults', () => {
-    expect(resolveSceneAssetUrl('sv_moxue_hall')).toBeNull();
+    expect(resolveSceneAssetUrl('sv_wood_bridge')).toBeNull();
+    expect(resolveSceneAssetUrl('sv_moxue_hall')).toBe(
+      './assets/models/env/buildings/sv_moxue_hall.glb',
+    );
+    expect(resolveSceneAssetUrl('sv_town_gate')).toBe(
+      './assets/models/env/landmarks/sv_town_gate.glb',
+    );
     expect(
-      resolveSceneAssetUrl('sv_moxue_hall', {
-        sv_moxue_hall: './assets/models/env/sv_moxue_hall.glb',
+      resolveSceneAssetUrl('sv_town_gate', {
+        sv_town_gate: './assets/models/env/sv_town_gate.glb',
       }),
-    ).toBe('./assets/models/env/sv_moxue_hall.glb');
+    ).toBe('./assets/models/env/sv_town_gate.glb');
   });
 });

@@ -122,7 +122,9 @@ export class EngineHost {
   private latestState: ZoneStateLike | null = null;
   private serverTargetX = 0;
   private serverTargetZ = 0;
+  private serverTargetYaw = 0;
   private hasServerPos = false;
+  private autoHuntMovingUntil = 0;
 
   private inputSeq = 0;
   private lastInputSentAt = 0;
@@ -136,6 +138,8 @@ export class EngineHost {
   private savedNormalRadius = 21;
   private savedNormalBeta = Math.PI / 3.1;
   private pendingTimedVfx: Array<{ fireAt: number; run: () => void }> = [];
+  private lastRenderAt = 0;
+  private lastHudFingerprint = '';
   private disposed = false;
 
   constructor(params: EngineHostParams) {
@@ -146,11 +150,14 @@ export class EngineHost {
 
     this.engine = new Engine(this.canvas, true, {
       preserveDrawingBuffer: false,
-      stencil: true,
+      stencil: false,
+      powerPreference: 'high-performance',
     });
 
     this.scene = new Scene(this.engine);
     this.scene.useRightHandedSystem = true;
+    this.scene.skipPointerMovePicking = true;
+    this.scene.constantlyUpdateMeshUnderPointer = false;
 
     const spawnY = getTerrainHeight(this.mapId, params.initialX, params.initialZ);
     this.camera = new ArcRotateCamera(
@@ -158,7 +165,7 @@ export class EngineHost {
       Math.PI / 2,
       Math.PI / 3.1,
       21,
-      new Vector3(params.initialX, spawnY + 1.4, params.initialZ),
+      new Vector3(params.initialX, spawnY + 1.9, params.initialZ),
       this.scene,
     );
     this.camera.lowerRadiusLimit = 5;
@@ -199,8 +206,14 @@ export class EngineHost {
     window.addEventListener('resize', this.handleResize);
 
     this.engine.runRenderLoop(() => {
-      if (this.disposed) return;
-      const dt = Math.min(0.05, this.engine.getDeltaTime() / 1000);
+      if (this.disposed || document.hidden) return;
+      const now = performance.now();
+      if (this.lastRenderAt > 0 && now - this.lastRenderAt < 15.0) return;
+      const dt =
+        this.lastRenderAt > 0
+          ? Math.min(0.05, (now - this.lastRenderAt) / 1000)
+          : Math.min(0.05, this.engine.getDeltaTime() / 1000);
+      this.lastRenderAt = now;
       this.updateFrame(dt);
       this.scene.render();
     });
@@ -218,6 +231,8 @@ export class EngineHost {
     this.autoAttackTarget = null;
     this.wasAutoMoving = false;
     this.hasServerPos = false;
+    this.serverTargetYaw = 0;
+    this.autoHuntMovingUntil = 0;
     this.lastInputSentAt = 0;
     this.wasMovingLocal = false;
     this.stoppedMovingAt = 0;
@@ -230,7 +245,7 @@ export class EngineHost {
     this.visuals.buildNpcs(mapId);
 
     const y = getTerrainHeight(mapId, x, z);
-    this.camera.target.set(x, y + 1.4, z);
+    this.camera.target.set(x, y + 1.9, z);
   }
 
   setLocalSessionId(localSessionId: string): void {
@@ -242,15 +257,26 @@ export class EngineHost {
     this.latestState = state;
     this.visuals.syncState(state, this.mapId, this.localSessionId);
 
-    // 服务器权威位置协调：小偏差平滑吸收，仅在挂机/死亡/严重脱节(>8m)时强制纠偏，避免走路回退抖动
+    // 服务器权威位置协调：小偏差平滑吸收，挂机走位由 updateFrame 60fps 插值推进，仅在死亡或严重脱节(>8m)时强制纠偏
     const serverSelf = state.players?.get(this.localSessionId);
     const localVis = this.visuals.players.get(this.localSessionId);
     if (serverSelf && localVis) {
+      const serverStep = this.hasServerPos
+        ? Math.hypot(serverSelf.x - this.serverTargetX, serverSelf.z - this.serverTargetZ)
+        : 0;
       this.serverTargetX = serverSelf.x;
       this.serverTargetZ = serverSelf.z;
+      this.serverTargetYaw = serverSelf.yaw;
       this.hasServerPos = true;
       const drift = Math.hypot(serverSelf.x - localVis.x, serverSelf.z - localVis.z);
-      if (this.isAutoHuntActive || this.localDead || drift > 8.0) {
+      if (this.isAutoHuntActive) {
+        if (serverStep > 0.02) {
+          this.autoHuntMovingUntil = performance.now() + 140;
+        } else if (drift <= 0.06) {
+          this.autoHuntMovingUntil = 0;
+        }
+      }
+      if (this.localDead || drift > 8.0) {
         localVis.x = serverSelf.x;
         localVis.z = serverSelf.z;
         localVis.yaw = serverSelf.yaw;
@@ -273,14 +299,18 @@ export class EngineHost {
     if (meta.hotbar) {
       this.localHotbar = meta.hotbar;
     }
+    const wasAutoHunt = this.isAutoHuntActive;
     this.moveSpeed = meta.moveSpeed;
     this.isAutoHuntActive = meta.isAutoHunt;
     this.localDead = meta.isDead;
     this.isStalling = Boolean(meta.isStalling);
-    if (meta.isDead || this.isStalling) {
+    if ((!wasAutoHunt && meta.isAutoHunt) || meta.isDead || this.isStalling) {
       this.autoAttackTarget = null;
       this.moveTarget = null;
       this.pursueRequest = null;
+      this.autoHuntMovingUntil = 0;
+    } else if (!meta.isAutoHunt) {
+      this.autoHuntMovingUntil = 0;
     }
   }
 
@@ -453,7 +483,7 @@ export class EngineHost {
       const pick = this.scene.pick(
         this.scene.pointerX,
         this.scene.pointerY,
-        (mesh) => mesh.isPickable && !mesh.metadata?.kind,
+        (mesh) => mesh.isPickable && mesh.name === 'worldTerrain',
       );
       if (pick?.hit && pick.pickedPoint) {
         const dest = clampToMap(this.mapId, pick.pickedPoint.x, pick.pickedPoint.z);
@@ -577,7 +607,7 @@ export class EngineHost {
     const groundPick = this.scene.pick(
       this.scene.pointerX,
       this.scene.pointerY,
-      (mesh) => mesh.isPickable && !mesh.metadata?.kind,
+      (mesh) => mesh.isPickable && mesh.name === 'worldTerrain',
     );
     if (groundPick?.hit && groundPick.pickedPoint) {
       let nearMonsterId: string | null = null;
@@ -735,6 +765,7 @@ export class EngineHost {
       }
 
       const isMovingLocal = Math.abs(moveDx) > 0.01 || Math.abs(moveDz) > 0.01;
+      let isMovingVisual = isMovingLocal;
       if (this.wasMovingLocal && !isMovingLocal) {
         this.stoppedMovingAt = now;
       }
@@ -750,6 +781,20 @@ export class EngineHost {
           const pull = Math.min(1, dt * (isMovingLocal ? 3.0 : 3.5));
           local.x += driftX * pull;
           local.z += driftZ * pull;
+        }
+      } else if (this.hasServerPos && this.isAutoHuntActive && !this.localDead && !isMovingLocal) {
+        const driftX = this.serverTargetX - local.x;
+        const driftZ = this.serverTargetZ - local.z;
+        const drift = Math.hypot(driftX, driftZ);
+        const posAlpha = 1 - Math.exp(-14 * dt);
+        local.x += driftX * posAlpha;
+        local.z += driftZ * posAlpha;
+        let yawDelta = this.serverTargetYaw - local.yaw;
+        while (yawDelta > Math.PI) yawDelta -= Math.PI * 2;
+        while (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
+        local.yaw += yawDelta * (1 - Math.exp(-16 * dt));
+        if (drift > 0.08 || now < this.autoHuntMovingUntil) {
+          isMovingVisual = true;
         }
       }
 
@@ -782,31 +827,42 @@ export class EngineHost {
       const targetBlend = this.tryOnMode ? 1 : 0;
       this.tryOnBlend += (targetBlend - this.tryOnBlend) * Math.min(1, dt * 10);
       if (now < this.tryOnCameraSnapUntil) {
-        const goalRadius = this.tryOnMode ? 6.2 : this.savedNormalRadius;
+        const goalRadius = this.tryOnMode ? 8.2 : this.savedNormalRadius;
         const goalBeta = this.tryOnMode ? 1.28 : this.savedNormalBeta;
         const camLerp = Math.min(1, dt * 9);
         this.camera.radius += (goalRadius - this.camera.radius) * camLerp;
         this.camera.beta += (goalBeta - this.camera.beta) * camLerp;
       }
-      const rightOffset = 1.15 * this.tryOnBlend;
+      const rightOffset = 1.45 * this.tryOnBlend;
       const offsetX = Math.sin(this.camera.alpha) * rightOffset;
       const offsetZ = -Math.cos(this.camera.alpha) * rightOffset;
       this.camera.target.set(
         local.x + offsetX,
-        y + 1.4 - 0.25 * this.tryOnBlend,
+        y + 1.9 - 0.32 * this.tryOnBlend,
         local.z + offsetZ,
       );
 
-      this.playPlayerLocomotion(local, isMovingLocal, now);
+      this.playPlayerLocomotion(local, isMovingVisual, now);
 
-      if (now - this.lastHudSyncAt >= 100) {
+      const hudIntervalMs = isMovingVisual || this.selectedTarget || this.autoAttackTarget ? 200 : 500;
+      if (now - this.lastHudSyncAt >= hudIntervalMs) {
         this.lastHudSyncAt = now;
         const snapshot = this.buildHudSnapshot(local);
-        this.callbacks.onHudTick(
-          snapshot.coords,
-          snapshot.visiblePlayerCount,
-          snapshot,
-        );
+        const selKey = snapshot.selectedTarget
+          ? `${snapshot.selectedTarget.id}:${snapshot.selectedTarget.hp}`
+          : '';
+        const dotsKey = snapshot.minimapDots
+          .map((d) => `${d.id}:${Math.round(d.x)},${Math.round(d.z)}`)
+          .join(';');
+        const fingerprint = `${snapshot.coords.x},${snapshot.coords.z}|${snapshot.visiblePlayerCount}|${selKey}|${snapshot.nearestLootId ?? ''}|${dotsKey}`;
+        if (fingerprint !== this.lastHudFingerprint) {
+          this.lastHudFingerprint = fingerprint;
+          this.callbacks.onHudTick(
+            snapshot.coords,
+            snapshot.visiblePlayerCount,
+            snapshot,
+          );
+        }
       }
     }
 
@@ -815,22 +871,30 @@ export class EngineHost {
     for (const [sid, p] of this.visuals.players.entries()) {
       if (sid === this.localSessionId) continue;
       const dist = Math.hypot(p.targetX - p.x, p.targetZ - p.z);
-      p.x += (p.targetX - p.x) * alpha;
-      p.z += (p.targetZ - p.z) * alpha;
-      const y = getTerrainHeight(this.mapId, p.x, p.z);
-      p.root.position.set(p.x, y, p.z);
-      p.root.rotation.y = p.targetYaw;
+      if (dist > 0.002 || Math.abs(p.root.rotation.y - p.targetYaw) > 0.002) {
+        p.x += (p.targetX - p.x) * alpha;
+        p.z += (p.targetZ - p.z) * alpha;
+        const y = getTerrainHeight(this.mapId, p.x, p.z);
+        p.root.position.set(p.x, y, p.z);
+        p.root.rotation.y = p.targetYaw;
+      }
       this.playPlayerLocomotion(p, dist > 0.08, now);
     }
 
     // 怪物平滑插值
     for (const m of this.visuals.monsters.values()) {
       if (m.state === 'dead') continue;
-      m.x += (m.targetX - m.x) * alpha;
-      m.z += (m.targetZ - m.z) * alpha;
-      const y = getTerrainHeight(this.mapId, m.x, m.z);
-      m.root.position.set(m.x, y, m.z);
-      m.root.rotation.y = m.targetYaw;
+      if (
+        Math.abs(m.targetX - m.x) > 0.002 ||
+        Math.abs(m.targetZ - m.z) > 0.002 ||
+        Math.abs(m.root.rotation.y - m.targetYaw) > 0.002
+      ) {
+        m.x += (m.targetX - m.x) * alpha;
+        m.z += (m.targetZ - m.z) * alpha;
+        const y = getTerrainHeight(this.mapId, m.x, m.z);
+        m.root.position.set(m.x, y, m.z);
+        m.root.rotation.y = m.targetYaw;
+      }
     }
 
     // 掉落物轻微旋转悬浮

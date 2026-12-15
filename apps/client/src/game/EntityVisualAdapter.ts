@@ -49,6 +49,9 @@ import {
   type BladeClipName,
 } from './BladeAnimLoader.js';
 
+const WORLD_ENTITY_SCALE = 1.4;
+const PLAYER_MODEL_SCALE = 1.75 * WORLD_ENTITY_SCALE; // 2.45
+
 export interface PlayerNamedAnims {
   idle: AnimationGroup | null;
   run: AnimationGroup | null;
@@ -154,6 +157,7 @@ export interface MonsterVisualEntity {
   targetYaw: number;
   hp: number;
   maxHp: number;
+  lastHpRatio: number;
   state: string;
 }
 
@@ -320,6 +324,10 @@ export class EntityVisualAdapter {
   private sharedBaseClips: Awaited<ReturnType<typeof loadSharedBaseClips>> | null = null;
   private optionalContainers = new Map<string, AssetContainer | null>();
   private pendingOptionalLoads = new Map<string, Promise<AssetContainer | null>>();
+  private readonly sharedMonsterMaterials = new Map<
+    string,
+    { bodyMat: StandardMaterial; headMat: StandardMaterial }
+  >();
   private readonly bodyParticleTex: DynamicTexture;
 
   readonly players = new Map<string, PlayerVisualEntity>();
@@ -416,6 +424,7 @@ export class EntityVisualAdapter {
       root.position.set(npc.x, y, npc.z);
 
       const fallbackNode = new TransformNode(`npc_fb_${npc.id}`, this.scene);
+      fallbackNode.scaling.setAll(WORLD_ENTITY_SCALE);
       fallbackNode.parent = root;
 
       const robeColor =
@@ -577,7 +586,7 @@ export class EntityVisualAdapter {
         `npc_${npc.id}`,
         `${npc.name} · ${npc.title}`,
         '#fde047',
-        2.62,
+        2.62 * WORLD_ENTITY_SCALE,
         root,
       );
       tagPickable(root, { kind: 'npc', id: npc.id });
@@ -732,11 +741,16 @@ export class EntityVisualAdapter {
       mVis.maxHp = m.maxHp;
       mVis.state = m.state;
       const alive = m.state !== 'dead' && m.hp > 0;
-      mVis.root.setEnabled(alive);
+      if (mVis.root.isEnabled() !== alive) {
+        mVis.root.setEnabled(alive);
+      }
       if (alive) {
         const ratio = Math.max(0.01, Math.min(1, m.hp / Math.max(1, m.maxHp)));
-        mVis.hpFillMesh.scaling.x = ratio;
-        mVis.hpFillMesh.position.x = -(1 - ratio) * 0.7;
+        if (Math.abs(ratio - mVis.lastHpRatio) > 0.001) {
+          mVis.lastHpRatio = ratio;
+          mVis.hpFillMesh.scaling.x = ratio;
+          mVis.hpFillMesh.position.x = -(1 - ratio) * 0.7;
+        }
       }
     });
 
@@ -935,6 +949,7 @@ export class EntityVisualAdapter {
     root.rotation.y = data.yaw;
 
     const fallback = new TransformNode(`fallback_${sessionId}`, this.scene);
+    fallback.scaling.setAll(WORLD_ENTITY_SCALE);
     fallback.parent = root;
     const body = MeshBuilder.CreateCapsule(
       `pbody_${sessionId}`,
@@ -957,7 +972,7 @@ export class EntityVisualAdapter {
       `pl_${sessionId}`,
       `Lv.${data.level} ${data.name}`,
       isLocal ? '#67e8f9' : '#f8fafc',
-      2.35,
+      2.35 * WORLD_ENTITY_SCALE,
       root,
     );
     if (!isLocal) {
@@ -1200,7 +1215,7 @@ export class EntityVisualAdapter {
     }
     // 根据左右手 T-Pose 横展方向自动将模型正面统一对齐 +Z，随后再挂入 vis.root
     modelRoot.rotation.y = resolveHumanoidFacingYaw(modelRoot, prefix);
-    modelRoot.scaling.setAll(1.75);
+    modelRoot.scaling.setAll(PLAYER_MODEL_SCALE);
     modelRoot.parent = vis.root;
 
     vis.modelRoot = modelRoot;
@@ -1535,6 +1550,7 @@ export class EntityVisualAdapter {
     const prefix = `npc_${vis.id}_`;
     const inst = container.instantiateModelsToScene((name) => `${prefix}${name}`);
     const modelNode = new TransformNode(`npc_model_${vis.id}`, this.scene);
+    modelNode.scaling.setAll(PLAYER_MODEL_SCALE);
     modelNode.parent = vis.root;
     for (const n of inst.rootNodes) {
       n.parent = modelNode;
@@ -1725,7 +1741,7 @@ export class EntityVisualAdapter {
     }
     vis.attachedModelNode?.dispose(false, false);
     vis.attachedModelNode = null;
-    vis.fallbackNode.dispose(false, true);
+    vis.fallbackNode.dispose(false, false);
     vis.nameplate?.dispose(false, true);
     vis.root.dispose(false, false);
   }
@@ -1737,7 +1753,7 @@ export class EntityVisualAdapter {
     }
     vis.attachedModelNode?.dispose(false, false);
     vis.attachedModelNode = null;
-    vis.fallbackNode.dispose(false, true);
+    vis.fallbackNode.dispose(false, false);
     vis.nameplate?.dispose(false, true);
     vis.hpBgMesh.dispose(false, true);
     vis.bossRingMesh?.dispose(false, true);
@@ -1904,7 +1920,7 @@ export class EntityVisualAdapter {
     mapId: MapId,
   ): MonsterVisualEntity {
     const tpl = MONSTER_TEMPLATES[data.templateId];
-    const scale = tpl?.scale ?? 1.0;
+    const scale = (tpl?.scale ?? 1.0) * WORLD_ENTITY_SCALE;
     const root = new TransformNode(`mon_${id}`, this.scene);
     const y = getTerrainHeight(mapId, data.x, data.z);
     root.position.set(data.x, y, data.z);
@@ -1913,19 +1929,27 @@ export class EntityVisualAdapter {
     const fallbackNode = new TransformNode(`mon_fb_${id}`, this.scene);
     fallbackNode.parent = root;
 
-    const primary = Color3.FromHexString(tpl?.primaryColor ?? '#78909c');
-    const accent = Color3.FromHexString(tpl?.accentColor ?? '#ffd54f');
+    const matKey = `${data.templateId}_${data.isBoss ? 'boss' : 'norm'}`;
+    let sharedMats = this.sharedMonsterMaterials.get(matKey);
+    if (!sharedMats) {
+      const primary = Color3.FromHexString(tpl?.primaryColor ?? '#78909c');
+      const accent = Color3.FromHexString(tpl?.accentColor ?? '#ffd54f');
 
-    const mat = new StandardMaterial(`mon_mat_${id}`, this.scene);
-    mat.diffuseColor = primary;
-    mat.specularColor = new Color3(0.12, 0.12, 0.12);
-    if (data.isBoss) {
-      mat.emissiveColor = accent.scale(0.15);
+      const bodyMat = new StandardMaterial(`mon_mat_${matKey}`, this.scene);
+      bodyMat.diffuseColor = primary;
+      bodyMat.specularColor = new Color3(0.12, 0.12, 0.12);
+      if (data.isBoss) {
+        bodyMat.emissiveColor = accent.scale(0.15);
+      }
+
+      const headMat = new StandardMaterial(`mon_hmat_${matKey}`, this.scene);
+      headMat.diffuseColor = accent;
+      headMat.specularColor = new Color3(0.15, 0.15, 0.15);
+
+      sharedMats = { bodyMat, headMat };
+      this.sharedMonsterMaterials.set(matKey, sharedMats);
     }
-
-    const headMat = new StandardMaterial(`mon_hmat_${id}`, this.scene);
-    headMat.diffuseColor = accent;
-    headMat.specularColor = new Color3(0.15, 0.15, 0.15);
+    const { bodyMat: mat, headMat } = sharedMats;
 
     const glow = this.scene.getGlowLayerByName('inksnowGlow');
 
@@ -2007,7 +2031,7 @@ export class EntityVisualAdapter {
 
       const aura = MeshBuilder.CreateTorus(
         `mon_boss_ring_${id}`,
-        { diameter: 2.8, thickness: 0.14, tessellation: 24 },
+        { diameter: 2.8 * WORLD_ENTITY_SCALE, thickness: 0.14 * WORLD_ENTITY_SCALE, tessellation: 24 },
         this.scene,
       );
       aura.position.y = 0.14;
@@ -2109,6 +2133,7 @@ export class EntityVisualAdapter {
       targetYaw: data.yaw,
       hp: data.hp,
       maxHp: data.maxHp,
+      lastHpRatio: Math.max(0.01, Math.min(1, data.hp / Math.max(1, data.maxHp))),
       state: data.state,
     };
     this.monsters.set(id, vis);
@@ -2220,6 +2245,11 @@ export class EntityVisualAdapter {
     }
     this.optionalContainers.clear();
     this.pendingOptionalLoads.clear();
+    for (const mats of this.sharedMonsterMaterials.values()) {
+      mats.bodyMat.dispose();
+      mats.headMat.dispose();
+    }
+    this.sharedMonsterMaterials.clear();
     this.bodyParticleTex.dispose();
   }
 }

@@ -8,7 +8,9 @@ import {
   StandardMaterial,
   Vector3,
   Matrix,
+  type Material,
   type Scene,
+  type Texture,
 } from '@babylonjs/core';
 import '@babylonjs/core/Shaders/particles.vertex';
 import '@babylonjs/core/Shaders/particles.fragment';
@@ -54,8 +56,43 @@ export class VfxPipeline {
     this.scene = scene;
     this.mapIdGetter = mapIdGetter;
 
-    this.glow = new GlowLayer('inksnowGlow', scene);
+    this.glow = new GlowLayer('inksnowGlow', scene, {
+      mainTextureRatio: 0.25,
+      blurKernelSize: 16,
+    });
     this.glow.intensity = 0.45;
+    this.glow.customEmissiveTextureSelector = (mesh, _subMesh, material) => {
+      if ((mesh.metadata as { suppressGlow?: boolean } | null)?.suppressGlow) {
+        return null as unknown as Texture;
+      }
+      const mat = material as (Material & { emissiveTexture?: Texture | null }) | null;
+      return mat?.emissiveTexture ?? (null as unknown as Texture);
+    };
+    this.glow.customEmissiveColorSelector = (mesh, _subMesh, material, result) => {
+      if ((mesh.metadata as { suppressGlow?: boolean } | null)?.suppressGlow) {
+        result.set(0, 0, 0, 1);
+        return;
+      }
+      const mat = material as
+        | (Material & {
+            emissiveTexture?: Texture | null;
+            emissiveColor?: Color3;
+            emissiveIntensity?: number;
+          })
+        | null;
+      if (mat?.emissiveColor) {
+        const texLevel = mat.emissiveTexture ? mat.emissiveTexture.level : 1.0;
+        const level = texLevel * (mat.emissiveIntensity ?? 1);
+        result.set(
+          mat.emissiveColor.r * level,
+          mat.emissiveColor.g * level,
+          mat.emissiveColor.b * level,
+          mat.alpha,
+        );
+      } else {
+        result.copyFrom(this.glow.neutralColor);
+      }
+    };
 
     // 使用同步 Canvas 2D DynamicTexture 作为粒子贴图，避免 data:image/svg+xml 长期挂起 scene._pendingData 导致全场景动画时钟冻结
     const particleTex = new DynamicTexture('vfx_particle_tex', { width: 32, height: 32 }, scene, false);

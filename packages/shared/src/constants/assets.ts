@@ -206,7 +206,16 @@ export type StarterVillageSceneAssetKey =
  * 场景建筑与环境 Props GLB 运行时注册表：
  * 仅登记已入库压缩成品（public/assets/models/env/*.glb），未登记条目自动回退程序化白盒，零 404 请求。
  */
-export const SCENE_ASSET_MANIFEST: Record<string, string> = {};
+export const SCENE_ASSET_MANIFEST: Record<string, string> = {
+  sv_moxue_hall: './assets/models/env/buildings/sv_moxue_hall.glb',
+  sv_bailian_forge: './assets/models/env/buildings/sv_bailian_forge.glb',
+  sv_jubao_shop: './assets/models/env/buildings/sv_jubao_shop.glb',
+  sv_chunfeng_inn: './assets/models/env/buildings/sv_chunfeng_inn.glb',
+  sv_jinxiu_dye: './assets/models/env/buildings/sv_jinxiu_dye.glb',
+  sv_yizhan_pavilion: './assets/models/env/buildings/sv_yizhan_pavilion.glb',
+  sv_gaze_pavilion: './assets/models/env/landmarks/sv_gaze_pavilion.glb',
+  sv_town_gate: './assets/models/env/landmarks/sv_town_gate.glb',
+};
 
 export function resolveSceneAssetUrl(
   assetKey: string,

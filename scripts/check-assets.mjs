@@ -35,6 +35,8 @@ const SIZE_BUDGET_BYTES = {
   monsters: 1.2 * 1024 * 1024,
   weapons: 500 * 1024,
   cloaks: 500 * 1024,
+  buildings: 2.5 * 1024 * 1024,
+  landmarks: 2.5 * 1024 * 1024,
   env: 500 * 1024,
   animJson: 512 * 1024,
 };
@@ -59,6 +61,8 @@ function getModelCategory(relPath) {
   if (normalized.startsWith('models/monsters/')) return 'monsters';
   if (normalized.startsWith('models/weapons/')) return 'weapons';
   if (normalized.startsWith('models/cloaks/')) return 'cloaks';
+  if (normalized.startsWith('models/env/buildings/')) return 'buildings';
+  if (normalized.startsWith('models/env/landmarks/')) return 'landmarks';
   if (normalized.startsWith('models/env/')) return 'env';
   return 'other';
 }

@@ -1,22 +1,30 @@
 import {
   Color3,
   Color4,
+  Constants,
+  CubeMapToSphericalPolynomialTools,
   DirectionalLight,
   DynamicTexture,
+  GlowLayer,
   HemisphericLight,
+  ImageProcessingConfiguration,
   LoadAssetContainerAsync,
   Matrix,
+  Mesh,
   MeshBuilder,
+  PBRMaterial,
   PointLight,
   Quaternion,
+  RawCubeTexture,
+  RenderTargetTexture,
   Scene,
+  ShadowGenerator,
   StandardMaterial,
   Texture,
   TransformNode,
   Vector3,
   VertexBuffer,
   type AssetContainer,
-  type Mesh,
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import {
@@ -269,12 +277,327 @@ interface OptionalSceneGlbContext {
   scene: Scene;
   isDisposed: () => boolean;
   ownedContainers: AssetContainer[];
+  containerPromises: Map<string, Promise<AssetContainer>>;
+  configuredContainers: WeakSet<AssetContainer>;
   cleanupCallbacks: Array<() => void>;
+  shadowGenerator?: ShadowGenerator;
+}
+
+function lerpChannel(a: number, b: number, t: number): number {
+  return a + (b - a) * Math.max(0, Math.min(1, t));
 }
 
 /**
- * 阶段 A3 预留挂载钩子：若 SCENE_ASSET_MANIFEST 中已登记对应 GLB，则异步加载并等比贴地替换白盒；
+ * 构建青墨镇晴日程序化 IBL 立方体环境贴图（无需外部 HDR/DDS 文件），
+ * 为 PBR 材质提供蓝天漫反射天光、暖阳高光瓣与明亮户外地面反射。
+ */
+function createSunnySkyEnvTexture(scene: Scene, sunDirToSun: Vector3): RawCubeTexture {
+  const size = 32;
+  const facesSpec: Array<{ normal: Vector3; axisX: Vector3; axisY: Vector3 }> = [
+    { normal: new Vector3(1, 0, 0), axisX: new Vector3(0, 0, -1), axisY: new Vector3(0, -1, 0) },
+    { normal: new Vector3(-1, 0, 0), axisX: new Vector3(0, 0, 1), axisY: new Vector3(0, -1, 0) },
+    { normal: new Vector3(0, 1, 0), axisX: new Vector3(1, 0, 0), axisY: new Vector3(0, 0, 1) },
+    { normal: new Vector3(0, -1, 0), axisX: new Vector3(1, 0, 0), axisY: new Vector3(0, 0, -1) },
+    { normal: new Vector3(0, 0, 1), axisX: new Vector3(1, 0, 0), axisY: new Vector3(0, -1, 0) },
+    { normal: new Vector3(0, 0, -1), axisX: new Vector3(-1, 0, 0), axisY: new Vector3(0, -1, 0) },
+  ];
+
+  const faceBuffers: Uint8Array[] = [];
+  for (const face of facesSpec) {
+    const buf = new Uint8Array(size * size * 4);
+    for (let y = 0; y < size; y++) {
+      const v = (2 * (y + 0.5)) / size - 1;
+      for (let x = 0; x < size; x++) {
+        const u = (2 * (x + 0.5)) / size - 1;
+        const dir = face.axisX.scale(u).add(face.axisY.scale(v)).add(face.normal).normalize();
+
+        let r: number;
+        let g: number;
+        let b: number;
+
+        if (dir.y >= 0) {
+          if (dir.y < 0.35) {
+            const k = dir.y / 0.35;
+            r = lerpChannel(236, 138, k);
+            g = lerpChannel(246, 202, k);
+            b = lerpChannel(255, 252, k);
+          } else {
+            const k = (dir.y - 0.35) / 0.65;
+            r = lerpChannel(138, 88, k);
+            g = lerpChannel(202, 168, k);
+            b = lerpChannel(252, 244, k);
+          }
+          const sunDot = Math.max(0, Vector3.Dot(dir, sunDirToSun));
+          const sunGlow = Math.min(1, Math.pow(sunDot, 16) * 0.48 + Math.pow(sunDot, 128) * 0.55);
+          r = lerpChannel(r, 255, sunGlow);
+          g = lerpChannel(g, 248, sunGlow);
+          b = lerpChannel(b, 218, sunGlow);
+        } else {
+          const k = Math.min(1, -dir.y);
+          r = lerpChannel(204, 138, k);
+          g = lerpChannel(214, 156, k);
+          b = lerpChannel(186, 118, k);
+        }
+
+        const idx = (y * size + x) * 4;
+        buf[idx] = Math.max(0, Math.min(255, Math.round(r)));
+        buf[idx + 1] = Math.max(0, Math.min(255, Math.round(g)));
+        buf[idx + 2] = Math.max(0, Math.min(255, Math.round(b)));
+        buf[idx + 3] = 255;
+      }
+    }
+    faceBuffers.push(buf);
+  }
+
+  const envTex = new RawCubeTexture(
+    scene,
+    faceBuffers,
+    size,
+    Constants.TEXTUREFORMAT_RGBA,
+    Constants.TEXTURETYPE_UNSIGNED_BYTE,
+    true,
+    false,
+  );
+  envTex.name = 'sv_sunny_ibl';
+  envTex.gammaSpace = true;
+  envTex.sphericalPolynomial = CubeMapToSphericalPolynomialTools.ConvertCubeMapToSphericalPolynomial({
+    size,
+    right: faceBuffers[0],
+    left: faceBuffers[1],
+    up: faceBuffers[2],
+    down: faceBuffers[3],
+    front: faceBuffers[4],
+    back: faceBuffers[5],
+    format: Constants.TEXTUREFORMAT_RGBA,
+    type: Constants.TEXTURETYPE_UNSIGNED_BYTE,
+    gammaSpace: true,
+  });
+  return envTex;
+}
+
+/**
+ * 创建青墨镇晴空渐变穹顶与暖阳微光（同步 Canvas DynamicTexture，严禁使用 SVG）。
+ */
+function createSunnySkyDome(
+  scene: Scene,
+  parent: TransformNode,
+  disposables: Array<{ dispose: () => void }>,
+): void {
+  const tex = new DynamicTexture('sv_sunny_sky_tex', { width: 512, height: 256 }, scene, true);
+  const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
+
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, 256);
+  skyGrad.addColorStop(0.0, '#56a8f5');
+  skyGrad.addColorStop(0.32, '#8ed0fc');
+  skyGrad.addColorStop(0.50, '#e4f3ff');
+  skyGrad.addColorStop(0.58, '#d9ecd8');
+  skyGrad.addColorStop(1.0, '#b8d4b2');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, 512, 256);
+
+  const sunX = 348;
+  const sunY = 64;
+  const sunGrad = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 76);
+  sunGrad.addColorStop(0.0, 'rgba(255, 252, 232, 0.95)');
+  sunGrad.addColorStop(0.22, 'rgba(255, 244, 198, 0.55)');
+  sunGrad.addColorStop(0.55, 'rgba(255, 236, 178, 0.18)');
+  sunGrad.addColorStop(1.0, 'rgba(255, 236, 178, 0)');
+  ctx.fillStyle = sunGrad;
+  ctx.fillRect(sunX - 80, Math.max(0, sunY - 80), 160, 160);
+  tex.update();
+  disposables.push(tex);
+
+  const mat = new StandardMaterial('sv_sunny_sky_mat', scene);
+  mat.diffuseTexture = tex;
+  mat.emissiveTexture = tex;
+  mat.emissiveColor = Color3.White();
+  mat.disableLighting = true;
+  mat.fogEnabled = false;
+  mat.backFaceCulling = false;
+  disposables.push(mat);
+
+  const dome = MeshBuilder.CreateSphere(
+    'sv_sunny_skydome',
+    { diameter: 1120, segments: 24, sideOrientation: Mesh.BACKSIDE },
+    scene,
+  );
+  dome.infiniteDistance = true;
+  dome.isPickable = false;
+  dome.material = mat;
+  dome.metadata = { suppressGlow: true };
+  dome.parent = parent;
+  disposables.push(dome);
+}
+
+/**
+ * 创建高清鎏金中文门牌匾额（同步 Canvas DynamicTexture，严禁使用 SVG），
+ * 正反双面贴图保证正反视角均显示正向汉字而不镜像。
+ */
+function createCalligraphyPlaque(
+  scene: Scene,
+  name: string,
+  label: string,
+  width: number,
+  height: number,
+  frameMat: StandardMaterial,
+  disposables: Array<{ dispose: () => void }>,
+): TransformNode {
+  const root = new TransformNode(name, scene);
+  const frame = MeshBuilder.CreateBox(
+    `${name}_frame`,
+    { width, height, depth: 0.22 },
+    scene,
+  );
+  frame.material = frameMat;
+  frame.isPickable = false;
+  frame.parent = root;
+
+  const tex = new DynamicTexture(`${name}_tex`, { width: 512, height: 160 }, scene, true);
+  const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
+  ctx.fillStyle = '#3a1b12';
+  ctx.fillRect(0, 0, 512, 160);
+  ctx.strokeStyle = '#e5b84b';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(10, 10, 492, 140);
+  ctx.strokeStyle = '#9c7122';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(22, 22, 468, 116);
+
+  ctx.font = 'bold 74px "KaiTi", "STKaiti", "FangSong", "Microsoft YaHei", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#1d0c08';
+  ctx.fillText(label, 259, 85);
+  ctx.fillStyle = '#ffd978';
+  ctx.fillText(label, 256, 82);
+  tex.update();
+  // CreatePlane 在右手系下正面朝 -Z；翻转 U 轴使正反双面从外侧观看皆为正向汉字
+  tex.uScale = -1;
+  tex.uOffset = 1;
+  disposables.push(tex);
+
+  const faceMat = new StandardMaterial(`${name}_face_mat`, scene);
+  faceMat.diffuseTexture = tex;
+  faceMat.emissiveColor = Color3.White();
+  faceMat.disableLighting = true;
+  disposables.push(faceMat);
+
+  const front = MeshBuilder.CreatePlane(
+    `${name}_front`,
+    { width: width * 0.94, height: height * 0.88 },
+    scene,
+  );
+  front.position.z = 0.125;
+  front.rotation.y = Math.PI;
+  front.material = faceMat;
+  front.isPickable = false;
+  front.parent = root;
+
+  const back = MeshBuilder.CreatePlane(
+    `${name}_back`,
+    { width: width * 0.94, height: height * 0.88 },
+    scene,
+  );
+  back.position.z = -0.125;
+  back.material = faceMat;
+  back.isPickable = false;
+  back.parent = root;
+
+  for (const m of [frame, front, back]) {
+    m.metadata = { ...((m.metadata as Record<string, unknown> | null) ?? {}), suppressGlow: true };
+  }
+
+  return root;
+}
+
+/**
+ * 透明底高清中文书法贴片（同步 Canvas DynamicTexture + hasAlpha，严禁使用 SVG），
+ * 直接贴合于建筑模型自带的立体空白金匾表面，无多余外挂木框。
+ */
+function createPlaqueTextOverlay(
+  scene: Scene,
+  name: string,
+  label: string,
+  width: number,
+  height: number,
+  disposables: Array<{ dispose: () => void }>,
+): TransformNode {
+  const root = new TransformNode(name, scene);
+
+  const tex = new DynamicTexture(`${name}_tex`, { width: 512, height: 160 }, scene, true);
+  tex.hasAlpha = true;
+  const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
+  ctx.clearRect(0, 0, 512, 160);
+
+  ctx.font = 'bold 94px "KaiTi", "STKaiti", "FangSong", "Microsoft YaHei", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  // 轻微暖金浮雕受光边缘 + 厚重深朱墨阴刻字，融于模型自带鎏金匾额
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = 'rgba(255, 236, 168, 0.72)';
+  ctx.strokeText(label, 256, 84);
+  ctx.fillStyle = 'rgba(255, 236, 168, 0.55)';
+  ctx.fillText(label, 258, 86);
+  ctx.fillStyle = '#2a1208';
+  ctx.fillText(label, 256, 82);
+  tex.update();
+  // CreatePlane 在右手系下旋转 Math.PI 朝 +Z 时，翻转 U 轴保证正向汉字不镜像
+  tex.uScale = -1;
+  tex.uOffset = 1;
+  disposables.push(tex);
+
+  const faceMat = new StandardMaterial(`${name}_mat`, scene);
+  faceMat.diffuseTexture = tex;
+  faceMat.useAlphaFromDiffuseTexture = true;
+  faceMat.emissiveColor = Color3.White();
+  faceMat.disableLighting = true;
+  faceMat.backFaceCulling = true;
+  faceMat.zOffset = -1;
+  disposables.push(faceMat);
+
+  const front = MeshBuilder.CreatePlane(`${name}_front`, { width, height }, scene);
+  front.rotation.y = Math.PI;
+  front.material = faceMat;
+  front.isPickable = false;
+  front.metadata = { suppressGlow: true };
+  front.parent = root;
+  const glow = scene.getGlowLayerByName('inksnowGlow');
+  if (glow instanceof GlowLayer) {
+    glow.addExcludedMesh(front);
+  }
+
+  return root;
+}
+
+/**
+ * Tripo 网页版导出的部分 GLB 会携带全 0 或非标准 VEC3 的 TANGENT 顶点属性，
+ * 导致 Babylon PBR 法线贴图计算切线空间失败、模型通体发黑；检测到异常即剥离，
+ * 让渲染管线自动回退至屏幕空间 dFdx/dFdy 切线计算。
+ */
+function stripDegenerateTangents(mesh: Mesh): void {
+  if (!mesh.isVerticesDataPresent(VertexBuffer.TangentKind)) return;
+  const tangents = mesh.getVerticesData(VertexBuffer.TangentKind);
+  const vCount = mesh.getTotalVertices();
+  if (!tangents || tangents.length === 0 || (vCount > 0 && tangents.length !== vCount * 4)) {
+    mesh.removeVerticesData(VertexBuffer.TangentKind);
+    return;
+  }
+  const step = Math.max(1, Math.floor(tangents.length / 600));
+  let maxAbs = 0;
+  for (let i = 0; i < tangents.length; i += step) {
+    const abs = Math.abs(tangents[i]);
+    if (abs > maxAbs) maxAbs = abs;
+  }
+  if (maxAbs <= 1e-4) {
+    mesh.removeVerticesData(VertexBuffer.TangentKind);
+  }
+}
+
+/**
+ * 阶段 A3 挂载钩子：若 SCENE_ASSET_MANIFEST 中已登记对应 GLB，则异步加载并等比贴地替换白盒；
  * 严格遵循销毁铁律（instantiate 根用 dispose(false, false) 保留共享材质，避免白模）。
+ * 先在世界原点计算旋转后的局部包围盒，再挂载至 parent，确保平铺与高度 100% 精准贴地。
  */
 function attachOptionalSceneGlb(
   ctx: OptionalSceneGlbContext,
@@ -285,20 +608,64 @@ function attachOptionalSceneGlb(
     targetWidth: number;
     targetDepth: number;
     targetHeight?: number;
+    yawOffset?: number;
+    onMounted?: (bounds: { width: number; depth: number; height: number }) => void;
   },
 ): void {
   const url = resolveSceneAssetUrl(opts.assetKey);
   if (!url) return;
 
-  void LoadAssetContainerAsync(url, ctx.scene)
+  let containerTask = ctx.containerPromises.get(url);
+  if (!containerTask) {
+    containerTask = LoadAssetContainerAsync(url, ctx.scene);
+    ctx.containerPromises.set(url, containerTask);
+  }
+
+  void containerTask
     .then((container) => {
       if (ctx.isDisposed()) {
-        container.dispose();
+        if (!ctx.configuredContainers.has(container)) {
+          ctx.configuredContainers.add(container);
+          container.dispose();
+        }
         return;
       }
-      ctx.ownedContainers.push(container);
-      for (const ag of container.animationGroups) {
-        ag.stop();
+      if (!ctx.configuredContainers.has(container)) {
+        ctx.configuredContainers.add(container);
+        ctx.ownedContainers.push(container);
+        for (const ag of container.animationGroups) {
+          ag.stop();
+        }
+        for (const m of container.meshes) {
+          if (m instanceof Mesh) {
+            stripDegenerateTangents(m);
+          }
+        }
+        for (const mat of container.materials) {
+          if (mat instanceof PBRMaterial) {
+            mat.directIntensity = 1.65;
+            mat.environmentIntensity = 1.15;
+            mat.albedoColor = new Color3(1.06, 1.05, 1.02);
+            mat.metallic = 0.05;
+            mat.roughness = 0.76;
+            mat.useMetallnessFromMetallicTextureBlue = false;
+            if (mat.albedoTexture) {
+              mat.albedoTexture.anisotropicFilteringLevel = 8;
+            }
+            if (mat.bumpTexture) {
+              mat.bumpTexture.anisotropicFilteringLevel = 8;
+            }
+            mat.emissiveTexture = null;
+            mat.emissiveColor = Color3.Black();
+            mat.backFaceCulling = true;
+            mat.specularIntensity = 0.6;
+            mat.alpha = 1.0;
+            mat.transparencyMode = PBRMaterial.PBRMATERIAL_OPAQUE;
+            mat.forceDepthWrite = true;
+            mat.subSurface.isRefractionEnabled = false;
+            mat.subSurface.isTranslucencyEnabled = false;
+          }
+        }
       }
 
       const inst = container.instantiateModelsToScene(
@@ -306,12 +673,32 @@ function attachOptionalSceneGlb(
         false,
       );
       const wrapper = new TransformNode(`glb_${opts.assetKey}`, ctx.scene);
-      wrapper.parent = opts.parent;
+      const pivot = new TransformNode(`glb_${opts.assetKey}_pivot`, ctx.scene);
+      pivot.parent = wrapper;
+      pivot.rotation.y = opts.yawOffset ?? 0;
+
       for (const rootNode of inst.rootNodes) {
-        rootNode.parent = wrapper;
+        rootNode.parent = pivot;
       }
       for (const ag of inst.animationGroups) {
         ag.stop();
+      }
+      const glow = ctx.scene.getGlowLayerByName('inksnowGlow');
+      for (const m of wrapper.getChildMeshes(false)) {
+        if (m instanceof Mesh) {
+          m.isPickable = false;
+          m.metadata = {
+            ...((m.metadata as Record<string, unknown> | null) ?? {}),
+            suppressGlow: true,
+          };
+          if (glow instanceof GlowLayer) {
+            glow.addExcludedMesh(m);
+          }
+          if (ctx.shadowGenerator) {
+            m.receiveShadows = true;
+            ctx.shadowGenerator.addShadowCaster(m, true);
+          }
+        }
       }
 
       wrapper.computeWorldMatrix(true);
@@ -327,13 +714,28 @@ function attachOptionalSceneGlb(
       const scaleY = opts.targetHeight ? opts.targetHeight / sizeY : Infinity;
       const uniformScale = Math.min(scaleX, scaleZ, scaleY);
 
+      wrapper.parent = opts.parent;
       wrapper.scaling.set(uniformScale, uniformScale, uniformScale);
       wrapper.position.set(
         -centerX * uniformScale,
         -bounds.min.y * uniformScale,
         -centerZ * uniformScale,
       );
+      wrapper.computeWorldMatrix(true);
+      for (const m of wrapper.getChildMeshes(false)) {
+        if (m instanceof Mesh) {
+          m.computeWorldMatrix(true);
+          m.freezeWorldMatrix();
+          m.doNotSyncBoundingInfo = true;
+        }
+      }
       opts.fallbackNode.setEnabled(false);
+      ctx.shadowGenerator?.getShadowMap()?.resetRefreshCounter();
+      opts.onMounted?.({
+        width: sizeX * uniformScale,
+        depth: sizeZ * uniformScale,
+        height: sizeY * uniformScale,
+      });
 
       ctx.cleanupCallbacks.push(() => {
         for (const ag of inst.animationGroups) {
@@ -360,26 +762,92 @@ export function buildZoneWorld(scene: Scene, mapId: MapId): () => void {
     scene,
     isDisposed: () => disposed,
     ownedContainers,
+    containerPromises: new Map<string, Promise<AssetContainer>>(),
+    configuredContainers: new WeakSet<AssetContainer>(),
     cleanupCallbacks,
   };
 
   const mapCfg = WORLD_MAPS[mapId];
   const skyCol = hexToColor3(mapCfg.theme.skyHex);
   scene.clearColor = new Color4(skyCol.r, skyCol.g, skyCol.b, 1.0);
-  scene.fogMode = Scene.FOGMODE_EXP2;
   scene.fogColor = skyCol.clone();
-  scene.fogDensity = mapCfg.terrainParadigm === 'paragon' ? 0.0026 : 0.0019;
+  if (mapId === 'starter_village') {
+    scene.fogMode = Scene.FOGMODE_LINEAR;
+    scene.fogStart = 210;
+    scene.fogEnd = 520;
+  } else {
+    scene.fogMode = Scene.FOGMODE_EXP2;
+    scene.fogDensity = mapCfg.terrainParadigm === 'paragon' ? 0.0026 : 0.0019;
+  }
+
+  const prevContrast = scene.imageProcessingConfiguration.contrast;
+  const prevExposure = scene.imageProcessingConfiguration.exposure;
+  const prevToneMappingEnabled = scene.imageProcessingConfiguration.toneMappingEnabled;
+  const prevToneMappingType = scene.imageProcessingConfiguration.toneMappingType;
+  const prevEnvTexture = scene.environmentTexture;
+  const prevEnvIntensity = scene.environmentIntensity;
+
+  if (mapId === 'starter_village') {
+    scene.imageProcessingConfiguration.toneMappingEnabled = true;
+    scene.imageProcessingConfiguration.toneMappingType =
+      ImageProcessingConfiguration.TONEMAPPING_ACES;
+    scene.imageProcessingConfiguration.contrast = 1.12;
+    scene.imageProcessingConfiguration.exposure = 1.16;
+
+    const sunDirToSun = new Vector3(0.55, 0.72, 0.42).normalize();
+    const sunnyEnv = createSunnySkyEnvTexture(scene, sunDirToSun);
+    scene.environmentTexture = sunnyEnv;
+    scene.environmentIntensity = 1.1;
+    disposables.push(sunnyEnv);
+    createSunnySkyDome(scene, worldRoot, disposables);
+  }
 
   const hemi = new HemisphericLight('skyLight', new Vector3(0, 1, 0), scene);
-  hemi.intensity = 0.5;
-  hemi.diffuse = new Color3(0.98, 0.96, 0.92);
-  hemi.groundColor = hexToColor3(mapCfg.theme.groundHex).scale(0.48);
+  if (mapId === 'starter_village') {
+    hemi.intensity = 0.62;
+    hemi.diffuse = new Color3(0.84, 0.93, 1.0);
+    hemi.groundColor = new Color3(0.62, 0.64, 0.50);
+  } else {
+    hemi.intensity = 0.5;
+    hemi.diffuse = new Color3(0.98, 0.96, 0.92);
+    hemi.groundColor = hexToColor3(mapCfg.theme.groundHex).scale(0.48);
+  }
   disposables.push(hemi);
 
-  const sun = new DirectionalLight('sunLight', new Vector3(-0.42, -0.85, -0.35), scene);
-  sun.intensity = 0.58;
-  sun.diffuse = new Color3(1.0, 0.94, 0.84);
-  sun.specular = new Color3(0.3, 0.28, 0.24);
+  const sun = new DirectionalLight(
+    'sunLight',
+    mapId === 'starter_village'
+      ? new Vector3(-0.55, -0.72, -0.42).normalize()
+      : new Vector3(-0.42, -0.85, -0.35),
+    scene,
+  );
+  if (mapId === 'starter_village') {
+    sun.position = new Vector3(95, 130, 80);
+    sun.intensity = 1.05;
+    sun.diffuse = new Color3(1.0, 0.95, 0.84);
+    sun.specular = new Color3(0.55, 0.50, 0.40);
+    sun.shadowFrustumSize = 190;
+    sun.autoCalcShadowZBounds = false;
+    sun.shadowMinZ = 20;
+    sun.shadowMaxZ = 340;
+
+    const shadowGenerator = new ShadowGenerator(2048, sun);
+    shadowGenerator.usePercentageCloserFiltering = true;
+    shadowGenerator.filteringQuality = ShadowGenerator.QUALITY_LOW;
+    shadowGenerator.bias = 0.0008;
+    shadowGenerator.normalBias = 0.025;
+    shadowGenerator.darkness = 0.48;
+    const shadowMap = shadowGenerator.getShadowMap();
+    if (shadowMap) {
+      shadowMap.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+    }
+    glbCtx.shadowGenerator = shadowGenerator;
+    disposables.push(shadowGenerator);
+  } else {
+    sun.intensity = 0.58;
+    sun.diffuse = new Color3(1.0, 0.94, 0.84);
+    sun.specular = new Color3(0.3, 0.28, 0.24);
+  }
   disposables.push(sun);
 
   // 地形网格，严格采样 shared getTerrainHeight
@@ -390,6 +858,7 @@ export function buildZoneWorld(scene: Scene, mapId: MapId): () => void {
     scene,
   );
   ground.parent = worldRoot;
+  ground.receiveShadows = mapId === 'starter_village';
   applyTerrainHeights(ground, mapId);
   if (mapId === 'starter_village') {
     applyStarterVillageBiomeColors(ground);
@@ -411,6 +880,7 @@ export function buildZoneWorld(scene: Scene, mapId: MapId): () => void {
   switch (mapCfg.terrainParadigm) {
     case 'city':
       buildStarterVillageProps(scene, worldRoot, disposables, glbCtx);
+      glbCtx.shadowGenerator?.getShadowMap()?.resetRefreshCounter();
       break;
     case 'A':
       buildFieldParadigmA(scene, mapId, worldRoot, disposables);
@@ -426,9 +896,37 @@ export function buildZoneWorld(scene: Scene, mapId: MapId): () => void {
       break;
   }
 
+  worldRoot.computeWorldMatrix(true);
+  const glow = scene.getGlowLayerByName('inksnowGlow');
+  for (const m of worldRoot.getChildMeshes(false)) {
+    if (m instanceof Mesh) {
+      if (m.name !== 'worldTerrain') {
+        m.isPickable = false;
+      }
+      if (
+        glow instanceof GlowLayer &&
+        m.name !== 'sv_teleport_ring' &&
+        m.name !== 'sv_teleport_disc'
+      ) {
+        glow.addExcludedMesh(m);
+      }
+      m.computeWorldMatrix(true);
+      m.freezeWorldMatrix();
+      if (m.name !== 'worldTerrain') {
+        m.doNotSyncBoundingInfo = true;
+      }
+    }
+  }
+
   return () => {
     disposed = true;
     scene.fogMode = Scene.FOGMODE_NONE;
+    scene.imageProcessingConfiguration.contrast = prevContrast;
+    scene.imageProcessingConfiguration.exposure = prevExposure;
+    scene.imageProcessingConfiguration.toneMappingEnabled = prevToneMappingEnabled;
+    scene.imageProcessingConfiguration.toneMappingType = prevToneMappingType;
+    scene.environmentTexture = prevEnvTexture;
+    scene.environmentIntensity = prevEnvIntensity;
     for (const cb of cleanupCallbacks) {
       cb();
     }
@@ -587,6 +1085,7 @@ function makeMat(
 
 interface TownBuildingSpec {
   assetKey: string;
+  label?: string;
   x: number;
   z: number;
   w: number;
@@ -594,6 +1093,15 @@ interface TownBuildingSpec {
   d: number;
   faceX: number;
   faceZ: number;
+  glbYawOffset?: number;
+  builtInPlaque?: {
+    xRatio?: number;
+    yRatio: number;
+    zRatio: number;
+    widthRatio: number;
+    heightRatio: number;
+    tiltX: number;
+  };
   isOpenPavilion?: boolean;
   isForgeWorkshop?: boolean;
   isTwoStory?: boolean;
@@ -775,6 +1283,7 @@ function buildStarterVillageProps(
   plaza.rotation.x = Math.PI / 2;
   plaza.position.y = 0.03;
   plaza.material = stoneMat;
+  plaza.receiveShadows = true;
   plaza.parent = root;
 
   const border = MeshBuilder.CreateTorus(
@@ -790,11 +1299,13 @@ function buildStarterVillageProps(
   const nsRoad = MeshBuilder.CreateBox('sv_road_ns', { width: 14, height: 0.05, depth: 208 }, scene);
   nsRoad.position.y = 0.04;
   nsRoad.material = roadNsMat;
+  nsRoad.receiveShadows = true;
   nsRoad.parent = root;
 
   const ewRoad = MeshBuilder.CreateBox('sv_road_ew', { width: 208, height: 0.05, depth: 14 }, scene);
   ewRoad.position.y = 0.044;
   ewRoad.material = roadEwMat;
+  ewRoad.receiveShadows = true;
   ewRoad.parent = root;
 
   // 2) 中央晴雪印纹广场（直径 28m）
@@ -806,6 +1317,7 @@ function buildStarterVillageProps(
   centerMedallion.rotation.x = Math.PI / 2;
   centerMedallion.position.y = 0.075;
   centerMedallion.material = medallionMat;
+  centerMedallion.receiveShadows = true;
   centerMedallion.parent = root;
 
   const centerGoldRing = MeshBuilder.CreateTorus(
@@ -878,14 +1390,17 @@ function buildStarterVillageProps(
     beamLower.material = roofMat;
     beamLower.parent = gateFallback;
 
-    const plaque = MeshBuilder.CreateBox(
-      `sv_gate_${idx}_plaque`,
-      { width: 5.4, height: 1.25, depth: 0.36 },
+    const plaque = createCalligraphyPlaque(
       scene,
+      `sv_gate_${idx}_plaque`,
+      '青墨镇',
+      5.4,
+      1.25,
+      goldMat,
+      disposables,
     );
     plaque.position.set(0, 6.9, 0.36);
-    plaque.material = goldMat;
-    plaque.parent = gateFallback;
+    plaque.parent = gate;
 
     const beamTop = MeshBuilder.CreateBox(
       `sv_gate_${idx}_roof_top`,
@@ -900,9 +1415,36 @@ function buildStarterVillageProps(
       assetKey: 'sv_town_gate',
       parent: gate,
       fallbackNode: gateFallback,
-      targetWidth: 18,
-      targetDepth: 4.5,
-      targetHeight: 10.5,
+      targetWidth: 26,
+      targetDepth: 16,
+      targetHeight: 23.5,
+      yawOffset: -Math.PI / 2,
+      onMounted: ({ width, depth, height }) => {
+        plaque.setEnabled(false);
+        const frontOverlay = createPlaqueTextOverlay(
+          scene,
+          `sv_gate_${idx}_plaque_front`,
+          '青墨镇',
+          width * 0.21,
+          height * 0.08,
+          disposables,
+        );
+        frontOverlay.position.set(width * 0.01, height * 0.578, depth * 0.305);
+        frontOverlay.rotation.x = 0.14;
+        frontOverlay.parent = gate;
+
+        const backOverlay = createPlaqueTextOverlay(
+          scene,
+          `sv_gate_${idx}_plaque_back`,
+          '青墨镇',
+          width * 0.21,
+          height * 0.08,
+          disposables,
+        );
+        backOverlay.position.set(-width * 0.01, height * 0.578, -depth * 0.228);
+        backOverlay.rotation.y = Math.PI;
+        backOverlay.parent = gate;
+      },
     });
   });
 
@@ -1072,6 +1614,7 @@ function buildStarterVillageProps(
   const buildings: TownBuildingSpec[] = [
     {
       assetKey: 'sv_moxue_hall',
+      label: '墨雪堂',
       x: 0,
       z: -54,
       w: 26,
@@ -1079,9 +1622,18 @@ function buildStarterVillageProps(
       d: 14,
       faceX: 0,
       faceZ: -36,
+      glbYawOffset: 0,
+      builtInPlaque: {
+        yRatio: 0.596,
+        zRatio: 0.238,
+        widthRatio: 0.21,
+        heightRatio: 0.072,
+        tiltX: 0.15,
+      },
     },
     {
       assetKey: 'sv_bailian_forge',
+      label: '百炼坊',
       x: -54,
       z: -2,
       w: 24,
@@ -1089,10 +1641,20 @@ function buildStarterVillageProps(
       d: 14,
       faceX: -38,
       faceZ: -2,
+      glbYawOffset: -Math.PI / 2,
+      builtInPlaque: {
+        xRatio: 0,
+        yRatio: 0.558,
+        zRatio: 0.388,
+        widthRatio: 0.25,
+        heightRatio: 0.085,
+        tiltX: 0.12,
+      },
       isForgeWorkshop: true,
     },
     {
       assetKey: 'sv_jubao_shop',
+      label: '聚宝斋',
       x: 54,
       z: -2,
       w: 24,
@@ -1100,10 +1662,20 @@ function buildStarterVillageProps(
       d: 14,
       faceX: 38,
       faceZ: -2,
+      glbYawOffset: -Math.PI / 2,
+      builtInPlaque: {
+        xRatio: 0.03,
+        yRatio: 0.445,
+        zRatio: 0.405,
+        widthRatio: 0.24,
+        heightRatio: 0.085,
+        tiltX: 0.08,
+      },
       isTwoStory: true,
     },
     {
       assetKey: 'sv_chunfeng_inn',
+      label: '春风楼',
       x: -46,
       z: 44,
       w: 18,
@@ -1111,10 +1683,20 @@ function buildStarterVillageProps(
       d: 14,
       faceX: -30,
       faceZ: 42,
+      glbYawOffset: -Math.PI / 2,
+      builtInPlaque: {
+        xRatio: -0.04,
+        yRatio: 0.352,
+        zRatio: 0.295,
+        widthRatio: 0.16,
+        heightRatio: 0.055,
+        tiltX: 0.18,
+      },
       isTwoStory: true,
     },
     {
       assetKey: 'sv_jinxiu_dye',
+      label: '霓裳染坊',
       x: -46,
       z: -42,
       w: 14,
@@ -1122,9 +1704,19 @@ function buildStarterVillageProps(
       d: 12,
       faceX: -30,
       faceZ: -34,
+      glbYawOffset: -Math.PI / 2,
+      builtInPlaque: {
+        xRatio: 0.015,
+        yRatio: 0.442,
+        zRatio: 0.395,
+        widthRatio: 0.22,
+        heightRatio: 0.068,
+        tiltX: 0.12,
+      },
     },
     {
       assetKey: 'sv_yizhan_pavilion',
+      label: '江湖驿站',
       x: 48,
       z: -44,
       w: 14,
@@ -1132,9 +1724,19 @@ function buildStarterVillageProps(
       d: 12,
       faceX: 36,
       faceZ: -34,
+      glbYawOffset: -Math.PI / 2,
+      builtInPlaque: {
+        xRatio: 0.01,
+        yRatio: 0.558,
+        zRatio: 0.318,
+        widthRatio: 0.2,
+        heightRatio: 0.065,
+        tiltX: 0.18,
+      },
     },
     {
       assetKey: 'sv_gaze_pavilion',
+      label: '晴雪亭',
       x: 44,
       z: 44,
       w: 10,
@@ -1142,6 +1744,15 @@ function buildStarterVillageProps(
       d: 10,
       faceX: 0,
       faceZ: 0,
+      glbYawOffset: -Math.PI / 2,
+      builtInPlaque: {
+        xRatio: -0.01,
+        yRatio: 0.472,
+        zRatio: 0.358,
+        widthRatio: 0.175,
+        heightRatio: 0.055,
+        tiltX: 0.18,
+      },
       isOpenPavilion: true,
     },
   ];
@@ -1224,7 +1835,7 @@ function buildStarterVillageProps(
         });
       });
 
-      // 正面台阶、门楼框、鎏金匾额与灯笼（局部 +Z 朝向对应 NPC）
+      // 正面台阶、门楼框与灯笼（局部 +Z 朝向对应 NPC）
       const door = MeshBuilder.CreateBox(
         `door_${b.assetKey}`,
         { width: Math.min(4.8, b.w * 0.28), height: Math.min(4.0, b.h * 0.62), depth: 0.32 },
@@ -1233,15 +1844,6 @@ function buildStarterVillageProps(
       door.position.set(0, 0.75 + Math.min(4.0, b.h * 0.62) / 2, b.d / 2 + 0.12);
       door.material = woodMat;
       door.parent = fallback;
-
-      const plaque = MeshBuilder.CreateBox(
-        `plaque_${b.assetKey}`,
-        { width: Math.min(5.4, b.w * 0.34), height: 1.05, depth: 0.28 },
-        scene,
-      );
-      plaque.position.set(0, 0.75 + b.h - 1.15, b.d / 2 + 0.2);
-      plaque.material = goldMat;
-      plaque.parent = fallback;
 
       [-2.8, 2.8].forEach((lx, li) => {
         const l = MeshBuilder.CreateSphere(`blantern_${b.assetKey}_${li}`, { diameter: 0.82 }, scene);
@@ -1322,6 +1924,22 @@ function buildStarterVillageProps(
       }
     }
 
+    let mountedPlaque: TransformNode | null = null;
+    if (b.label) {
+      mountedPlaque = createCalligraphyPlaque(
+        scene,
+        `plaque_${b.assetKey}`,
+        b.label,
+        Math.min(5.2, b.w * 0.34),
+        1.15,
+        goldMat,
+        disposables,
+      );
+      mountedPlaque.position.set(0, b.isOpenPavilion ? b.h + 0.3 : 0.75 + b.h - 1.15, b.d / 2 + 0.24);
+      mountedPlaque.rotation.x = -0.14;
+      mountedPlaque.parent = bRoot;
+    }
+
     attachOptionalSceneGlb(glbCtx, {
       assetKey: b.assetKey,
       parent: bRoot,
@@ -1329,6 +1947,29 @@ function buildStarterVillageProps(
       targetWidth: b.w,
       targetDepth: b.d,
       targetHeight: b.h + 6.5,
+      yawOffset: b.glbYawOffset,
+      onMounted: ({ width, depth, height }) => {
+        if (b.builtInPlaque && b.label) {
+          mountedPlaque?.setEnabled(false);
+          const overlay = createPlaqueTextOverlay(
+            scene,
+            `plaque_overlay_${b.assetKey}`,
+            b.label,
+            width * b.builtInPlaque.widthRatio,
+            height * b.builtInPlaque.heightRatio,
+            disposables,
+          );
+          overlay.position.set(
+            width * (b.builtInPlaque.xRatio ?? 0),
+            height * b.builtInPlaque.yRatio,
+            depth * b.builtInPlaque.zRatio,
+          );
+          overlay.rotation.x = b.builtInPlaque.tiltX;
+          overlay.parent = bRoot;
+        } else if (mountedPlaque) {
+          mountedPlaque.position.set(0, height * 0.38, depth * 0.48 + 0.35);
+        }
+      },
     });
   });
 
