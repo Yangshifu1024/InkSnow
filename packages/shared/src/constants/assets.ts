@@ -135,6 +135,17 @@ export const CHARACTER_ASSET_MANIFEST: Record<string, string> = {
   blade_male_t4_evil: './assets/models/characters/blade_male_t4_evil.glb',
   blade_male_t5_righteous: './assets/models/characters/blade_male_t5_righteous.glb',
   blade_male_t5_evil: './assets/models/characters/blade_male_t5_evil.glb',
+  blade_female_t0: './assets/models/characters/blade_female_t0.glb',
+  blade_female_t1_righteous: './assets/models/characters/blade_female_t1_righteous.glb',
+  blade_female_t1_evil: './assets/models/characters/blade_female_t1_evil.glb',
+  blade_female_t2_righteous: './assets/models/characters/blade_female_t2_righteous.glb',
+  blade_female_t2_evil: './assets/models/characters/blade_female_t2_evil.glb',
+  blade_female_t3_righteous: './assets/models/characters/blade_female_t3_righteous.glb',
+  blade_female_t3_evil: './assets/models/characters/blade_female_t3_evil.glb',
+  blade_female_t4_righteous: './assets/models/characters/blade_female_t4_righteous.glb',
+  blade_female_t4_evil: './assets/models/characters/blade_female_t4_evil.glb',
+  blade_female_t5_righteous: './assets/models/characters/blade_female_t5_righteous.glb',
+  blade_female_t5_evil: './assets/models/characters/blade_female_t5_evil.glb',
 };
 
 /**
