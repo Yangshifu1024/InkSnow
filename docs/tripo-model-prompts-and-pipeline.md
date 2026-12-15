@@ -1,6 +1,7 @@
 # Tripo 3D 全模型清单、统一中文提示词与 Mixamo 动画制作完全手册
 
 > **适用范围**：《墨雪江湖（InkSnow）》全部主角转职装、六大门派兵器与 1–5 转正邪披风（共 **`172`** 个 3D 资产）。  
+> **场景静态资产提示词**：`01 青墨镇 · 映雪原` 全 `21` 项建筑、地标与环境 Props（静态无绑骨、门牌保持空白）的 2D 单体设定图提示词真值已单独归档于 [starter-village-level-design.md](./starter-village-level-design.md) 第六节。  
 > **核心理念**：用「**固定画风前缀 + 标尺垫图参考 + 门派剪影/阶梯视觉 + 双盟色盘 + 固定技术后缀**」锁死 100% 统一 4.5 头身 Q 版武侠比例，再通过「**Tripo HD v3.5 + Mixamo 标准 53 骨（`animations: 0` 纯静态绑骨 GLB）+ 100% 外部轻量化动作 JSON**」实现 `1` 套通用动作库驱动全门派 `132` 套主角模型。
 
 ---
@@ -485,7 +486,8 @@ npx --yes @gltf-transform/cli optimize \
    - 主角模型登记进 `CHARACTER_ASSET_MANIFEST`（例如 `'sword_male_t0': './assets/models/characters/sword_male_t0.glb'`）；
    - 门派攻击动作登记进 `SECT_SLASH_ANIM_MANIFEST`；
    - 兵器模型登记进 `OPTIONAL_ASSET_MANIFEST.weapons`（按视觉档位键 `'sword_wp_t5'`）；
-   - 披风模型登记进 `OPTIONAL_ASSET_MANIFEST.cloaks`（如 `'cloak_t1': './assets/models/cloaks/cloak_t1.glb'`）。
+   - 披风模型登记进 `OPTIONAL_ASSET_MANIFEST.cloaks`（如 `'cloak_t1': './assets/models/cloaks/cloak_t1.glb'`）；
+   - 青墨镇场景建筑与 Props 登记进 `SCENE_ASSET_MANIFEST`（如 `'sv_moxue_hall': './assets/models/env/sv_moxue_hall.glb'`，详见 [starter-village-level-design.md](./starter-village-level-design.md) 第六节）。
 2. 在根目录运行全自动质检与全栈构建验证：
    - PowerShell 5.1：`pnpm check:assets; pnpm build:shared; pnpm typecheck; pnpm test; pnpm build`
    - 确认 `check:assets` 输出 `"errors": []`、`"warnings": []`。

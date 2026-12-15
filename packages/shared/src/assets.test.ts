@@ -9,6 +9,7 @@ import {
   getEnhanceVfxSpec,
   resolveCharacterModelUrl,
   resolveCloakVisual,
+  resolveSceneAssetUrl,
   resolveWeaponVisual,
 } from './index.js';
 
@@ -169,5 +170,14 @@ describe('character & equipment visual resolvers', () => {
     expect(getEnhanceVfxSpec(12, 'righteous').primaryHex).toBe('#7dd3fc');
     expect(getEnhanceVfxSpec(12, 'evil').primaryHex).toBe('#f43f5e');
     expect(getEnhanceVfxSpec(15).rainbowCycle).toBe(true);
+  });
+
+  it('resolves optional scene GLB assets cleanly without 404 defaults', () => {
+    expect(resolveSceneAssetUrl('sv_moxue_hall')).toBeNull();
+    expect(
+      resolveSceneAssetUrl('sv_moxue_hall', {
+        sv_moxue_hall: './assets/models/env/sv_moxue_hall.glb',
+      }),
+    ).toBe('./assets/models/env/sv_moxue_hall.glb');
   });
 });

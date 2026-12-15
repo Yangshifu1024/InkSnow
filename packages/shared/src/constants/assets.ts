@@ -176,6 +176,46 @@ export const ENTITY_ASSET_MANIFEST: EntityAssetManifest = {
   monsters: {},
 };
 
+/**
+ * 青墨镇 21 项场景 3D 资产标准键（对应 docs/starter-village-level-design.md 第四节）。
+ */
+export type StarterVillageSceneAssetKey =
+  | 'sv_moxue_hall'
+  | 'sv_bailian_forge'
+  | 'sv_jubao_shop'
+  | 'sv_chunfeng_inn'
+  | 'sv_jinxiu_dye'
+  | 'sv_yizhan_pavilion'
+  | 'sv_town_gate'
+  | 'sv_wood_bridge'
+  | 'sv_forge_furnace'
+  | 'sv_market_stall'
+  | 'sv_dye_rack'
+  | 'sv_gaze_pavilion'
+  | 'prop_peach_tree'
+  | 'prop_pine_tree'
+  | 'prop_maple_tree'
+  | 'prop_oak_tree'
+  | 'prop_reed_cluster'
+  | 'prop_boulder_set'
+  | 'prop_stone_lantern'
+  | 'prop_faction_banner'
+  | 'prop_waterwheel';
+
+/**
+ * 场景建筑与环境 Props GLB 运行时注册表：
+ * 仅登记已入库压缩成品（public/assets/models/env/*.glb），未登记条目自动回退程序化白盒，零 404 请求。
+ */
+export const SCENE_ASSET_MANIFEST: Record<string, string> = {};
+
+export function resolveSceneAssetUrl(
+  assetKey: string,
+  manifestOverride?: Record<string, string>,
+): string | null {
+  const manifest = manifestOverride ?? SCENE_ASSET_MANIFEST;
+  return manifest[assetKey] ?? null;
+}
+
 export type SharedBaseAnimName =
   | 'idle'
   | 'walk'

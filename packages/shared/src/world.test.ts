@@ -12,6 +12,7 @@ import {
   SPAWN_ZONES,
   WORLD_MAPS,
   WORLD_NPCS,
+  getStarterVillageCreekCenterX,
   getTerrainHeight,
   scaleMonsterTemplateForParagonTier,
   type MapId,
@@ -146,5 +147,34 @@ describe('P3 full world roster, spawns & terrain height', () => {
       npcs: {},
       monsters: {},
     });
+  });
+
+  it('keeps starter_village town flat, carves meandering east creek, arches bridges, and lifts highlands', () => {
+    for (let z = -300; z <= 300; z += 30) {
+      const cx = getStarterVillageCreekCenterX(z);
+      expect(cx).toBeGreaterThanOrEqual(122);
+      expect(cx).toBeLessThanOrEqual(134);
+    }
+
+    // 城内 110m 安全区绝对平坦
+    expect(getTerrainHeight('starter_village', 0, 0)).toBe(0);
+    expect(getTerrainHeight('starter_village', -46, 44)).toBe(0);
+    expect(getTerrainHeight('starter_village', 48, -44)).toBe(0);
+    expect(getTerrainHeight('starter_village', 96, 0)).toBe(0);
+
+    // 东清溪河槽下沉（避开桥位）
+    expect(getTerrainHeight('starter_village', getStarterVillageCreekCenterX(60), 60)).toBeLessThan(-0.25);
+
+    // 三座木拱桥桥冠抬升
+    for (const bz of [-140, 0, 140]) {
+      expect(getTerrainHeight('starter_village', getStarterVillageCreekCenterX(bz), bz)).toBeGreaterThan(0.15);
+    }
+
+    // 北境与西北远郊高坡平滑抬升，无陡崖
+    const northSlope = getTerrainHeight('starter_village', 0, -250);
+    const nwHighland = getTerrainHeight('starter_village', -240, -240);
+    expect(northSlope).toBeGreaterThan(0.8);
+    expect(nwHighland).toBeGreaterThan(1.0);
+    expect(nwHighland).toBeLessThanOrEqual(3.0);
   });
 });
