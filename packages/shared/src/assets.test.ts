@@ -112,9 +112,11 @@ describe('character & equipment visual resolvers', () => {
       blade_wp_t1: './assets/models/weapons/blade/blade_wp_t1.glb',
       bow_wp_t5: './assets/models/weapons/bow/bow_wp_t5.glb',
     };
-    const mockCloaks = {
-      cloak_t1: './assets/models/cloaks/cloak_t1.glb',
-      cloak_t3: './assets/models/cloaks/cloak_t3.glb',
+    const mockCloaks: Record<string, string> = {
+      cloak_t1_righteous: './assets/models/cloaks/cloak_t1_righteous.glb',
+      cloak_t3_evil: './assets/models/cloaks/cloak_t3_evil.glb',
+      cloak_t5_righteous: './assets/models/cloaks/cloak_t5_righteous.glb',
+      cloak_t5_evil: './assets/models/cloaks/cloak_t5_evil.glb',
     };
 
     expect(resolveWeaponVisual('wood_blade', 'blade', mockWeapons)).toMatchObject({
@@ -131,18 +133,24 @@ describe('character & equipment visual resolvers', () => {
       url: './assets/models/weapons/bow/bow_wp_t5.glb',
     });
 
-    expect(resolveCloakVisual('cloak_lv10', mockCloaks)).toMatchObject({
+    expect(resolveCloakVisual('cloak_lv10', 'righteous', mockCloaks)).toMatchObject({
       tier: 1,
-      modelKey: 'cloak_t1',
-      url: './assets/models/cloaks/cloak_t1.glb',
+      modelKey: 'cloak_t1_righteous',
+      url: './assets/models/cloaks/cloak_t1_righteous.glb',
     });
-    expect(resolveCloakVisual('cloak_lv40', mockCloaks).tier).toBe(2);
-    expect(resolveCloakVisual('cloak_lv100', mockCloaks)).toMatchObject({
+    expect(resolveCloakVisual('cloak_lv20', 'righteous', mockCloaks).tier).toBe(2);
+    expect(resolveCloakVisual('cloak_lv40', 'evil', mockCloaks)).toMatchObject({
       tier: 3,
-      modelKey: 'cloak_t3',
-      url: './assets/models/cloaks/cloak_t3.glb',
+      modelKey: 'cloak_t3_evil',
+      url: './assets/models/cloaks/cloak_t3_evil.glb',
     });
-    expect(resolveCloakVisual('', mockCloaks).url).toBeNull();
+    expect(resolveCloakVisual('cloak_lv60', 'righteous', mockCloaks).tier).toBe(4);
+    expect(resolveCloakVisual('cloak_lv100', 'evil', mockCloaks)).toMatchObject({
+      tier: 5,
+      modelKey: 'cloak_t5_evil',
+      url: './assets/models/cloaks/cloak_t5_evil.glb',
+    });
+    expect(resolveCloakVisual('', 'righteous', mockCloaks).url).toBeNull();
   });
 
   it('provides 11 dual-faction cloak dyes and 7 enhancement VFX tiers', () => {

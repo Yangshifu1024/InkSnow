@@ -1664,7 +1664,9 @@ export class EntityVisualAdapter {
       }
     }
 
-    const cloakSpec = !vis.hideCloak ? resolveCloakVisual(vis.cloakId) : null;
+    const cloakSpec = !vis.hideCloak
+      ? resolveCloakVisual(vis.cloakId, vis.faction)
+      : null;
     if (cloakSpec?.url && vis.cloakMountNode) {
       const container = await this.loadOptionalContainer(cloakSpec.url);
       if (

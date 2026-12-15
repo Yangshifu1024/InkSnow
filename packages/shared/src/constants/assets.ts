@@ -284,7 +284,7 @@ export function resolveCharacterModelUrl(params: {
 }
 
 export type WeaponVisualTier = 1 | 2 | 3 | 4 | 5;
-export type CloakVisualTier = 1 | 2 | 3;
+export type CloakVisualTier = 1 | 2 | 3 | 4 | 5;
 
 export interface ResolvedWeaponVisual {
   tier: WeaponVisualTier;
@@ -346,19 +346,28 @@ export interface ResolvedCloakVisual {
 
 export function resolveCloakVisual(
   cloakId: string,
+  faction: Faction = 'righteous',
   manifestOverride?: Record<string, string>,
 ): ResolvedCloakVisual {
+  const factionKey = faction === 'evil' ? 'evil' : 'righteous';
   if (!cloakId) {
-    return { tier: 1, modelKey: 'cloak_t1', url: null };
+    return { tier: 1, modelKey: `cloak_t1_${factionKey}`, url: null };
   }
   const levelReq = ITEM_TEMPLATES[cloakId]?.levelReq ?? 10;
   let tier: CloakVisualTier = 1;
-  if (levelReq >= 80) tier = 3;
-  else if (levelReq >= 40) tier = 2;
+  if (levelReq >= 80) tier = 5;
+  else if (levelReq >= 60) tier = 4;
+  else if (levelReq >= 40) tier = 3;
+  else if (levelReq >= 20) tier = 2;
 
-  const modelKey = `cloak_t${tier}`;
+  const modelKey = `cloak_t${tier}_${factionKey}`;
   const manifest = manifestOverride ?? OPTIONAL_ASSET_MANIFEST.cloaks;
-  const url = manifest[cloakId] ?? manifest[modelKey] ?? null;
+  const url =
+    manifest[cloakId] ??
+    manifest[modelKey] ??
+    manifest[`cloak_t${tier}_righteous`] ??
+    manifest[`cloak_t${tier}`] ??
+    null;
   return { tier, modelKey, url };
 }
 

@@ -576,7 +576,7 @@ export class CharacterPreviewHost {
     }
 
     if (!this.state.hideCloak && this.state.cloakId && this.cloakMountNode) {
-      const ckSpec = resolveCloakVisual(this.state.cloakId);
+      const ckSpec = resolveCloakVisual(this.state.cloakId, this.state.faction);
       if (ckSpec.url) {
         const c = await this.ensureContainer(ckSpec.url);
         if (this.disposed || this.equipToken !== token || !c || !this.cloakMountNode) return;
