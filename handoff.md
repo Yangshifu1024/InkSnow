@@ -50,8 +50,8 @@
 | **重刀侠客 `blade`** | `21 / 21`（+ `t4_righteous` 标尺原模） | **`22 / 22`** ✅ | **`5 / 5`** ✅ | **`3 / 3`** ✅ | **全套 100% 定版收官** |
 | **妙手医 `medic`** | **`22 / 22`** ✅ | `0 / 22` | `0 / 5` | `0 / 3` | 设定图已齐，待用户审阅确认后批量 Tripo 建模 |
 | **神机弓 `bow`** | **`22 / 22`** ✅ | `0 / 22` | `0 / 5` | `0 / 3` | 设定图已齐，待用户审阅确认后批量 Tripo 建模 |
-| **轻剑客 `sword`** | `8 / 22` | `0 / 22` | `0 / 5` | `0 / 3` | 已有男女 `t0`、`t1_righteous`、`t1_evil`、`t2_evil`；缺男女 `t2_righteous` 及 `t3–t5` 青云/赤霄共 `14` 张设定图 |
-| **长枪将 `spear`** | `2 / 22` | `0 / 22` | `0 / 5` | `0 / 3` | 已有男女 `t0`；缺男女 `t1–t5` 青云/赤霄共 `20` 张设定图 |
+| **轻剑客 `sword`** | **`22 / 22`** ✅ | `0 / 22` | `0 / 5` | `0 / 3` | 设定图已齐，待用户审阅确认后批量 Tripo 建模 |
+| **长枪将 `spear`** | **`21 / 22`** | `0 / 22` | `0 / 5` | `0 / 3` | 已完成 `21` 张（少侠全 `11` 张 + 女侠 `10` 张），仅缺 `spear_female_t1_evil_concept.jpg` `1` 张待补绘 |
 | **影刃客 `blade2`** | `0 / 22` | `0 / 22` | `0 / 5` | `0 / 3` | 待按标尺生成全 `22` 张设定图 |
 | **通用披风 `cloak`** | — | — | `0 / 3` | — | 待制作 `cloak_t1..t3.glb` 素雪基底披风 |
 
@@ -64,8 +64,8 @@
 ## 二、下一步工作计划（严格按定版 v2 管线执行）
 
 ### 第一步：五大门派角色设定图补齐审阅与批量 Tripo 3D 建模（剩余 `110` 套角色）
-1. **先送审已有全套设定图**：先为已完成 2D 原画的 **`medic`（`22` 张）** 与 **`bow`（`22` 张）** 组织审阅画册确认（注意核查紧凑发冠不超高、女侠分片及膝战裙双腿分离清晰、腋下无大袖/连体披风遮挡），**严格遵守“用户确认设定图后再启动 Tripo 建模”**。
-2. **补齐剩余 `3` 门派设定图**：以 `assets/characters/blade/blade_male_t0_concept.jpg` / `blade_female_t0_concept.jpg` 与 `blade_male_t4_righteous` 为双垫图标尺，按同套规范补齐 `sword`（`14` 张）、`spear`（`20` 张）、`blade2`（`22` 张）设定图并送审确认。
+1. **先送审已完成设定图**：已为 **`medic`（`22` 张）**、**`bow`（`22` 张）**、**`sword`（`22` 张）** 及 **`spear`（`21 / 22` 张）** 组织审阅画册确认（注意核查紧凑发冠不超高、女侠分片及膝战裙双腿分离清晰、腋下无大袖/连体披风遮挡），**严格遵守“用户确认设定图后再启动 Tripo 建模”**。
+2. **补齐剩余设定图**：以 `assets/characters/blade/blade_male_t0_concept.jpg` / `blade_female_t0_concept.jpg` 为比例标尺，补齐 `spear_female_t1_evil_concept.jpg`（`1` 张）与 `blade2`（`22` 张）设定图并送审确认。
 3. **批量 Tripo MCP 制模与 `--prune false` 压包**：
    - 统一参数：`tripo_image_to_model`（`family: "hd"`, `model_version: "v3.5-20261108"`, `texture: true`, `texture_quality: "standard"`, `pbr: true`, `delight: true`, `face_limit: 14000`）→ `tripo_rig_model(topology: "biped", spec: "mixamo")`（`animations: 0`）→ `tripo_export_model(format: "glb", texture_size: 2048)` → `npx @gltf-transform/cli optimize <raw.glb> <out.glb> --compress meshopt --texture-compress webp --texture-size 2048 --prune false`（仅当 `> 1.5 MB` 时降级 `1024`）；
    - 入库登记进 [`packages/shared/src/constants/assets.ts`](packages/shared/src/constants/assets.ts) `CHARACTER_ASSET_MANIFEST`，并跑通骨架比例复查（`neckY` / `headTopY` / `approxHeadRatio` 收敛在 `t0`/`t4_righteous` 标尺区间）。
