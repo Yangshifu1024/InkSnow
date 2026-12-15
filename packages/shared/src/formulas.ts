@@ -418,7 +418,7 @@ export function computeDerivedStats(params: {
     moveSpeedBonusPct += qg('bw_fengchi') * 0.6;
     armorPenChance = Math.min(0.8, qg('bw_ruijian') * 0.01);
     critDamage += qg('bw_tianyu') * 0.026;
-  } else if (sect === 'blade2') {
+  } else if (sect === 'twinblade') {
     atkMin += Math.round(qg('b2_jingke') * 2.1);
     atkMax += Math.round(qg('b2_jingke') * 3.0);
     critRate += qg('b2_xinshen') * 1.0;
@@ -465,7 +465,7 @@ export function computeDerivedStats(params: {
       dodge += params.jobTier >= 4 ? 10 : 5;
     } else if (sect === 'medic' && params.jobTier >= 4) {
       damageReduction += 0.1;
-    } else if (sect === 'blade2') {
+    } else if (sect === 'twinblade') {
       atkMin = Math.round(atkMin * (1 + qg('b2_sanhua') * 0.007));
       atkMax = Math.round(atkMax * (1 + qg('b2_sanhua') * 0.007));
     }
@@ -492,7 +492,7 @@ export function computeDerivedStats(params: {
       comboChance = Math.min(0.95, comboChance + qg('sp_mori') * 0.007);
     } else if (sect === 'bow') {
       critRate += 15;
-    } else if (sect === 'blade2') {
+    } else if (sect === 'twinblade') {
       critDamage += 0.25;
       dodge += 15;
     }

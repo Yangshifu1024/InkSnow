@@ -152,7 +152,7 @@ describe('P2-2 6-sect creation, qigong/equip guards, and multi-sect combat mecha
       const { character } = await createAccAndChar(
         server,
         `sect_acc_${i}`,
-        `侠客_${sect}`,
+        `${SECT_CONFIGS[sect].name}弟子`,
         sect,
       );
       expect(character.sect).toBe(sect);
@@ -192,11 +192,11 @@ describe('P2-2 6-sect creation, qigong/equip guards, and multi-sect combat mecha
     expect(badEquip.ok).toBe(false);
   });
 
-  it('executes bow ranged attack + backstep, medic heal + shield + PVP 0.6x scaling, blade2 guaranteed crit & sword counter', async () => {
+  it('executes bow ranged attack + backstep, medic heal + shield + PVP 0.6x scaling, twinblade guaranteed crit & sword counter', async () => {
     const server = await bootServer();
     const bowChar = await createAccAndChar(server, 'p2_bow', '神机阿弓', 'bow');
     const medChar = await createAccAndChar(server, 'p2_medic', '妙手阿医', 'medic');
-    const b2Char = await createAccAndChar(server, 'p2_blade2', '影刃阿影', 'blade2');
+    const b2Char = await createAccAndChar(server, 'p2_twinblade', '影刃阿影', 'twinblade');
     const swChar = await createAccAndChar(server, 'p2_sword', '轻剑阿剑', 'sword');
     const spChar = await createAccAndChar(server, 'p2_spear', '长枪阿枪', 'spear');
 
@@ -316,7 +316,7 @@ describe('P2-2 6-sect creation, qigong/equip guards, and multi-sect combat mecha
       attacker: b2P,
       targetType: 'monster',
       targetId: monster.id,
-      skillId: 'blade2_shanying',
+      skillId: 'twinblade_shanying',
       hooks: { onMonsterKilled: () => {} },
     });
     expect(blinkRes.ok).toBe(true);
@@ -331,7 +331,7 @@ describe('P2-2 6-sect creation, qigong/equip guards, and multi-sect combat mecha
       attacker: b2P,
       targetType: 'monster',
       targetId: monster.id,
-      skillId: 'blade2_basic',
+      skillId: 'twinblade_basic',
       hooks: { onMonsterKilled: () => {} },
     });
     const dmgEv = events.slice(prevEvLen).find((e) => e.kind === 'damage');

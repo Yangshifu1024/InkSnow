@@ -1,4 +1,4 @@
-export type SectId = 'blade' | 'sword' | 'spear' | 'medic' | 'bow' | 'blade2';
+export type SectId = 'blade' | 'sword' | 'spear' | 'medic' | 'bow' | 'twinblade';
 
 export type ArmorClass = 'heavy' | 'light' | 'robe';
 
@@ -120,15 +120,15 @@ export type BowSkillId =
   | 'bow_qinggong'
   | 'bow_liuxing_zhuiyue';
 
-export type Blade2SkillId =
-  | 'blade2_basic'
-  | 'blade2_yingxi'
-  | 'blade2_wulian'
-  | 'blade2_shanying'
-  | 'blade2_renfeng'
-  | 'blade2_xiuluo'
-  | 'blade2_qinggong'
-  | 'blade2_wuying_xiuluo';
+export type TwinbladeSkillId =
+  | 'twinblade_basic'
+  | 'twinblade_yingxi'
+  | 'twinblade_wulian'
+  | 'twinblade_shanying'
+  | 'twinblade_renfeng'
+  | 'twinblade_xiuluo'
+  | 'twinblade_qinggong'
+  | 'twinblade_wuying_xiuluo';
 
 export type AnySkillId =
   | BladeSkillId
@@ -136,7 +136,7 @@ export type AnySkillId =
   | SpearSkillId
   | MedicSkillId
   | BowSkillId
-  | Blade2SkillId;
+  | TwinbladeSkillId;
 
 export type BladeQigongId =
   | 'bl_liba_qianjun'
@@ -208,7 +208,7 @@ export type BowQigongId =
   | 'bw_tianyu'
   | 'bw_liuguang';
 
-export type Blade2QigongId =
+export type TwinbladeQigongId =
   | 'b2_jingke'
   | 'b2_xinshen'
   | 'b2_kuaidao'
@@ -228,7 +228,7 @@ export type AnyQigongId =
   | SpearQigongId
   | MedicQigongId
   | BowQigongId
-  | Blade2QigongId;
+  | TwinbladeQigongId;
 
 export type BladeLegendaryAffixId =
   | 'kuanglan_juanxue'

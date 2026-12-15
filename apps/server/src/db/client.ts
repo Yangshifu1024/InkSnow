@@ -160,6 +160,21 @@ function ensureCharacterColumns(sqlite: Database.Database): void {
   }
 }
 
+function migrateLegacySectIds(sqlite: Database.Database): void {
+  sqlite.exec(`
+    UPDATE characters SET sect = 'twinblade' WHERE sect = 'blade2';
+    UPDATE characters
+      SET hotbar_json = REPLACE(hotbar_json, 'blade2_', 'twinblade_')
+      WHERE hotbar_json LIKE '%blade2_%';
+    UPDATE character_items
+      SET item_id = 'twinblade_' || substr(item_id, 8)
+      WHERE item_id LIKE 'blade2_%';
+    UPDATE mails
+      SET items_json = REPLACE(items_json, 'blade2_', 'twinblade_')
+      WHERE items_json LIKE '%blade2_%';
+  `);
+}
+
 export function createDatabase(databasePath: string): DatabaseContext {
   if (databasePath !== ':memory:') {
     fs.mkdirSync(path.dirname(path.resolve(databasePath)), { recursive: true });
@@ -172,6 +187,7 @@ export function createDatabase(databasePath: string): DatabaseContext {
   sqlite.pragma('foreign_keys = ON');
   sqlite.exec(INIT_SQL);
   ensureCharacterColumns(sqlite);
+  migrateLegacySectIds(sqlite);
 
   const db = drizzle(sqlite, { schema });
   return { sqlite, db };

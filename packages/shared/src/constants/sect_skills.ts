@@ -165,15 +165,15 @@ export const SECT_CONFIGS: Record<SectId, SectConfig> = {
     vfxRighteous: ['#93c5fd', '#f8fafc'],
     vfxEvil: ['#fb7185', '#fbbf24'],
   },
-  blade2: {
-    id: 'blade2',
+  twinblade: {
+    id: 'twinblade',
     name: '听风堂',
     weaponLabel: '双刃',
     armorClass: 'light',
     poem: ['侧耳听风语，双锋映落霞。', '来时惊宿鸟，去处踏飞花。'],
     summary: '0.60s 极速出刀与最高暴击暴伤峰值，踏影背刺 2 秒必暴、五连乱舞收割。',
-    starterWeaponId: 'blade2_wp_lv1',
-    starterArmorId: 'blade2_ar_lv1',
+    starterWeaponId: 'twinblade_wp_lv1',
+    starterArmorId: 'twinblade_ar_lv1',
     baseHp: 112,
     hpPerLv: 25,
     baseMp: 88,
@@ -724,10 +724,10 @@ const OTHER_SECT_SKILLS: GenericSkillDef[] = [
     isBurst: true,
   },
 
-  // ===== 听风堂 (blade2) =====
+  // ===== 听风堂 (twinblade) =====
   {
-    id: 'blade2_basic',
-    sect: 'blade2',
+    id: 'twinblade_basic',
+    sect: 'twinblade',
     hotkey: 'A',
     name: '双刃交叉斩',
     description: '0.60s 极快平砍；受「快刀乱麻」最高 64% 触发双刃追斩。',
@@ -741,8 +741,8 @@ const OTHER_SECT_SKILLS: GenericSkillDef[] = [
     hits: 1,
   },
   {
-    id: 'blade2_yingxi',
-    sect: 'blade2',
+    id: 'twinblade_yingxi',
+    sect: 'twinblade',
     hotkey: '1',
     name: '影袭突刺',
     description: '极快前冲刺击，本次攻击附带 +15% 暴击率。',
@@ -757,8 +757,8 @@ const OTHER_SECT_SKILLS: GenericSkillDef[] = [
     extraCritPct: 15,
   },
   {
-    id: 'blade2_wulian',
-    sect: 'blade2',
+    id: 'twinblade_wulian',
+    sect: 'twinblade',
     hotkey: '2',
     name: '乱舞五连刺',
     description: '一秒五刀极速连斩（总 240%），狂跳暴击红字。',
@@ -772,8 +772,8 @@ const OTHER_SECT_SKILLS: GenericSkillDef[] = [
     hits: 5,
   },
   {
-    id: 'blade2_shanying',
-    sect: 'blade2',
+    id: 'twinblade_shanying',
+    sect: 'twinblade',
     hotkey: '3',
     name: '踏影闪现',
     description: '8.5m 瞬间闪现背刺，并令接下来 2 秒内所有攻击必定暴击。',
@@ -788,8 +788,8 @@ const OTHER_SECT_SKILLS: GenericSkillDef[] = [
     guaranteedCritSec: 2,
   },
   {
-    id: 'blade2_renfeng',
-    sect: 'blade2',
+    id: 'twinblade_renfeng',
+    sect: 'twinblade',
     hotkey: '4',
     name: '刃风旋涡',
     description: '三转一阶群攻：5.2m 范围三段高速割裂刃风。',
@@ -803,8 +803,8 @@ const OTHER_SECT_SKILLS: GenericSkillDef[] = [
     hits: 3,
   },
   {
-    id: 'blade2_xiuluo',
-    sect: 'blade2',
+    id: 'twinblade_xiuluo',
+    sect: 'twinblade',
     hotkey: '5',
     name: '修罗影杀阵',
     description: '五转宗师群攻：7.0m 幻化四道影分身同步斩击四轮。',
@@ -818,8 +818,8 @@ const OTHER_SECT_SKILLS: GenericSkillDef[] = [
     hits: 4,
   },
   {
-    id: 'blade2_qinggong',
-    sect: 'blade2',
+    id: 'twinblade_qinggong',
+    sect: 'twinblade',
     hotkey: '6',
     name: '踏影无声',
     description: '二转移速 +50%；Lv.60 四转进阶「幻影分身」移速 +72% 全职业最快。',
@@ -835,8 +835,8 @@ const OTHER_SECT_SKILLS: GenericSkillDef[] = [
     isToggle: true,
   },
   {
-    id: 'blade2_wuying_xiuluo',
-    sect: 'blade2',
+    id: 'twinblade_wuying_xiuluo',
+    sect: 'twinblade',
     hotkey: 'F',
     name: '无影修罗',
     description: '怒气爆发：持续 20s，攻防 +25%，暴伤 +25% 且闪避率 +15%。',
@@ -902,15 +902,15 @@ export const SKILL_ORDER_BY_SECT: Record<SectId, AnySkillId[]> = {
     'bow_qinggong',
     'bow_liuxing_zhuiyue',
   ],
-  blade2: [
-    'blade2_basic',
-    'blade2_yingxi',
-    'blade2_wulian',
-    'blade2_shanying',
-    'blade2_renfeng',
-    'blade2_xiuluo',
-    'blade2_qinggong',
-    'blade2_wuying_xiuluo',
+  twinblade: [
+    'twinblade_basic',
+    'twinblade_yingxi',
+    'twinblade_wulian',
+    'twinblade_shanying',
+    'twinblade_renfeng',
+    'twinblade_xiuluo',
+    'twinblade_qinggong',
+    'twinblade_wuying_xiuluo',
   ],
 };
 
@@ -980,18 +980,18 @@ const OTHER_QIGONGS: GenericQigongDef[] = [
   { id: 'bw_liuguang', sect: 'bow', name: '流光贯日', unlockLevel: 80, requiredJobTier: 5, maxLevel: 40, description: '距离目标 >= 7m 时，全伤害额外提升 +0.7%/级（最高 +28%）' },
 
   // ===== 听风堂 (12) =====
-  { id: 'b2_jingke', sect: 'blade2', name: '荆轲之怒', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+2.1 最小攻、+3.0 最大攻（+84~+120 攻）' },
-  { id: 'b2_xinshen', sect: 'blade2', name: '心神凝聚', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+1.0% 暴击率（最高 +40% 暴击率）' },
-  { id: 'b2_kuaidao', sect: 'blade2', name: '快刀乱麻', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+1.6% 普攻双刃连斩几率（最高 64%）' },
-  { id: 'b2_suixing', sect: 'blade2', name: '随行闪步', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+2.2 闪避、+16 气血（+88 闪避、+640 血）' },
-  { id: 'b2_jingzhun', sect: 'blade2', name: '精准淬锋', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+3 命中、+0.8% 暴击伤害（+120 命中、+32% 暴伤）' },
-  { id: 'b2_xushi', sect: 'blade2', name: '暗影蓄势', unlockLevel: 10, requiredJobTier: 1, maxLevel: 40, description: '+1.2% 连击段数与乱舞伤害倍率（+48%）' },
-  { id: 'b2_canying', sect: 'blade2', name: '疾风残影', unlockLevel: 20, requiredJobTier: 2, maxLevel: 40, description: '+0.65% 基础移速（+26% 移速）' },
-  { id: 'b2_sanhua', sect: 'blade2', name: '三花聚顶', unlockLevel: 40, requiredJobTier: 3, maxLevel: 40, description: '闪避或轻功态获得 +0.7%/级 额外攻击增益（+28%）' },
-  { id: 'b2_pozhan', sect: 'blade2', name: '潜行破绽', unlockLevel: 40, requiredJobTier: 3, maxLevel: 40, description: '+1.1% 攻击无视目标防御几率（最高 44% 破甲）' },
-  { id: 'b2_lianhuan', sect: 'blade2', name: '致命连环', unlockLevel: 60, requiredJobTier: 4, maxLevel: 40, description: '每次暴击有 +0.8%/级 几率恢复 10 内力与 1% 气血（32%）' },
-  { id: 'b2_shunying', sect: 'blade2', name: '瞬影绝杀', unlockLevel: 80, requiredJobTier: 5, maxLevel: 40, description: '+2.8% 暴击伤害倍率（最高 +112% 暴伤）' },
-  { id: 'b2_wuying', sect: 'blade2', name: '无影宗师', unlockLevel: 80, requiredJobTier: 5, maxLevel: 40, description: '+1.2% 主动武功伤害且每次闪避自动反击一次 75% 普攻' },
+  { id: 'b2_jingke', sect: 'twinblade', name: '荆轲之怒', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+2.1 最小攻、+3.0 最大攻（+84~+120 攻）' },
+  { id: 'b2_xinshen', sect: 'twinblade', name: '心神凝聚', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+1.0% 暴击率（最高 +40% 暴击率）' },
+  { id: 'b2_kuaidao', sect: 'twinblade', name: '快刀乱麻', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+1.6% 普攻双刃连斩几率（最高 64%）' },
+  { id: 'b2_suixing', sect: 'twinblade', name: '随行闪步', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+2.2 闪避、+16 气血（+88 闪避、+640 血）' },
+  { id: 'b2_jingzhun', sect: 'twinblade', name: '精准淬锋', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+3 命中、+0.8% 暴击伤害（+120 命中、+32% 暴伤）' },
+  { id: 'b2_xushi', sect: 'twinblade', name: '暗影蓄势', unlockLevel: 10, requiredJobTier: 1, maxLevel: 40, description: '+1.2% 连击段数与乱舞伤害倍率（+48%）' },
+  { id: 'b2_canying', sect: 'twinblade', name: '疾风残影', unlockLevel: 20, requiredJobTier: 2, maxLevel: 40, description: '+0.65% 基础移速（+26% 移速）' },
+  { id: 'b2_sanhua', sect: 'twinblade', name: '三花聚顶', unlockLevel: 40, requiredJobTier: 3, maxLevel: 40, description: '闪避或轻功态获得 +0.7%/级 额外攻击增益（+28%）' },
+  { id: 'b2_pozhan', sect: 'twinblade', name: '潜行破绽', unlockLevel: 40, requiredJobTier: 3, maxLevel: 40, description: '+1.1% 攻击无视目标防御几率（最高 44% 破甲）' },
+  { id: 'b2_lianhuan', sect: 'twinblade', name: '致命连环', unlockLevel: 60, requiredJobTier: 4, maxLevel: 40, description: '每次暴击有 +0.8%/级 几率恢复 10 内力与 1% 气血（32%）' },
+  { id: 'b2_shunying', sect: 'twinblade', name: '瞬影绝杀', unlockLevel: 80, requiredJobTier: 5, maxLevel: 40, description: '+2.8% 暴击伤害倍率（最高 +112% 暴伤）' },
+  { id: 'b2_wuying', sect: 'twinblade', name: '无影宗师', unlockLevel: 80, requiredJobTier: 5, maxLevel: 40, description: '+1.2% 主动武功伤害且每次闪避自动反击一次 75% 普攻' },
 ];
 
 export const ALL_QIGONGS: Record<AnyQigongId, GenericQigongDef> = {
@@ -1060,7 +1060,7 @@ export const QIGONG_ORDER_BY_SECT: Record<SectId, AnyQigongId[]> = {
     'bw_tianyu',
     'bw_liuguang',
   ],
-  blade2: [
+  twinblade: [
     'b2_jingke',
     'b2_xinshen',
     'b2_kuaidao',
@@ -1212,25 +1212,25 @@ export const ALL_LEGENDARY_AFFIXES: Record<LegendaryAffixId, LegendaryAffixDef> 
   // 听风堂
   qianji_yingsha: {
     id: 'qianji_yingsha',
-    sect: 'blade2',
+    sect: 'twinblade',
     name: '千机影杀',
     description: '「修罗影杀阵」额外召唤 2 道影分身（总 6 段爆发）',
   },
   shunxi_suoming: {
     id: 'shunxi_suoming',
-    sect: 'blade2',
+    sect: 'twinblade',
     name: '瞬息索命',
     description: '「踏影闪现」必暴窗口延长至 3.5s，且击杀目标立即刷新冷却',
   },
   jifeng_zhouren: {
     id: 'jifeng_zhouren',
-    sect: 'blade2',
+    sect: 'twinblade',
     name: '疾风骤刃',
     description: '「快刀乱麻」连击段暴击时，追加一次 50% 撕裂伤害',
   },
   anying_zongshi: {
     id: 'anying_zongshi',
-    sect: 'blade2',
+    sect: 'twinblade',
     name: '暗影宗师',
     description: '全听风堂气功（12 项）等级上限外额外 +2 级',
   },
@@ -1242,5 +1242,5 @@ export const LEGENDARY_AFFIXES_BY_SECT: Record<SectId, LegendaryAffixId[]> = {
   spear: ['longhun_pozhen', 'qiangchu_rulong', 'qianjun_piyi', 'qiangwang_gaishi'],
   medic: ['chunfeng_shili', 'shengshou_lingguang', 'taiji_shengsheng', 'xinglin_shengxin'],
   bow: ['xingluo_wujin', 'chuanyang_guanri', 'lingying_tuotu', 'jianshen_guiwei'],
-  blade2: ['qianji_yingsha', 'shunxi_suoming', 'jifeng_zhouren', 'anying_zongshi'],
+  twinblade: ['qianji_yingsha', 'shunxi_suoming', 'jifeng_zhouren', 'anying_zongshi'],
 };

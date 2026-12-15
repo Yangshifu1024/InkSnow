@@ -78,12 +78,12 @@ const STARTER_WEAPONS: StarterWeaponSpec[] = [
   ['bow', 5, 'bow_wp_lv5', '玄木硬弓', 'rare', 680, 260, 29, 42, 16, 5],
   ['bow', 7, 'bow_wp_lv7', '穿云长弓', 'rare', 1350, 520, 42, 59, 22, 7],
   ['bow', 9, 'bow_wp_lv9', '寒铁雕弓', 'epic', 2600, 1000, 58, 82, 28, 10],
-  // blade2
-  ['blade2', 1, 'blade2_wp_lv1', '练习木双匕', 'common', 50, 15, 8, 14, 4, 2],
-  ['blade2', 3, 'blade2_wp_lv3', '精铁双刺', 'uncommon', 260, 100, 17, 26, 8, 4],
-  ['blade2', 5, 'blade2_wp_lv5', '百炼双刃', 'rare', 680, 260, 28, 40, 12, 6],
-  ['blade2', 7, 'blade2_wp_lv7', '月牙短刃', 'rare', 1350, 520, 40, 57, 16, 8],
-  ['blade2', 9, 'blade2_wp_lv9', '寒锋子母刃', 'epic', 2600, 1000, 54, 78, 22, 11],
+  // twinblade
+  ['twinblade', 1, 'twinblade_wp_lv1', '练习木双匕', 'common', 50, 15, 8, 14, 4, 2],
+  ['twinblade', 3, 'twinblade_wp_lv3', '精铁双刺', 'uncommon', 260, 100, 17, 26, 8, 4],
+  ['twinblade', 5, 'twinblade_wp_lv5', '百炼双刃', 'rare', 680, 260, 28, 40, 12, 6],
+  ['twinblade', 7, 'twinblade_wp_lv7', '月牙短刃', 'rare', 1350, 520, 40, 57, 16, 8],
+  ['twinblade', 9, 'twinblade_wp_lv9', '寒锋子母刃', 'epic', 2600, 1000, 54, 78, 22, 11],
 ];
 
 type StarterArmorSpec = [
@@ -113,9 +113,9 @@ const STARTER_ARMORS: StarterArmorSpec[] = [
   ['bow', 1, 'bow_ar_lv1', '猎户皮衣', 'common', 60, 20, 4, 16, 1],
   ['bow', 4, 'bow_ar_lv4', '劲风轻甲', 'uncommon', 320, 120, 10, 45, 2],
   ['bow', 7, 'bow_ar_lv7', '山林猎装', 'rare', 980, 380, 19, 100, 4],
-  ['blade2', 1, 'blade2_ar_lv1', '粗布夜行衣', 'common', 60, 20, 4, 16, 1],
-  ['blade2', 4, 'blade2_ar_lv4', '青影紧身衣', 'uncommon', 320, 120, 10, 45, 3],
-  ['blade2', 7, 'blade2_ar_lv7', '精丝影甲', 'rare', 980, 380, 19, 100, 5],
+  ['twinblade', 1, 'twinblade_ar_lv1', '粗布夜行衣', 'common', 60, 20, 4, 16, 1],
+  ['twinblade', 4, 'twinblade_ar_lv4', '青影紧身衣', 'uncommon', 320, 120, 10, 45, 3],
+  ['twinblade', 7, 'twinblade_ar_lv7', '精丝影甲', 'rare', 980, 380, 19, 100, 5],
 ];
 
 // [levelReq, weaponName, atkMin, atkMax, hitOrMp, crit, armorName, def, hp, dodgeOrMp]
@@ -170,7 +170,7 @@ const TIER_SECT_DATA: Record<Exclude<SectId, 'blade'>, TierSectRow[]> = {
     [90, '镇岳逐日弓', 1070, 1445, 212, 17, '镇岳飞羽衣', 455, 3900, 48],
     [100, '绝世 · 墨雪落月神弓', 1310, 1760, 245, 18, '绝世 · 墨雪逐星轻甲', 560, 5050, 58],
   ],
-  blade2: [
+  twinblade: [
     [10, '千机双刃', 69, 97, 26, 10, '夜影轻装', 25, 150, 7],
     [20, '松影追月刃', 120, 168, 40, 11, '踏影劲衣', 45, 280, 11],
     [30, '清风错金刃', 185, 258, 54, 12, '暗澜皮衣', 73, 460, 15],
@@ -301,7 +301,7 @@ function buildSectExtraItems(): Record<string, ItemTemplate> {
     };
   }
 
-  for (const sect of ['sword', 'spear', 'medic', 'bow', 'blade2'] as const) {
+  for (const sect of ['sword', 'spear', 'medic', 'bow', 'twinblade'] as const) {
     for (const [lv, wpName, atkMin, atkMax, hitOrMp, crit, arName, def, hp, dodgeOrMp] of TIER_SECT_DATA[sect]) {
       const rarity = tierRarity(lv);
       const [wpBuy, wpSell] = TIER_WEAPON_PRICE[lv];

@@ -9,14 +9,14 @@ const BOT_COUNT = Number(process.env.BOT_COUNT ?? 100);
 const DURATION_MS = Number(process.env.LOAD_DURATION_MS ?? 8_000);
 const RUN_TAG = String(Date.now()).slice(-5);
 
-const SECTS = ['blade', 'sword', 'spear', 'medic', 'bow', 'blade2'];
+const SECTS = ['blade', 'sword', 'spear', 'medic', 'bow', 'twinblade'];
 const BASIC_SKILL_BY_SECT = {
   blade: 'blade_putong_zhanji',
   sword: 'sword_basic',
   spear: 'spear_basic',
   medic: 'medic_basic',
   bow: 'bow_basic',
-  blade2: 'blade2_basic',
+  twinblade: 'twinblade_basic',
 };
 
 async function spawnBot(idx) {

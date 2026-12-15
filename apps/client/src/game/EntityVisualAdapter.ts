@@ -273,7 +273,7 @@ function safeSect(raw?: string): SectId {
     raw === 'spear' ||
     raw === 'medic' ||
     raw === 'bow' ||
-    raw === 'blade2'
+    raw === 'twinblade'
   ) {
     return raw;
   }

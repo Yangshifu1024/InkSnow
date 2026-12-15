@@ -17,7 +17,7 @@ import {
 
 describe('P2-1 complete 6-sect tables (skills, 72 qigong, Lv.1-100 equipment & 24 legendary affixes)', () => {
   it('covers all 6 sects with complete skill sets & 72 qigong definitions', () => {
-    expect(ALL_SECT_IDS).toEqual(['blade', 'sword', 'spear', 'medic', 'bow', 'blade2']);
+    expect(ALL_SECT_IDS).toEqual(['blade', 'sword', 'spear', 'medic', 'bow', 'twinblade']);
     let totalQigong = 0;
     let totalSkills = 0;
 

@@ -53,8 +53,8 @@ flowchart LR
 
 | 任务 ID | 模块与涉及路径 | 具体施工内容 | 前置依赖 | 验收标准 |
 | :---: | --- | --- | :---: | --- |
-| **`P2-1`** | **全六门派 `@inksnow/shared` 静态配表**<br>`packages/shared/src/constants/` | 补齐 `sword`（流云阁）、`spear`（破阵营）、`medic`（杏林谷）、`bow`（追星楼）、`blade2`（听风堂）：<br>1. `5×7 = 35` 个主动技能数值表（全拼 `skillId`、耗蓝/CD/射程/范围/倍率）。<br>2. `5×12 = 60` 项气功成长函数与全部 `72` 项气功枚举。<br>3. 全门派 `Lv.1–9` 新手装、`Lv.10–100` 十阶兵器/衣甲与剩余 `20` 条百级绝世词缀。 | `P1`（推荐） | `shared` Vitest 单测校验 6 门派技能数量、72 项气功上限、全百级装备槽位与 24 条绝世词缀完整性 |
-| **`P2-2`** | **服务端多门派战斗机制扩展**<br>`apps/server/src/systems/CombatSystem.ts`<br>`apps/server/src/rooms/ZoneRoom.ts` | 1. `bow`：超远程射程判定、风筝位移技与暴击加成。<br>2. `medic`：友方单体/群疗与护盾状态、PVP 下强制 `×0.60` 盾疗衰减、半奶半输出融合姿态。<br>3. `blade2`：短时隐匿/身法、高暴击率与背刺增益。<br>4. `sword`/`spear`：高攻速连击与破甲减防状态叠加。 | `P2-1` | 服务端 Vitest 覆盖远程/治疗/护盾/潜行/破甲与 PVP 互殴矩阵测试通过 |
+| **`P2-1`** | **全六门派 `@inksnow/shared` 静态配表**<br>`packages/shared/src/constants/` | 补齐 `sword`（流云阁）、`spear`（破阵营）、`medic`（杏林谷）、`bow`（追星楼）、`twinblade`（听风堂）：<br>1. `5×7 = 35` 个主动技能数值表（全拼 `skillId`、耗蓝/CD/射程/范围/倍率）。<br>2. `5×12 = 60` 项气功成长函数与全部 `72` 项气功枚举。<br>3. 全门派 `Lv.1–9` 新手装、`Lv.10–100` 十阶兵器/衣甲与剩余 `20` 条百级绝世词缀。 | `P1`（推荐） | `shared` Vitest 单测校验 6 门派技能数量、72 项气功上限、全百级装备槽位与 24 条绝世词缀完整性 |
+| **`P2-2`** | **服务端多门派战斗机制扩展**<br>`apps/server/src/systems/CombatSystem.ts`<br>`apps/server/src/rooms/ZoneRoom.ts` | 1. `bow`：超远程射程判定、风筝位移技与暴击加成。<br>2. `medic`：友方单体/群疗与护盾状态、PVP 下强制 `×0.60` 盾疗衰减、半奶半输出融合姿态。<br>3. `twinblade`：短时隐匿/身法、高暴击率与背刺增益。<br>4. `sword`/`spear`：高攻速连击与破甲减防状态叠加。 | `P2-1` | 服务端 Vitest 覆盖远程/治疗/护盾/潜行/破甲与 PVP 互殴矩阵测试通过 |
 | **`P2-3`** | **多门派创角选择与双盟光效适配**<br>`apps/client/src/ui/AuthScreen.tsx`<br>`apps/client/src/game/VfxPipeline.ts` | 1. 创角面板开放全 6 门派创建入口与武器/定位介绍。<br>2. `VfxPipeline` 支持 `righteous`（青云晴雪蓝）vs `evil`（赤霄墨焰红）全门派技能刀/剑/枪/箭/符光效区分，并复用通用 7 键栏与气功面板。 | `P2-1`, `P2-2` | 浏览器实机可创建并切换 6 门派角色释放各自 7 键技能与双盟光效 |
 | **`P2-4`** | **六门派跨职业平衡性与回归测试**<br>`packages/shared/src/`<br>`apps/server/src/` | 补充 6 门派 `Lv.1/10/40/60/80/100` 战力曲线校验脚本与组队治疗/混战回归用例。 | `P2-2`, `P2-3` | 全量 `typecheck + test + build` 通过，无数值溢出或卡级突破漏洞 |
 

@@ -19,7 +19,7 @@ describe('character & equipment visual resolvers', () => {
     expect(buildCharacterModelKey('sword', 'female', 1, 'righteous')).toBe(
       'sword_female_t1_righteous',
     );
-    expect(buildCharacterModelKey('blade2', 'male', 5, 'evil')).toBe('blade2_male_t5_evil');
+    expect(buildCharacterModelKey('twinblade', 'male', 5, 'evil')).toBe('twinblade_male_t5_evil');
   });
 
   it('resolves character models across all 5 fallback tiers cleanly', () => {
@@ -97,14 +97,14 @@ describe('character & equipment visual resolvers', () => {
     expect(ultimate.isFallback).toBe(true);
   });
 
-  it('calibrates mounts for all 6 sects including bow left-hand and blade2 dual-wield', () => {
+  it('calibrates mounts for all 6 sects including bow left-hand and twinblade dual-wield', () => {
     for (const sect of ALL_SECT_IDS) {
       expect(HUMANOID_MOUNT_CALIBRATION[sect]).toBeDefined();
       expect(HUMANOID_MOUNT_CALIBRATION[sect].cloak.boneName).toBe('Spine02');
     }
     expect(HUMANOID_MOUNT_CALIBRATION.bow.weapon.boneName).toBe('L_Hand');
-    expect(HUMANOID_MOUNT_CALIBRATION.blade2.weapon.boneName).toBe('R_Hand');
-    expect(HUMANOID_MOUNT_CALIBRATION.blade2.offhandWeapon?.boneName).toBe('L_Hand');
+    expect(HUMANOID_MOUNT_CALIBRATION.twinblade.weapon.boneName).toBe('R_Hand');
+    expect(HUMANOID_MOUNT_CALIBRATION.twinblade.offhandWeapon?.boneName).toBe('L_Hand');
   });
 
   it('maps weapons across 5 visual tiers and cloaks across 3 tiers', () => {

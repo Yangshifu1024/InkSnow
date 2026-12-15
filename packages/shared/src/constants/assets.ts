@@ -97,7 +97,7 @@ export const HUMANOID_MOUNT_CALIBRATION: Record<SectId, SectMountCalibration> = 
       scale: 1.0,
     },
   },
-  blade2: {
+  twinblade: {
     weapon: {
       boneName: 'R_Hand',
       position: [0, 0.04, 0.02],

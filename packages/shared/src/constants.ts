@@ -95,7 +95,7 @@ export const SECT_LABELS: Record<SectId, string> = {
   spear: '破阵营',
   medic: '杏林谷',
   bow: '追星楼',
-  blade2: '听风堂',
+  twinblade: '听风堂',
 };
 
 export const ALL_SECT_IDS: SectId[] = [
@@ -104,7 +104,7 @@ export const ALL_SECT_IDS: SectId[] = [
   'spear',
   'medic',
   'bow',
-  'blade2',
+  'twinblade',
 ];
 
 export const ALL_GENDERS: Gender[] = ['male', 'female'];

@@ -112,7 +112,7 @@ export const EXTENDED_MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { itemId: 'reroll_stone', chance: 0.5 },
       { itemId: 'protect_charm_mid', chance: 0.28 },
       { itemId: 'acc_lv20', chance: 0.2, rarityRoll: 'rare_or_epic' },
-      { itemId: 'blade2_wp_lv30', chance: 0.16, rarityRoll: 'rare_or_epic' },
+      { itemId: 'twinblade_wp_lv30', chance: 0.16, rarityRoll: 'rare_or_epic' },
       { itemId: 'medic_wp_lv30', chance: 0.16, rarityRoll: 'rare_or_epic' },
     ],
   },
@@ -309,7 +309,7 @@ export const EXTENDED_MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { itemId: 'refined_iron', chance: 0.36 },
       { itemId: 'cold_crystal', chance: 0.14 },
       { itemId: 'blade_wp_lv50', chance: 0.05, rarityRoll: 'rare_or_epic' },
-      { itemId: 'blade2_wp_lv50', chance: 0.05, rarityRoll: 'rare_or_epic' },
+      { itemId: 'twinblade_wp_lv50', chance: 0.05, rarityRoll: 'rare_or_epic' },
     ],
   },
   waterfall_dragon: {
@@ -560,7 +560,7 @@ export const EXTENDED_MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { itemId: 'cold_crystal', chance: 0.78, minQty: 2, maxQty: 3 },
       { itemId: 'protect_charm_high', chance: 0.38 },
       { itemId: 'acc_lv60', chance: 0.25, rarityRoll: 'rare_or_epic' },
-      { itemId: 'blade2_wp_lv70', chance: 0.16, rarityRoll: 'rare_or_epic' },
+      { itemId: 'twinblade_wp_lv70', chance: 0.16, rarityRoll: 'rare_or_epic' },
       { itemId: 'sword_wp_lv70', chance: 0.16, rarityRoll: 'rare_or_epic' },
     ],
   },
@@ -700,7 +700,7 @@ export const EXTENDED_MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
     drops: [
       { itemId: 'hp_potion_large', chance: 0.48 },
       { itemId: 'cold_crystal', chance: 0.44 },
-      { itemId: 'blade2_ar_lv80', chance: 0.06, rarityRoll: 'rare_or_epic' },
+      { itemId: 'twinblade_ar_lv80', chance: 0.06, rarityRoll: 'rare_or_epic' },
       { itemId: 'medic_ar_lv80', chance: 0.06, rarityRoll: 'rare_or_epic' },
     ],
   },
@@ -783,7 +783,7 @@ export const EXTENDED_MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { itemId: 'protect_charm_high', chance: 0.52 },
       { itemId: 'acc_lv80', chance: 0.25, rarityRoll: 'rare_or_epic' },
       { itemId: 'spear_wp_lv90', chance: 0.16, rarityRoll: 'rare_or_epic' },
-      { itemId: 'blade2_wp_lv90', chance: 0.16, rarityRoll: 'rare_or_epic' },
+      { itemId: 'twinblade_wp_lv90', chance: 0.16, rarityRoll: 'rare_or_epic' },
     ],
   },
 
@@ -868,7 +868,7 @@ export const EXTENDED_MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { itemId: 'spear_wp_lv100', chance: 0.03, rarityRoll: 'epic_or_legendary' },
       { itemId: 'medic_wp_lv100', chance: 0.03, rarityRoll: 'epic_or_legendary' },
       { itemId: 'bow_wp_lv100', chance: 0.03, rarityRoll: 'epic_or_legendary' },
-      { itemId: 'blade2_wp_lv100', chance: 0.03, rarityRoll: 'epic_or_legendary' },
+      { itemId: 'twinblade_wp_lv100', chance: 0.03, rarityRoll: 'epic_or_legendary' },
     ],
   },
   summit_dazongshi: {
@@ -989,7 +989,7 @@ export const EXTENDED_MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { itemId: 'spear_wp_lv100', chance: 0.14, rarityRoll: 'epic_or_legendary' },
       { itemId: 'medic_wp_lv100', chance: 0.14, rarityRoll: 'epic_or_legendary' },
       { itemId: 'bow_wp_lv100', chance: 0.14, rarityRoll: 'epic_or_legendary' },
-      { itemId: 'blade2_wp_lv100', chance: 0.14, rarityRoll: 'epic_or_legendary' },
+      { itemId: 'twinblade_wp_lv100', chance: 0.14, rarityRoll: 'epic_or_legendary' },
     ],
   },
 };

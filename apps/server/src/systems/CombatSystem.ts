@@ -309,7 +309,7 @@ export function executePlayerAttack(params: {
   if (
     (skill.id === 'blade_jingxue_tucizhan' ||
       skill.id === 'spear_chongfeng' ||
-      skill.id === 'blade2_shanying') &&
+      skill.id === 'twinblade_shanying') &&
     distToPrimary > 2.2
   ) {
     const dx = primaryX - attacker.x;
@@ -422,7 +422,7 @@ export function executePlayerAttack(params: {
         skill.id === 'blade_moxue_xuanfengzhan' ||
         skill.id === 'blade_zhenyue_zhanhou' ||
         skill.id === 'spear_hengsao' ||
-        skill.id === 'blade2_renfeng' ||
+        skill.id === 'twinblade_renfeng' ||
         skill.id === 'medic_lingdun';
       const originX = isSelfCentered ? attacker.x : primaryX;
       const originZ = isSelfCentered ? attacker.z : primaryZ;
@@ -523,7 +523,7 @@ function getEffectiveHits(attacker: ServerPlayerRuntime, skill: GenericSkillDef)
   ) {
     hits += 1;
   } else if (
-    skill.id === 'blade2_xiuluo' &&
+    skill.id === 'twinblade_xiuluo' &&
     hasEquippedLegendary(attacker, 'qianji_yingsha')
   ) {
     hits += 2;

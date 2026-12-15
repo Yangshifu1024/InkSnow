@@ -23,7 +23,7 @@
 
 ### 2.1 驱动规则与转职变装仪式
 - **四维驱动键**：`(sect, gender, jobTier, faction)`
-  - `sect`（6 门派）：`blade`（重刀侠客）、`sword`（轻剑客）、`spear`（长枪将）、`medic`（妙手医）、`bow`（神机弓）、`blade2`（影刃客）
+  - `sect`（6 门派）：`blade`（重刀侠客）、`sword`（轻剑客）、`spear`（长枪将）、`medic`（妙手医）、`bow`（神机弓）、`twinblade`（影刃客）
   - `gender`（双性别）：`male`（少侠）、`female`（女侠），创角界面直接自选
   - `jobTier`（`0~5` 转）：`0` 转初入江湖，`1~5` 转对应 `Lv.10 / 20 / 40 / 60 / 80` 五段转职试炼
   - `faction`（正邪分宗）：`0` 转固定为 `none`；自 **`Lv.10` 一转分宗**起永久分化为 `righteous`（青云正盟）或 `evil`（赤霄豪盟）
@@ -40,7 +40,7 @@
 | :---: | :--- | :--- |
 | **`0` 转入门** | `<sect>_<gender>_t0.glb` | `blade_male_t0.glb`（初期映射复用现有 `blade.glb`）、`sword_female_t0.glb` |
 | **`1–5` 转青云正盟** | `<sect>_<gender>_t<1..5>_righteous.glb` | `blade_male_t1_righteous.glb`、`medic_female_t5_righteous.glb` |
-| **`1–5` 转赤霄豪盟** | `<sect>_<gender>_t<1..5>_evil.glb` | `blade_male_t1_evil.glb`、`blade2_female_t5_evil.glb` |
+| **`1–5` 转赤霄豪盟** | `<sect>_<gender>_t<1..5>_evil.glb` | `blade_male_t1_evil.glb`、`twinblade_female_t5_evil.glb` |
 
 > **动画瘦身铁律**：全 132 套主角模型基于同一套 Tripo 78 骨人形骨架。通用基础动作（`idle` / `walk` / `run` / `sit` / `fall` / `hurt`）与门派招式从基准素体与共享 JSON 复用；新增 `t1–t5` 高转角色 GLB **仅保留蒙皮骨骼而不重复内嵌动画轨道**，可将单文件体积稳定压在 `400–600 KB`。
 
@@ -93,7 +93,7 @@
 | **长枪将** (`spear`) | `R_Hand` | — | `Spine02` | 右手单持红缨长枪（偏长杆居中握持） |
 | **妙手医** (`medic`) | `R_Hand` | — | `Spine02` | 右手单持折叠/半展玉扇 |
 | **神机弓** (`bow`) | **`L_Hand`** | — | `Spine02` | 左手持弓，右肩空出配合拉弦姿态 |
-| **影刃客** (`blade2`) | `R_Hand` | **`L_Hand`** | `Spine02` | **双持短刃**：左/右手同步挂接并镜像朝向 |
+| **影刃客** (`twinblade`) | `R_Hand` | **`L_Hand`** | `Spine02` | **双持短刃**：左/右手同步挂接并镜像朝向 |
 
 > **统一朝向校准约定**：所有独立兵器 GLB 均以**握柄中心为原点 `(0,0,0)`、刃尖/弓梢沿 `+Y` 垂直向上（高约 `0.8–1.4m`）**导出，确保任意门派挂载即贴合掌心。打坐调息（`isMeditating`）与青墨镇摆摊（`stallTitle`）时自动暂隐手持兵器挂点。
 
