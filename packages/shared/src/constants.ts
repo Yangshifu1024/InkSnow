@@ -90,12 +90,12 @@ export const FACTION_LABELS: Record<Faction, string> = {
 };
 
 export const SECT_LABELS: Record<SectId, string> = {
-  blade: '重刀侠客',
-  sword: '轻剑客',
-  spear: '长枪将',
-  medic: '妙手医',
-  bow: '神机弓',
-  blade2: '影刃客',
+  blade: '断雪门',
+  sword: '流云阁',
+  spear: '破阵营',
+  medic: '杏林谷',
+  bow: '追星楼',
+  blade2: '听风堂',
 };
 
 export const ALL_SECT_IDS: SectId[] = [

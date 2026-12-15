@@ -10,7 +10,7 @@
 
 | 文档 | 状态 | 涵盖内容 |
 | --- | :---: | --- |
-| [mvp-spec.md](./mvp-spec.md) | **已定稿 · MVP 施工总纲** | **首版 MVP 开发规格**：`01 青墨镇` + `02 桃溪古道` + 重刀侠客百级/巅峰全功能、转职与桃溪任务、自愿 PK、组队赏格、拆解重铸、GM 指令及 `M0–M6` 里程碑 |
+| [mvp-spec.md](./mvp-spec.md) | **已定稿 · MVP 施工总纲** | **首版 MVP 开发规格**：`01 青墨镇` + `02 桃溪古道` + 断雪门百级/巅峰全功能、转职与桃溪任务、自愿 PK、组队赏格、拆解重铸、GM 指令及 `M0–M6` 里程碑 |
 | [post-mvp-roadmap.md](./post-mvp-roadmap.md) | **已定稿 · 后续拆解蓝图** | **MVP 之后续开发计划（`P1–P6`）**：摆摊经济与音效手感、其余 5 大门派、`03–10` 大域与无极雪境、3D 美术量产替换、帮派社交与百人压测部署 |
 | [pitfalls-and-fixes.md](./pitfalls-and-fixes.md) | **实战避坑手册** | **客户端与全栈实战踩坑总结**：Babylon 8 动画时钟冻结、白模共享材质销毁、`Hip` 水平 Root Motion 剥离、20Hz 防回退与范围全拾规范 |
 | [tech-architecture.md](./tech-architecture.md) | **已定稿 · 技术架构总纲** | **前后端全栈技术底座**：`Babylon.js 8 + React/Tailwind`、`Colyseus + 20Hz/15Hz + 网格 AOI`、`SQLite WAL + Drizzle`、JWT 四角色账号、防丢档与 Docker/Caddy 部署 |
@@ -21,7 +21,7 @@
 | [world-roster-and-spawns.md](./world-roster-and-spawns.md) | **已定稿** | **全疆域 NPC 与怪物片区分布**：`11` 张地图空间范式、全服 `56` 位有名有姓的 NPC 坐标人设及 `1,328` 只分片刷怪位置明细 |
 | [equipment.md](./equipment.md) | **已定稿** | **3. 装备体系**：精简 `6` 槽（含披风染坊）、仅按门派不按阵营区分、紧扣转职梯队、百级永久保值、五阶品质与气功词缀、太古满值词条、纯散件混搭与自由交易拆解 |
 | [forging-and-enhancement.md](./forging-and-enhancement.md) | **已定稿** | **4. 强化体系**：极简专注 `+1~+15` 百炼淬锋（不做镶嵌/铭纹）、永不碎装、祝福值 `100` 必成、全阶段免费无损继承、节点突破红利与 `7` 阶神兵流光特效 |
-| [classes-and-skills.md](./classes-and-skills.md) | **已定稿** | **职业体系与武学战斗**：六大职业蓝图（`10` 级一转分宗、妙手医半奶半输出融合）、3 段随机平砍、主动武功与怒气机制 |
+| [classes-and-skills.md](./classes-and-skills.md) | **已定稿** | **职业体系与武学战斗**：六大职业蓝图（`10` 级一转分宗、杏林谷半奶半输出融合）、3 段随机平砍、主动武功与怒气机制 |
 | [sects-qigong-and-gear.md](./sects-qigong-and-gear.md) | **已定稿** | **六大门派总览导览**：门派定位、防具归属、转职解锁与 7 键技能栏架构总览 |
 | [sect-skills.md](./sect-skills.md) | **已定稿** | **六大门派武学技能与气功全书**：全 `6` 门派 `7` 键技能施工级数值（ID/耗蓝/CD/射程/倍率/特效）、双盟光效与全部 `72` 项气功详表 |
 | [sect-equipment.md](./sect-equipment.md) | **已定稿** | **六大门派全百级装备与绝世词缀全书**：全 `6` 门派 `Lv.1–9` 新手装、`Lv.10–100` 逐件专属兵器/衣甲、三系护腕战靴、护心玉/披风与 `24` 条绝世词缀 |

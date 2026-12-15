@@ -1,6 +1,7 @@
 import {
   ALL_QIGONGS,
   QIGONG_ORDER_BY_SECT,
+  SECT_CONFIGS,
   SECT_LABELS,
 } from '@inksnow/shared';
 import { zoneClient } from '../../net/colyseusClient.js';
@@ -11,6 +12,7 @@ export function QigongModal() {
   const { self, setActiveModal } = useHudStore();
   if (!self) return null;
   const order = QIGONG_ORDER_BY_SECT[self.sect];
+  const sectCfg = SECT_CONFIGS[self.sect];
 
   return (
     <ModalFrame
@@ -40,6 +42,12 @@ export function QigongModal() {
         </button>
       }
     >
+      {sectCfg && (
+        <div className="mx-5 mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 rounded-xl border border-[rgba(242,207,130,0.22)] bg-[rgba(242,207,130,0.06)] px-4 py-2 font-serif-wuxia text-xs tracking-[0.18em] text-[#f2cf82]">
+          <span>{sectCfg.poem[0]}</span>
+          <span>{sectCfg.poem[1]}</span>
+        </div>
+      )}
       <div className="inksnow-scroll grid flex-1 gap-3 overflow-y-auto p-5 sm:grid-cols-2 lg:grid-cols-3">
         {order.map((qId) => {
           const def = ALL_QIGONGS[qId];

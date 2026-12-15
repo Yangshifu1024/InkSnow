@@ -269,7 +269,7 @@ export const BLADE_LEGENDARY_AFFIXES: Record<
   LegendaryAffixId,
   { id: LegendaryAffixId; name: string; description: string }
 > = {
-  // 重刀
+  // 断雪门
   kuanglan_juanxue: {
     id: 'kuanglan_juanxue',
     name: '狂澜卷雪',
@@ -288,9 +288,9 @@ export const BLADE_LEGENDARY_AFFIXES: Record<
   daohun_rusheng: {
     id: 'daohun_rusheng',
     name: '刀魂入圣',
-    description: '全重刀气功（12 项）等级上限外额外 +2 级',
+    description: '全断雪门气功（12 项）等级上限外额外 +2 级',
   },
-  // 轻剑
+  // 流云阁
   liuyun_huanying: {
     id: 'liuyun_huanying',
     name: '流云幻影',
@@ -309,9 +309,9 @@ export const BLADE_LEGENDARY_AFFIXES: Record<
   jianyi_tongxuan: {
     id: 'jianyi_tongxuan',
     name: '剑意通玄',
-    description: '全轻剑气功（12 项）等级上限外额外 +2 级',
+    description: '全流云阁气功（12 项）等级上限外额外 +2 级',
   },
-  // 长枪
+  // 破阵营
   longhun_pozhen: {
     id: 'longhun_pozhen',
     name: '龙魂破阵',
@@ -330,9 +330,9 @@ export const BLADE_LEGENDARY_AFFIXES: Record<
   qiangwang_gaishi: {
     id: 'qiangwang_gaishi',
     name: '枪王盖世',
-    description: '全长枪气功（12 项）等级上限外额外 +2 级',
+    description: '全破阵营气功（12 项）等级上限外额外 +2 级',
   },
-  // 妙手医
+  // 杏林谷
   chunfeng_shili: {
     id: 'chunfeng_shili',
     name: '春风十里',
@@ -351,9 +351,9 @@ export const BLADE_LEGENDARY_AFFIXES: Record<
   xinglin_shengxin: {
     id: 'xinglin_shengxin',
     name: '杏林圣心',
-    description: '全妙手医气功（12 项）等级上限外额外 +2 级',
+    description: '全杏林谷气功（12 项）等级上限外额外 +2 级',
   },
-  // 神机弓
+  // 追星楼
   xingluo_wujin: {
     id: 'xingluo_wujin',
     name: '星落无尽',
@@ -372,9 +372,9 @@ export const BLADE_LEGENDARY_AFFIXES: Record<
   jianshen_guiwei: {
     id: 'jianshen_guiwei',
     name: '箭神归位',
-    description: '全神机弓气功（12 项）等级上限外额外 +2 级',
+    description: '全追星楼气功（12 项）等级上限外额外 +2 级',
   },
-  // 影刃客
+  // 听风堂
   qianji_yingsha: {
     id: 'qianji_yingsha',
     name: '千机影杀',
@@ -393,6 +393,6 @@ export const BLADE_LEGENDARY_AFFIXES: Record<
   anying_zongshi: {
     id: 'anying_zongshi',
     name: '暗影宗师',
-    description: '全影刃客气功（12 项）等级上限外额外 +2 级',
+    description: '全听风堂气功（12 项）等级上限外额外 +2 级',
   },
 };

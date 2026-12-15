@@ -24,7 +24,7 @@ flowchart LR
 | 阶段 | 代号 | 核心目标 | 建议提交分支/粒度 |
 | :---: | --- | --- | --- |
 | **P1** | `MVP+1` | 主城摆摊交易、国风音效反馈、HUD/小地图体验打磨、真兵器/披风挂点底座 | `P1-1`~`P1-4` 可按子项或整阶段提交推送 |
-| **P2** | `Phase 2A` | 轻剑客/长枪将/妙手医/神机弓/影刃客全百级技能、气功、装备与战斗机制实装 | `P2-1`→`P2-2`→`P2-3`→`P2-4` 逐项提交推送 |
+| **P2** | `Phase 2A` | 流云阁/破阵营/杏林谷/追星楼/听风堂全百级技能、气功、装备与战斗机制实装 | `P2-1`→`P2-2`→`P2-3`→`P2-4` 逐项提交推送 |
 | **P3** | `Phase 2B` | 开放 `03–10` 八大野外疆域（`Lv.21–100`）与 `paragon_realm` 无极雪境 | 按地图批次 `P3-1`/`P3-2`/`P3-3`/`P3-4`/`P3-5` 提交 |
 | **P4** | `Art Pipeline` | `scripts/check-assets.mjs` 离线质检 + 两图/六门派外部 GLB 与动作替换 | 按 `P4-1`~`P4-4` 逐步替换并提交 |
 | **P5** | `Social & Endgame` | 好友私聊、帮派（门庭）、全服排行榜、称号图鉴与离线邮件回款 | 按 `P5-1`~`P5-4` 逐模块提交 |
@@ -53,7 +53,7 @@ flowchart LR
 
 | 任务 ID | 模块与涉及路径 | 具体施工内容 | 前置依赖 | 验收标准 |
 | :---: | --- | --- | :---: | --- |
-| **`P2-1`** | **全六门派 `@inksnow/shared` 静态配表**<br>`packages/shared/src/constants/` | 补齐 `sword`（轻剑客）、`spear`（长枪将）、`medic`（妙手医）、`bow`（神机弓）、`blade2`（影刃客）：<br>1. `5×7 = 35` 个主动技能数值表（全拼 `skillId`、耗蓝/CD/射程/范围/倍率）。<br>2. `5×12 = 60` 项气功成长函数与全部 `72` 项气功枚举。<br>3. 全门派 `Lv.1–9` 新手装、`Lv.10–100` 十阶兵器/衣甲与剩余 `20` 条百级绝世词缀。 | `P1`（推荐） | `shared` Vitest 单测校验 6 门派技能数量、72 项气功上限、全百级装备槽位与 24 条绝世词缀完整性 |
+| **`P2-1`** | **全六门派 `@inksnow/shared` 静态配表**<br>`packages/shared/src/constants/` | 补齐 `sword`（流云阁）、`spear`（破阵营）、`medic`（杏林谷）、`bow`（追星楼）、`blade2`（听风堂）：<br>1. `5×7 = 35` 个主动技能数值表（全拼 `skillId`、耗蓝/CD/射程/范围/倍率）。<br>2. `5×12 = 60` 项气功成长函数与全部 `72` 项气功枚举。<br>3. 全门派 `Lv.1–9` 新手装、`Lv.10–100` 十阶兵器/衣甲与剩余 `20` 条百级绝世词缀。 | `P1`（推荐） | `shared` Vitest 单测校验 6 门派技能数量、72 项气功上限、全百级装备槽位与 24 条绝世词缀完整性 |
 | **`P2-2`** | **服务端多门派战斗机制扩展**<br>`apps/server/src/systems/CombatSystem.ts`<br>`apps/server/src/rooms/ZoneRoom.ts` | 1. `bow`：超远程射程判定、风筝位移技与暴击加成。<br>2. `medic`：友方单体/群疗与护盾状态、PVP 下强制 `×0.60` 盾疗衰减、半奶半输出融合姿态。<br>3. `blade2`：短时隐匿/身法、高暴击率与背刺增益。<br>4. `sword`/`spear`：高攻速连击与破甲减防状态叠加。 | `P2-1` | 服务端 Vitest 覆盖远程/治疗/护盾/潜行/破甲与 PVP 互殴矩阵测试通过 |
 | **`P2-3`** | **多门派创角选择与双盟光效适配**<br>`apps/client/src/ui/AuthScreen.tsx`<br>`apps/client/src/game/VfxPipeline.ts` | 1. 创角面板开放全 6 门派创建入口与武器/定位介绍。<br>2. `VfxPipeline` 支持 `righteous`（青云晴雪蓝）vs `evil`（赤霄墨焰红）全门派技能刀/剑/枪/箭/符光效区分，并复用通用 7 键栏与气功面板。 | `P2-1`, `P2-2` | 浏览器实机可创建并切换 6 门派角色释放各自 7 键技能与双盟光效 |
 | **`P2-4`** | **六门派跨职业平衡性与回归测试**<br>`packages/shared/src/`<br>`apps/server/src/` | 补充 6 门派 `Lv.1/10/40/60/80/100` 战力曲线校验脚本与组队治疗/混战回归用例。 | `P2-2`, `P2-3` | 全量 `typecheck + test + build` 通过，无数值溢出或卡级突破漏洞 |
@@ -82,7 +82,7 @@ flowchart LR
 | :---: | --- | --- | :---: | --- |
 | **`P4-1`** | **离线资产管线与质检工具**<br>`scripts/import-mixamo-anim.mjs`<br>`scripts/check-assets.mjs` | 1. 升级 `import-mixamo-anim.mjs` 支持 `--target` / `--ref` 参数重定向至任意门派素体。<br>2. 新增 `scripts/check-assets.mjs` 自动检测 GLB 三角面/贴图分辨率/文件大小预算与动画 `Hip` 水平 Root Motion 告警。 | `P1` | `node scripts/check-assets.mjs` 纳入质检命令并 0 告警通过 |
 | **`P4-2`** | **新手两图首批外部 GLB 资产上线**<br>`apps/client/public/assets/models/`<br>`apps/client/src/game/EntityVisualAdapter.ts` | 优先替换 `01 青墨镇` `8` 位核心 NPC、`02 桃溪古道` `5` 位 NPC、两图 `10` 种怪物（含 `mad_bull` 与 `taoxi_chieftain`）及重刀代表兵器 GLB；保留未建模实体自动几何降级。 | `P4-1` | 两图 NPC 与怪物正常加载骨骼/贴图，`dispose(false, false)` 切换地图零白模 |
-| **`P4-3`** | **其余 5 门派素体与动作库制作**<br>`assets/characters/`<br>`apps/client/public/assets/` | 为轻剑/长枪/妙手医/神机弓/影刃制作 Q 版 4.5 头身素体 `*.glb`，抽取共享 `anims/humanoid/shared/`（轻功、打坐、受击、倒地）与门派专属招式 JSON。 | `P2-3`, `P4-1` | 全 6 门派素体动画流畅、无水平 Root Motion 飘移且单文件 `≤ 1.5 MB` |
+| **`P4-3`** | **其余 5 门派素体与动作库制作**<br>`assets/characters/`<br>`apps/client/public/assets/` | 为轻剑/长枪/杏林谷/追星楼/影刃制作 Q 版 4.5 头身素体 `*.glb`，抽取共享 `anims/humanoid/shared/`（轻功、打坐、受击、倒地）与门派专属招式 JSON。 | `P2-3`, `P4-1` | 全 6 门派素体动画流畅、无水平 Root Motion 飘移且单文件 `≤ 1.5 MB` |
 | **`P4-4`** | **环境建筑 `ThinInstances` 合批与同屏性能优化**<br>`apps/client/src/game/ZoneSceneBuilder.ts` | 将重复树石、灯笼、栏杆合批为 Babylon `ThinInstances` 并启用 LOD/视距裁剪，确保百人同屏或高密度刷怪区 Draw Calls 控制在 `< 120`、客户端稳定 ~`60fps`。 | `P3-5`, `P4-2` | 浏览器性能监控采样满足百人场景帧率与内存稳定目标 |
 
 ---
@@ -141,7 +141,7 @@ flowchart LR
 | 阶段 | 状态 | 说明与验收摘要 |
 | :--- | :---: | --- |
 | **`P1-1`~`P1-4`** | **已完成** | 青墨镇自由摆摊街、Web Audio 零外部资产五声雅乐/打击音效、HUD/可点击小地图与对比提示、重刀兵器/披风骨骼挂点校准 |
-| **`P2-1`~`P2-4`** | **已完成** | 全 6 门派（重刀/轻剑/长枪/妙手医/神机弓/影刃客）、49 技能、72 项气功、24 条绝世词缀、全防具分系与双盟流光特效 |
+| **`P2-1`~`P2-4`** | **已完成** | 全 6 门派（重刀/轻剑/长枪/杏林谷/追星楼/听风堂）、49 技能、72 项气功、24 条绝世词缀、全防具分系与双盟流光特效 |
 | **`P3-1`~`P3-5`** | **已完成** | `01–10` 十域 +「无极雪境 `paragon_realm`」共 11 图、56 位 NPC、1,328 只怪物与 47 首领、按层分房缩放与三大地形范式 |
 | **`P4-1` / `P4-4`** | **已完成** | 离线质检工具 `pnpm check:assets`、Mixamo 动作重定向去根位移脚本、前端场景植被/岩石 `ThinInstances` GPU 合批 |
 | **`P4-2` / `P4-3`** | **待美术素材入库** | 客户端已具备骨骼挂点、GLB 缓存、缺失安全回退与质检管线，待外部 3D 模型与动作素材到位后按目录规范导入即可热替换 |

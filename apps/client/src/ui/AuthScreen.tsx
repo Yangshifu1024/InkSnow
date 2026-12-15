@@ -537,6 +537,23 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
                       </div>
                       <p className="mt-1 text-xs text-[#b6aa96]">{activeSectCfg.summary}</p>
                     </div>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-0.5 rounded-r-lg border-l-2 border-[#c84333]/70 bg-[#f3ead6]/80 px-3 py-2 font-serif-wuxia text-[13px] tracking-[0.14em] text-[#2b241c]">
+                      <span>{activeSectCfg.poem[0]}</span>
+                      <span>{activeSectCfg.poem[1]}</span>
+                    </div>
+                    <p className="mt-2 leading-relaxed text-[#5c5448]">{activeSectCfg.summary}</p>
+                  </div>
+
+                  <div className="flex flex-col gap-2.5 sm:flex-row">
+                    <input
+                      id="inksnow-new-char-name"
+                      type="text"
+                      required
+                      value={newCharName}
+                      onChange={(e) => setNewCharName(e.target.value)}
+                      placeholder={`输入侠客名号（2–10 位 · ${SECT_LABELS[selectedSect]}）`}
+                      className="inksnow-input-paper flex-1 rounded-xl px-3.5 py-2.5 text-sm"
+                    />
                     <button
                       type="button"
                       onClick={() => previewRef.current?.playSlashShowcase()}

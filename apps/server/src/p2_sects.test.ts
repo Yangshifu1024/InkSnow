@@ -223,7 +223,7 @@ describe('P2-2 6-sect creation, qigong/equip guards, and multi-sect combat mecha
       syncPlayerState: () => {},
     };
 
-    // 1. 神机弓 10m 远程平砍 + 猎影后跳拉开距离
+    // 1. 追星楼 10m 远程平砍 + 猎影后跳拉开距离
     const bowP = makeRuntime(server, bowChar.character.id, { x: 50, z: 50 });
     playersMap.set(bowP.sessionId, bowP);
     const bowHit = executePlayerAttack({
@@ -248,7 +248,7 @@ describe('P2-2 6-sect creation, qigong/equip guards, and multi-sect combat mecha
     expect(jumpRes.ok).toBe(true);
     expect(bowP.x).toBeLessThan(46);
 
-    // 2. 妙手医自回血 + 悬壶灵盾吸收伤害
+    // 2. 杏林谷自回血 + 悬壶灵盾吸收伤害
     const medP = makeRuntime(server, medChar.character.id, { x: 52, z: 50, hp: 500 });
     playersMap.set(medP.sessionId, medP);
     const healRes = executePlayerAttack({
@@ -307,7 +307,7 @@ describe('P2-2 6-sect creation, qigong/equip guards, and multi-sect combat mecha
     expect(medP.shieldHp).toBeLessThan(shieldBefore);
     expect(medP.hp).toBe(hpBefore);
 
-    // 3. 影刃客踏影闪现 + 2s 必暴（rng=0.99 仍暴击）
+    // 3. 听风堂踏影闪现 + 2s 必暴（rng=0.99 仍暴击）
     const b2P = makeRuntime(server, b2Char.character.id, { x: 52, z: 50 });
     playersMap.set(b2P.sessionId, b2P);
     const blinkRes = executePlayerAttack({
@@ -337,7 +337,7 @@ describe('P2-2 6-sect creation, qigong/equip guards, and multi-sect combat mecha
     const dmgEv = events.slice(prevEvLen).find((e) => e.kind === 'damage');
     expect(dmgEv?.isCrit).toBe(true);
 
-    // 4. 轻剑客灵波护身剑 + 闪避反刺（rng=0.995 触发闪避与反刺）
+    // 4. 流云阁灵波护身剑 + 闪避反刺（rng=0.995 触发闪避与反刺）
     const swP = makeRuntime(server, swChar.character.id, { x: 57, z: 50 });
     playersMap.set(swP.sessionId, swP);
     const lingboRes = executePlayerAttack({
@@ -381,7 +381,7 @@ describe('P2-2 6-sect creation, qigong/equip guards, and multi-sect combat mecha
     });
     expect(monster.hp).toBeLessThan(monHpBeforeCounter);
 
-    // 5. 长枪将龙胆冲锋护盾
+    // 5. 破阵营龙胆冲锋护盾
     ctx.rng = () => 0.4;
     const spP = makeRuntime(server, spChar.character.id, { x: 52, z: 50 });
     playersMap.set(spP.sessionId, spP);

@@ -325,7 +325,7 @@ export function executePlayerAttack(params: {
     attacker.z = nextPos.z;
   }
 
-  // 神机弓 · 猎影后跳：向远离目标方向后跃 6m
+  // 追星楼 · 猎影后跳：向远离目标方向后跃 6m
   if (skill.backstepMeters && skill.backstepMeters > 0) {
     const dx = attacker.x - primaryX;
     const dz = attacker.z - primaryZ;
@@ -477,7 +477,7 @@ export function executePlayerAttack(params: {
     });
   }
 
-  // 普攻连击气功（重刀/轻剑/神机弓/影刃客通用）
+  // 普攻连击气功（断雪门/流云阁/追星楼/听风堂通用）
   if (skill.hotkey === 'A' && rng() < attacker.stats.comboChance) {
     const comboMult = skill.id === 'blade_putong_zhanji' ? 0.75 : skill.multiplier * 0.85;
     if (targetType === 'monster' && primaryMonster && primaryMonster.state !== 'dead') {

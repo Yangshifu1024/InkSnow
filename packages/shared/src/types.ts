@@ -407,6 +407,7 @@ export interface SectConfig {
   name: string;
   weaponLabel: string;
   armorClass: ArmorClass;
+  poem: [string, string];
   summary: string;
   starterWeaponId: string;
   starterArmorId: string;

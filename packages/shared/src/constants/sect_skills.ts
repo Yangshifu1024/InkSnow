@@ -12,9 +12,10 @@ import { BLADE_SKILL_ORDER, BLADE_SKILLS, BLADE_QIGONG_ORDER, BLADE_QIGONGS } fr
 export const SECT_CONFIGS: Record<SectId, SectConfig> = {
   blade: {
     id: 'blade',
-    name: '重刀侠客',
+    name: '断雪门',
     weaponLabel: '重刀',
     armorClass: 'heavy',
+    poem: ['横刀断雪峰，一啸卷长虹。', '侠骨迎霜立，豪情照碧空。'],
     summary: '高血高防、暴击爆发、怒气狂暴与受击反伤，正面硬刚与 360° 旋风群刷。',
     starterWeaponId: 'wood_blade',
     starterArmorId: 'cloth_robe',
@@ -42,9 +43,10 @@ export const SECT_CONFIGS: Record<SectId, SectConfig> = {
   },
   sword: {
     id: 'sword',
-    name: '轻剑客',
+    name: '流云阁',
     weaponLabel: '长剑',
     armorClass: 'light',
+    poem: ['青锋裁晓雾，素袂逐流云。', '踏月惊鸿影，松风剑底闻。'],
     summary: '全职业最高基础闪避与流畅攻速，闪避反刺与万剑剑阵连招灵动飘逸。',
     starterWeaponId: 'sword_wp_lv1',
     starterArmorId: 'sword_ar_lv1',
@@ -72,9 +74,10 @@ export const SECT_CONFIGS: Record<SectId, SectConfig> = {
   },
   spear: {
     id: 'spear',
-    name: '长枪将',
+    name: '破阵营',
     weaponLabel: '长枪',
     armorClass: 'heavy',
+    poem: ['红缨照晓阳，一骑破千行。', '胆气凌云起，银枪定八荒。'],
     summary: '中程 3.8m 挑刺、霸道怒气循环与极致单体破甲，护盾冲锋聚怪一往无前。',
     starterWeaponId: 'spear_wp_lv1',
     starterArmorId: 'spear_ar_lv1',
@@ -102,9 +105,10 @@ export const SECT_CONFIGS: Record<SectId, SectConfig> = {
   },
   medic: {
     id: 'medic',
-    name: '妙手医',
+    name: '杏林谷',
     weaponLabel: '玉扇',
     armorClass: 'robe',
+    poem: ['玉扇摇花雨，青囊济世人。', '竹风随袖起，一笑满林春。'],
     summary: '半奶半输出双效融合，8.5m 远程扇波兼顾高额群伤、回血与团队灵盾。',
     starterWeaponId: 'medic_wp_lv1',
     starterArmorId: 'medic_ar_lv1',
@@ -132,9 +136,10 @@ export const SECT_CONFIGS: Record<SectId, SectConfig> = {
   },
   bow: {
     id: 'bow',
-    name: '神机弓',
+    name: '追星楼',
     weaponLabel: '长弓',
     armorClass: 'light',
+    poem: ['登楼揽九天，落月满弓弦。', '笑指穿杨处，流星破晓烟。'],
     summary: '11–13m 超远射程、极高命中与风筝专家，后跳减速与流星箭雨制霸远程。',
     starterWeaponId: 'bow_wp_lv1',
     starterArmorId: 'bow_ar_lv1',
@@ -162,9 +167,10 @@ export const SECT_CONFIGS: Record<SectId, SectConfig> = {
   },
   blade2: {
     id: 'blade2',
-    name: '影刃客',
+    name: '听风堂',
     weaponLabel: '双刃',
     armorClass: 'light',
+    poem: ['侧耳听风语，双锋映落霞。', '来时惊宿鸟，去处踏飞花。'],
     summary: '0.60s 极速出刀与最高暴击暴伤峰值，踏影背刺 2 秒必暴、五连乱舞收割。',
     starterWeaponId: 'blade2_wp_lv1',
     starterArmorId: 'blade2_ar_lv1',
@@ -201,7 +207,7 @@ function mapBladeSkills(): Record<string, GenericSkillDef> {
 }
 
 const OTHER_SECT_SKILLS: GenericSkillDef[] = [
-  // ===== 轻剑客 (sword) =====
+  // ===== 流云阁 (sword) =====
   {
     id: 'sword_basic',
     sect: 'sword',
@@ -327,7 +333,7 @@ const OTHER_SECT_SKILLS: GenericSkillDef[] = [
     isBurst: true,
   },
 
-  // ===== 长枪将 (spear) =====
+  // ===== 破阵营 (spear) =====
   {
     id: 'spear_basic',
     sect: 'spear',
@@ -455,7 +461,7 @@ const OTHER_SECT_SKILLS: GenericSkillDef[] = [
     isBurst: true,
   },
 
-  // ===== 妙手医 (medic) =====
+  // ===== 杏林谷 (medic) =====
   {
     id: 'medic_basic',
     sect: 'medic',
@@ -591,7 +597,7 @@ const OTHER_SECT_SKILLS: GenericSkillDef[] = [
     isBurst: true,
   },
 
-  // ===== 神机弓 (bow) =====
+  // ===== 追星楼 (bow) =====
   {
     id: 'bow_basic',
     sect: 'bow',
@@ -718,7 +724,7 @@ const OTHER_SECT_SKILLS: GenericSkillDef[] = [
     isBurst: true,
   },
 
-  // ===== 影刃客 (blade2) =====
+  // ===== 听风堂 (blade2) =====
   {
     id: 'blade2_basic',
     sect: 'blade2',
@@ -917,7 +923,7 @@ function mapBladeQigongs(): Record<string, GenericQigongDef> {
 }
 
 const OTHER_QIGONGS: GenericQigongDef[] = [
-  // ===== 轻剑客 (12) =====
+  // ===== 流云阁 (12) =====
   { id: 'sw_changhong', sect: 'sword', name: '长虹贯日', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+1.8 最小攻、+2.8 最大攻（+72~+112 攻）' },
   { id: 'sw_baibian', sect: 'sword', name: '百变神行', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+2.2 闪避值（+88 闪避）' },
   { id: 'sw_lianhuan', sect: 'sword', name: '连环飞舞', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+1.5% 普攻多段连击几率（最高 60%）' },
@@ -931,7 +937,7 @@ const OTHER_QIGONGS: GenericQigongDef[] = [
   { id: 'sw_pokong', sect: 'sword', name: '破空剑芒', unlockLevel: 80, requiredJobTier: 5, maxLevel: 40, description: '+1.0% 破甲无视防御、+1.8% 暴伤（+40% 破甲、+72% 暴伤）' },
   { id: 'sw_wuwo', sect: 'sword', name: '无我剑境', unlockLevel: 80, requiredJobTier: 5, maxLevel: 40, description: '气血 >= 50% 时额外获得 +0.6%/级 攻击与 +0.4%/级 暴击' },
 
-  // ===== 长枪将 (12) =====
+  // ===== 破阵营 (12) =====
   { id: 'sp_jinzhong', sect: 'spear', name: '金钟护体', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+22 气血上限、+2 防御（+880 血、+80 防）' },
   { id: 'sp_henglian', sect: 'spear', name: '横练太保', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+2.5 最小攻、+3.2 最大攻（+100~+128 攻）' },
   { id: 'sp_qiankun', sect: 'spear', name: '乾坤挪移', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+1.2% 枪法主动武功伤害倍率（+48%）' },
@@ -945,7 +951,7 @@ const OTHER_QIGONGS: GenericQigongDef[] = [
   { id: 'sp_lingtian', sect: 'spear', name: '怒意凌天', unlockLevel: 80, requiredJobTier: 5, maxLevel: 40, description: '怒气爆发期间攻击加成再叠 +0.8%/级（+32%）' },
   { id: 'sp_zhenye', sect: 'spear', name: '枪魂震岳', unlockLevel: 80, requiredJobTier: 5, maxLevel: 40, description: '+2.5% 暴击伤害倍率（+100% 暴伤）' },
 
-  // ===== 妙手医 (12) =====
+  // ===== 杏林谷 (12) =====
   { id: 'md_tixue', sect: 'medic', name: '体血倍增', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+30 气血上限（+1,200 血，提升存活与灵盾厚度）' },
   { id: 'md_yunqi', sect: 'medic', name: '运气行心', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+25 内力上限、+0.8/s 自然回蓝（+1,000 蓝、+32/s）' },
   { id: 'md_taiji', sect: 'medic', name: '太极心法', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '降低所有技能内力消耗 1.0%/级（最高 -40% 耗蓝）' },
@@ -959,7 +965,7 @@ const OTHER_QIGONGS: GenericQigongDef[] = [
   { id: 'md_xuanyin', sect: 'medic', name: '九天玄音', unlockLevel: 80, requiredJobTier: 5, maxLevel: 40, description: '+1.0% 破甲无视防御、+2.0% 暴击伤害（+40% 破甲、+80% 暴伤）' },
   { id: 'md_tianren', sect: 'medic', name: '天人合一', unlockLevel: 80, requiredJobTier: 5, maxLevel: 40, description: '+0.4%/级 最大气血百分比，濒死触发 3s 免死回春' },
 
-  // ===== 神机弓 (12) =====
+  // ===== 追星楼 (12) =====
   { id: 'bw_baibu', sect: 'bow', name: '百步穿杨', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+3 命中、+0.05m 射程（+120 命中、+2.0m）' },
   { id: 'bw_lieying', sect: 'bow', name: '猎鹰之眼', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+2.2 最小攻、+3.1 最大攻（+88~+124 攻）' },
   { id: 'bw_ningshen', sect: 'bow', name: '凝神聚气', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+0.9% 暴击率（最高 +36% 暴击率）' },
@@ -973,7 +979,7 @@ const OTHER_QIGONGS: GenericQigongDef[] = [
   { id: 'bw_tianyu', sect: 'bow', name: '天羽绝尘', unlockLevel: 80, requiredJobTier: 5, maxLevel: 40, description: '+2.6% 暴击伤害倍率（+104% 暴伤）' },
   { id: 'bw_liuguang', sect: 'bow', name: '流光贯日', unlockLevel: 80, requiredJobTier: 5, maxLevel: 40, description: '距离目标 >= 7m 时，全伤害额外提升 +0.7%/级（最高 +28%）' },
 
-  // ===== 影刃客 (12) =====
+  // ===== 听风堂 (12) =====
   { id: 'b2_jingke', sect: 'blade2', name: '荆轲之怒', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+2.1 最小攻、+3.0 最大攻（+84~+120 攻）' },
   { id: 'b2_xinshen', sect: 'blade2', name: '心神凝聚', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+1.0% 暴击率（最高 +40% 暴击率）' },
   { id: 'b2_kuaidao', sect: 'blade2', name: '快刀乱麻', unlockLevel: 1, requiredJobTier: 0, maxLevel: 40, description: '+1.6% 普攻双刃连斩几率（最高 64%）' },
@@ -1078,7 +1084,7 @@ export interface LegendaryAffixDef {
 }
 
 export const ALL_LEGENDARY_AFFIXES: Record<LegendaryAffixId, LegendaryAffixDef> = {
-  // 重刀
+  // 断雪门
   kuanglan_juanxue: {
     id: 'kuanglan_juanxue',
     sect: 'blade',
@@ -1101,9 +1107,9 @@ export const ALL_LEGENDARY_AFFIXES: Record<LegendaryAffixId, LegendaryAffixDef> 
     id: 'daohun_rusheng',
     sect: 'blade',
     name: '刀魂入圣',
-    description: '全重刀气功（12 项）等级上限外额外 +2 级',
+    description: '全断雪门气功（12 项）等级上限外额外 +2 级',
   },
-  // 轻剑
+  // 流云阁
   liuyun_huanying: {
     id: 'liuyun_huanying',
     sect: 'sword',
@@ -1126,9 +1132,9 @@ export const ALL_LEGENDARY_AFFIXES: Record<LegendaryAffixId, LegendaryAffixDef> 
     id: 'jianyi_tongxuan',
     sect: 'sword',
     name: '剑意通玄',
-    description: '全轻剑气功（12 项）等级上限外额外 +2 级',
+    description: '全流云阁气功（12 项）等级上限外额外 +2 级',
   },
-  // 长枪
+  // 破阵营
   longhun_pozhen: {
     id: 'longhun_pozhen',
     sect: 'spear',
@@ -1151,9 +1157,9 @@ export const ALL_LEGENDARY_AFFIXES: Record<LegendaryAffixId, LegendaryAffixDef> 
     id: 'qiangwang_gaishi',
     sect: 'spear',
     name: '枪王盖世',
-    description: '全长枪气功（12 项）等级上限外额外 +2 级',
+    description: '全破阵营气功（12 项）等级上限外额外 +2 级',
   },
-  // 妙手医
+  // 杏林谷
   chunfeng_shili: {
     id: 'chunfeng_shili',
     sect: 'medic',
@@ -1176,9 +1182,9 @@ export const ALL_LEGENDARY_AFFIXES: Record<LegendaryAffixId, LegendaryAffixDef> 
     id: 'xinglin_shengxin',
     sect: 'medic',
     name: '杏林圣心',
-    description: '全妙手医气功（12 项）等级上限外额外 +2 级',
+    description: '全杏林谷气功（12 项）等级上限外额外 +2 级',
   },
-  // 神机弓
+  // 追星楼
   xingluo_wujin: {
     id: 'xingluo_wujin',
     sect: 'bow',
@@ -1201,9 +1207,9 @@ export const ALL_LEGENDARY_AFFIXES: Record<LegendaryAffixId, LegendaryAffixDef> 
     id: 'jianshen_guiwei',
     sect: 'bow',
     name: '箭神归位',
-    description: '全神机弓气功（12 项）等级上限外额外 +2 级',
+    description: '全追星楼气功（12 项）等级上限外额外 +2 级',
   },
-  // 影刃客
+  // 听风堂
   qianji_yingsha: {
     id: 'qianji_yingsha',
     sect: 'blade2',
@@ -1226,7 +1232,7 @@ export const ALL_LEGENDARY_AFFIXES: Record<LegendaryAffixId, LegendaryAffixDef> 
     id: 'anying_zongshi',
     sect: 'blade2',
     name: '暗影宗师',
-    description: '全影刃客气功（12 项）等级上限外额外 +2 级',
+    description: '全听风堂气功（12 项）等级上限外额外 +2 级',
   },
 };
 
