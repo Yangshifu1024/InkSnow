@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ALL_SKILLS,
   FACTION_LABELS,
@@ -8,14 +8,13 @@ import {
   MP_POTION_ITEM_IDS,
   QUEST_DEFS,
   SECT_LABELS,
-  WORLD_MAPS,
   getQinggongSkillForSect,
   isSkillUnlocked,
   type AnySkillId,
 } from '@inksnow/shared';
 import { zoneClient } from '../net/colyseusClient.js';
-import { audioEngine, type AudioSettings } from '../audio/AudioEngine.js';
 import { useHudStore } from '../state/hudStore.js';
+import { MinimapCompassCard } from './components/MinimapCompassCard.js';
 import {
   CornerOrnaments,
   SealStamp,
@@ -52,31 +51,26 @@ const HP_POTION_SHORT_LABELS: Record<string, string> = {
 };
 
 export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudProps) {
-  const {
-    self,
-    coords,
-    visiblePlayerCount,
-    selectedTarget,
-    minimapDots,
-    nearestLootId,
-    toasts,
-    dismissToast,
-    activeModal,
-    toggleModal,
-    pendingPartyInvite,
-    setPendingPartyInvite,
-    chatMessages,
-    mails,
-  } = useHudStore();
+  const self = useHudStore((s) => s.self);
+  const selectedTarget = useHudStore((s) => s.selectedTarget);
+  const nearestLootId = useHudStore((s) => s.nearestLootId);
+  const toasts = useHudStore((s) => s.toasts);
+  const dismissToast = useHudStore((s) => s.dismissToast);
+  const activeModal = useHudStore((s) => s.activeModal);
+  const toggleModal = useHudStore((s) => s.toggleModal);
+  const pendingPartyInvite = useHudStore((s) => s.pendingPartyInvite);
+  const setPendingPartyInvite = useHudStore((s) => s.setPendingPartyInvite);
+  const chatMessages = useHudStore((s) => s.chatMessages);
+  const mails = useHudStore((s) => s.mails);
 
   const [nowMs, setNowMs] = useState(Date.now());
   const [showAutoConfig, setShowAutoConfig] = useState(false);
   const [chatCollapsed, setChatCollapsed] = useState(false);
   const [chatChannel, setChatChannel] = useState<'world' | 'party' | 'guild'>('world');
   const [chatInput, setChatInput] = useState('');
-  const [audioCfg, setAudioCfg] = useState<AudioSettings>(() => audioEngine.getSettings());
   const [potionPicker, setPotionPicker] = useState<'mp' | 'hp' | null>(null);
   const potionAreaRef = useRef<HTMLDivElement | null>(null);
+  const handleOpenMap = useCallback(() => toggleModal('map'), [toggleModal]);
 
   useEffect(() => {
     if (!potionPicker) return;
@@ -118,7 +112,6 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
 
   if (!self) return null;
 
-  const mapCfg = WORLD_MAPS[self.mapId];
   const hpPct = Math.max(0, Math.min(100, (self.hp / Math.max(1, self.maxHp)) * 100));
   const mpPct = Math.max(0, Math.min(100, (self.mp / Math.max(1, self.maxMp)) * 100));
   const ragePct = Math.max(0, Math.min(100, self.rage));
@@ -129,7 +122,6 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
 
   const activeQuests = self.quests.filter((q) => q.status === 'active').slice(0, 3);
   const pkRemainSec = Math.ceil(self.pkCooldownRemainingMs / 1000);
-  const minimapScale = 112 / Math.max(1, mapCfg.halfExtent * 2);
   const unclaimedMailCount = mails.filter((m) => !m.claimed).length;
 
   const medallionRingCls =
@@ -402,115 +394,12 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
 
         {/* 右上区域、罗盘小地图与江湖任务 */}
         <div className="pointer-events-auto flex flex-col items-end gap-2.5">
-          <div className="inksnow-lacquer-panel relative flex w-68 flex-col items-center gap-2 rounded-2xl p-3">
-            <CornerOrnaments tone="gold" />
-
-            <div className="flex w-full items-center justify-between gap-2 text-xs">
-              <span className="font-serif-wuxia truncate text-sm font-bold text-[#9ae3c8]">
-                {mapCfg.name}
-                {self.mapId === 'paragon_realm' && self.paragonTier
-                  ? ` · T${self.paragonTier}`
-                  : ''}
-              </span>
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setAudioCfg(audioEngine.toggleMute())}
-                  className="inksnow-btn-ink rounded px-1.5 py-0.5 text-[10px]"
-                  title="开关战斗与交易音效"
-                >
-                  {audioCfg.muted ? '静音' : '音效'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAudioCfg(audioEngine.toggleBgm())}
-                  className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                    audioCfg.bgmEnabled && !audioCfg.muted
-                      ? 'inksnow-btn-gold'
-                      : 'inksnow-btn-ink text-[#948977]'
-                  }`}
-                  title="开关五声音阶江湖雅乐"
-                >
-                  雅乐
-                </button>
-              </div>
-            </div>
-
-            <div className="flex w-full items-center justify-between text-[11px] text-[#b6aa96]">
-              <span>
-                坐标 ({coords.x}, {coords.z})
-              </span>
-              <span>同屏 {visiblePlayerCount} 人</span>
-            </div>
-
-            {/* 指南罗盘小地图（保留 112x112 坐标投影） */}
-            <div className="relative shrink-0 p-1.5">
-              <span className="pointer-events-none absolute left-1/2 top-0 -translate-x-1/2 text-[9px] font-bold text-[#d9a74a]">
-                北
-              </span>
-              <span className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 text-[9px] text-[#948977]">
-                南
-              </span>
-              <span className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 text-[9px] text-[#948977]">
-                西
-              </span>
-              <span className="pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 text-[9px] text-[#948977]">
-                东
-              </span>
-
-              <svg
-                width={112}
-                height={112}
-                viewBox="-56 -56 112 112"
-                onClick={(e) => {
-                  if (!onMinimapMove) return;
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const svgX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 112 - 56;
-                  const svgY = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 112 - 56;
-                  onMinimapMove(svgX / minimapScale, -svgY / minimapScale);
-                }}
-                className="cursor-pointer rounded-xl border border-[rgba(216,178,108,0.4)] bg-[#132022] transition hover:border-[#f2cf82]"
-              >
-                <title>左键点击小地图自动寻路</title>
-                <circle
-                  cx={mapCfg.safeZone.x * minimapScale}
-                  cy={-mapCfg.safeZone.z * minimapScale}
-                  r={mapCfg.safeZone.radius * minimapScale}
-                  fill="rgba(94,194,220,0.12)"
-                  stroke="rgba(94,194,220,0.52)"
-                  strokeDasharray="2.5 2"
-                  strokeWidth="0.9"
-                />
-                {minimapDots.map((d) => (
-                  <circle
-                    key={`${d.kind}_${d.id}`}
-                    cx={d.x * minimapScale}
-                    cy={-d.z * minimapScale}
-                    r={d.kind === 'npc' ? 2.4 : d.isBoss ? 3 : 1.6}
-                    fill={
-                      d.kind === 'npc'
-                        ? '#f2cf82'
-                        : d.kind === 'player'
-                          ? '#5ec2dc'
-                          : d.isBoss
-                            ? '#f59e0b'
-                            : d.isAggressive
-                              ? '#e05a47'
-                              : '#6ec6a6'
-                    }
-                  />
-                ))}
-                <circle
-                  cx={coords.x * minimapScale}
-                  cy={-coords.z * minimapScale}
-                  r={3}
-                  fill="#fffbf2"
-                  stroke="#c84333"
-                  strokeWidth="1.2"
-                />
-              </svg>
-            </div>
-          </div>
+          <MinimapCompassCard
+            mapId={self.mapId}
+            paragonTier={self.paragonTier}
+            onOpenMap={handleOpenMap}
+            onMinimapMove={onMinimapMove}
+          />
 
           {/* 右侧任务追踪竹简 */}
           {activeQuests.length > 0 && (
@@ -1155,7 +1044,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
       {activeModal === 'party' && <PartyModal />}
       {activeModal === 'social' && <SocialModal />}
       {activeModal === 'endgame' && <EndgameModal />}
-      {activeModal === 'map' && <WorldMapModal />}
+      {activeModal === 'map' && <WorldMapModal onMoveToWorld={onMinimapMove} />}
       {activeModal === 'npc' && <NpcModal />}
       {activeModal === 'stall' && <StallModal />}
     </div>

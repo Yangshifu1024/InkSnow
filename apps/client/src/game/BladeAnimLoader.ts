@@ -7,6 +7,74 @@ import {
 
 export type BladeClipName = 'slash_01' | 'slash_02' | 'slash_03';
 
+export const WALK_NATURAL_SPEED_MPS = 1.35;
+export const RUN_NATURAL_SPEED_MPS = 4.25;
+export const RUN_SWITCH_SPEED_MPS = 3.2;
+
+/**
+ * 依据角色实际水平移动速度与轻功状态选择走路或奔跑动作。
+ */
+export function resolveLocomotionAnim(
+  speedMps: number,
+  isQinggong: boolean,
+): 'walk' | 'run' {
+  return isQinggong || speedMps >= RUN_SWITCH_SPEED_MPS ? 'run' : 'walk';
+}
+
+/**
+ * 按真实地速缩放走路/奔跑动画倍速，避免双腿摆动与地面位移脱节造成滑步飘移。
+ */
+export function resolveLocomotionTimeScale(
+  anim: 'walk' | 'run',
+  speedMps: number,
+  isQinggong: boolean,
+): number {
+  const safeSpeed = Math.max(0.1, speedMps);
+  if (anim === 'walk') {
+    return Math.max(0.85, Math.min(2.2, safeSpeed / WALK_NATURAL_SPEED_MPS));
+  }
+  const boost = isQinggong ? 1.08 : 1.0;
+  return Math.max(1.15, Math.min(2.65, (safeSpeed / RUN_NATURAL_SPEED_MPS) * boost));
+}
+
+export interface BladeSlashPlaybackSpec {
+  playSpeed: number;
+  durationMs: number;
+  vfxRatio: number;
+  cancelRatio: number;
+}
+
+const SLASH_PLAYBACK_TARGETS: Record<
+  BladeClipName | 'builtin',
+  { combatSec: number; previewSec: number; vfxRatio: number; cancelRatio: number }
+> = {
+  slash_01: { combatSec: 0.68, previewSec: 0.85, vfxRatio: 0.4, cancelRatio: 0.62 },
+  slash_02: { combatSec: 0.7, previewSec: 0.88, vfxRatio: 0.42, cancelRatio: 0.64 },
+  slash_03: { combatSec: 1.15, previewSec: 1.55, vfxRatio: 0.5, cancelRatio: 0.72 },
+  builtin: { combatSec: 0.7, previewSec: 0.88, vfxRatio: 0.35, cancelRatio: 0.55 },
+};
+
+/**
+ * 依据裁剪后的动作原始时长计算战斗/预览的倍速与关键事件比例。
+ */
+export function resolveBladeSlashPlayback(
+  clipKey: BladeClipName | 'builtin',
+  rawDurationSec: number,
+  mode: 'combat' | 'preview' = 'combat',
+): BladeSlashPlaybackSpec {
+  const cfg = SLASH_PLAYBACK_TARGETS[clipKey] ?? SLASH_PLAYBACK_TARGETS.builtin;
+  const safeRaw = Math.max(0.4, rawDurationSec || 1.0);
+  const targetSec = mode === 'preview' ? cfg.previewSec : cfg.combatSec;
+  const playSpeed = Math.max(0.85, Math.min(2.5, safeRaw / targetSec));
+  const durationMs = Math.round((safeRaw / playSpeed) * 1000);
+  return {
+    playSpeed,
+    durationMs,
+    vfxRatio: cfg.vfxRatio,
+    cancelRatio: cfg.cancelRatio,
+  };
+}
+
 export interface RawClipTrack {
   name: string;
   times: number[];

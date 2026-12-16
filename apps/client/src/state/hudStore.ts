@@ -25,6 +25,23 @@ import type {
   PartyInvitePayload,
 } from '../net/colyseusClient.js';
 
+export type FpsCapOption = 120 | 0 | 60;
+
+const FPS_CAP_STORAGE_KEY = 'inksnow_fps_cap';
+
+function loadInitialFpsCap(): FpsCapOption {
+  if (typeof localStorage === 'undefined') return 120;
+  try {
+    const raw = localStorage.getItem(FPS_CAP_STORAGE_KEY);
+    if (raw === '0') return 0;
+    if (raw === '60') return 60;
+    if (raw === '120') return 120;
+  } catch {
+    // ignore storage errors
+  }
+  return 120;
+}
+
 export type ActiveModalType =
   | null
   | 'inventory'
@@ -54,6 +71,7 @@ interface HudStoreState {
   self: PlayerSelfSnapshot | null;
   visiblePlayerCount: number;
   coords: { x: number; z: number };
+  playerYaw: number;
   selectedTarget: SelectedTargetHud | null;
   minimapDots: MinimapEntityDot[];
   nearestLootId: string | null;
@@ -74,7 +92,9 @@ interface HudStoreState {
   leaderboards: Partial<Record<LeaderboardCategory, LeaderboardSnapshotDTO>>;
   unlockedTitles: string[];
   mails: MailDTO[];
+  fpsCap: FpsCapOption;
 
+  cycleFpsCap: () => void;
   setSession: (
     token: string | null,
     account: AccountDTO | null,
@@ -91,6 +111,7 @@ interface HudStoreState {
     selectedTarget?: SelectedTargetHud | null,
     minimapDots?: MinimapEntityDot[],
     nearestLootId?: string | null,
+    playerYaw?: number,
   ) => void;
   setNotice: (notice: string | null) => void;
   pushToast: (level: 'info' | 'error', message: string) => void;
@@ -122,6 +143,7 @@ export const useHudStore = create<HudStoreState>((set) => ({
   self: null,
   visiblePlayerCount: 1,
   coords: { x: 0, z: 0 },
+  playerYaw: 0,
   selectedTarget: null,
   minimapDots: [],
   nearestLootId: null,
@@ -141,6 +163,20 @@ export const useHudStore = create<HudStoreState>((set) => ({
   leaderboards: {},
   unlockedTitles: ['初入青墨'],
   mails: [],
+  fpsCap: loadInitialFpsCap(),
+
+  cycleFpsCap: () =>
+    set((state) => {
+      const next: FpsCapOption = state.fpsCap === 120 ? 0 : state.fpsCap === 0 ? 60 : 120;
+      if (typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem(FPS_CAP_STORAGE_KEY, String(next));
+        } catch {
+          // ignore storage errors
+        }
+      }
+      return { fpsCap: next };
+    }),
 
   setSession: (token, account, characters = []) =>
     set({
@@ -158,6 +194,7 @@ export const useHudStore = create<HudStoreState>((set) => ({
       inWorld: true,
       self,
       coords: { x: self.x, z: self.z },
+      playerYaw: 0,
       notice: null,
       activeModal: null,
     }),
@@ -166,6 +203,7 @@ export const useHudStore = create<HudStoreState>((set) => ({
     set({
       inWorld: false,
       self: null,
+      playerYaw: 0,
       notice,
       activeModal: null,
       npcDialogue: null,
@@ -192,14 +230,16 @@ export const useHudStore = create<HudStoreState>((set) => ({
     selectedTarget = null,
     minimapDots = [],
     nearestLootId = null,
+    playerYaw,
   ) =>
-    set({
+    set((state) => ({
       coords,
       visiblePlayerCount,
       selectedTarget,
       minimapDots,
       nearestLootId,
-    }),
+      playerYaw: playerYaw ?? state.playerYaw,
+    })),
 
   setNotice: (notice) => set({ notice }),
 

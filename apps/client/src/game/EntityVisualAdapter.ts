@@ -26,7 +26,9 @@ import {
   buildSharedBaseClips,
   loadBladeSlashClips,
   loadSharedBaseClips,
+  resolveBladeSlashPlayback,
   resolveHumanoidFacingYaw,
+  resolveLocomotionTimeScale,
   type BladeClipName,
 } from './BladeAnimLoader.js';
 import { cloneGltfScene, disposeObject3D, loadGltfCached } from './gltfLoader.js';
@@ -110,11 +112,13 @@ export interface PlayerVisualEntity {
 
 export interface MonsterVisualEntity {
   id: string;
+  mapId: MapId;
   templateId: string;
   name: string;
   level: number;
   isBoss: boolean;
   isAggressive: boolean;
+  isAlive: boolean;
   root: THREE.Group;
   fallbackNode: THREE.Group;
   nameplate: THREE.Sprite | null;
@@ -305,6 +309,88 @@ export class EntityVisualAdapter {
     string,
     { bodyMat: THREE.MeshStandardMaterial; headMat: THREE.MeshStandardMaterial }
   >();
+  private readonly sharedMonsterGeometries = new Map<
+    string,
+    {
+      legGeo: THREE.CylinderGeometry;
+      bodyGeo: THREE.BoxGeometry;
+      shoulderGeo: THREE.SphereGeometry;
+      headGeo: THREE.SphereGeometry;
+      snoutGeo: THREE.BoxGeometry;
+      hornGeo: THREE.CylinderGeometry;
+      crownGeo: THREE.CylinderGeometry;
+      pickCylGeo: THREE.CylinderGeometry;
+    }
+  >();
+  private readonly sharedMonsterNameplates = new Map<
+    string,
+    { mat: THREE.SpriteMaterial; tex: THREE.CanvasTexture }
+  >();
+  private readonly sharedHpBgGeo = new THREE.PlaneGeometry(1.45, 0.14);
+  private readonly sharedHpBgMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(0.08, 0.09, 0.12),
+    side: THREE.DoubleSide,
+  });
+  private readonly sharedHpFillGeo = new THREE.PlaneGeometry(1.4, 0.1);
+  private readonly sharedHpFillNormalMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(0.92, 0.25, 0.28),
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  private readonly sharedHpFillBossMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(0.98, 0.72, 0.15),
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  private readonly sharedPickCylMat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    colorWrite: false,
+  });
+  private readonly sharedBossCrownMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(1.0, 0.82, 0.24),
+    emissive: new THREE.Color(0.45, 0.3, 0.05),
+  });
+  private readonly sharedBossAuraGeo = (() => {
+    const geo = new THREE.TorusGeometry(
+      1.4 * WORLD_ENTITY_SCALE,
+      0.07 * WORLD_ENTITY_SCALE,
+      8,
+      24,
+    );
+    geo.rotateX(Math.PI / 2);
+    return geo;
+  })();
+  private readonly sharedBossAuraMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(1.0, 0.72, 0.18).multiplyScalar(1.25),
+    toneMapped: false,
+  });
+  private readonly sharedNpcGeometries = (() => {
+    const ringGeo = new THREE.TorusGeometry(0.675, 0.03, 8, 24);
+    ringGeo.rotateX(Math.PI / 2);
+    const bandGeo = new THREE.TorusGeometry(0.26, 0.035, 8, 16);
+    bandGeo.rotateX(Math.PI / 2);
+    return {
+      ringGeo,
+      skirtGeo: new THREE.CylinderGeometry(0.27, 0.47, 0.9, 12),
+      tunicGeo: new THREE.CylinderGeometry(0.25, 0.27, 0.55, 12),
+      sashGeo: new THREE.CylinderGeometry(0.3, 0.3, 0.16, 12),
+      sleeveGeo: new THREE.CylinderGeometry(0.09, 0.13, 0.52, 8),
+      headGeo: new THREE.SphereGeometry(0.25, 16, 10),
+      crownGeo: new THREE.CylinderGeometry(0.13, 0.17, 0.26, 8),
+      douliGeo: new THREE.CylinderGeometry(0.04, 0.45, 0.24, 12),
+      bandGeo,
+      capGeo: new THREE.CylinderGeometry(0.22, 0.22, 0.24, 10),
+      bunGeo: new THREE.SphereGeometry(0.12, 12, 8),
+      pinGeo: new THREE.BoxGeometry(0.56, 0.04, 0.04),
+    };
+  })();
+  private readonly rainbowColScratch = new THREE.Color();
+  private readonly rainbowInnerScratch = new THREE.Color();
+  private readonly seenPlayersScratch = new Set<string>();
+  private readonly seenMonstersScratch = new Set<string>();
+  private readonly seenLootsScratch = new Set<string>();
 
   readonly players = new Map<string, PlayerVisualEntity>();
   readonly monsters = new Map<string, MonsterVisualEntity>();
@@ -408,85 +494,61 @@ export class EntityVisualAdapter {
         roughness: 0.8,
       });
 
-      const ringGeo = new THREE.TorusGeometry(0.675, 0.03, 8, 24);
-      ringGeo.rotateX(Math.PI / 2);
+      const npcGeos = this.sharedNpcGeometries;
       const ringMat = new THREE.MeshBasicMaterial({
         color: robeColor,
         transparent: true,
         opacity: 0.75,
         depthWrite: false,
       });
-      const baseRing = new THREE.Mesh(ringGeo, ringMat);
+      const baseRing = new THREE.Mesh(npcGeos.ringGeo, ringMat);
       baseRing.position.y = 0.04;
       fallbackNode.add(baseRing);
 
-      const skirt = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.27, 0.47, 0.9, 12),
-        robeMat,
-      );
+      const skirt = new THREE.Mesh(npcGeos.skirtGeo, robeMat);
       skirt.position.y = 0.45;
       fallbackNode.add(skirt);
 
-      const tunic = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.25, 0.27, 0.55, 12),
-        robeMat,
-      );
+      const tunic = new THREE.Mesh(npcGeos.tunicGeo, robeMat);
       tunic.position.y = 1.16;
       fallbackNode.add(tunic);
 
-      const sash = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.3, 0.3, 0.16, 12),
-        sashMat,
-      );
+      const sash = new THREE.Mesh(npcGeos.sashGeo, sashMat);
       sash.position.y = 0.92;
       fallbackNode.add(sash);
 
       [-0.36, 0.36].forEach((sx) => {
-        const sleeve = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.09, 0.13, 0.52, 8),
-          robeMat,
-        );
+        const sleeve = new THREE.Mesh(npcGeos.sleeveGeo, robeMat);
         sleeve.position.set(sx, 1.15, 0.03);
         sleeve.rotation.z = sx < 0 ? 0.22 : -0.22;
         fallbackNode.add(sleeve);
       });
 
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 10), skinMat);
+      const head = new THREE.Mesh(npcGeos.headGeo, skinMat);
       head.position.y = 1.69;
       fallbackNode.add(head);
 
       if (npc.services.includes('transfer') || npc.factionScope) {
-        const crown = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.13, 0.17, 0.26, 8),
-          hatMat,
-        );
+        const crown = new THREE.Mesh(npcGeos.crownGeo, hatMat);
         crown.position.y = 1.98;
         fallbackNode.add(crown);
       } else if (npc.services.includes('teleport') || npc.services.includes('quests')) {
-        const douli = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.04, 0.45, 0.24, 12),
-          hatMat,
-        );
+        const douli = new THREE.Mesh(npcGeos.douliGeo, hatMat);
         douli.position.y = 1.94;
         fallbackNode.add(douli);
       } else if (npc.services.includes('forge')) {
-        const bandGeo = new THREE.TorusGeometry(0.26, 0.035, 8, 16);
-        bandGeo.rotateX(Math.PI / 2);
-        const band = new THREE.Mesh(bandGeo, hatMat);
+        const band = new THREE.Mesh(npcGeos.bandGeo, hatMat);
         band.position.y = 1.76;
         fallbackNode.add(band);
       } else if (npc.services.includes('shop')) {
-        const cap = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.22, 0.22, 0.24, 10),
-          hatMat,
-        );
+        const cap = new THREE.Mesh(npcGeos.capGeo, hatMat);
         cap.position.y = 1.94;
         fallbackNode.add(cap);
       } else {
-        const bun = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), hatMat);
+        const bun = new THREE.Mesh(npcGeos.bunGeo, hatMat);
         bun.position.y = 1.96;
         fallbackNode.add(bun);
-        const pin = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.04, 0.04), sashMat);
+        const pin = new THREE.Mesh(npcGeos.pinGeo, sashMat);
         pin.position.y = 1.96;
         fallbackNode.add(pin);
       }
@@ -499,6 +561,12 @@ export class EntityVisualAdapter {
         root,
       );
       tagPickable(root, { kind: 'npc', id: npc.id });
+      root.updateMatrixWorld(true);
+      root.matrixAutoUpdate = false;
+      fallbackNode.traverse((obj) => {
+        obj.matrixAutoUpdate = false;
+        obj.updateMatrix();
+      });
 
       const npcVis: NpcVisualEntity = {
         id: npc.id,
@@ -524,7 +592,8 @@ export class EntityVisualAdapter {
   syncState(state: ZoneStateLike, mapId: MapId, localSessionId: string): void {
     if (!state?.players) return;
 
-    const seenPlayers = new Set<string>();
+    const seenPlayers = this.seenPlayersScratch;
+    seenPlayers.clear();
     state.players.forEach((p, sessionId) => {
       seenPlayers.add(sessionId);
       const isLocal = sessionId === localSessionId;
@@ -636,7 +705,8 @@ export class EntityVisualAdapter {
       }
     }
 
-    const seenMonsters = new Set<string>();
+    const seenMonsters = this.seenMonstersScratch;
+    seenMonsters.clear();
     state.monsters?.forEach((m, id) => {
       seenMonsters.add(id);
       let mVis = this.monsters.get(id);
@@ -650,10 +720,10 @@ export class EntityVisualAdapter {
       mVis.maxHp = m.maxHp;
       mVis.state = m.state;
       const alive = m.state !== 'dead' && m.hp > 0;
-      if (mVis.root.visible !== alive) {
-        mVis.root.visible = alive;
-      }
-      if (alive) {
+      mVis.isAlive = alive;
+      if (!alive) {
+        if (mVis.root.visible) mVis.root.visible = false;
+      } else {
         const ratio = Math.max(0.01, Math.min(1, m.hp / Math.max(1, m.maxHp)));
         if (Math.abs(ratio - mVis.lastHpRatio) > 0.001) {
           mVis.lastHpRatio = ratio;
@@ -670,7 +740,8 @@ export class EntityVisualAdapter {
       }
     }
 
-    const seenLoots = new Set<string>();
+    const seenLoots = this.seenLootsScratch;
+    seenLoots.clear();
     state.loots?.forEach((l, id) => {
       seenLoots.add(id);
       if (!this.loots.has(id)) {
@@ -694,6 +765,7 @@ export class EntityVisualAdapter {
   transitionPlayerAnimAction(
     vis: PlayerVisualEntity,
     desired: PlayerAnimKey,
+    initialTimeScale = 1.0,
   ): void {
     const targetAction =
       desired === 'fall'
@@ -716,7 +788,7 @@ export class EntityVisualAdapter {
       targetAction.setLoop(THREE.LoopRepeat, Infinity);
       targetAction.clampWhenFinished = false;
     }
-    targetAction.timeScale = 1.0;
+    targetAction.timeScale = initialTimeScale;
     targetAction.reset();
 
     if (vis.currentAction && vis.currentAction !== targetAction) {
@@ -757,21 +829,12 @@ export class EntityVisualAdapter {
     vis.slashIndex++;
 
     if (chosen) {
-      const playSpeed = vis.builtinSlashActions.length > 0 ? 1.35 : 1.65;
       const rawDurationSec = Math.max(0.4, chosen.getClip().duration || 1.0);
-      const durationMs = Math.round((rawDurationSec / playSpeed) * 1000);
-      const timing =
-        clipKey === 'slash_01'
-          ? { vfxRatio: 0.33, cancelRatio: 0.53 }
-          : clipKey === 'slash_02'
-            ? { vfxRatio: 0.435, cancelRatio: 0.61 }
-            : clipKey === 'slash_03'
-              ? { vfxRatio: 0.48, cancelRatio: 0.61 }
-              : { vfxRatio: 0.35, cancelRatio: 0.55 };
+      const playback = resolveBladeSlashPlayback(clipKey, rawDurationSec, 'combat');
 
       chosen.setLoop(THREE.LoopOnce, 1);
       chosen.clampWhenFinished = true;
-      chosen.timeScale = playSpeed;
+      chosen.timeScale = playback.playSpeed;
       chosen.reset();
       if (vis.currentAction && vis.currentAction !== chosen) {
         chosen.crossFadeFrom(vis.currentAction, 0.12, false);
@@ -783,9 +846,9 @@ export class EntityVisualAdapter {
 
       vis.activeAnim = 'slash';
       vis.slashStartedAt = now;
-      vis.slashUntil = now + durationMs;
-      vis.slashVfxAt = now + Math.round(durationMs * timing.vfxRatio);
-      vis.slashCancelAfter = now + Math.round(durationMs * timing.cancelRatio);
+      vis.slashUntil = now + playback.durationMs;
+      vis.slashVfxAt = now + Math.round(playback.durationMs * playback.vfxRatio);
+      vis.slashCancelAfter = now + Math.round(playback.durationMs * playback.cancelRatio);
       vis.slashClipKey = clipKey;
     }
     return vis;
@@ -798,18 +861,29 @@ export class EntityVisualAdapter {
   ): void {
     const nowSec = performance.now() * 0.001;
     const particleCandidates: Array<{ vis: PlayerVisualEntity; distSq: number }> = [];
-    const rainbowCol = new THREE.Color();
-    const rainbowInner = new THREE.Color();
+    const rainbowCol = this.rainbowColScratch;
+    const rainbowInner = this.rainbowInnerScratch;
 
+    const speedAlpha = 1 - Math.exp(-16 * dt);
     for (const vis of this.players.values()) {
-      vis.mixer?.update(dt);
-
       const dx = vis.x - vis.lastFrameX;
       const dz = vis.z - vis.lastFrameZ;
       const instSpeed = dt > 0.0001 ? Math.hypot(dx, dz) / dt : 0;
-      vis.moveSpeedVisual = vis.moveSpeedVisual * 0.8 + Math.min(18, instSpeed) * 0.2;
+      vis.moveSpeedVisual += (Math.min(20, instSpeed) - vis.moveSpeedVisual) * speedAlpha;
       vis.lastFrameX = vis.x;
       vis.lastFrameZ = vis.z;
+
+      if ((vis.activeAnim === 'walk' || vis.activeAnim === 'run') && vis.currentAction) {
+        const effectiveSpeed = Math.max(vis.moveSpeedVisual, instSpeed > 0.25 ? instSpeed : 0);
+        if (effectiveSpeed > 0.1) {
+          vis.currentAction.timeScale = resolveLocomotionTimeScale(
+            vis.activeAnim,
+            effectiveSpeed,
+            vis.isQinggong,
+          );
+        }
+      }
+      vis.mixer?.update(dt);
 
       if (vis.cloakMountNode) {
         const speedNorm = Math.min(1, vis.moveSpeedVisual / 11);
@@ -877,8 +951,33 @@ export class EntityVisualAdapter {
     }
 
     for (const m of this.monsters.values()) {
+      if (!m.isAlive) {
+        if (m.root.visible) m.root.visible = false;
+        continue;
+      }
+      const dx = localPos ? m.x - localPos.x : 0;
+      const dz = localPos ? m.z - localPos.z : 0;
+      const distSq = dx * dx + dz * dz;
+      const cullRadius = m.isBoss ? 140 : 95;
+      const inRenderRange = !localPos || distSq <= cullRadius * cullRadius;
+      if (m.root.visible !== inRenderRange) {
+        m.root.visible = inRenderRange;
+        if (inRenderRange) {
+          m.root.position.set(m.x, getTerrainHeight(m.mapId, m.x, m.z), m.z);
+          m.root.rotation.y = m.targetYaw;
+        }
+      }
+      if (!inRenderRange) continue;
+
       m.mixer?.update(dt);
-      if (camera && m.root.visible) {
+      const inHudRange = !localPos || distSq <= 48 * 48;
+      if (m.nameplate && m.nameplate.visible !== inHudRange) {
+        m.nameplate.visible = inHudRange;
+      }
+      if (m.hpBgMesh.visible !== inHudRange) {
+        m.hpBgMesh.visible = inHudRange;
+      }
+      if (camera && inHudRange) {
         m.hpBgMesh.quaternion.copy(camera.quaternion);
       }
     }
@@ -1389,7 +1488,7 @@ export class EntityVisualAdapter {
         mount.scale.setScalar(1);
       } else if (isMixamoRig && cal.weapon.boneName === 'R_Hand' && !cal.offhandWeapon) {
         mount.position.set(0, 0.045, 0.015);
-        mount.rotation.set(0, (35 * Math.PI) / 180, -Math.PI / 2);
+        mount.rotation.set((-75 * Math.PI) / 180, -Math.PI / 2, 0);
         mount.scale.setScalar(0.72);
       } else {
         mount.position.set(...cal.weapon.position);
@@ -1549,7 +1648,7 @@ export class EntityVisualAdapter {
     this.clearAttachedEquipment(vis);
     this.updateWeaponVisibility(vis);
 
-    const weaponSpec = resolveWeaponVisual(vis.weaponItemId, vis.sect);
+    const weaponSpec = resolveWeaponVisual(vis.weaponItemId, vis.sect, undefined, vis.faction);
     const enhSpec = getEnhanceVfxSpec(vis.weaponEnhance, vis.faction);
 
     if (weaponSpec.url && (vis.weaponMountNode || vis.offhandWeaponMountNode)) {
@@ -1638,7 +1737,7 @@ export class EntityVisualAdapter {
       vis.auraRingInnerMat?.dispose();
     }
     disposeObject3D(vis.fallbackNode, {
-      disposeGeometries: true,
+      disposeGeometries: false,
       disposeMaterials: true,
       disposeTextures: false,
     });
@@ -1665,7 +1764,7 @@ export class EntityVisualAdapter {
       vis.attachedModelNode = null;
     }
     disposeObject3D(vis.fallbackNode, {
-      disposeGeometries: true,
+      disposeGeometries: false,
       disposeMaterials: true,
       disposeTextures: false,
     });
@@ -1692,24 +1791,10 @@ export class EntityVisualAdapter {
       vis.attachedModelNode = null;
     }
     disposeObject3D(vis.fallbackNode, {
-      disposeGeometries: true,
+      disposeGeometries: false,
       disposeMaterials: false,
       disposeTextures: false,
     });
-    if (vis.nameplate) {
-      vis.nameplate.material.map?.dispose();
-      vis.nameplate.material.dispose();
-    }
-    vis.hpBgMesh.geometry.dispose();
-    (vis.hpBgMesh.material as THREE.Material).dispose();
-    vis.hpFillMesh.geometry.dispose();
-    vis.hpFillMat.dispose();
-    vis.pickCylMesh.geometry.dispose();
-    (vis.pickCylMesh.material as THREE.Material).dispose();
-    if (vis.bossRingMesh) {
-      vis.bossRingMesh.geometry.dispose();
-      (vis.bossRingMesh.material as THREE.Material).dispose();
-    }
     this.entitiesRoot.remove(vis.root);
   }
 
@@ -1857,6 +1942,61 @@ export class EntityVisualAdapter {
     }
   }
 
+  private getSharedMonsterGeometries(scale: number) {
+    const key = scale.toFixed(2);
+    let geos = this.sharedMonsterGeometries.get(key);
+    if (!geos) {
+      const s = Number(key);
+      const pickHeight = Math.max(2.4, 2.4 * s);
+      const pickRadius = Math.max(1.0, s);
+      geos = {
+        legGeo: new THREE.CylinderGeometry(0.12 * s, 0.12 * s, 0.44 * s, 8),
+        bodyGeo: new THREE.BoxGeometry(0.9 * s, 0.84 * s, 1.24 * s),
+        shoulderGeo: new THREE.SphereGeometry(0.44 * s, 12, 8),
+        headGeo: new THREE.SphereGeometry(0.33 * s, 16, 10),
+        snoutGeo: new THREE.BoxGeometry(0.38 * s, 0.26 * s, 0.32 * s),
+        hornGeo: new THREE.CylinderGeometry(0.01, 0.08 * s, 0.36 * s, 6),
+        crownGeo: new THREE.CylinderGeometry(0.27 * s, 0.18 * s, 0.28 * s, 6),
+        pickCylGeo: new THREE.CylinderGeometry(pickRadius, pickRadius, pickHeight, 12),
+      };
+      this.sharedMonsterGeometries.set(key, geos);
+    }
+    return geos;
+  }
+
+  private getOrCreateMonsterNameplateSprite(
+    id: string,
+    line1: string,
+    color: string,
+    yOffset: number,
+    parent: THREE.Object3D,
+  ): THREE.Sprite {
+    const cacheKey = `${line1}|${color}`;
+    let entry = this.sharedMonsterNameplates.get(cacheKey);
+    if (!entry) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 320;
+      canvas.height = 74;
+      drawNameplateCanvas(canvas, line1, color);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      const mat = new THREE.SpriteMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+      });
+      entry = { mat, tex };
+      this.sharedMonsterNameplates.set(cacheKey, entry);
+    }
+    const sprite = new THREE.Sprite(entry.mat);
+    sprite.name = `plate_${id}`;
+    sprite.position.set(0, yOffset, 0);
+    sprite.scale.set(2.8, 0.65, 1);
+    parent.add(sprite);
+    return sprite;
+  }
+
   private createMonsterVisual(
     id: string,
     data: {
@@ -1876,6 +2016,7 @@ export class EntityVisualAdapter {
   ): MonsterVisualEntity {
     const tpl = MONSTER_TEMPLATES[data.templateId];
     const scale = (tpl?.scale ?? 1.0) * WORLD_ENTITY_SCALE;
+    const geos = this.getSharedMonsterGeometries(scale);
 
     const root = new THREE.Group();
     root.name = `mon_${id}`;
@@ -1911,42 +2052,30 @@ export class EntityVisualAdapter {
 
     [-0.3 * scale, 0.3 * scale].forEach((lx) => {
       [-0.36 * scale, 0.36 * scale].forEach((lz) => {
-        const leg = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.12 * scale, 0.12 * scale, 0.44 * scale, 8),
-          mat,
-        );
+        const leg = new THREE.Mesh(geos.legGeo, mat);
         leg.position.set(lx, 0.22 * scale, lz);
         fallbackNode.add(leg);
       });
     });
 
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(0.9 * scale, 0.84 * scale, 1.24 * scale),
-      mat,
-    );
+    const body = new THREE.Mesh(geos.bodyGeo, mat);
     body.position.set(0, 0.74 * scale, -0.04 * scale);
     fallbackNode.add(body);
 
-    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.44 * scale, 12, 8), mat);
+    const shoulder = new THREE.Mesh(geos.shoulderGeo, mat);
     shoulder.position.set(0, 0.86 * scale, 0.32 * scale);
     fallbackNode.add(shoulder);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.33 * scale, 16, 10), headMat);
+    const head = new THREE.Mesh(geos.headGeo, headMat);
     head.position.set(0, 1.08 * scale, 0.62 * scale);
     fallbackNode.add(head);
 
-    const snout = new THREE.Mesh(
-      new THREE.BoxGeometry(0.38 * scale, 0.26 * scale, 0.32 * scale),
-      mat,
-    );
+    const snout = new THREE.Mesh(geos.snoutGeo, mat);
     snout.position.set(0, 0.98 * scale, 0.92 * scale);
     fallbackNode.add(snout);
 
     [-0.22 * scale, 0.22 * scale].forEach((hx) => {
-      const horn = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.01, 0.08 * scale, 0.36 * scale, 6),
-        headMat,
-      );
+      const horn = new THREE.Mesh(geos.hornGeo, headMat);
       horn.position.set(hx, 1.42 * scale, 0.56 * scale);
       horn.rotation.z = hx < 0 ? 0.32 : -0.32;
       fallbackNode.add(horn);
@@ -1954,29 +2083,11 @@ export class EntityVisualAdapter {
 
     let bossRingMesh: THREE.Mesh | null = null;
     if (data.isBoss) {
-      const crownMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(1.0, 0.82, 0.24),
-        emissive: new THREE.Color(0.45, 0.3, 0.05),
-      });
-      const crown = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.27 * scale, 0.18 * scale, 0.28 * scale, 6),
-        crownMat,
-      );
+      const crown = new THREE.Mesh(geos.crownGeo, this.sharedBossCrownMat);
       crown.position.set(0, 1.48 * scale, 0.62 * scale);
       fallbackNode.add(crown);
 
-      const auraGeo = new THREE.TorusGeometry(
-        1.4 * WORLD_ENTITY_SCALE,
-        0.07 * WORLD_ENTITY_SCALE,
-        8,
-        24,
-      );
-      auraGeo.rotateX(Math.PI / 2);
-      const auraMat = new THREE.MeshBasicMaterial({
-        color: new THREE.Color(1.0, 0.72, 0.18).multiplyScalar(1.25),
-        toneMapped: false,
-      });
-      const aura = new THREE.Mesh(auraGeo, auraMat);
+      const aura = new THREE.Mesh(this.sharedBossAuraGeo, this.sharedBossAuraMat);
       aura.name = `mon_boss_ring_${id}`;
       aura.position.y = 0.14;
       root.add(aura);
@@ -1985,7 +2096,7 @@ export class EntityVisualAdapter {
 
     const tag = data.isBoss ? '★首领' : data.isAggressive ? '[主动]' : '[被动]';
     const plateColor = data.isBoss ? '#fbbf24' : data.isAggressive ? '#f87171' : '#86efac';
-    const nameplate = createNameplate(
+    const nameplate = this.getOrCreateMonsterNameplateSprite(
       `m_${id}`,
       `${tag} Lv.${data.level} ${data.name}`,
       plateColor,
@@ -1993,50 +2104,50 @@ export class EntityVisualAdapter {
       root,
     );
 
-    const hpBgMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(0.08, 0.09, 0.12),
-      side: THREE.DoubleSide,
-    });
-    const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 0.14), hpBgMat);
+    const hpBg = new THREE.Mesh(this.sharedHpBgGeo, this.sharedHpBgMat);
     hpBg.name = `hp_bg_${id}`;
     hpBg.position.y = 1.95 * scale + 0.16;
     root.add(hpBg);
 
-    const hpFillMat = new THREE.MeshBasicMaterial({
-      color: data.isBoss
-        ? new THREE.Color(0.98, 0.72, 0.15)
-        : new THREE.Color(0.92, 0.25, 0.28),
-      side: THREE.DoubleSide,
-      toneMapped: false,
-    });
-    const hpFill = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.1), hpFillMat);
+    const hpFillMat = data.isBoss ? this.sharedHpFillBossMat : this.sharedHpFillNormalMat;
+    const hpFill = new THREE.Mesh(this.sharedHpFillGeo, hpFillMat);
     hpFill.name = `hp_fill_${id}`;
     hpFill.position.z = 0.01;
     hpBg.add(hpFill);
 
     const pickHeight = Math.max(2.4, 2.4 * scale);
-    const pickCyl = new THREE.Mesh(
-      new THREE.CylinderGeometry(Math.max(1.0, scale), Math.max(1.0, scale), pickHeight, 12),
-      new THREE.MeshBasicMaterial({
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        colorWrite: false,
-      }),
-    );
+    const pickCyl = new THREE.Mesh(geos.pickCylGeo, this.sharedPickCylMat);
     pickCyl.name = `mon_pick_${id}`;
     pickCyl.position.y = pickHeight / 2;
+    pickCyl.layers.set(1);
+    pickCyl.matrixAutoUpdate = false;
+    pickCyl.updateMatrix();
     root.add(pickCyl);
 
     tagPickable(root, { kind: 'monster', id });
+    fallbackNode.traverse((obj) => {
+      if (obj !== fallbackNode) {
+        obj.matrixAutoUpdate = false;
+        obj.updateMatrix();
+      }
+    });
+    if (bossRingMesh) {
+      bossRingMesh.matrixAutoUpdate = false;
+      bossRingMesh.updateMatrix();
+    }
+
+    const isAlive = data.state !== 'dead' && data.hp > 0;
+    root.visible = isAlive;
 
     const vis: MonsterVisualEntity = {
       id,
+      mapId,
       templateId: data.templateId,
       name: data.name,
       level: data.level,
       isBoss: data.isBoss,
       isAggressive: data.isAggressive,
+      isAlive,
       root,
       fallbackNode,
       nameplate,
@@ -2169,6 +2280,34 @@ export class EntityVisualAdapter {
       mats.headMat.dispose();
     }
     this.sharedMonsterMaterials.clear();
+    for (const geos of this.sharedMonsterGeometries.values()) {
+      geos.legGeo.dispose();
+      geos.bodyGeo.dispose();
+      geos.shoulderGeo.dispose();
+      geos.headGeo.dispose();
+      geos.snoutGeo.dispose();
+      geos.hornGeo.dispose();
+      geos.crownGeo.dispose();
+      geos.pickCylGeo.dispose();
+    }
+    this.sharedMonsterGeometries.clear();
+    for (const entry of this.sharedMonsterNameplates.values()) {
+      entry.tex.dispose();
+      entry.mat.dispose();
+    }
+    this.sharedMonsterNameplates.clear();
+    this.sharedHpBgGeo.dispose();
+    this.sharedHpBgMat.dispose();
+    this.sharedHpFillGeo.dispose();
+    this.sharedHpFillNormalMat.dispose();
+    this.sharedHpFillBossMat.dispose();
+    this.sharedPickCylMat.dispose();
+    this.sharedBossCrownMat.dispose();
+    this.sharedBossAuraGeo.dispose();
+    this.sharedBossAuraMat.dispose();
+    for (const geo of Object.values(this.sharedNpcGeometries)) {
+      geo.dispose();
+    }
     this.bodyParticleTex.dispose();
     this.scene.remove(this.entitiesRoot);
   }

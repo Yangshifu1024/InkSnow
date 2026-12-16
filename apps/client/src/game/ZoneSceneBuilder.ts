@@ -226,6 +226,7 @@ interface InstancedPoint {
   z: number;
   scale?: number;
   scaleY?: number;
+  scaleZ?: number;
   rotY?: number;
 }
 
@@ -254,10 +255,11 @@ function createInstancedBatch(
     const p = points[i];
     const s = p.scale ?? 1;
     const sy = p.scaleY ?? s;
+    const sz = p.scaleZ ?? s;
     pos.set(p.x, p.y, p.z);
     euler.set(0, p.rotY ?? 0, 0);
     quat.setFromEuler(euler);
-    scaleVec.set(s, sy, s);
+    scaleVec.set(s, sy, sz);
     matrix.compose(pos, quat, scaleVec);
     mesh.setMatrixAt(i, matrix);
   }
@@ -479,8 +481,8 @@ function attachOptionalSceneGlb(
             rawMat.transparent = false;
             rawMat.opacity = 1.0;
             rawMat.depthWrite = true;
-            if (rawMat.map) rawMat.map.anisotropy = 8;
-            if (rawMat.normalMap) rawMat.normalMap.anisotropy = 8;
+            if (rawMat.map) rawMat.map.anisotropy = 4;
+            if (rawMat.normalMap) rawMat.normalMap.anisotropy = 4;
             rawMat.needsUpdate = true;
           }
         }
@@ -533,7 +535,12 @@ function attachOptionalSceneGlb(
       obj.updateMatrix();
     });
 
-    opts.fallbackNode.visible = false;
+    opts.parent.remove(opts.fallbackNode);
+    disposeObject3D(opts.fallbackNode, {
+      disposeGeometries: true,
+      disposeMaterials: false,
+      disposeTextures: false,
+    });
     ctx.refreshShadows();
     opts.onMounted?.({
       width: sizeX * uniformScale,
@@ -806,7 +813,7 @@ export function buildZoneWorld(
   if (mapId === 'starter_village') {
     sun.position.set(95, 130, 80);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.left = -95;
     sun.shadow.camera.right = 95;
     sun.shadow.camera.top = 95;
@@ -827,19 +834,44 @@ export function buildZoneWorld(
     ? (renderer as THREE.WebGLRenderer)
     : null;
   const prevShadowAutoUpdate = webglRenderer ? webglRenderer.shadowMap.autoUpdate : true;
-  if (webglRenderer && mapId === 'starter_village') {
-    webglRenderer.shadowMap.autoUpdate = false;
-    webglRenderer.shadowMap.needsUpdate = true;
-  }
-
-  const refreshShadows = () => {
-    if (mapId !== 'starter_village') return;
+  if (mapId === 'starter_village') {
     if (webglRenderer) {
+      webglRenderer.shadowMap.autoUpdate = false;
       webglRenderer.shadowMap.needsUpdate = true;
     } else {
+      sun.shadow.autoUpdate = false;
       sun.shadow.needsUpdate = true;
     }
+  }
+
+  let shadowRafId: number | null = null;
+  const refreshShadows = () => {
+    if (mapId !== 'starter_village' || disposed) return;
+    if (shadowRafId !== null) return;
+    const schedule =
+      typeof requestAnimationFrame === 'function'
+        ? requestAnimationFrame
+        : (fn: () => void) => setTimeout(fn, 16) as unknown as number;
+    shadowRafId = schedule(() => {
+      shadowRafId = null;
+      if (disposed) return;
+      if (webglRenderer) {
+        webglRenderer.shadowMap.needsUpdate = true;
+      } else {
+        sun.shadow.needsUpdate = true;
+      }
+    });
   };
+  cleanupCallbacks.push(() => {
+    if (shadowRafId !== null) {
+      if (typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(shadowRafId);
+      } else {
+        clearTimeout(shadowRafId);
+      }
+      shadowRafId = null;
+    }
+  });
 
   const glbCtx: OptionalSceneGlbContext = {
     isDisposed: () => disposed,
@@ -1050,15 +1082,18 @@ function makeMat(
     toneMapped?: boolean;
   },
 ): THREE.MeshStandardMaterial {
-  const mat = new THREE.MeshStandardMaterial({
+  const params: THREE.MeshStandardMaterialParameters = {
     color,
     roughness: 0.86,
     metalness: 0.05,
-    map: options?.map,
     transparent: options?.alpha !== undefined && options.alpha < 1,
     opacity: options?.alpha ?? 1,
     toneMapped: options?.toneMapped ?? true,
-  });
+  };
+  if (options?.map) {
+    params.map = options.map;
+  }
+  const mat = new THREE.MeshStandardMaterial(params);
   if (emissive !== undefined) {
     mat.emissive = new THREE.Color(emissive);
     mat.emissiveIntensity = options?.emissiveIntensity ?? 1.0;
@@ -1332,7 +1367,12 @@ function buildStarterVillageProps(
       targetHeight: 23.5,
       yawOffset: -Math.PI / 2,
       onMounted: ({ width, depth, height }) => {
-        plaque.visible = false;
+        gate.remove(plaque);
+        disposeObject3D(plaque, {
+          disposeGeometries: true,
+          disposeMaterials: true,
+          disposeTextures: true,
+        });
         const frontOverlay = createPlaqueTextOverlay(
           `sv_gate_${idx}_plaque_front`,
           '青墨镇',
@@ -1393,6 +1433,7 @@ function buildStarterVillageProps(
   const creekStartZ = -295;
   const creekEndZ = 295;
   const segStep = (creekEndZ - creekStartZ) / creekSegments;
+  const creekPts: InstancedPoint[] = [];
   for (let i = 0; i < creekSegments; i++) {
     const z0 = creekStartZ + i * segStep;
     const z1 = z0 + segStep;
@@ -1401,11 +1442,24 @@ function buildStarterVillageProps(
     const x1 = getStarterVillageCreekCenterX(z1);
     const xm = (x0 + x1) * 0.5;
     const segLen = Math.hypot(x1 - x0, z1 - z0) + 1.2;
-    const waterSeg = makeBoxMesh(`sv_creek_seg_${i}`, 10.6, 0.14, segLen, waterMat, disposables);
-    waterSeg.position.set(xm, -0.14, zm);
-    waterSeg.rotation.y = Math.atan2(x1 - x0, z1 - z0);
-    root.add(waterSeg);
+    creekPts.push({
+      x: xm,
+      y: -0.14,
+      z: zm,
+      scale: 1,
+      scaleY: 1,
+      scaleZ: segLen,
+      rotY: Math.atan2(x1 - x0, z1 - z0),
+    });
   }
+  createInstancedBatch(
+    'sv_creek_water',
+    new THREE.BoxGeometry(10.6, 0.14, 1),
+    waterMat,
+    creekPts,
+    root,
+    disposables,
+  );
 
   [-140, 0, 140].forEach((bz, idx) => {
     const cx = getStarterVillageCreekCenterX(bz);
@@ -1686,7 +1740,14 @@ function buildStarterVillageProps(
       yawOffset: b.glbYawOffset,
       onMounted: ({ width, depth, height }) => {
         if (b.builtInPlaque && b.label) {
-          if (mountedPlaque) mountedPlaque.visible = false;
+          if (mountedPlaque) {
+            bRoot.remove(mountedPlaque);
+            disposeObject3D(mountedPlaque, {
+              disposeGeometries: true,
+              disposeMaterials: true,
+              disposeTextures: true,
+            });
+          }
           const overlay = createPlaqueTextOverlay(
             `plaque_overlay_${b.assetKey}`,
             b.label,

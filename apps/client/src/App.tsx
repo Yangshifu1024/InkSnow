@@ -10,35 +10,34 @@ import { AuthScreen } from './ui/AuthScreen.js';
 import { GameHud } from './ui/GameHud.js';
 
 export function App() {
-  const {
-    token,
-    inWorld,
-    self,
-    activeModal,
-    npcDialogue,
-    setSession,
-    setCharacters,
-    enterWorld,
-    leaveWorld,
-    setSelf,
-    setParty,
-    updateHudTick,
-    pushToast,
-    setNpcDialogue,
-    setLastEnhanceResult,
-    setPendingPartyInvite,
-    pushChatMessage,
-    setInspectedStall,
-    setStallList,
-    setSocialState,
-    setGuild,
-    setGuildList,
-    setLeaderboard,
-    setUnlockedTitles,
-    setMails,
-    setActiveModal,
-    toggleModal,
-  } = useHudStore();
+  const token = useHudStore((s) => s.token);
+  const inWorld = useHudStore((s) => s.inWorld);
+  const selfId = useHudStore((s) => s.self?.id ?? null);
+  const selfMapId = useHudStore((s) => s.self?.mapId ?? null);
+  const activeModal = useHudStore((s) => s.activeModal);
+  const npcDialogue = useHudStore((s) => s.npcDialogue);
+  const setSession = useHudStore((s) => s.setSession);
+  const setCharacters = useHudStore((s) => s.setCharacters);
+  const enterWorld = useHudStore((s) => s.enterWorld);
+  const leaveWorld = useHudStore((s) => s.leaveWorld);
+  const setSelf = useHudStore((s) => s.setSelf);
+  const setParty = useHudStore((s) => s.setParty);
+  const updateHudTick = useHudStore((s) => s.updateHudTick);
+  const pushToast = useHudStore((s) => s.pushToast);
+  const setNpcDialogue = useHudStore((s) => s.setNpcDialogue);
+  const setLastEnhanceResult = useHudStore((s) => s.setLastEnhanceResult);
+  const setPendingPartyInvite = useHudStore((s) => s.setPendingPartyInvite);
+  const pushChatMessage = useHudStore((s) => s.pushChatMessage);
+  const setInspectedStall = useHudStore((s) => s.setInspectedStall);
+  const setStallList = useHudStore((s) => s.setStallList);
+  const setSocialState = useHudStore((s) => s.setSocialState);
+  const setGuild = useHudStore((s) => s.setGuild);
+  const setGuildList = useHudStore((s) => s.setGuildList);
+  const setLeaderboard = useHudStore((s) => s.setLeaderboard);
+  const setUnlockedTitles = useHudStore((s) => s.setUnlockedTitles);
+  const setMails = useHudStore((s) => s.setMails);
+  const setActiveModal = useHudStore((s) => s.setActiveModal);
+  const toggleModal = useHudStore((s) => s.toggleModal);
   const hostRef = useRef<WorldCanvasHandle | null>(null);
   const manualLeaveRef = useRef(false);
 
@@ -267,6 +266,7 @@ export function App() {
           detail?.selectedTarget ?? null,
           detail?.minimapDots ?? [],
           detail?.nearestLootId ?? null,
+          detail?.yaw,
         ),
       onAttackRequest: (req) => zoneClient.sendAttack(req),
       onToggleQinggong: () => zoneClient.sendToggleQinggong(),
@@ -292,7 +292,12 @@ export function App() {
       isDead: snap ? snap.hp <= 0 : false,
       isStalling: Boolean(snap?.stall),
     };
-  }, [inWorld, self?.id]);
+  }, [inWorld, selfId]);
+
+  const initialSpawn = useMemo(() => {
+    const snap = useHudStore.getState().self;
+    return { x: snap?.x ?? 0, z: snap?.z ?? 0 };
+  }, [inWorld, selfId]);
 
   const handleWorldReady = useCallback((handle: WorldCanvasHandle) => {
     hostRef.current = handle;
@@ -332,13 +337,13 @@ export function App() {
 
   return (
     <div className="relative h-full w-full select-none overflow-hidden bg-[#141a1d]">
-      {inWorld && self ? (
+      {inWorld && selfMapId ? (
         <WorldCanvas
           ref={hostRef}
-          mapId={self.mapId}
+          mapId={selfMapId}
           localSessionId={zoneClient.currentRoom?.sessionId ?? ''}
-          initialX={self.x}
-          initialZ={self.z}
+          initialX={initialSpawn.x}
+          initialZ={initialSpawn.z}
           initialSelfMeta={initialSelfMeta}
           callbacks={worldCallbacks}
           onBackendChange={handleBackendChange}

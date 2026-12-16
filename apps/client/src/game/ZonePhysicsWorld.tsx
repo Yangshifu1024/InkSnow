@@ -77,9 +77,21 @@ function PhysicsSceneContent({
   }, [mapId]);
 
   useEffect(() => {
+    let cancelled = false;
+    let broadphaseReady = false;
     const controller = world.createCharacterController(0.05);
     controller.setSlideEnabled(true);
     controllerRef.current = controller;
+
+    const rafId =
+      typeof requestAnimationFrame === 'function'
+        ? requestAnimationFrame(() => {
+            if (!cancelled && !broadphaseReady) {
+              world.step();
+              broadphaseReady = true;
+            }
+          })
+        : null;
 
     const api: ZonePhysicsApi = {
       resolveStep: (curX, curZ, dx, dz) => {
@@ -90,8 +102,13 @@ function PhysicsSceneContent({
           return clampToMap(mapId, curX + dx, curZ + dz);
         }
 
+        if (!broadphaseReady) {
+          world.step();
+          broadphaseReady = true;
+        }
         const groundY = getTerrainHeight(mapId, curX, curZ) + 0.9;
         body.setTranslation({ x: curX, y: groundY, z: curZ }, true);
+        world.propagateModifiedBodyPositionsToColliders();
         ctrl.computeColliderMovement(
           collider,
           { x: dx, y: 0, z: dz },
@@ -108,11 +125,16 @@ function PhysicsSceneContent({
         if (!body) return;
         body.setNextKinematicTranslation({ x, y: y + 0.9, z });
         body.setTranslation({ x, y: y + 0.9, z }, true);
+        world.propagateModifiedBodyPositionsToColliders();
       },
     };
 
     onBindPhysics(api);
     return () => {
+      cancelled = true;
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+      }
       onBindPhysics(null);
       if (controllerRef.current) {
         world.removeCharacterController(controllerRef.current);
@@ -177,7 +199,7 @@ function PhysicsSceneContent({
 
 export function ZonePhysicsWorld(props: ZonePhysicsWorldProps) {
   return (
-    <Physics gravity={[0, -20, 0]} timeStep="vary">
+    <Physics gravity={[0, -20, 0]} paused>
       <PhysicsSceneContent {...props} />
     </Physics>
   );

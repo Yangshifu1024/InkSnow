@@ -38,6 +38,7 @@ export interface SelectedTargetHud {
 
 export interface EngineHudSnapshot {
   coords: { x: number; z: number };
+  yaw: number;
   visiblePlayerCount: number;
   selectedTarget: SelectedTargetHud | null;
   minimapDots: MinimapEntityDot[];

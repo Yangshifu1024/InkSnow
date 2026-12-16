@@ -168,6 +168,39 @@ describe('character & equipment visual resolvers', () => {
     expect(resolveCloakVisual('', 'righteous', mockCloaks).url).toBeNull();
   });
 
+  it('resolves live blade weapons across tiers 0..5 with righteous/evil/none factions', () => {
+    expect(resolveWeaponVisual('blade_wp_lv1', 'blade', undefined, 'none')).toMatchObject({
+      tier: 0,
+      url: './assets/models/weapons/blade/blade_wp_t0.glb',
+    });
+
+    const tierItems: Array<[number, string]> = [
+      [1, 'blade_wp_lv10'],
+      [2, 'blade_wp_lv20'],
+      [3, 'blade_wp_lv40'],
+      [4, 'blade_wp_lv60'],
+      [5, 'blade_wp_lv80'],
+    ];
+
+    for (const [tier, itemId] of tierItems) {
+      expect(resolveWeaponVisual(itemId, 'blade', undefined, 'righteous')).toMatchObject({
+        tier,
+        modelKey: `blade_wp_t${tier}_righteous`,
+        url: `./assets/models/weapons/blade/blade_wp_t${tier}_righteous.glb`,
+      });
+      expect(resolveWeaponVisual(itemId, 'blade', undefined, 'evil')).toMatchObject({
+        tier,
+        modelKey: `blade_wp_t${tier}_evil`,
+        url: `./assets/models/weapons/blade/blade_wp_t${tier}_evil.glb`,
+      });
+      expect(resolveWeaponVisual(itemId, 'blade', undefined, 'none')).toMatchObject({
+        tier,
+        modelKey: `blade_wp_t${tier}_righteous`,
+        url: `./assets/models/weapons/blade/blade_wp_t${tier}_righteous.glb`,
+      });
+    }
+  });
+
   it('provides 11 dual-faction cloak dyes and 7 enhancement VFX tiers', () => {
     expect(ALL_CLOAK_DYES).toHaveLength(11);
     expect(CLOAK_DYE_PALETTE.default.faction).toBe('any');

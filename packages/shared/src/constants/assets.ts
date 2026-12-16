@@ -158,11 +158,16 @@ export const OPTIONAL_ASSET_MANIFEST: {
 } = {
   weapons: {
     blade_wp_t0: './assets/models/weapons/blade/blade_wp_t0.glb',
-    blade_wp_t1: './assets/models/weapons/blade/blade_wp_t1.glb',
-    blade_wp_t2: './assets/models/weapons/blade/blade_wp_t2.glb',
-    blade_wp_t3: './assets/models/weapons/blade/blade_wp_t3.glb',
-    blade_wp_t4: './assets/models/weapons/blade/blade_wp_t4.glb',
-    blade_wp_t5: './assets/models/weapons/blade/blade_wp_t5.glb',
+    blade_wp_t1_righteous: './assets/models/weapons/blade/blade_wp_t1_righteous.glb',
+    blade_wp_t1_evil: './assets/models/weapons/blade/blade_wp_t1_evil.glb',
+    blade_wp_t2_righteous: './assets/models/weapons/blade/blade_wp_t2_righteous.glb',
+    blade_wp_t2_evil: './assets/models/weapons/blade/blade_wp_t2_evil.glb',
+    blade_wp_t3_righteous: './assets/models/weapons/blade/blade_wp_t3_righteous.glb',
+    blade_wp_t3_evil: './assets/models/weapons/blade/blade_wp_t3_evil.glb',
+    blade_wp_t4_righteous: './assets/models/weapons/blade/blade_wp_t4_righteous.glb',
+    blade_wp_t4_evil: './assets/models/weapons/blade/blade_wp_t4_evil.glb',
+    blade_wp_t5_righteous: './assets/models/weapons/blade/blade_wp_t5_righteous.glb',
+    blade_wp_t5_evil: './assets/models/weapons/blade/blade_wp_t5_evil.glb',
   },
   cloaks: {},
 };
@@ -365,6 +370,7 @@ export function resolveWeaponVisual(
   itemId: string,
   sect: SectId,
   manifestOverride?: Record<string, string>,
+  faction?: Faction,
 ): ResolvedWeaponVisual {
   const tpl = ITEM_TEMPLATES[itemId];
   const levelReq = tpl?.levelReq ?? 1;
@@ -376,13 +382,33 @@ export function resolveWeaponVisual(
   else if (levelReq >= 20) tier = 2;
   else if (levelReq >= 10) tier = 1;
 
-  const modelKey = `${effectiveSect}_wp_t${tier}`;
+  const baseKey = `${effectiveSect}_wp_t${tier}`;
+  const factionKey =
+    tier >= 1 && (faction === 'righteous' || faction === 'evil')
+      ? `${baseKey}_${faction}`
+      : null;
   const manifest = manifestOverride ?? OPTIONAL_ASSET_MANIFEST.weapons;
-  const url =
-    manifest[itemId] ??
-    manifest[modelKey] ??
-    (tier === 0 ? manifest[`${effectiveSect}_wp_t1`] : undefined) ??
-    null;
+
+  let modelKey = factionKey ?? baseKey;
+  let url: string | null = null;
+  if (manifest[itemId]) {
+    url = manifest[itemId];
+  } else if (factionKey && manifest[factionKey]) {
+    modelKey = factionKey;
+    url = manifest[factionKey];
+  } else if (manifest[baseKey]) {
+    modelKey = baseKey;
+    url = manifest[baseKey];
+  } else if (tier >= 1 && manifest[`${baseKey}_righteous`]) {
+    modelKey = `${baseKey}_righteous`;
+    url = manifest[modelKey];
+  } else if (tier === 0) {
+    if (manifest[`${effectiveSect}_wp_t1`]) {
+      url = manifest[`${effectiveSect}_wp_t1`];
+    } else if (manifest[`${effectiveSect}_wp_t1_righteous`]) {
+      url = manifest[`${effectiveSect}_wp_t1_righteous`];
+    }
+  }
 
   return {
     tier,

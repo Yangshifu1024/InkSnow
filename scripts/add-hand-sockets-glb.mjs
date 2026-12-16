@@ -180,7 +180,7 @@ function main() {
     rightHandIdx,
     'weapon_socket_r',
     [0, rightY, 0.015],
-    [0, (35 * Math.PI) / 180, -Math.PI / 2],
+    [(-75 * Math.PI) / 180, -Math.PI / 2, 0],
   );
 
   const leftHand = json.nodes[leftHandIdx];
@@ -193,7 +193,7 @@ function main() {
     leftHandIdx,
     'weapon_socket_l',
     [0, leftY, 0.015],
-    [0, (-35 * Math.PI) / 180, Math.PI / 2],
+    [(-75 * Math.PI) / 180, (-135 * Math.PI) / 180, 0],
   );
 
   writeGlb(outputPath, json, extraChunks);

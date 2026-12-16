@@ -2,9 +2,11 @@ import {
   Component,
   Suspense,
   forwardRef,
+  memo,
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -30,12 +32,18 @@ import {
   type PlayerAnimKey,
   type PlayerVisualEntity,
 } from './EntityVisualAdapter.js';
+import {
+  resolveLocomotionAnim,
+  resolveLocomotionTimeScale,
+} from './BladeAnimLoader.js';
+import { FramePacer } from './FramePacer.js';
 import { ScenePostProcessing } from './ScenePostProcessing.js';
 import { VfxPipeline } from './VfxPipeline.js';
 import { ZonePhysicsWorld, type ZonePhysicsApi } from './ZonePhysicsWorld.js';
 import { buildZoneWorld, type ZoneWorldBuildResult } from './ZoneSceneBuilder.js';
 import { applyCameraOrbitDelta, setSphericalCameraPosition } from './cameraOrbit.js';
 import { createAdaptiveRenderer } from './rendererFactory.js';
+import { useHudStore } from '../state/hudStore.js';
 import type {
   ActiveRendererBackend,
   EngineHudSnapshot,
@@ -202,6 +210,7 @@ function WorldSceneController({
         minimapDots.push({ id: npc.id, kind: 'npc', name: npc.name, x: npc.x, z: npc.z });
       }
       for (const p of visuals.players.values()) {
+        if (p.isLocal) continue;
         minimapDots.push({ id: p.charId, kind: 'player', name: p.name, x: p.x, z: p.z });
       }
       for (const m of visuals.monsters.values()) {
@@ -264,6 +273,7 @@ function WorldSceneController({
 
     return {
       coords: { x: Number(local.x.toFixed(1)), z: Number(local.z.toFixed(1)) },
+      yaw: Number(local.yaw.toFixed(3)),
       visiblePlayerCount: Math.max(1, visuals?.players.size ?? 1),
       selectedTarget,
       minimapDots,
@@ -333,6 +343,7 @@ function WorldSceneController({
     const visuals = new EntityVisualAdapter(scene);
     const world = buildZoneWorld(scene, gl, mapIdRef.current);
     visuals.buildNpcs(mapIdRef.current);
+    raycasterRef.current.layers.enable(1);
 
     vfxRef.current = vfx;
     visualsRef.current = visuals;
@@ -829,8 +840,10 @@ function WorldSceneController({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      const targetEl = e.target as HTMLElement | null;
+      const tag = targetEl?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || targetEl?.isContentEditable) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.repeat) return;
 
       switch (e.code) {
@@ -950,10 +963,12 @@ function WorldSceneController({
     vis: PlayerVisualEntity,
     isMoving: boolean,
     now: number,
+    expectedSpeedMps?: number,
   ) => {
     if (!vis.modelAttached) return;
 
     let desired: PlayerAnimKey;
+    let initialTimeScale = 1.0;
     if (vis.isDead) {
       desired = 'fall';
     } else if (
@@ -963,7 +978,10 @@ function WorldSceneController({
     ) {
       return;
     } else if (isMoving) {
-      desired = vis.isQinggong ? 'run' : 'walk';
+      const candidateSpeed = Math.max(expectedSpeedMps ?? 0, vis.moveSpeedVisual);
+      const speedMps = candidateSpeed > 0.2 ? candidateSpeed : BASE_MOVE_SPEED;
+      desired = resolveLocomotionAnim(speedMps, vis.isQinggong);
+      initialTimeScale = resolveLocomotionTimeScale(desired, speedMps, vis.isQinggong);
     } else if (vis.isMeditating) {
       desired = 'sit';
     } else if (vis.isDancing) {
@@ -974,7 +992,7 @@ function WorldSceneController({
 
     if (vis.activeAnim === desired) return;
     vis.activeAnim = desired;
-    visualsRef.current?.transitionPlayerAnimAction(vis, desired);
+    visualsRef.current?.transitionPlayerAnimAction(vis, desired, initialTimeScale);
   };
 
   useFrame((_, rawDelta) => {
@@ -1192,20 +1210,21 @@ function WorldSceneController({
       );
       camera.lookAt(cam.targetX, cam.targetY, cam.targetZ);
 
-      playPlayerLocomotion(local, isMovingVisual, now);
+      playPlayerLocomotion(local, isMovingVisual, now, moveSpeedRef.current);
 
       const hudIntervalMs =
-        isMovingVisual || selectedTargetRef.current || autoAttackTargetRef.current ? 200 : 500;
+        isMovingVisual || selectedTargetRef.current || autoAttackTargetRef.current ? 150 : 250;
       if (now - lastHudSyncAtRef.current >= hudIntervalMs) {
         lastHudSyncAtRef.current = now;
         const snapshot = buildHudSnapshot(local);
         const selKey = snapshot.selectedTarget
           ? `${snapshot.selectedTarget.id}:${snapshot.selectedTarget.hp}`
           : '';
+        const yawDeg = Math.round((snapshot.yaw * 180) / Math.PI);
         const dotsKey = snapshot.minimapDots
           .map((d) => `${d.id}:${Math.round(d.x)},${Math.round(d.z)}`)
           .join(';');
-        const fingerprint = `${snapshot.coords.x},${snapshot.coords.z}|${snapshot.visiblePlayerCount}|${selKey}|${snapshot.nearestLootId ?? ''}|${dotsKey}`;
+        const fingerprint = `${snapshot.coords.x},${snapshot.coords.z}|${yawDeg}|${snapshot.visiblePlayerCount}|${selKey}|${snapshot.nearestLootId ?? ''}|${dotsKey}`;
         if (fingerprint !== lastHudFingerprintRef.current) {
           lastHudFingerprintRef.current = fingerprint;
           callbacksRef.current.onHudTick(
@@ -1241,11 +1260,21 @@ function WorldSceneController({
         p.root.position.set(p.x, y, p.z);
         p.root.rotation.y = p.targetYaw;
       }
-      playPlayerLocomotion(p, dist > 0.08, now);
+      playPlayerLocomotion(
+        p,
+        dist > 0.08,
+        now,
+        p.moveSpeedVisual > 0.5 ? p.moveSpeedVisual : BASE_MOVE_SPEED,
+      );
     }
 
     for (const m of visuals.monsters.values()) {
-      if (m.state === 'dead') continue;
+      if (!m.isAlive) continue;
+      if (!m.root.visible) {
+        m.x = m.targetX;
+        m.z = m.targetZ;
+        continue;
+      }
       if (
         Math.abs(m.targetX - m.x) > 0.002 ||
         Math.abs(m.targetZ - m.z) > 0.002 ||
@@ -1284,105 +1313,121 @@ function WorldSceneController({
   return null;
 }
 
-export const WorldCanvas = forwardRef<WorldCanvasHandle, WorldCanvasProps>(function WorldCanvas(
-  {
-    mapId,
-    localSessionId,
-    initialX,
-    initialZ,
-    initialSelfMeta,
-    callbacks,
-    onBackendChange,
-    onReady,
-  },
-  ref,
-) {
-  const [backend, setBackend] = useState<ActiveRendererBackend>('webgl');
-  const [physicsMap, setPhysicsMap] = useState<{
-    mapId: MapId;
-    x: number;
-    z: number;
-  }>({ mapId, x: initialX, z: initialZ });
-
-  const physicsRef = useRef<ZonePhysicsApi | null>(null);
-  const controllerHandleRef = useRef<WorldCanvasHandle | null>(null);
-
-  const bindHandle = useCallback((handle: WorldCanvasHandle) => {
-    controllerHandleRef.current = handle;
-  }, []);
-
-  const bindPhysics = useCallback((api: ZonePhysicsApi | null) => {
-    physicsRef.current = api;
-  }, []);
-
-  const handleMapIdChange = useCallback((nextMapId: MapId, spawnX: number, spawnZ: number) => {
-    setPhysicsMap({ mapId: nextMapId, x: spawnX, z: spawnZ });
-  }, []);
-
-  useImperativeHandle(
+export const WorldCanvas = memo(
+  forwardRef<WorldCanvasHandle, WorldCanvasProps>(function WorldCanvas(
+    {
+      mapId,
+      localSessionId,
+      initialX,
+      initialZ,
+      initialSelfMeta,
+      callbacks,
+      onBackendChange,
+      onReady,
+    },
     ref,
-    () => ({
-      setSelfMeta: (meta) => controllerHandleRef.current?.setSelfMeta(meta),
-      syncZoneState: (state) => controllerHandleRef.current?.syncZoneState(state),
-      handleCombatEvents: (events) => controllerHandleRef.current?.handleCombatEvents(events),
-      rebuildMap: (nextMapId, nextSessionId, x, z) =>
-        controllerHandleRef.current?.rebuildMap(nextMapId, nextSessionId, x, z),
-      setLocalSessionId: (sid) => controllerHandleRef.current?.setLocalSessionId(sid),
-      setTryOnCameraMode: (enabled) => controllerHandleRef.current?.setTryOnCameraMode(enabled),
-      triggerSkillHotkey: (skillId) => controllerHandleRef.current?.triggerSkillHotkey(skillId),
-      moveToWorld: (x, z) => controllerHandleRef.current?.moveToWorld(x, z),
-    }),
-    [],
-  );
+  ) {
+    const fpsCap = useHudStore((s) => s.fpsCap);
+    const [backend, setBackend] = useState<ActiveRendererBackend | null>(null);
+    const [physicsMap, setPhysicsMap] = useState<{
+      mapId: MapId;
+      x: number;
+      z: number;
+    }>({ mapId, x: initialX, z: initialZ });
 
-  return (
-    <CanvasErrorBoundary
-      fallback={
-        <div className="flex h-full w-full items-center justify-center bg-[#141a1d] text-sm text-[#d9a74a]">
-          当前浏览器环境暂不支持 WebGPU / WebGL 3D 渲染，请开启硬件加速后重试
-        </div>
-      }
-    >
-      <Canvas
-        className="block h-full w-full outline-none"
-        shadows="percentage"
-        dpr={[1, 2]}
-        camera={{ fov: 46, near: 0.2, far: 1400, position: [initialX, 12, initialZ + 18] }}
-        gl={(defaults) =>
-          createAdaptiveRenderer(defaults.canvas, {
-            alpha: false,
-            stencil: false,
-            shadows: true,
-            onBackendResolved: (resolved) => {
-              setBackend(resolved);
-              onBackendChange?.(resolved);
-            },
-          })
+    const initialCamera = useMemo(
+      () => ({
+        fov: 46,
+        near: 0.2,
+        far: 1400,
+        position: [initialX, 12, initialZ + 18] as [number, number, number],
+      }),
+      [initialX, initialZ],
+    );
+
+    const physicsRef = useRef<ZonePhysicsApi | null>(null);
+    const controllerHandleRef = useRef<WorldCanvasHandle | null>(null);
+
+    const bindHandle = useCallback((handle: WorldCanvasHandle) => {
+      controllerHandleRef.current = handle;
+    }, []);
+
+    const bindPhysics = useCallback((api: ZonePhysicsApi | null) => {
+      physicsRef.current = api;
+    }, []);
+
+    const handleMapIdChange = useCallback((nextMapId: MapId, spawnX: number, spawnZ: number) => {
+      setPhysicsMap({ mapId: nextMapId, x: spawnX, z: spawnZ });
+    }, []);
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        setSelfMeta: (meta) => controllerHandleRef.current?.setSelfMeta(meta),
+        syncZoneState: (state) => controllerHandleRef.current?.syncZoneState(state),
+        handleCombatEvents: (events) => controllerHandleRef.current?.handleCombatEvents(events),
+        rebuildMap: (nextMapId, nextSessionId, x, z) =>
+          controllerHandleRef.current?.rebuildMap(nextMapId, nextSessionId, x, z),
+        setLocalSessionId: (sid) => controllerHandleRef.current?.setLocalSessionId(sid),
+        setTryOnCameraMode: (enabled) => controllerHandleRef.current?.setTryOnCameraMode(enabled),
+        triggerSkillHotkey: (skillId) => controllerHandleRef.current?.triggerSkillHotkey(skillId),
+        moveToWorld: (x, z) => controllerHandleRef.current?.moveToWorld(x, z),
+      }),
+      [],
+    );
+
+    return (
+      <CanvasErrorBoundary
+        fallback={
+          <div className="flex h-full w-full items-center justify-center bg-[#141a1d] text-sm text-[#d9a74a]">
+            当前浏览器环境暂不支持 WebGPU / WebGL 3D 渲染，请开启硬件加速后重试
+          </div>
         }
       >
-        <WorldSceneController
-          mapId={mapId}
-          localSessionId={localSessionId}
-          initialX={initialX}
-          initialZ={initialZ}
-          initialSelfMeta={initialSelfMeta}
-          callbacks={callbacks}
-          physicsRef={physicsRef}
-          onMapIdChange={handleMapIdChange}
-          bindHandle={bindHandle}
-          onReady={onReady}
-        />
-        <Suspense fallback={null}>
-          <ZonePhysicsWorld
-            key={physicsMap.mapId}
-            mapId={physicsMap.mapId}
-            initialX={physicsMap.x}
-            initialZ={physicsMap.z}
-            onBindPhysics={bindPhysics}
+        <Canvas
+          className="block h-full w-full outline-none"
+          frameloop={fpsCap === 0 ? 'always' : 'demand'}
+          dpr={[1, 1.5]}
+          camera={initialCamera}
+          gl={(defaults) =>
+            createAdaptiveRenderer(defaults.canvas, {
+              alpha: false,
+              stencil: false,
+              shadows: true,
+              onBackendResolved: (resolved) => {
+                setBackend(resolved);
+                onBackendChange?.(resolved);
+              },
+            })
+          }
+        >
+          <FramePacer maxFps={fpsCap} />
+          <WorldSceneController
+            mapId={mapId}
+            localSessionId={localSessionId}
+            initialX={initialX}
+            initialZ={initialZ}
+            initialSelfMeta={initialSelfMeta}
+            callbacks={callbacks}
+            physicsRef={physicsRef}
+            onMapIdChange={handleMapIdChange}
+            bindHandle={bindHandle}
+            onReady={onReady}
           />
-        </Suspense>
-        <ScenePostProcessing backend={backend} bloomIntensity={0.42} bloomThreshold={1.08} />
-      </Canvas>
-    </CanvasErrorBoundary>
-  );
-});
+          <Suspense fallback={null}>
+            <ZonePhysicsWorld
+              key={physicsMap.mapId}
+              mapId={physicsMap.mapId}
+              initialX={physicsMap.x}
+              initialZ={physicsMap.z}
+              onBindPhysics={bindPhysics}
+            />
+          </Suspense>
+          {backend ? (
+            <ScenePostProcessing backend={backend} bloomIntensity={0.42} bloomThreshold={1.08} />
+          ) : null}
+        </Canvas>
+      </CanvasErrorBoundary>
+    );
+  }),
+);

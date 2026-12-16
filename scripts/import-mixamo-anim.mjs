@@ -26,7 +26,7 @@ globalThis.Image = class {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
-const DEFAULT_TARGET_GLB_PATH = path.join(ROOT_DIR, 'apps/client/public/assets/models/characters/blade_male_t0.glb');
+const DEFAULT_TARGET_GLB_PATH = path.join(ROOT_DIR, 'assets/animations/mixamo/canonical_mixamo_target.glb');
 const DEFAULT_MIXAMO_RIG_PATH = path.join(ROOT_DIR, 'assets/animations/mixamo/mixamo_ref_tpose.fbx');
 
 function parseArgs(argv) {

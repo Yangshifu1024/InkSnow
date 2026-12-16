@@ -26,16 +26,18 @@ import {
   buildSharedBaseClips,
   loadBladeSlashClips,
   loadSharedBaseClips,
+  resolveBladeSlashPlayback,
   resolveHumanoidFacingYaw,
   type BladeClipName,
 } from '../../game/BladeAnimLoader.js';
-import { ScenePostProcessing } from '../../game/ScenePostProcessing.js';
+import { FramePacer } from '../../game/FramePacer.js';
 import { cloneGltfScene, disposeObject3D, loadGltfCached } from '../../game/gltfLoader.js';
 import {
   createAdaptiveRenderer,
   isWebGPURendererInstance,
 } from '../../game/rendererFactory.js';
-import type { ActiveRendererBackend, CharacterPreviewState } from '../../game/types.js';
+import { useHudStore } from '../../state/hudStore.js';
+import type { CharacterPreviewState } from '../../game/types.js';
 
 export interface CharacterPreviewHandle {
   playSlashShowcase: () => void;
@@ -180,7 +182,7 @@ function createBoneMounts(
       mount.scale.setScalar(1);
     } else if (isMixamoRig && cal.weapon.boneName === 'R_Hand' && !cal.offhandWeapon) {
       mount.position.set(0, 0.045, 0.015);
-      mount.rotation.set(0, (35 * Math.PI) / 180, -Math.PI / 2);
+      mount.rotation.set((-75 * Math.PI) / 180, -Math.PI / 2, 0);
       mount.scale.setScalar(0.72);
     } else {
       mount.position.set(...cal.weapon.position);
@@ -411,6 +413,8 @@ function PreviewSceneContent({
       const weaponSpec = resolveWeaponVisual(
         previewState.weaponItemId ?? '',
         previewState.sect,
+        undefined,
+        previewState.faction,
       );
       const weaponEnhance = previewState.weaponEnhance ?? 0;
       const enhSpec = getEnhanceVfxSpec(weaponEnhance, previewState.faction);
@@ -566,10 +570,12 @@ function PreviewSceneContent({
       );
 
       const mixer = new THREE.AnimationMixer(cloned);
+      let idleAction: THREE.AnimationAction | null = null;
+      const slashActions: Partial<Record<BladeClipName, THREE.AnimationAction>> = {};
+
       const sharedClips = buildSharedBaseClips(cloned, sharedRaw);
       const slashClips = buildBladeSlashClips(cloned, bladeRaw);
 
-      let idleAction: THREE.AnimationAction | null = null;
       if (sharedClips.idle) {
         idleAction = mixer.clipAction(sharedClips.idle);
       } else if (gltf.animations.length > 0) {
@@ -579,12 +585,6 @@ function PreviewSceneContent({
         if (fallbackIdle) idleAction = mixer.clipAction(fallbackIdle);
       }
 
-      if (idleAction) {
-        idleAction.setLoop(THREE.LoopRepeat, Infinity);
-        idleAction.play();
-      }
-
-      const slashActions: Partial<Record<BladeClipName, THREE.AnimationAction>> = {};
       (['slash_01', 'slash_02', 'slash_03'] as BladeClipName[]).forEach((name) => {
         const clip = slashClips[name];
         if (clip) {
@@ -594,6 +594,11 @@ function PreviewSceneContent({
           slashActions[name] = action;
         }
       });
+
+      if (idleAction) {
+        idleAction.setLoop(THREE.LoopRepeat, Infinity);
+        idleAction.play();
+      }
 
       const mounts = createBoneMounts(stateRef.current.sect, cloned);
       const rig: PreviewRigState = {
@@ -663,7 +668,8 @@ function PreviewSceneContent({
       if (!targetAction) return;
 
       const prevAction = rig.activeAction;
-      targetAction.reset().setEffectiveTimeScale(1.05).setEffectiveWeight(1).play();
+      const playback = resolveBladeSlashPlayback(key, targetAction.getClip().duration, 'preview');
+      targetAction.reset().setEffectiveTimeScale(playback.playSpeed).setEffectiveWeight(1).play();
       if (prevAction && prevAction !== targetAction) {
         prevAction.crossFadeTo(targetAction, 0.12, false);
       }
@@ -757,7 +763,7 @@ export const CharacterPreviewCanvas = forwardRef<
   CharacterPreviewHandle,
   CharacterPreviewCanvasProps
 >(function CharacterPreviewCanvas({ state, onResolvedChange, className }, ref) {
-  const [backend, setBackend] = useState<ActiveRendererBackend>('webgl');
+  const fpsCap = useHudStore((s) => s.fpsCap);
   const showcaseFnRef = useRef<(() => void) | null>(null);
 
   const bindShowcase = useCallback((fn: () => void) => {
@@ -783,26 +789,22 @@ export const CharacterPreviewCanvas = forwardRef<
       >
         <Canvas
           className="h-full w-full outline-none touch-none"
-          dpr={[1, 2]}
+          frameloop={fpsCap === 0 ? 'always' : 'demand'}
+          dpr={[1, 1.5]}
           camera={{ fov: 40, near: 0.1, far: 100, position: [0, 1.88, 3.85] }}
           gl={(defaults) =>
             createAdaptiveRenderer(defaults.canvas, {
               alpha: false,
               stencil: false,
               shadows: false,
-              onBackendResolved: setBackend,
             })
           }
         >
+          <FramePacer maxFps={fpsCap} />
           <PreviewSceneContent
             state={state}
             onResolvedChange={onResolvedChange}
             bindShowcase={bindShowcase}
-          />
-          <ScenePostProcessing
-            backend={backend}
-            bloomIntensity={0.35}
-            bloomThreshold={1.08}
           />
         </Canvas>
       </PreviewErrorBoundary>

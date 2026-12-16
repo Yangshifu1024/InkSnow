@@ -4,12 +4,15 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { getNpcsForMap } from '@inksnow/shared';
+import { BLADE_SKILLS, getNpcsForMap } from '@inksnow/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { audioEngine, encodePcm16MonoWav } from '../audio/AudioEngine.js';
 import {
   buildClipFromRaw,
+  resolveBladeSlashPlayback,
   resolveHumanoidFacingYaw,
+  resolveLocomotionAnim,
+  resolveLocomotionTimeScale,
   type RawAnimationClip,
 } from './BladeAnimLoader.js';
 import { STARTER_VILLAGE_BUILDINGS } from './ZoneSceneBuilder.js';
@@ -19,6 +22,12 @@ import {
   applyCameraOrbitDelta,
   setSphericalCameraPosition,
 } from './cameraOrbit.js';
+import {
+  formatCompassDirection,
+  mapPointToWorld,
+  worldToMapPoint,
+  yawToMapHeadingDeg,
+} from '../ui/components/mapProjection.js';
 import { disposeObject3D } from './gltfLoader.js';
 
 describe('@inksnow/client Three.js + Audio + Scene stack', () => {
@@ -257,6 +266,34 @@ describe('@inksnow/client Three.js + Audio + Scene stack', () => {
     expect(clampedDown.beta).toBe(MAX_CAMERA_BETA);
   });
 
+  it('projects world coordinates and player yaw consistently for minimap and world map', () => {
+    // North (-Z) -> top (-my), South (+Z) -> bottom (+my), East (+X) -> right (+mx), West (-X) -> left (-mx)
+    expect(worldToMapPoint(0, -150, 300, 500)).toEqual({ mx: 0, my: -125 });
+    expect(worldToMapPoint(0, 150, 300, 500)).toEqual({ mx: 0, my: 125 });
+    expect(worldToMapPoint(150, 0, 300, 500)).toEqual({ mx: 125, my: 0 });
+    expect(worldToMapPoint(-150, 0, 300, 500)).toEqual({ mx: -125, my: 0 });
+
+    expect(mapPointToWorld(125, -125, 300, 500)).toEqual({ x: 150, z: -150 });
+    expect(mapPointToWorld(999, -999, 300, 500)).toEqual({ x: 300, z: -300 });
+
+    // yaw = Math.atan2(dx, dz): North(0,-1)=π -> 0°, East(1,0)=π/2 -> 90°, South(0,1)=0 -> 180°, West(-1,0)=-π/2 -> 270°
+    expect(yawToMapHeadingDeg(Math.PI)).toBeCloseTo(0, 5);
+    expect(yawToMapHeadingDeg(Math.PI / 2)).toBeCloseTo(90, 5);
+    expect(yawToMapHeadingDeg(0)).toBeCloseTo(180, 5);
+    expect(yawToMapHeadingDeg(-Math.PI / 2)).toBeCloseTo(270, 5);
+    expect(yawToMapHeadingDeg((3 * Math.PI) / 4)).toBeCloseTo(45, 5);
+    expect(yawToMapHeadingDeg((-3 * Math.PI) / 4)).toBeCloseTo(315, 5);
+
+    expect(formatCompassDirection(Math.PI)).toBe('正北');
+    expect(formatCompassDirection((3 * Math.PI) / 4)).toBe('东北');
+    expect(formatCompassDirection(Math.PI / 2)).toBe('正东');
+    expect(formatCompassDirection(Math.PI / 4)).toBe('东南');
+    expect(formatCompassDirection(0)).toBe('正南');
+    expect(formatCompassDirection(-Math.PI / 4)).toBe('西南');
+    expect(formatCompassDirection(-Math.PI / 2)).toBe('正西');
+    expect(formatCompassDirection((-3 * Math.PI) / 4)).toBe('西北');
+  });
+
   it('ships T0 blade characters with hand sockets and calibrated T0 blade weapon GLB', async () => {
     const g = globalThis as Record<string, unknown>;
     const prevWindow = g.window;
@@ -290,7 +327,16 @@ describe('@inksnow/client Three.js + Audio + Scene stack', () => {
         '../../public/assets/models',
       );
 
-      for (const fileName of ['blade_male_t0.glb', 'blade_female_t0.glb']) {
+      const bladeCharacterFiles = ['blade_male_t0.glb', 'blade_female_t0.glb'];
+      for (const tier of [1, 2, 3, 4, 5]) {
+        for (const gender of ['male', 'female']) {
+          for (const faction of ['righteous', 'evil']) {
+            bladeCharacterFiles.push(`blade_${gender}_t${tier}_${faction}.glb`);
+          }
+        }
+      }
+
+      for (const fileName of bladeCharacterFiles) {
         const buf = fs.readFileSync(path.join(modelsDir, 'characters', fileName));
         const gltf = await loader.parseAsync(
           buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
@@ -305,15 +351,130 @@ describe('@inksnow/client Three.js + Audio + Scene stack', () => {
         expect(leftSocket?.parent?.name).toBe('mixamorigLeftHand');
       }
 
-      const wpBuf = fs.readFileSync(path.join(modelsDir, 'weapons/blade/blade_wp_t0.glb'));
-      const wpGltf = await loader.parseAsync(
-        wpBuf.buffer.slice(wpBuf.byteOffset, wpBuf.byteOffset + wpBuf.byteLength),
+      const bladeWeaponFiles = ['blade_wp_t0.glb'];
+      for (const tier of [1, 2, 3, 4, 5]) {
+        for (const faction of ['righteous', 'evil']) {
+          bladeWeaponFiles.push(`blade_wp_t${tier}_${faction}.glb`);
+        }
+      }
+
+      for (const fileName of bladeWeaponFiles) {
+        const wpBuf = fs.readFileSync(path.join(modelsDir, 'weapons/blade', fileName));
+        const wpGltf = await loader.parseAsync(
+          wpBuf.buffer.slice(wpBuf.byteOffset, wpBuf.byteOffset + wpBuf.byteLength),
+          '',
+        );
+        wpGltf.scene.updateMatrixWorld(true);
+        const wpBox = new THREE.Box3().setFromObject(wpGltf.scene);
+        expect(wpBox.min.y, `${fileName} min.y`).toBeLessThan(0);
+        expect(wpBox.max.y, `${fileName} max.y`).toBeGreaterThan(0.5);
+      }
+
+      // Regression check: Mixamo blade grip orientation on blade_male_t0.glb
+      const orientBuf = fs.readFileSync(path.join(modelsDir, 'characters/blade_male_t0.glb'));
+      const orientGltf = await loader.parseAsync(
+        orientBuf.buffer.slice(orientBuf.byteOffset, orientBuf.byteOffset + orientBuf.byteLength),
         '',
       );
-      wpGltf.scene.updateMatrixWorld(true);
-      const wpBox = new THREE.Box3().setFromObject(wpGltf.scene);
-      expect(wpBox.min.y).toBeLessThan(0);
-      expect(wpBox.max.y).toBeGreaterThan(0.5);
+      const orientWrapper = new THREE.Group();
+      orientWrapper.add(orientGltf.scene);
+      orientWrapper.rotation.y = resolveHumanoidFacingYaw(orientGltf.scene);
+      orientWrapper.updateMatrixWorld(true);
+      const rSocket = orientGltf.scene.getObjectByName('weapon_socket_r');
+      expect(rSocket).toBeDefined();
+
+      const animsDir = path.resolve(modelsDir, '../anims/humanoid');
+      const loadAnim = (relPath: string, name: string) => {
+        const raw = JSON.parse(
+          fs.readFileSync(path.join(animsDir, relPath), 'utf8'),
+        ) as RawAnimationClip;
+        return buildClipFromRaw(raw, orientGltf.scene, name)!;
+      };
+
+      const checkStance = (relPath: string, name: string, minTipZ: number) => {
+        const clip = loadAnim(relPath, name);
+        const mixer = new THREE.AnimationMixer(orientGltf.scene);
+        const action = mixer.clipAction(clip);
+        action.setLoop(THREE.LoopOnce, 1);
+        action.clampWhenFinished = true;
+        action.play();
+        mixer.setTime(0);
+        orientWrapper.updateMatrixWorld(true);
+        const qW = new THREE.Quaternion();
+        rSocket!.getWorldQuaternion(qW);
+        const tip = new THREE.Vector3(0, 1, 0).applyQuaternion(qW);
+        const edge = new THREE.Vector3(0, 0, 1).applyQuaternion(qW);
+        const flat = new THREE.Vector3(1, 0, 0).applyQuaternion(qW);
+        expect(tip.z, `${name} tip.z`).toBeGreaterThan(minTipZ);
+        expect(edge.y, `${name} edge.y`).toBeLessThan(-0.9);
+        expect(Math.abs(flat.y), `${name} flat.y`).toBeLessThan(0.25);
+        mixer.stopAllAction();
+      };
+
+      checkStance('shared/idle.json', 'idle', 0.55);
+      checkStance('shared/walk.json', 'walk', 0.9);
+
+      for (const slashName of ['slash_01', 'slash_02', 'slash_03'] as const) {
+        const clip = loadAnim(`blade/${slashName}.json`, slashName);
+        const combat = resolveBladeSlashPlayback(slashName, clip.duration, 'combat');
+        const preview = resolveBladeSlashPlayback(slashName, clip.duration, 'preview');
+
+        if (slashName === 'slash_03') {
+          expect(clip.duration, `${slashName} raw duration`).toBeGreaterThanOrEqual(1.8);
+          expect(clip.duration, `${slashName} raw duration`).toBeLessThanOrEqual(2.3);
+          expect(combat.durationMs, `${slashName} combat duration`).toBeGreaterThanOrEqual(1000);
+          expect(combat.durationMs, `${slashName} combat duration`).toBeLessThanOrEqual(1300);
+          expect(
+            combat.durationMs * combat.vfxRatio,
+            `${slashName} hit VFX within basic cooldown`,
+          ).toBeLessThanOrEqual(BLADE_SKILLS.blade_putong_zhanji.cooldownSec * 1000);
+          expect(combat.playSpeed, `${slashName} combat playSpeed`).toBeGreaterThanOrEqual(1.4);
+          expect(combat.playSpeed, `${slashName} combat playSpeed`).toBeLessThanOrEqual(2.1);
+          expect(preview.durationMs, `${slashName} preview duration`).toBeGreaterThanOrEqual(1350);
+          expect(preview.durationMs, `${slashName} preview duration`).toBeLessThanOrEqual(1750);
+        } else {
+          expect(clip.duration, `${slashName} trimmed raw duration`).toBeGreaterThanOrEqual(0.8);
+          expect(clip.duration, `${slashName} trimmed raw duration`).toBeLessThanOrEqual(1.15);
+          expect(combat.durationMs, `${slashName} combat duration`).toBeGreaterThanOrEqual(600);
+          expect(combat.durationMs, `${slashName} combat duration <= basic cooldown`).toBeLessThanOrEqual(
+            BLADE_SKILLS.blade_putong_zhanji.cooldownSec * 1000,
+          );
+          expect(combat.playSpeed, `${slashName} combat playSpeed`).toBeGreaterThanOrEqual(1.1);
+          expect(combat.playSpeed, `${slashName} combat playSpeed`).toBeLessThanOrEqual(1.8);
+          expect(preview.durationMs, `${slashName} preview duration`).toBeGreaterThanOrEqual(750);
+          expect(preview.durationMs, `${slashName} preview duration`).toBeLessThanOrEqual(1050);
+        }
+
+        const mixer = new THREE.AnimationMixer(orientGltf.scene);
+        const action = mixer.clipAction(clip);
+        action.setLoop(THREE.LoopOnce, 1);
+        action.clampWhenFinished = true;
+        action.play();
+        let maxSpeed = 0;
+        let peakDotEdge = 0;
+        let prevTipPos: THREE.Vector3 | null = null;
+        for (let t = 0; t <= clip.duration; t += 0.03) {
+          mixer.setTime(t);
+          orientWrapper.updateMatrixWorld(true);
+          const sockPos = new THREE.Vector3();
+          const qW = new THREE.Quaternion();
+          rSocket!.getWorldPosition(sockPos);
+          rSocket!.getWorldQuaternion(qW);
+          const tipPos = sockPos.add(new THREE.Vector3(0, 0.85, 0).applyQuaternion(qW));
+          if (prevTipPos) {
+            const vel = tipPos.clone().sub(prevTipPos).divideScalar(0.03);
+            const spd = vel.length();
+            if (spd > maxSpeed) {
+              maxSpeed = spd;
+              const edge = new THREE.Vector3(0, 0, 1).applyQuaternion(qW);
+              peakDotEdge = vel.normalize().dot(edge);
+            }
+          }
+          prevTipPos = tipPos;
+        }
+        expect(peakDotEdge, `${slashName} peak edge dot`).toBeGreaterThan(0.85);
+        mixer.stopAllAction();
+      }
     } finally {
       g.window = prevWindow;
       g.document = prevDocument;
@@ -321,5 +482,20 @@ describe('@inksnow/client Three.js + Audio + Scene stack', () => {
       g.createImageBitmap = prevCreateImageBitmap;
       g.Image = prevImage;
     }
+  });
+
+  it('selects run and scales locomotion timeScale with world speed to prevent foot sliding', () => {
+    expect(resolveLocomotionAnim(2.0, false)).toBe('walk');
+    expect(resolveLocomotionAnim(8.5, false)).toBe('run');
+    expect(resolveLocomotionAnim(2.0, true)).toBe('run');
+
+    const walkScale = resolveLocomotionTimeScale('walk', 2.0, false);
+    const runBaseScale = resolveLocomotionTimeScale('run', 8.5, false);
+    const runQinggongScale = resolveLocomotionTimeScale('run', 12.0, true);
+
+    expect(walkScale).toBeCloseTo(2.0 / 1.35, 2);
+    expect(runBaseScale).toBeCloseTo(2.0, 2);
+    expect(runQinggongScale).toBeGreaterThan(runBaseScale);
+    expect(runQinggongScale).toBeLessThanOrEqual(2.65);
   });
 });

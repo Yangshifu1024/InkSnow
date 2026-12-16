@@ -106,7 +106,7 @@ export function ScenePostProcessing({
   }
 
   return (
-    <EffectComposer multisampling={0}>
+    <EffectComposer multisampling={4}>
       <Bloom
         mipmapBlur
         luminanceThreshold={bloomThreshold}
