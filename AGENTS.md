@@ -106,9 +106,10 @@ InkSnow/
 
 ### 多门派角色与兵器制作强制标准（重刀实战定版，后续门派必须遵守）
 
-1. **头身比例标尺与垫图铁律**：
+1. **Low-Poly 风格、握拳 T-Pose 与头身比例标尺铁律**：
+   - 全项目角色、兵器、披风、NPC 与怪物统一采用 **Low-Poly 平直着色（Flat Shading）几何切面风格**（干净明快纯色块、无写实噪点、无卡通黑线描边）；全人形角色标准正面水平 T-Pose 统一为**双手空手自然握拳**。
    - 全门派统一以已定版的 `blade_male_t4_righteous.glb` 与 `blade_male_t0.glb` 为 4.5 头身黄金比例标尺（归一化网格 `Y ∈ [-1, 1]` 下：`hipsY ≈ 0.385–0.412`、`neckY ≈ 0.600–0.604`、`headTopY ≈ 0.732–0.736`、`approxHeadRatio ≈ 5.54–5.57`）。
-   - **严禁脱离垫图裸跑文生 3D**：制作新门派或新性别 `t0–t5` 时，必须先以标尺渲染图为垫图参考（Reference）生成纯白底、标准水平 T-Pose 的 2D 正面立绘，目视与比例核验无大头短腿漂移后，再走 Tripo **Image to 3D**。
+   - **严禁脱离垫图裸跑文生 3D**：制作新门派或新性别 `t0–t5` 时，必须先以标尺渲染/展示图为垫图参考（Reference）生成纯白底、Low-Poly 握拳、标准水平 T-Pose 的 2D 正面立绘，目视与比例核验无大头短腿漂移后，再走 Tripo **Image to 3D**。
 2. **Tripo Studio MCP 固定参数**：
    - 统一使用 **HD `v3.5`**（`model_family: "hd"`、`model_version: "v3.5-20261108"`、`texture_quality: "standard"`、`pbr: true`、`delight: true`），角色 `face_limit: 14000`，独立兵器/披风 `face_limit: 2500`；
    - 角色绑骨统一调用 `tripo_rig_model(topology: "biped", spec: "mixamo")`（标准 53 骨 `mixamorig:*`，**严禁将任何动作内嵌进 `.glb`**）；导出统一 `format: "glb", texture_size: 2048`。
