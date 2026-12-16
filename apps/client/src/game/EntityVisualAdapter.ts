@@ -1371,12 +1371,23 @@ export class EntityVisualAdapter {
       return null;
     };
 
-    const mainBone = findBone(cal.weapon.boneName);
+    const mainSocketName =
+      cal.weapon.boneName === 'R_Hand'
+        ? 'weapon_socket_r'
+        : cal.weapon.boneName === 'L_Hand'
+          ? 'weapon_socket_l'
+          : null;
+    const mainSocket = mainSocketName ? findBone(mainSocketName) : null;
+    const mainBone = mainSocket ?? findBone(cal.weapon.boneName);
     if (mainBone) {
       const mount = new THREE.Group();
       mount.name = `weapon_mount_${vis.sessionId}_${vis.modelGen}`;
       mount.rotation.order = 'YXZ';
-      if (isMixamoRig && cal.weapon.boneName === 'R_Hand' && !cal.offhandWeapon) {
+      if (mainSocket) {
+        mount.position.set(0, 0, 0);
+        mount.rotation.set(0, 0, 0);
+        mount.scale.setScalar(1);
+      } else if (isMixamoRig && cal.weapon.boneName === 'R_Hand' && !cal.offhandWeapon) {
         mount.position.set(0, 0.045, 0.015);
         mount.rotation.set(0, (35 * Math.PI) / 180, -Math.PI / 2);
         mount.scale.setScalar(0.72);
@@ -1390,14 +1401,27 @@ export class EntityVisualAdapter {
     }
 
     if (cal.offhandWeapon) {
-      const offBone = findBone(cal.offhandWeapon.boneName);
+      const offSocketName =
+        cal.offhandWeapon.boneName === 'R_Hand'
+          ? 'weapon_socket_r'
+          : cal.offhandWeapon.boneName === 'L_Hand'
+            ? 'weapon_socket_l'
+            : null;
+      const offSocket = offSocketName ? findBone(offSocketName) : null;
+      const offBone = offSocket ?? findBone(cal.offhandWeapon.boneName);
       if (offBone) {
         const mount = new THREE.Group();
         mount.name = `offhand_weapon_mount_${vis.sessionId}_${vis.modelGen}`;
         mount.rotation.order = 'YXZ';
-        mount.position.set(...cal.offhandWeapon.position);
-        mount.rotation.set(...cal.offhandWeapon.rotation);
-        mount.scale.setScalar(cal.offhandWeapon.scale);
+        if (offSocket) {
+          mount.position.set(0, 0, 0);
+          mount.rotation.set(0, 0, 0);
+          mount.scale.setScalar(1);
+        } else {
+          mount.position.set(...cal.offhandWeapon.position);
+          mount.rotation.set(...cal.offhandWeapon.rotation);
+          mount.scale.setScalar(cal.offhandWeapon.scale);
+        }
         offBone.add(mount);
         vis.offhandWeaponMountNode = mount;
       }

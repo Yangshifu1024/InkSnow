@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { OrbitControls } from '@react-three/drei';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
 import * as THREE from 'three';
 import {
@@ -31,7 +31,10 @@ import {
 } from '../../game/BladeAnimLoader.js';
 import { ScenePostProcessing } from '../../game/ScenePostProcessing.js';
 import { cloneGltfScene, disposeObject3D, loadGltfCached } from '../../game/gltfLoader.js';
-import { createAdaptiveRenderer } from '../../game/rendererFactory.js';
+import {
+  createAdaptiveRenderer,
+  isWebGPURendererInstance,
+} from '../../game/rendererFactory.js';
 import type { ActiveRendererBackend, CharacterPreviewState } from '../../game/types.js';
 
 export interface CharacterPreviewHandle {
@@ -159,12 +162,23 @@ function createBoneMounts(
   };
 
   let weaponMount: THREE.Group | null = null;
-  const mainBone = findBone(cal.weapon.boneName);
+  const mainSocketName =
+    cal.weapon.boneName === 'R_Hand'
+      ? 'weapon_socket_r'
+      : cal.weapon.boneName === 'L_Hand'
+        ? 'weapon_socket_l'
+        : null;
+  const mainSocket = mainSocketName ? findBone(mainSocketName) : null;
+  const mainBone = mainSocket ?? findBone(cal.weapon.boneName);
   if (mainBone) {
     const mount = new THREE.Group();
     mount.name = 'preview_weapon_mount';
     mount.rotation.order = 'YXZ';
-    if (isMixamoRig && cal.weapon.boneName === 'R_Hand' && !cal.offhandWeapon) {
+    if (mainSocket) {
+      mount.position.set(0, 0, 0);
+      mount.rotation.set(0, 0, 0);
+      mount.scale.setScalar(1);
+    } else if (isMixamoRig && cal.weapon.boneName === 'R_Hand' && !cal.offhandWeapon) {
       mount.position.set(0, 0.045, 0.015);
       mount.rotation.set(0, (35 * Math.PI) / 180, -Math.PI / 2);
       mount.scale.setScalar(0.72);
@@ -179,14 +193,27 @@ function createBoneMounts(
 
   let offhandMount: THREE.Group | null = null;
   if (cal.offhandWeapon) {
-    const offBone = findBone(cal.offhandWeapon.boneName);
+    const offSocketName =
+      cal.offhandWeapon.boneName === 'R_Hand'
+        ? 'weapon_socket_r'
+        : cal.offhandWeapon.boneName === 'L_Hand'
+          ? 'weapon_socket_l'
+          : null;
+    const offSocket = offSocketName ? findBone(offSocketName) : null;
+    const offBone = offSocket ?? findBone(cal.offhandWeapon.boneName);
     if (offBone) {
       const mount = new THREE.Group();
       mount.name = 'preview_offhand_mount';
       mount.rotation.order = 'YXZ';
-      mount.position.set(...cal.offhandWeapon.position);
-      mount.rotation.set(...cal.offhandWeapon.rotation);
-      mount.scale.setScalar(cal.offhandWeapon.scale);
+      if (offSocket) {
+        mount.position.set(0, 0, 0);
+        mount.rotation.set(0, 0, 0);
+        mount.scale.setScalar(1);
+      } else {
+        mount.position.set(...cal.offhandWeapon.position);
+        mount.rotation.set(...cal.offhandWeapon.rotation);
+        mount.scale.setScalar(cal.offhandWeapon.scale);
+      }
       offBone.add(mount);
       offhandMount = mount;
     }
@@ -219,14 +246,109 @@ interface PreviewSceneContentProps {
   bindShowcase: (fn: () => void) => void;
 }
 
+function createPreviewStudioEnvTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0.0, '#fff8eb');
+    grad.addColorStop(0.45, '#e6f2fa');
+    grad.addColorStop(0.75, '#c2c7be');
+    grad.addColorStop(1.0, '#9e8d76');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 256);
+
+    const drawSoftbox = (cx: number, cy: number, radius: number, alpha: number) => {
+      const box = ctx.createRadialGradient(cx, cy, 4, cx, cy, radius);
+      box.addColorStop(0.0, `rgba(255, 250, 238, ${alpha})`);
+      box.addColorStop(0.45, `rgba(255, 245, 224, ${alpha * 0.45})`);
+      box.addColorStop(1.0, 'rgba(255, 245, 224, 0)');
+      ctx.fillStyle = box;
+      ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+    };
+    drawSoftbox(360, 68, 110, 0.92);
+    drawSoftbox(148, 86, 95, 0.68);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createPreviewBackdropTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, 512);
+    bgGrad.addColorStop(0.0, '#23333e');
+    bgGrad.addColorStop(0.55, '#19252e');
+    bgGrad.addColorStop(1.0, '#121b22');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 512, 512);
+
+    const glow = ctx.createRadialGradient(256, 260, 12, 256, 260, 235);
+    glow.addColorStop(0.0, 'rgba(217, 167, 74, 0.16)');
+    glow.addColorStop(0.5, 'rgba(120, 196, 244, 0.08)');
+    glow.addColorStop(1.0, 'rgba(18, 27, 34, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 512, 512);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function PreviewSceneContent({
   state,
   onResolvedChange,
   bindShowcase,
 }: PreviewSceneContentProps) {
+  const { gl, scene } = useThree();
   const stageRootRef = useRef<THREE.Group>(null);
   const ringMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const rimLightRef = useRef<THREE.DirectionalLight>(null);
+
+  useEffect(() => {
+    const prevBackground = scene.background;
+    const prevEnv = scene.environment;
+    const prevEnvIntensity = scene.environmentIntensity;
+
+    const backdropTex = createPreviewBackdropTexture();
+    const envTex = createPreviewStudioEnvTexture();
+    let pmremTarget: THREE.WebGLRenderTarget | null = null;
+
+    scene.background = backdropTex;
+    if (!isWebGPURendererInstance(gl)) {
+      try {
+        const pmrem = new THREE.PMREMGenerator(gl as unknown as THREE.WebGLRenderer);
+        pmremTarget = pmrem.fromEquirectangular(envTex);
+        scene.environment = pmremTarget.texture;
+        pmrem.dispose();
+      } catch {
+        scene.environment = envTex;
+      }
+    } else {
+      scene.environment = envTex;
+    }
+    scene.environmentIntensity = 1.25;
+
+    return () => {
+      scene.background = prevBackground;
+      scene.environment = prevEnv;
+      scene.environmentIntensity = prevEnvIntensity;
+      backdropTex.dispose();
+      envTex.dispose();
+      pmremTarget?.dispose();
+    };
+  }, [gl, scene]);
 
   const rigRef = useRef<PreviewRigState | null>(null);
   const modelSeqRef = useRef(0);
@@ -434,13 +556,13 @@ function PreviewSceneContent({
       const modelGroup = new THREE.Group();
       modelGroup.name = 'preview_character_root';
       modelGroup.add(modelWrapper);
-      modelGroup.scale.setScalar(1.75);
+      modelGroup.scale.setScalar(1.88);
       stageRootRef.current.add(modelGroup);
 
       gsap.fromTo(
         modelGroup.scale,
-        { x: 1.64, y: 1.64, z: 1.64 },
-        { x: 1.75, y: 1.75, z: 1.75, duration: 0.28, ease: 'power2.out' },
+        { x: 1.76, y: 1.76, z: 1.76 },
+        { x: 1.88, y: 1.88, z: 1.88, duration: 0.28, ease: 'power2.out' },
       );
 
       const mixer = new THREE.AnimationMixer(cloned);
@@ -576,30 +698,44 @@ function PreviewSceneContent({
 
   return (
     <>
-      <hemisphereLight args={['#eef6ff', '#2b2218', 0.96]} />
-      <directionalLight position={[3.2, 5.2, 4.4]} intensity={1.45} color="#fff7eb" />
+      <ambientLight intensity={0.48} color="#fff9ef" />
+      <hemisphereLight args={['#f4f9ff', '#8f7d64', 1.2]} />
+      <directionalLight position={[3.2, 5.2, 4.8]} intensity={2.35} color="#fff6e6" />
+      <directionalLight position={[-3.4, 2.8, 3.6]} intensity={1.15} color="#dceeff" />
       <directionalLight
         ref={rimLightRef}
-        position={[-3.4, 2.8, -3.0]}
-        intensity={0.85}
+        position={[-2.6, 3.4, -3.6]}
+        intensity={1.45}
         color={initialRing.rim}
       />
+      <pointLight position={[0.4, 3.2, 2.2]} intensity={1.4} distance={10} decay={2} color="#fff2d8" />
 
       <OrbitControls
         enablePan={false}
-        minDistance={2.7}
-        maxDistance={7.2}
+        minDistance={2.3}
+        maxDistance={6.6}
         minPolarAngle={0.45}
         maxPolarAngle={Math.PI / 2 - 0.04}
         enableDamping
         dampingFactor={0.12}
-        target={[0, 1.0, 0]}
+        target={[0, 0.98, 0]}
       />
 
       <group ref={stageRootRef}>
         <mesh position={[0, -0.08, 0]}>
           <cylinderGeometry args={[1.12, 1.24, 0.16, 48]} />
-          <meshStandardMaterial color="#2a3239" roughness={0.78} metalness={0.18} />
+          <meshStandardMaterial color="#42505a" roughness={0.62} metalness={0.22} />
+        </mesh>
+
+        <mesh position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[1.1, 48]} />
+          <meshStandardMaterial
+            color="#2c3740"
+            emissive="#25323b"
+            emissiveIntensity={0.45}
+            roughness={0.7}
+            metalness={0.15}
+          />
         </mesh>
 
         <mesh geometry={torusGeo} position={[0, 0.005, 0]}>
@@ -648,10 +784,10 @@ export const CharacterPreviewCanvas = forwardRef<
         <Canvas
           className="h-full w-full outline-none touch-none"
           dpr={[1, 2]}
-          camera={{ fov: 42, near: 0.1, far: 100, position: [0, 1.99, 4.18] }}
+          camera={{ fov: 40, near: 0.1, far: 100, position: [0, 1.88, 3.85] }}
           gl={(defaults) =>
             createAdaptiveRenderer(defaults.canvas, {
-              alpha: true,
+              alpha: false,
               stencil: false,
               shadows: false,
               onBackendResolved: setBackend,

@@ -375,14 +375,14 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
         </main>
       ) : (
         /* ===== 墨雪堂 · 选角与六大门派拜师殿 ===== */
-        <main className="relative z-10 mx-auto flex min-h-full w-full max-w-6xl flex-col justify-center gap-3.5 px-5 py-3.5">
+        <main className="relative z-10 mx-auto flex min-h-full w-full max-w-[1440px] flex-col justify-center gap-4 px-6 py-5">
           {/* 顶部松烟漆器账号栏 */}
-          <header className="inksnow-lacquer-panel inksnow-fade-up flex flex-wrap items-center justify-between gap-4 rounded-2xl px-6 py-4">
+          <header className="inksnow-lacquer-panel inksnow-fade-up flex flex-wrap items-center justify-between gap-4 rounded-2xl px-7 py-4">
             <CornerOrnaments tone="gold" />
             <div className="flex items-center gap-3.5">
               <SealStamp text="墨雪" tone="vermilion" />
               <div>
-                <h1 className="font-serif-wuxia text-xl font-bold tracking-wider text-[#f6dfad]">
+                <h1 className="font-serif-wuxia text-2xl font-bold tracking-wider text-[#f6dfad]">
                   墨雪堂 · 侠客名录
                 </h1>
                 <p className="text-xs text-[#b6aa96]">
@@ -433,7 +433,7 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
 
           {isCreating ? (
             /* ===== 状态 C：竖排择宗 + C 位大尺寸 3D 拜师试看 ===== */
-            <div className="grid gap-4 lg:grid-cols-12">
+            <div className="grid gap-5 lg:grid-cols-12">
               <section className="inksnow-paper-card flex flex-col justify-between rounded-2xl p-4 sm:p-5 lg:col-span-4">
                 <CornerOrnaments tone="bronze" />
                 <div>
@@ -563,7 +563,7 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
                     </button>
                   </div>
 
-                  <div className="relative h-[380px] w-full overflow-hidden rounded-xl border border-[rgba(216,178,108,0.32)] bg-gradient-to-b from-[#172329]/92 to-[#0d1418]/96 sm:h-[420px]">
+                  <div className="relative h-[440px] w-full overflow-hidden rounded-xl border border-[rgba(216,178,108,0.32)] bg-[#141e25] sm:h-[500px] lg:h-[540px]">
                     <div className="absolute left-3 top-3 z-10 flex flex-wrap items-center gap-1 rounded-xl border border-[rgba(216,178,108,0.22)] bg-[#0f161a]/75 p-1.5 backdrop-blur-sm">
                       {(
                         [
@@ -705,18 +705,18 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
             </div>
           ) : selectedChar ? (
             /* ===== 状态 B：已有角色 · 左侧名录点选 + 右侧专属选中试看 ===== */
-            <div className="grid gap-4 lg:grid-cols-12">
-              <section className="inksnow-lacquer-panel flex flex-col justify-between rounded-2xl p-5 lg:col-span-4">
+            <div className="grid gap-5 lg:min-h-[660px] lg:grid-cols-12">
+              <section className="inksnow-lacquer-panel flex flex-col justify-between rounded-2xl p-6 lg:col-span-4">
                 <CornerOrnaments tone="gold" />
                 <div>
                   <div className="mb-4 flex items-center justify-between border-b border-[rgba(216,178,108,0.2)] pb-3">
-                    <h2 className="font-serif-wuxia text-base font-bold tracking-wide text-[#f6dfad]">
+                    <h2 className="font-serif-wuxia text-lg font-bold tracking-wide text-[#f6dfad]">
                       已名录侠客
                     </h2>
                     <span className="text-[11px] text-[#b6aa96]">点击试看 · 一键出征</span>
                   </div>
 
-                  <div className="grid gap-2.5">
+                  <div className="grid gap-3">
                     {characters.map((char) => {
                       const factionTone =
                         char.faction === 'righteous'
@@ -825,7 +825,7 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
                       id="inksnow-start-create-char"
                       type="button"
                       onClick={() => setIsCreating(true)}
-                      className="inksnow-btn-vermilion w-full rounded-xl py-2.5 text-xs font-bold tracking-wider"
+                      className="inksnow-btn-vermilion w-full rounded-xl py-3 text-sm font-bold tracking-wider"
                     >
                       ＋ 创建新侠客（还可建 {MAX_CHARACTERS_PER_ACCOUNT - characters.length} 位）
                     </button>
@@ -833,13 +833,13 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
                 )}
               </section>
 
-              <section className="inksnow-lacquer-panel flex flex-col justify-between rounded-2xl p-5 lg:col-span-8">
+              <section className="inksnow-lacquer-panel flex flex-col justify-between rounded-2xl p-6 lg:col-span-8">
                 <CornerOrnaments tone="gold" />
-                <div>
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(216,178,108,0.2)] pb-3">
+                <div className="flex flex-1 flex-col">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(216,178,108,0.2)] pb-3">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="font-serif-wuxia text-lg font-bold text-[#f6dfad]">
+                        <h2 className="font-serif-wuxia text-xl font-bold text-[#f6dfad]">
                           选中试看 · {selectedChar.name}
                         </h2>
                         <span className="rounded-md border border-[rgba(216,178,108,0.34)] bg-[#141b1f]/80 px-2 py-0.5 text-[11px] text-[#e5d5b3]">
@@ -857,13 +857,13 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
                     <button
                       type="button"
                       onClick={() => previewRef.current?.playSlashShowcase()}
-                      className="inksnow-btn-gold rounded-lg px-3.5 py-1.5 text-xs font-bold"
+                      className="inksnow-btn-gold rounded-lg px-4 py-2 text-xs font-bold"
                     >
                       演示招式
                     </button>
                   </div>
 
-                  <div className="relative h-72 w-full overflow-hidden rounded-xl border border-[rgba(216,178,108,0.28)] bg-gradient-to-b from-[#172329]/90 to-[#0f161a]/95 sm:h-[340px]">
+                  <div className="relative min-h-[420px] w-full flex-1 overflow-hidden rounded-xl border border-[rgba(216,178,108,0.32)] bg-[#141e25] sm:min-h-[500px] lg:min-h-[540px]">
                     <CharacterPreviewCanvas
                       ref={previewRef}
                       state={previewState}

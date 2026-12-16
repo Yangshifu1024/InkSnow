@@ -221,6 +221,7 @@ describe('@inksnow/shared formulas & tables', () => {
     expect(HUMANOID_MOUNT_CALIBRATION.blade.weapon.boneName).toBe('R_Hand');
     expect(HUMANOID_MOUNT_CALIBRATION.blade.cloak.boneName).toBe('Spine02');
     expect(OPTIONAL_ASSET_MANIFEST.weapons).toMatchObject({
+      blade_wp_t0: './assets/models/weapons/blade/blade_wp_t0.glb',
       blade_wp_t1: './assets/models/weapons/blade/blade_wp_t1.glb',
       blade_wp_t2: './assets/models/weapons/blade/blade_wp_t2.glb',
       blade_wp_t3: './assets/models/weapons/blade/blade_wp_t3.glb',

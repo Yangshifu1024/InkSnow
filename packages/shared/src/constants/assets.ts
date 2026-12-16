@@ -157,6 +157,7 @@ export const OPTIONAL_ASSET_MANIFEST: {
   cloaks: Record<string, string>;
 } = {
   weapons: {
+    blade_wp_t0: './assets/models/weapons/blade/blade_wp_t0.glb',
     blade_wp_t1: './assets/models/weapons/blade/blade_wp_t1.glb',
     blade_wp_t2: './assets/models/weapons/blade/blade_wp_t2.glb',
     blade_wp_t3: './assets/models/weapons/blade/blade_wp_t3.glb',
@@ -332,7 +333,7 @@ export function resolveCharacterModelUrl(params: {
   };
 }
 
-export type WeaponVisualTier = 1 | 2 | 3 | 4 | 5;
+export type WeaponVisualTier = 0 | 1 | 2 | 3 | 4 | 5;
 export type CloakVisualTier = 1 | 2 | 3 | 4 | 5;
 
 export interface ResolvedWeaponVisual {
@@ -368,22 +369,27 @@ export function resolveWeaponVisual(
   const tpl = ITEM_TEMPLATES[itemId];
   const levelReq = tpl?.levelReq ?? 1;
   const effectiveSect = tpl?.sectReq ?? sect;
-  let tier: WeaponVisualTier = 1;
-  if (levelReq >= 100) tier = 5;
+  let tier: WeaponVisualTier = 0;
+  if (levelReq >= 80) tier = 5;
   else if (levelReq >= 60) tier = 4;
-  else if (levelReq >= 20) tier = 3;
-  else if (levelReq >= 5) tier = 2;
+  else if (levelReq >= 40) tier = 3;
+  else if (levelReq >= 20) tier = 2;
+  else if (levelReq >= 10) tier = 1;
 
   const modelKey = `${effectiveSect}_wp_t${tier}`;
   const manifest = manifestOverride ?? OPTIONAL_ASSET_MANIFEST.weapons;
-  const url = manifest[itemId] ?? manifest[modelKey] ?? null;
+  const url =
+    manifest[itemId] ??
+    manifest[modelKey] ??
+    (tier === 0 ? manifest[`${effectiveSect}_wp_t1`] : undefined) ??
+    null;
 
   return {
     tier,
     modelKey,
     url,
     tintHex: weaponTintByLevel(levelReq),
-    metallicBoost: Number((0.05 + (tier - 1) * 0.08).toFixed(2)),
+    metallicBoost: tier === 0 ? 0 : Number((0.05 + (tier - 1) * 0.08).toFixed(2)),
   };
 }
 

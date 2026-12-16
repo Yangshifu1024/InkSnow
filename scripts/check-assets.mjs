@@ -187,6 +187,14 @@ async function main() {
         sizeKB: Number((stat.size / 1024).toFixed(1)),
         triangles,
         animations: (gltf.animations ?? []).length,
+        ...(category === 'characters'
+          ? {
+              hasHandSockets: Boolean(
+                gltf.scene.getObjectByName('weapon_socket_r') &&
+                  gltf.scene.getObjectByName('weapon_socket_l'),
+              ),
+            }
+          : {}),
       });
     } else if (ext === '.json' && rel.startsWith('anims/')) {
       if (stat.size > SIZE_BUDGET_BYTES.animJson) {

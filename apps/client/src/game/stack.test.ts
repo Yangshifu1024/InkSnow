@@ -1,4 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { getNpcsForMap } from '@inksnow/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { audioEngine, encodePcm16MonoWav } from '../audio/AudioEngine.js';
@@ -250,5 +255,71 @@ describe('@inksnow/client Three.js + Audio + Scene stack', () => {
     const clampedDown = { alpha: 0, beta: Math.PI / 3 };
     applyCameraOrbitDelta(clampedDown, 0, -10000, 165, 185);
     expect(clampedDown.beta).toBe(MAX_CAMERA_BETA);
+  });
+
+  it('ships T0 blade characters with hand sockets and calibrated T0 blade weapon GLB', async () => {
+    const g = globalThis as Record<string, unknown>;
+    const prevWindow = g.window;
+    const prevDocument = g.document;
+    const prevSelf = g.self;
+    const prevCreateImageBitmap = g.createImageBitmap;
+    const prevImage = g.Image;
+
+    g.window = { URL: { createObjectURL: () => '' } };
+    g.document = {
+      createElementNS: () => ({ addEventListener: () => {}, setAttribute: () => {}, style: {} }),
+    };
+    g.self = g;
+    g.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
+    g.Image = class {
+      height = 1;
+      onload: (() => void) | null = null;
+      onerror = null;
+      set src(_v: string) {
+        queueMicrotask(() => {
+          this.onload?.();
+        });
+      }
+    };
+
+    try {
+      await MeshoptDecoder.ready;
+      const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+      const modelsDir = path.resolve(
+        path.dirname(fileURLToPath(import.meta.url)),
+        '../../public/assets/models',
+      );
+
+      for (const fileName of ['blade_male_t0.glb', 'blade_female_t0.glb']) {
+        const buf = fs.readFileSync(path.join(modelsDir, 'characters', fileName));
+        const gltf = await loader.parseAsync(
+          buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
+          '',
+        );
+        expect(gltf.animations, `${fileName} should have 0 embedded animations`).toHaveLength(0);
+        const rightSocket = gltf.scene.getObjectByName('weapon_socket_r');
+        const leftSocket = gltf.scene.getObjectByName('weapon_socket_l');
+        expect(rightSocket, `${fileName} missing weapon_socket_r`).toBeDefined();
+        expect(leftSocket, `${fileName} missing weapon_socket_l`).toBeDefined();
+        expect(rightSocket?.parent?.name).toBe('mixamorigRightHand');
+        expect(leftSocket?.parent?.name).toBe('mixamorigLeftHand');
+      }
+
+      const wpBuf = fs.readFileSync(path.join(modelsDir, 'weapons/blade/blade_wp_t0.glb'));
+      const wpGltf = await loader.parseAsync(
+        wpBuf.buffer.slice(wpBuf.byteOffset, wpBuf.byteOffset + wpBuf.byteLength),
+        '',
+      );
+      wpGltf.scene.updateMatrixWorld(true);
+      const wpBox = new THREE.Box3().setFromObject(wpGltf.scene);
+      expect(wpBox.min.y).toBeLessThan(0);
+      expect(wpBox.max.y).toBeGreaterThan(0.5);
+    } finally {
+      g.window = prevWindow;
+      g.document = prevDocument;
+      g.self = prevSelf;
+      g.createImageBitmap = prevCreateImageBitmap;
+      g.Image = prevImage;
+    }
   });
 });

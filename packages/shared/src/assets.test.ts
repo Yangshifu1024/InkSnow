@@ -108,9 +108,11 @@ describe('character & equipment visual resolvers', () => {
     expect(HUMANOID_MOUNT_CALIBRATION.twinblade.offhandWeapon?.boneName).toBe('L_Hand');
   });
 
-  it('maps weapons across 5 visual tiers and cloaks across 3 tiers', () => {
+  it('maps weapons across 6 visual tiers (t0..t5) and cloaks across 5 tiers', () => {
     const mockWeapons = {
+      blade_wp_t0: './assets/models/weapons/blade/blade_wp_t0.glb',
       blade_wp_t1: './assets/models/weapons/blade/blade_wp_t1.glb',
+      bow_wp_t1: './assets/models/weapons/bow/bow_wp_t1.glb',
       bow_wp_t5: './assets/models/weapons/bow/bow_wp_t5.glb',
     };
     const mockCloaks: Record<string, string> = {
@@ -121,13 +123,25 @@ describe('character & equipment visual resolvers', () => {
     };
 
     expect(resolveWeaponVisual('wood_blade', 'blade', mockWeapons)).toMatchObject({
+      tier: 0,
+      modelKey: 'blade_wp_t0',
+      url: './assets/models/weapons/blade/blade_wp_t0.glb',
+      metallicBoost: 0,
+    });
+    expect(resolveWeaponVisual('', 'bow', mockWeapons)).toMatchObject({
+      tier: 0,
+      modelKey: 'bow_wp_t0',
+      url: './assets/models/weapons/bow/bow_wp_t1.glb',
+    });
+    expect(resolveWeaponVisual('blade_wp_lv10', 'blade', mockWeapons)).toMatchObject({
       tier: 1,
       modelKey: 'blade_wp_t1',
       url: './assets/models/weapons/blade/blade_wp_t1.glb',
     });
-    expect(resolveWeaponVisual('blade_wp_lv10', 'blade', mockWeapons).tier).toBe(2);
+    expect(resolveWeaponVisual('blade_wp_lv20', 'blade', mockWeapons).tier).toBe(2);
     expect(resolveWeaponVisual('blade_wp_lv40', 'blade', mockWeapons).tier).toBe(3);
-    expect(resolveWeaponVisual('blade_wp_lv80', 'blade', mockWeapons).tier).toBe(4);
+    expect(resolveWeaponVisual('blade_wp_lv60', 'blade', mockWeapons).tier).toBe(4);
+    expect(resolveWeaponVisual('blade_wp_lv80', 'blade', mockWeapons).tier).toBe(5);
     expect(resolveWeaponVisual('bow_wp_lv100', 'bow', mockWeapons)).toMatchObject({
       tier: 5,
       modelKey: 'bow_wp_t5',
