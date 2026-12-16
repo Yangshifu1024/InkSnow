@@ -34,6 +34,7 @@ import { ScenePostProcessing } from './ScenePostProcessing.js';
 import { VfxPipeline } from './VfxPipeline.js';
 import { ZonePhysicsWorld, type ZonePhysicsApi } from './ZonePhysicsWorld.js';
 import { buildZoneWorld, type ZoneWorldBuildResult } from './ZoneSceneBuilder.js';
+import { applyCameraOrbitDelta, setSphericalCameraPosition } from './cameraOrbit.js';
 import { createAdaptiveRenderer } from './rendererFactory.js';
 import type {
   ActiveRendererBackend,
@@ -729,12 +730,7 @@ function WorldSceneController({
 
     const onPointerMove = (e: PointerEvent) => {
       if (document.pointerLockElement === canvas) {
-        const cam = camStateRef.current;
-        cam.alpha -= e.movementX / 165;
-        cam.beta = Math.max(
-          0.08,
-          Math.min(Math.PI / 2 - 0.03, cam.beta - e.movementY / 185),
-        );
+        applyCameraOrbitDelta(camStateRef.current, e.movementX, e.movementY, 165, 185);
         return;
       }
 
@@ -743,9 +739,7 @@ function WorldSceneController({
         const dy = e.clientY - dragStateRef.current.lastY;
         dragStateRef.current.lastX = e.clientX;
         dragStateRef.current.lastY = e.clientY;
-        const cam = camStateRef.current;
-        cam.alpha -= dx / 165;
-        cam.beta = Math.max(0.08, Math.min(Math.PI / 2 - 0.03, cam.beta - dy / 185));
+        applyCameraOrbitDelta(camStateRef.current, dx, dy, 165, 185);
         return;
       }
 
@@ -809,9 +803,7 @@ function WorldSceneController({
         dragStateRef.current.touchLastX = e.touches[0].clientX;
         dragStateRef.current.touchLastY = e.touches[0].clientY;
         if (Math.hypot(dx, dy) > 2) {
-          const cam = camStateRef.current;
-          cam.alpha -= dx / 200;
-          cam.beta = Math.max(0.08, Math.min(Math.PI / 2 - 0.03, cam.beta - dy / 220));
+          applyCameraOrbitDelta(camStateRef.current, dx, dy, 200, 220);
         }
       }
     };
@@ -1189,11 +1181,15 @@ function WorldSceneController({
       cam.targetY = y + 1.9 - 0.32 * cam.tryOnBlend;
       cam.targetZ = local.z + offsetZ;
 
-      const sinBeta = Math.sin(cam.beta);
-      const camX = cam.targetX + cam.radius * sinBeta * Math.cos(cam.alpha);
-      const camY = cam.targetY + cam.radius * Math.cos(cam.beta);
-      const camZ = cam.targetZ + cam.radius * sinBeta * Math.sin(cam.alpha);
-      camera.position.set(camX, camY, camZ);
+      setSphericalCameraPosition(
+        camera.position,
+        cam.targetX,
+        cam.targetY,
+        cam.targetZ,
+        cam.alpha,
+        cam.beta,
+        cam.radius,
+      );
       camera.lookAt(cam.targetX, cam.targetY, cam.targetZ);
 
       playPlayerLocomotion(local, isMovingVisual, now);
@@ -1222,11 +1218,14 @@ function WorldSceneController({
     } else {
       // 尚未收到本地玩家 Schema 前仍正确对齐出生点相机
       const cam = camStateRef.current;
-      const sinBeta = Math.sin(cam.beta);
-      camera.position.set(
-        cam.targetX + cam.radius * sinBeta * Math.cos(cam.alpha),
-        cam.targetY + cam.radius * Math.cos(cam.beta),
-        cam.targetZ + cam.radius * sinBeta * Math.sin(cam.alpha),
+      setSphericalCameraPosition(
+        camera.position,
+        cam.targetX,
+        cam.targetY,
+        cam.targetZ,
+        cam.alpha,
+        cam.beta,
+        cam.radius,
       );
       camera.lookAt(cam.targetX, cam.targetY, cam.targetZ);
     }

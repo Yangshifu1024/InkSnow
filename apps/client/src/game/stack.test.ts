@@ -8,6 +8,12 @@ import {
   type RawAnimationClip,
 } from './BladeAnimLoader.js';
 import { STARTER_VILLAGE_BUILDINGS } from './ZoneSceneBuilder.js';
+import {
+  MAX_CAMERA_BETA,
+  MIN_CAMERA_BETA,
+  applyCameraOrbitDelta,
+  setSphericalCameraPosition,
+} from './cameraOrbit.js';
 import { disposeObject3D } from './gltfLoader.js';
 
 describe('@inksnow/client Three.js + Audio + Scene stack', () => {
@@ -171,5 +177,78 @@ describe('@inksnow/client Three.js + Audio + Scene stack', () => {
       audioEngine.playHeal();
       audioEngine.dispose();
     }).not.toThrow();
+  });
+
+  it('orbits camera right when dragging right and tilts pitch cleanly with clamping', () => {
+    const target = new THREE.Vector3(10, 2, -5);
+    const radius = 21;
+    const worldUp = new THREE.Vector3(0, 1, 0);
+
+    for (const initialAlpha of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const camState = { alpha: initialAlpha, beta: Math.PI / 3.1 };
+      const camera = new THREE.PerspectiveCamera();
+      setSphericalCameraPosition(
+        camera.position,
+        target.x,
+        target.y,
+        target.z,
+        camState.alpha,
+        camState.beta,
+        radius,
+      );
+      camera.lookAt(target);
+
+      const oldPos = camera.position.clone();
+      const oldForward = new THREE.Vector3();
+      camera.getWorldDirection(oldForward);
+      const oldRight = new THREE.Vector3().crossVectors(oldForward, worldUp).normalize();
+
+      // Right drag (dx > 0) should orbit camera left around target so forward turns right
+      applyCameraOrbitDelta(camState, 24, 0, 165, 185);
+      setSphericalCameraPosition(
+        camera.position,
+        target.x,
+        target.y,
+        target.z,
+        camState.alpha,
+        camState.beta,
+        radius,
+      );
+      camera.lookAt(target);
+
+      const deltaPos = camera.position.clone().sub(oldPos);
+      const newForward = new THREE.Vector3();
+      camera.getWorldDirection(newForward);
+      expect(deltaPos.dot(oldRight)).toBeLessThan(0);
+      expect(newForward.dot(oldRight)).toBeGreaterThan(0);
+
+      // Down drag (dy > 0) lowers beta, raising camera and tilting view downward
+      const beforePitchPos = camera.position.clone();
+      const beforePitchForward = newForward.clone();
+      applyCameraOrbitDelta(camState, 0, 24, 165, 185);
+      setSphericalCameraPosition(
+        camera.position,
+        target.x,
+        target.y,
+        target.z,
+        camState.alpha,
+        camState.beta,
+        radius,
+      );
+      camera.lookAt(target);
+
+      const afterPitchForward = new THREE.Vector3();
+      camera.getWorldDirection(afterPitchForward);
+      expect(camera.position.y).toBeGreaterThan(beforePitchPos.y);
+      expect(afterPitchForward.y).toBeLessThan(beforePitchForward.y);
+    }
+
+    const clampedUp = { alpha: 0, beta: Math.PI / 3 };
+    applyCameraOrbitDelta(clampedUp, 0, 10000, 165, 185);
+    expect(clampedUp.beta).toBe(MIN_CAMERA_BETA);
+
+    const clampedDown = { alpha: 0, beta: Math.PI / 3 };
+    applyCameraOrbitDelta(clampedDown, 0, -10000, 165, 185);
+    expect(clampedDown.beta).toBe(MAX_CAMERA_BETA);
   });
 });
