@@ -20,14 +20,14 @@
 | 文档 | 真值范围 |
 | :--- | --- |
 | [docs/mvp-spec.md](./docs/mvp-spec.md) | **MVP 施工总纲**：`01 青墨镇` + `02 桃溪古道` + 重刀百级完整功能、任务线 `Q1–Q10`/`T1–T5`/`B1`、PK/组队/拆解重铸、`M0–M6` 里程碑 |
-| [docs/tech-architecture.md](./docs/tech-architecture.md) | **全栈技术架构**：Babylon.js 8 + React/Zustand、Colyseus `20Hz/15Hz` + 网格 AOI、SQLite WAL + Drizzle、账号认证、部署及资产规范 |
+| [docs/tech-architecture.md](./docs/tech-architecture.md) | **全栈技术架构**：Three.js（`WebGPURenderer` 优先 / `WebGLRenderer` 降级）+ R3F + Drei + Rapier + Howler.js + React/Zustand、Colyseus `20Hz/15Hz` + 网格 AOI、SQLite WAL + Drizzle、账号认证、部署及资产规范 |
 | [docs/progression.md](./docs/progression.md) | `Lv.100` 封顶曲线、`10/20/40/60/80` 卡级、`1/2/3/4/5/6` 气功点、`Δ>10` 零奖励、死亡扣 `1%` 经验、线性巅峰星盘 |
 | [docs/world-roster-and-spawns.md](./docs/world-roster-and-spawns.md) | NPC 精确坐标与怪物分片刷怪表（青墨镇 `8` NPC / `159` 怪；桃溪古道 `5` NPC / `118` 怪） |
 | [docs/sect-skills.md](./docs/sect-skills.md) | 全 6 门派 7 键技能数值、双盟光效色系（青云晴雪蓝 vs 赤霄墨焰红）、PVP `0.45×` 系数与 `72` 项气功 |
 | [docs/sect-equipment.md](./docs/sect-equipment.md) | 精简 `6` 槽全百级兵器/衣甲/护腕/战靴/护心玉/披风数值、`24` 条绝世词缀与披风染坊配色 |
 | [docs/forging-and-enhancement.md](./docs/forging-and-enhancement.md) | `+1~+15` 淬锋概率/材料、永不碎装、`100` 祝福保底、`0` 碎银全阶段免费无损继承、`7` 阶神兵流光 |
 | [docs/tripo-model-prompts-and-pipeline.md](./docs/tripo-model-prompts-and-pipeline.md) | **3D 角色/兵器/披风与 Mixamo 动作流水线标准**：4.5 头身垫图比例标尺、Tripo HD v3.5 2K + Mixamo 53 骨参数、纯外部动作 JSON 与朝向自动对齐铁律 |
-| [docs/pitfalls-and-fixes.md](./docs/pitfalls-and-fixes.md) | **实战踩坑与根因手册**：Babylon 8 动画时钟冻结、白模共享材质销毁、`Hip` 水平根位移剥离、20Hz 移动同步防回退与挂机全拾要点 |
+| [docs/pitfalls-and-fixes.md](./docs/pitfalls-and-fixes.md) | **实战踩坑与根因手册**：共享材质释放、贴图同步生成、`Hip` 水平根位移剥离、20Hz 移动同步防回退与挂机全拾要点 |
 | [docs/post-mvp-roadmap.md](./docs/post-mvp-roadmap.md) | **MVP 后续研发任务拆解蓝图**：`P1–P6` 里程碑规划（摆摊/音效/五大门派/`03–10` 大域/无极雪境/美术管线/帮派社交/压测部署） |
 
 ---
@@ -44,15 +44,16 @@ InkSnow/
 │       ├── rooms/         # ZoneRoom (20Hz 权威仿真 / 15Hz 同步 / StateView AOI)
 │       ├── schema/        # @colyseus/schema v3 状态建模 (@view() 视野隔离)
 │       └── services/      # SessionRegistry (4001 防顶号) 等跨房间进程服务
-├── apps/client/           # @inksnow/client: Vite 6 + Babylon.js 8 + React 19 + Zustand 5 + Tailwind v4
-│   ├── public/assets/     # 下游运行时压缩资源 (仅放模型/动作 JSON/音效)
+├── apps/client/           # @inksnow/client: Vite 6 + Three.js (WebGPU 优先/WebGL 降级) + R3F + Drei + Rapier + GSAP + Howler.js + React 19 + Zustand 5 + Tailwind v4
+│   ├── public/            # 下游运行时压缩资源 (assets/ 模型/动作 JSON/音效 + draco/ 解码器)
 │   └── src/
-│       ├── game/          # EngineHost (纯 TS + Babylon.js 8，严禁耦合 React)
+│       ├── audio/         # AudioEngine (Howler.js + WAV 合成音色/BGM 管理)
+│       ├── game/          # WorldCanvas + ZoneSceneBuilder + ZonePhysicsWorld + EntityVisualAdapter + VfxPipeline + ScenePostProcessing
 │       ├── net/           # apiClient + colyseusClient
 │       ├── state/         # hudStore (Zustand 低频 HUD 状态)
-│       └── ui/            # React 19 + Tailwind 游戏面板与登录界面
+│       └── ui/            # React 19 + Tailwind 游戏面板、登录界面与 CharacterPreviewCanvas
 ├── assets/                # 上游制作源文件库 (2D 概念图、静模、Mixamo 绑骨/动作 FBX，绝不进构建)
-└── scripts/               # import-mixamo-anim.mjs 等离线资产管线脚本
+└── scripts/               # import-mixamo-anim.mjs、optimize-glb.mjs、check-assets.mjs 等离线资产管线脚本
 ```
 
 ---
@@ -60,23 +61,23 @@ InkSnow/
 ## 4. 关键工程约束与避坑铁律
 
 1. **60fps 渲染与 React 状态严格解耦**：
-   - Babylon.js 8 渲染循环（`apps/client/src/game/`）不得引入 React；坐标、朝向、插值、骨骼动画与粒子必须直接操作 Babylon TransformNode/Mesh 与本地 `Map`，**禁止以 60fps 写入 Zustand / React State**；HUD 展示坐标等数据必须按 `≤10Hz` 节流同步。
-2. **glTF 右手坐标系约定**：
-   - `EngineHost` 必须保持 `scene.useRightHandedSystem = true`，确保加载 `blade.glb` 与 Mixamo 导出的动作 JSON 时手性与骨骼朝向一致。
+   - R3F `useFrame` 渲染循环（`apps/client/src/game/`）不得高频触发 React/Zustand 状态更新；坐标、朝向、插值、`THREE.AnimationMixer` 骨骼动画、粒子与 `GSAP` 缓动必须直接操作 Three.js `Object3D` 与本地 `Map`，**禁止以 60fps 写入 Zustand / React State**；HUD 展示坐标等数据必须按 `≤10Hz` 节流同步。
+2. **glTF 右手坐标系与双后端渲染约定**：
+   - Three.js 原生采用标准 glTF 右手坐标系（`+Z` 朝前）；`rendererFactory.ts` 优先创建 `WebGPURenderer`（搭配 TSL `RenderPipeline` + `BloomNode`）并在浏览器不支持 WebGPU 时自动降级至 `WebGLRenderer`（搭配 `@react-three/postprocessing` `EffectComposer` + `Bloom` + `ToneMapping`），确保 `blade.glb` 与 Mixamo 动作 JSON 手性及色彩管线一致。
 3. **Colyseus 装饰器 TypeScript 配置**：
    - `apps/server/tsconfig.json` 必须保留 `"experimentalDecorators": true` 与 `"useDefineForClassFields": false`，否则 ES2022 类字段初始化会覆盖 `@colyseus/schema` v3 的 `@type` / `@view()` 装饰器。
 4. **`pnpm` 依赖约束**：
    - 服务端直接依赖 `@colyseus/core` + `@colyseus/ws-transport` + `@colyseus/schema` + `@colyseus/monitor`（测试使用 `colyseus.js`）；**禁止引入**依赖 `uWebSockets.js` Git URL 的包（触发 pnpm `ERR_PNPM_EXOTIC_SUBDEP`）。
    - `pnpm-workspace.yaml` 保持 `autoInstallPeers: false` 及 `better-sqlite3` / `esbuild` / `msgpackr-extract` 的 `allowBuilds: true`。
-   - `three` 仅存在于根目录 `devDependencies` 供 `scripts/import-mixamo-anim.mjs` 离线脚本使用，**严禁向 `apps/client` 重新引入 `three`**。
+   - 全工作区统一使用单版本 `three`（客户端运行时、`@react-three/fiber`、`@react-three/drei` 与离线脚本 `scripts/import-mixamo-anim.mjs` 共用），资产压缩统一基于 `@gltf-transform/cli` + `draco3dgltf` + `meshoptimizer`（`pnpm optimize:glb`）。
 5. **服务端权威与数据库防刷装铁律**：
    - 移动、战斗判定、掉落、经验、`Δ>10` 红线、强化/继承/拆解/重铸全部以服务端为唯一权威，**绝不信任客户端传入的结果数值**。
    - 涉及金币、材料扣减、装备词条变更、转职或角色删除的操作，必须走 `better-sqlite3` 同步事务（`sqlite.transaction(...)`）立即落盘，私有背包/任务/属性数据通过 `client.send('player_self', ...)` 单播，禁止放进公开 `@colyseus/schema` 广播。
 6. **修改共享包后必须构建**：
    - `@inksnow/server` 与 `@inksnow/client` 读取 `@inksnow/shared` 编译产物 `./dist/index.js`；修改 `packages/shared` 后需运行 `pnpm build:shared`（或 `pnpm dev` 自动 watch 编译）。
-7. **Babylon 8 / glTF 动画与同步避坑红线（详见 [docs/pitfalls-and-fixes.md](./docs/pitfalls-and-fixes.md)）**：
-   - **严禁**向 `new Texture()` 传入 `data:image/svg+xml`（必须使用同步 Canvas `DynamicTexture`），以免永久卡住 `scene._pendingData` 冻结全场景动画；
-   - **严禁**对 `AssetContainer.instantiateModelsToScene()` 创建的玩家根节点调用 `dispose(false, true)`，必须使用 `dispose(false, false)` 保留共享 `PBRMaterial` 与贴图防止白模；加载容器后须立即 `stop()` 容器动画；
+7. **Three.js / glTF 动画与同步避坑红线（详见 [docs/pitfalls-and-fixes.md](./docs/pitfalls-and-fixes.md)）**：
+   - **严禁**异步 SVG URL 阻塞贴图加载，程序化铭牌/地面纹理统一使用同步 Canvas `THREE.CanvasTexture`；
+   - **严禁**对 `loadGltfCached` + `cloneGltfScene` 共享的 GLB 材质调用无条件销毁，卸载实体必须保留 `{ disposeGeometries: false, disposeMaterials: false, disposeTextures: false }`（仅销毁按实体单独 `clone()` 的兵器/披风材质）；
    - Tripo/Mixamo 动作若带 `Hip.position` 水平 Root Motion，必须在 `BoneRoot` 骨架空间清零 `X/Z` 并保留 `Y` 轴起伏，防止跑动漂移或下沉；
    - 服务端 `pendingMove` 须按 `updatedAt` 续帧（收到停止包或 `>180ms` 超时才清空），禁止在 20Hz `simulationTick` 中每帧无条件置空导致走路回退。
 
@@ -120,7 +121,7 @@ InkSnow/
    - 全门派共用 `apps/client/public/assets/anims/humanoid/shared/` 下的 7 个基础动作（`idle`、`walk`、`run`、`sit`、`fall`、`dance_male`、`dance_female`），后续新门派**无需重复导出基础动作**，仅需以 `assets/animations/mixamo/mixamo_ref_tpose.fbx` 为 `--ref` 导出门派专属攻击动作（`anims/humanoid/<sect>/slash_01..03.json`）；
    - 如需重导基础动作，必须保留实战校正参数：`idle` 加 `--upright-deg 16`（防低头含胸）、`walk` 与 `run` 加 `--align-legs`（防背后鸭子腿外撇）、超长动作（如 `sit`）使用 `--fps 20` 控制单文件 `< 512 KB`。
 5. **骨骼朝向（`+X` vs `+Z`）与 `mixamorig:` 冒号自动兼容**：
-   - Tripo MCP 导出的 Mixamo 角色原始面向 `+X`（`LeftHand.z < 0`、`RightHand.z > 0`），网页或 Blender 手工导出可能面向 `+Z`，且 Three.js 会剥离 `mixamorig:` 冒号而 Babylon 8 保留冒号；
+   - Tripo MCP 导出的 Mixamo 角色原始面向 `+X`（`LeftHand.z < 0`、`RightHand.z > 0`），网页或 Blender 手工导出可能面向 `+Z`，且 Three.js `GLTFLoader` 会自动剥离骨骼名中的 `:` 冒号；
    - **严禁按文件名硬编码朝向分支**，统一通过运行时 `BladeAnimLoader.resolveHumanoidFacingYaw` 与离线脚本 `detectWrapperYawToPlusZ` 自动对齐至 `+Z`，骨骼查找统一忽略 `:`。
 6. **兵器几何原点与双态持握校验**：
    - 独立兵器绝不绑骨，握柄中心必须置于 `(0, 0, 0)`、刃尖/枪尖朝正上方 `+Y`；入库后须同时验证 `idle` 与 `walk` 状态下的右手挂载角（如重刀 Mixamo 右手校准为旋转 `(0, 35°, -90°)`、缩放 `0.72`），确保行走时兵器朝正前方而非斜偏。

@@ -18,7 +18,7 @@ import type {
 import type {
   MinimapEntityDot,
   SelectedTargetHud,
-} from '../game/EngineHost.js';
+} from '../game/types.js';
 import type {
   EnhanceResultPayload,
   NpcDialoguePayload,

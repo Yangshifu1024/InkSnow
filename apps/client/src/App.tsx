@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { AnySkillId, CharacterSummary, MapId } from '@inksnow/shared';
 import { audioEngine } from './audio/AudioEngine.js';
-import { EngineHost } from './game/EngineHost.js';
+import { WorldCanvas } from './game/WorldCanvas.js';
+import type { WorldCallbacks, WorldCanvasHandle, WorldSelfMeta } from './game/types.js';
 import { fetchCharacters, getStoredToken, setStoredToken } from './net/apiClient.js';
 import { zoneClient, type JoinZoneCallbacks } from './net/colyseusClient.js';
 import { useHudStore } from './state/hudStore.js';
@@ -38,8 +39,7 @@ export function App() {
     setActiveModal,
     toggleModal,
   } = useHudStore();
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const hostRef = useRef<EngineHost | null>(null);
+  const hostRef = useRef<WorldCanvasHandle | null>(null);
   const manualLeaveRef = useRef(false);
 
   useEffect(() => {
@@ -186,7 +186,6 @@ export function App() {
           }
         },
         onDisconnected: (code) => {
-          hostRef.current?.dispose();
           hostRef.current = null;
           leaveWorld(
             code === 4001
@@ -206,7 +205,7 @@ export function App() {
         ...callbacks,
       });
 
-      if (room.state?.players && canvasRef.current) {
+      if (room.state?.players) {
         hostRef.current?.syncZoneState(room.state);
       }
       return room;
@@ -240,7 +239,6 @@ export function App() {
 
   async function handleLeaveWorld() {
     manualLeaveRef.current = true;
-    hostRef.current?.dispose();
     hostRef.current = null;
     await zoneClient.leave();
     leaveWorld(null);
@@ -259,17 +257,8 @@ export function App() {
     hostRef.current?.moveToWorld(x, z);
   }, []);
 
-  useEffect(() => {
-    if (!inWorld || !self || !canvasRef.current) return;
-    const room = zoneClient.currentRoom;
-    if (!room) return;
-
-    const host = new EngineHost({
-      canvas: canvasRef.current,
-      mapId: self.mapId,
-      localSessionId: room.sessionId,
-      initialX: self.x,
-      initialZ: self.z,
+  const worldCallbacks = useMemo<WorldCallbacks>(
+    () => ({
       onMoveInput: (input) => zoneClient.sendMoveInput(input),
       onHudTick: (coords, count, detail) =>
         updateHudTick(
@@ -289,27 +278,49 @@ export function App() {
       onStallInspect: (ownerId) => zoneClient.sendStallInspect(ownerId),
       onQuickUseItem: (itemId) => zoneClient.sendUseItem(itemId),
       onHotkeyPanel: (panel) => toggleModal(panel),
-    });
-    host.setSelfMeta({
-      sect: self.sect,
-      hotbar: self.hotbar,
-      moveSpeed: self.stats.moveSpeed,
-      isAutoHunt: self.autoSettings.autoHunt,
-      isDead: self.hp <= 0,
-      isStalling: Boolean(self.stall),
-    });
-    hostRef.current = host;
-    if (room.state) {
-      host.syncZoneState(room.state);
-    }
+    }),
+    [toggleModal, updateHudTick],
+  );
 
-    return () => {
-      host.dispose();
-      if (hostRef.current === host) {
-        hostRef.current = null;
-      }
+  const initialSelfMeta = useMemo<WorldSelfMeta>(() => {
+    const snap = useHudStore.getState().self;
+    return {
+      sect: snap?.sect ?? 'blade',
+      hotbar: snap?.hotbar,
+      moveSpeed: snap?.stats.moveSpeed ?? 6,
+      isAutoHunt: snap?.autoSettings.autoHunt ?? false,
+      isDead: snap ? snap.hp <= 0 : false,
+      isStalling: Boolean(snap?.stall),
     };
-  }, [inWorld, self?.id, toggleModal, updateHudTick]);
+  }, [inWorld, self?.id]);
+
+  const handleWorldReady = useCallback((handle: WorldCanvasHandle) => {
+    hostRef.current = handle;
+    const snap = useHudStore.getState().self;
+    if (snap) {
+      handle.setSelfMeta({
+        sect: snap.sect,
+        hotbar: snap.hotbar,
+        moveSpeed: snap.stats.moveSpeed,
+        isAutoHunt: snap.autoSettings.autoHunt,
+        isDead: snap.hp <= 0,
+        isStalling: Boolean(snap.stall),
+      });
+    }
+    const room = zoneClient.currentRoom;
+    if (room) {
+      handle.setLocalSessionId(room.sessionId);
+      if (room.state) {
+        handle.syncZoneState(room.state);
+      }
+    }
+  }, []);
+
+  const handleBackendChange = useCallback((backend: 'webgpu' | 'webgl') => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.rendererBackend = backend;
+    }
+  }, []);
 
   useEffect(() => {
     const tryOnOpen =
@@ -321,10 +332,19 @@ export function App() {
 
   return (
     <div className="relative h-full w-full select-none overflow-hidden bg-[#141a1d]">
-      <canvas
-        ref={canvasRef}
-        className={`block h-full w-full outline-none ${inWorld ? '' : 'hidden'}`}
-      />
+      {inWorld && self ? (
+        <WorldCanvas
+          ref={hostRef}
+          mapId={self.mapId}
+          localSessionId={zoneClient.currentRoom?.sessionId ?? ''}
+          initialX={self.x}
+          initialZ={self.z}
+          initialSelfMeta={initialSelfMeta}
+          callbacks={worldCallbacks}
+          onBackendChange={handleBackendChange}
+          onReady={handleWorldReady}
+        />
+      ) : null}
       {inWorld ? (
         <GameHud
           onLeaveWorld={handleLeaveWorld}

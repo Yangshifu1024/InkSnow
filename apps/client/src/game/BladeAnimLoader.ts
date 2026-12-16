@@ -1,12 +1,4 @@
-import {
-  Animation,
-  AnimationGroup,
-  Quaternion,
-  Vector3,
-  type Scene,
-  type Skeleton,
-  type TransformNode,
-} from '@babylonjs/core';
+import * as THREE from 'three';
 import {
   SECT_SLASH_ANIM_MANIFEST,
   SHARED_ANIM_MANIFEST,
@@ -15,14 +7,14 @@ import {
 
 export type BladeClipName = 'slash_01' | 'slash_02' | 'slash_03';
 
-interface RawClipTrack {
+export interface RawClipTrack {
   name: string;
   times: number[];
   values: number[];
   type: 'quaternion' | 'vector';
 }
 
-interface RawAnimationClip {
+export interface RawAnimationClip {
   name: string;
   duration: number;
   tracks: RawClipTrack[];
@@ -77,197 +69,115 @@ export function loadSharedBaseClips(): Promise<
   return cachedSharedClipsPromise;
 }
 
-function collectBoneNodeMap(
-  root: TransformNode,
-  skeleton: Skeleton | null,
-  namePrefix?: string,
-): Map<string, TransformNode> {
-  const nodeByName = new Map<string, TransformNode>();
-
-  for (const tn of root.getChildTransformNodes(false)) {
-    let clean = tn.name.replace(/^clone_/, '');
-    if (namePrefix && clean.startsWith(namePrefix)) {
-      clean = clean.slice(namePrefix.length);
+function collectNodeNameMap(root: THREE.Object3D): Map<string, string> {
+  const map = new Map<string, string>();
+  root.traverse((obj) => {
+    if (!obj.name) return;
+    const bare = obj.name.replace(/:/g, '');
+    map.set(obj.name, obj.name);
+    if (!map.has(bare)) {
+      map.set(bare, obj.name);
     }
-    nodeByName.set(clean, tn);
-    nodeByName.set(clean.replace(/:/g, ''), tn);
-    nodeByName.set(tn.name, tn);
-  }
-  if (skeleton) {
-    for (const bone of skeleton.bones) {
-      const linked = bone.getTransformNode();
-      if (linked) {
-        nodeByName.set(bone.name, linked);
-        nodeByName.set(bone.name.replace(/:/g, ''), linked);
-      }
-    }
-  }
-  return nodeByName;
+  });
+  return map;
 }
 
-function buildAnimationGroupFromClip(params: {
-  scene: Scene;
-  nodeByName: Map<string, TransformNode>;
-  raw: RawAnimationClip;
-  groupName: string;
-  keyPrefix: string;
-  loopMode: number;
-  speedRatio: number;
-}): AnimationGroup | null {
-  const { scene, nodeByName, raw, groupName, keyPrefix, loopMode, speedRatio } = params;
+export function buildClipFromRaw(
+  raw: RawAnimationClip,
+  root: THREE.Object3D,
+  clipName = raw.name,
+): THREE.AnimationClip | null {
   if (!Array.isArray(raw.tracks)) return null;
-
-  const group = new AnimationGroup(groupName, scene);
-  const fps = 30;
+  const nodeNameMap = collectNodeNameMap(root);
+  const tracks: THREE.KeyframeTrack[] = [];
 
   for (const track of raw.tracks) {
     const dotIdx = track.name.lastIndexOf('.');
     if (dotIdx === -1) continue;
-    const boneName = track.name.slice(0, dotIdx);
+    const rawBone = track.name.slice(0, dotIdx);
     const prop = track.name.slice(dotIdx + 1);
-    const targetNode = nodeByName.get(boneName);
-    if (!targetNode) continue;
+    const matchedName = nodeNameMap.get(rawBone) ?? nodeNameMap.get(rawBone.replace(/:/g, ''));
+    if (!matchedName || track.times.length === 0) continue;
 
     if (prop === 'quaternion' && track.type === 'quaternion') {
-      const anim = new Animation(
-        `${keyPrefix}_${boneName}_quat`,
-        'rotationQuaternion',
-        fps,
-        Animation.ANIMATIONTYPE_QUATERNION,
-        loopMode,
-      );
-      const keys = track.times.map((t, i) => ({
-        frame: t * fps,
-        value: new Quaternion(
-          track.values[i * 4] ?? 0,
-          track.values[i * 4 + 1] ?? 0,
-          track.values[i * 4 + 2] ?? 0,
-          track.values[i * 4 + 3] ?? 1,
+      tracks.push(
+        new THREE.QuaternionKeyframeTrack(
+          `${matchedName}.quaternion`,
+          track.times,
+          track.values,
         ),
-      }));
-      if (keys.length > 0) {
-        if (!targetNode.rotationQuaternion) {
-          targetNode.rotationQuaternion = Quaternion.Identity();
-        }
-        anim.setKeys(keys);
-        group.addTargetedAnimation(anim, targetNode);
-      }
+      );
     } else if (prop === 'position' && track.type === 'vector') {
-      const anim = new Animation(
-        `${keyPrefix}_${boneName}_pos`,
-        'position',
-        fps,
-        Animation.ANIMATIONTYPE_VECTOR3,
-        loopMode,
-      );
-      const keys = track.times.map((t, i) => ({
-        frame: t * fps,
-        value: new Vector3(
-          track.values[i * 3] ?? 0,
-          track.values[i * 3 + 1] ?? 0,
-          track.values[i * 3 + 2] ?? 0,
+      tracks.push(
+        new THREE.VectorKeyframeTrack(
+          `${matchedName}.position`,
+          track.times,
+          track.values,
         ),
-      }));
-      if (keys.length > 0) {
-        if (!targetNode.rotationQuaternion) {
-          targetNode.rotationQuaternion = Quaternion.Identity();
-        }
-        anim.setKeys(keys);
-        group.addTargetedAnimation(anim, targetNode);
-      }
+      );
     }
   }
 
-  if (group.targetedAnimations.length > 0) {
-    group.speedRatio = speedRatio;
-    return group;
-  }
-
-  group.dispose();
-  return null;
+  if (tracks.length === 0) return null;
+  return new THREE.AnimationClip(clipName, raw.duration, tracks);
 }
 
-export function buildBladeSlashGroups(params: {
-  scene: Scene;
-  root: TransformNode;
-  skeleton: Skeleton | null;
-  clips: Record<BladeClipName, RawAnimationClip | null>;
-  namePrefix?: string;
-}): Partial<Record<BladeClipName, AnimationGroup>> {
-  const { scene, root, skeleton, clips, namePrefix } = params;
-  const nodeByName = collectBoneNodeMap(root, skeleton, namePrefix);
-  const result: Partial<Record<BladeClipName, AnimationGroup>> = {};
-
-  (Object.keys(clips) as BladeClipName[]).forEach((clipKey) => {
-    const raw = clips[clipKey];
+export function buildBladeSlashClips(
+  root: THREE.Object3D,
+  clips: Record<BladeClipName, RawAnimationClip | null>,
+): Partial<Record<BladeClipName, THREE.AnimationClip>> {
+  const result: Partial<Record<BladeClipName, THREE.AnimationClip>> = {};
+  (Object.keys(clips) as BladeClipName[]).forEach((key) => {
+    const raw = clips[key];
     if (!raw) return;
-    const group = buildAnimationGroupFromClip({
-      scene,
-      nodeByName,
-      raw,
-      groupName: `blade_${clipKey}_${root.uniqueId}`,
-      keyPrefix: clipKey,
-      loopMode: Animation.ANIMATIONLOOPMODE_CONSTANT,
-      speedRatio: 1.65,
-    });
-    if (group) result[clipKey] = group;
+    const built = buildClipFromRaw(raw, root, key);
+    if (built) result[key] = built;
   });
-
   return result;
 }
 
-export function buildSharedBaseAnimGroups(params: {
-  scene: Scene;
-  root: TransformNode;
-  skeleton: Skeleton | null;
-  clips: Partial<Record<SharedBaseAnimName, RawAnimationClip>>;
-  namePrefix?: string;
-}): Partial<Record<SharedBaseAnimName, AnimationGroup>> {
-  const { scene, root, skeleton, clips, namePrefix } = params;
-  const nodeByName = collectBoneNodeMap(root, skeleton, namePrefix);
-  const result: Partial<Record<SharedBaseAnimName, AnimationGroup>> = {};
-
-  (Object.keys(clips) as SharedBaseAnimName[]).forEach((animKey) => {
-    const raw = clips[animKey];
+export function buildSharedBaseClips(
+  root: THREE.Object3D,
+  clips: Partial<Record<SharedBaseAnimName, RawAnimationClip>>,
+): Partial<Record<SharedBaseAnimName, THREE.AnimationClip>> {
+  const result: Partial<Record<SharedBaseAnimName, THREE.AnimationClip>> = {};
+  (Object.keys(clips) as SharedBaseAnimName[]).forEach((key) => {
+    const raw = clips[key];
     if (!raw) return;
-    const loopMode =
-      animKey === 'fall'
-        ? Animation.ANIMATIONLOOPMODE_CONSTANT
-        : Animation.ANIMATIONLOOPMODE_CYCLE;
-    const group = buildAnimationGroupFromClip({
-      scene,
-      nodeByName,
-      raw,
-      groupName: `shared_${animKey}_${root.uniqueId}`,
-      keyPrefix: `shared_${animKey}`,
-      loopMode,
-      speedRatio: 1.0,
-    });
-    if (group) result[animKey] = group;
+    const built = buildClipFromRaw(raw, root, key);
+    if (built) result[key] = built;
   });
-
   return result;
 }
 
 /**
- * 在模型未挂载到角色旋转节点前，依据左右手骨节点连线方向自动校准局部偏航角至角色朝向 +Z。
+ * 依据左右手骨节点连线方向自动校准模型局部偏航角至朝向 +Z。
  */
-export function resolveHumanoidFacingYaw(modelRoot: TransformNode, prefix: string): number {
-  const nodes = modelRoot.getChildTransformNodes(false);
-  const findHand = (candidates: string[]) =>
-    nodes.find((n) => {
-      const clean = n.name.startsWith(prefix) ? n.name.slice(prefix.length) : n.name;
-      const bare = clean.replace(/:/g, '');
-      return candidates.includes(clean) || candidates.includes(bare);
-    }) ?? null;
+export function resolveHumanoidFacingYaw(modelRoot: THREE.Object3D): number {
+  const candidatesLeft = ['mixamorigLeftHand', 'L_Hand'];
+  const candidatesRight = ['mixamorigRightHand', 'R_Hand'];
+  let lHand: THREE.Object3D | null = null;
+  let rHand: THREE.Object3D | null = null;
+  let hasMixamo = false;
 
-  const lHand = findHand(['mixamorigLeftHand', 'L_Hand']);
-  const rHand = findHand(['mixamorigRightHand', 'R_Hand']);
+  modelRoot.traverse((obj) => {
+    if (!obj.name) return;
+    const bare = obj.name.replace(/:/g, '');
+    if (bare.includes('mixamorig')) hasMixamo = true;
+    if (!lHand && (candidatesLeft.includes(obj.name) || candidatesLeft.includes(bare))) {
+      lHand = obj;
+    }
+    if (!rHand && (candidatesRight.includes(obj.name) || candidatesRight.includes(bare))) {
+      rHand = obj;
+    }
+  });
+
   if (lHand && rHand) {
-    lHand.computeWorldMatrix(true);
-    rHand.computeWorldMatrix(true);
-    const lPos = lHand.getAbsolutePosition();
-    const rPos = rHand.getAbsolutePosition();
+    modelRoot.updateMatrixWorld(true);
+    const lPos = new THREE.Vector3();
+    const rPos = new THREE.Vector3();
+    (lHand as THREE.Object3D).getWorldPosition(lPos);
+    (rHand as THREE.Object3D).getWorldPosition(rPos);
     const spanX = lPos.x - rPos.x;
     const spanZ = lPos.z - rPos.z;
     if (Math.abs(spanZ) > Math.abs(spanX)) {
@@ -276,6 +186,5 @@ export function resolveHumanoidFacingYaw(modelRoot: TransformNode, prefix: strin
     return spanX >= 0 ? 0 : Math.PI;
   }
 
-  const isMixamoRig = nodes.some((n) => n.name.includes('mixamorig'));
-  return isMixamoRig ? 0 : -Math.PI / 2;
+  return hasMixamo ? 0 : -Math.PI / 2;
 }

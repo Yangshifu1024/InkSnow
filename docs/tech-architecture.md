@@ -2,7 +2,7 @@
 
 > **状态**：**已定稿 · 技术架构总纲**  
 > **目标规模**：单台云服务器公网运行（**`50–300` 人同时在线**），本地开发零外部服务一键启动，生产单镜像 Docker + Caddy 自动 HTTPS/WSS 部署。  
-> **核心底座**：**Babylon.js 8 + React 19 / Zustand / Tailwind CSS**（前端）+ **Colyseus 0.16/0.17 + Express REST**（后端）+ **SQLite (WAL) + Drizzle ORM**（持久化）+ **100% TypeScript `@inksnow/shared`**（全栈共享公式与协议）。
+> **核心底座**：**Three.js（WebGPURenderer 优先 / WebGLRenderer 降级）+ React Three Fiber / Drei + Rapier + AnimationMixer & GSAP + Howler.js + React 19 / Zustand / Tailwind CSS**（前端）+ **Colyseus 0.16 + Express REST**（后端）+ **SQLite (WAL) + Drizzle ORM**（持久化）+ **100% TypeScript `@inksnow/shared`**（全栈共享公式与协议）。
 
 ---
 
@@ -12,13 +12,15 @@
 
 | 层级 | 选型方案 | 版本基线 | 选型依据与职责 |
 | :--- | :--- | :---: | :--- |
-| **包管理与语言** | `pnpm` Monorepo + `TypeScript` | `pnpm 9+` / `TS 5.7+` | 全栈统一 `@inksnow/*` 工作区，前后端零重复实现公式与配表 |
-| **3D 游戏引擎** | **Babylon.js 8** (`@babylonjs/core`) | `^8.x` | 完整 Web 3D 游戏引擎：WebGL2/WebGPU 渲染、`GlowLayer` + `ParticleSystem` 七阶刀光、骨骼动画混合、glTF/GLB 管线、浏览器 Inspector |
-| **UI 与状态管理** | **React 19 + Zustand + Tailwind CSS** | `React 19` / `Zustand 5` | 复杂网游 UI（百炼 4 页签、6 槽词条对比、12 气功、组队/PK 状态）高效开发，与 3D 渲染线程严格隔离 |
-| **多人游戏后端** | **Colyseus**（`colyseus` + `@colyseus/schema`） | `^0.16` / `0.17` | 权威房间仿真（`ZoneRoom`）、二进制增量同步、`StateView` 视野裁剪、断线重连与 `/colyseus` Monitor 运维面板 |
+| **构建工具与语言** | `pnpm` Monorepo + `Vite 6` + `TypeScript` | `pnpm 9+` / `TS 5.7+` | 极速热更新、现代打包、`@inksnow/*` 全栈类型安全，前后端零重复公式 |
+| **3D 渲染与场景框架** | **Three.js (`WebGPURenderer` 优先) + React Three Fiber + Drei** | `three ^0.186` / `R3F ^9.8` / `Drei ^10.7` | 浏览器支持 WebGPU 时优先启用 `WebGPURenderer`，否则平滑降级 `WebGLRenderer`；R3F 声明式组件 + Drei `OrbitControls` |
+| **物理碰撞与后处理** | **Rapier (`@react-three/rapier`) + `@react-three/postprocessing` / TSL Bloom** | `Rapier ^2.2` / `Postprocessing ^3.2` | 高性能 WASM `KinematicCharacterController` 墙体滑动阻挡；WebGL 走 `EffectComposer + Bloom + ToneMapping(ACES_FILMIC)`，WebGPU 走原生 `RenderPipeline + bloom` |
+| **动画、音频与资产** | **Three.js `AnimationMixer` + GSAP + Howler.js + `gltf-transform` (Draco/Meshopt)** | `GSAP ^3.15` / `Howler ^2.2` / `gltf-transform ^4.5` | 外部 JSON 骨骼动画交叉淡入淡出 + GSAP 刀光/镜头插值；Howler.js 统一 BGM/SFX；Meshopt/Draco 运行时压缩加载 |
+| **UI 与状态管理** | **React 19 + Zustand + Tailwind CSS** | `React 19` / `Zustand 5` | 复杂网游 UI（百炼 4 页签、6 槽词条对比、12 气功、组队/PK 状态）高效开发，与 60fps 渲染循环严格隔离 |
+| **多人游戏后端** | **Colyseus**（`colyseus` + `@colyseus/schema`） | `^0.16` | 权威房间仿真（`ZoneRoom`）、二进制增量同步、`StateView` 视野裁剪、断线重连与 `/colyseus` Monitor 运维面板 |
 | **HTTP / 认证** | **Express + Node.js `crypto.scrypt` + `jsonwebtoken`** | `Node 22 LTS` | 账号注册/登录、多角色槽位管理、健康检查 `/api/health`、生产环境托管客户端静态资源 |
 | **数据库与 ORM** | **SQLite (`better-sqlite3`, WAL 模式) + Drizzle ORM** | `SQLite 3` / `Drizzle` | 单文件零运维、支持 ACID 事务防并发刷装、预留 Repository 接口以便未来无痛迁 PostgreSQL |
-| **测试框架** | **Vitest + `@colyseus/testing`** | `^3.0` | 共享公式单元测试 + 内存 SQLite 服务端全流程多客户端集成测试 |
+| **测试框架** | **Vitest + `@colyseus/testing`** | `^3.2` | 共享公式与客户端渲染/动画/音频单元测试 + 内存 SQLite 服务端全流程多客户端集成测试 |
 | **生产部署** | **Docker 单镜像 + Caddy 2** | `Docker Compose` | Node 22 进程托管 Colyseus + SPA 静态包，Caddy 自动签发 Let's Encrypt 证书提供 HTTPS/WSS |
 
 ### 1.2 系统运行时架构图
@@ -29,12 +31,12 @@ flowchart LR
   Caddy --> HTTP["Express HTTP & 静态资源托管"]
   Caddy --> WS["Colyseus WebSocket 网关"]
 
-  subgraph ClientApp["浏览器客户端 (Babylon.js 8 + React)"]
-    BJS["Babylon.js 8 渲染引擎 (60fps 场景/插值/流光)"]
-    Pred["本地移动预测 & Shared 2D 碰撞"]
+  subgraph ClientApp["浏览器客户端 (Three.js WebGPU/WebGL + R3F + React)"]
+    R3F["WorldCanvas (R3F + Three.js 60fps 场景/插值/流光 + Postprocessing)"]
+    Rapier["Rapier 3D 运动学角色碰撞 & Shared 地形高度"]
     Store["Zustand 低频 HUD Store"]
     UI["React 19 + Tailwind 游戏界面"]
-    BJS <--> Pred
+    R3F <--> Rapier
     Store --> UI
   end
 
@@ -120,23 +122,29 @@ InkSnow/
 │   │           ├── PkSystem.ts        # 双向开红正邪敌对判定矩阵与 600s 冷却控制
 │   │           ├── LootSystem.ts      # 最高伤害归属 + 30s 保护 + Boss 3% 赏格箱
 │   │           └── GmCommandSystem.ts # /gm level / transfer / paragon / item / enhance / tp
-│   └── client/                        # @inksnow/client (Vite + Babylon.js 8 + React 19)
+│   └── client/                        # @inksnow/client (Vite 6 + Three.js WebGPU/WebGL + R3F + Rapier + React 19)
 │       └── src/
+│           ├── audio/
+│           │   └── AudioEngine.ts     # Howler.js + WAV 五声音阶/战斗打击音效与 BGM 管理
 │           ├── net/
 │           │   ├── apiClient.ts       # 登录/注册/创角/选角 HTTP 请求封装
 │           │   └── colyseusClient.ts  # 房间连接、重连、协议收发与消息桥接
 │           ├── state/
 │           │   └── hudStore.ts        # Zustand 低频 HUD 状态 (血蓝/冷却/背包/任务/队伍/PK)
-│           ├── game/                  # 纯 TypeScript + Babylon.js 8 (严禁直接引入 React)
-│           │   ├── EngineHost.ts      # Engine/Scene/Camera/WebGPU-WebGL2 与 60fps 主循环
-│           │   ├── ZoneSceneBuilder.ts # 01 青墨镇 (640×640) & 02 桃溪古道 (480×480) 程序化搭建
-│           │   ├── EntityVisualAdapter.ts # 程序化几何体构造与未来 GLB/Tripo 无缝替换接口
-│           │   ├── PredictionController.ts # 本地移动预测 + 2D 碰撞裁剪 + 软纠偏
-│           │   ├── RemoteInterpolator.ts # 远端玩家/怪物 100ms 缓冲线性平滑插值
-│           │   └── VfxPipeline.ts     # GlowLayer + ParticleSystem (+1~+15 七阶刀光与青云/赤霄特效)
+│           ├── game/                  # Three.js + R3F + Drei + Rapier + GSAP 3D 表现层
+│           │   ├── WorldCanvas.tsx    # R3F <Canvas> + WebGPU/WebGL 自适应渲染 + 输入与 60fps useFrame 主循环
+│           │   ├── rendererFactory.ts # WebGPURenderer 优先 / WebGLRenderer 自动降级工厂
+│           │   ├── gltfLoader.ts      # glTF 加载缓存 (Meshopt + Draco) 与骨架克隆/安全释放工具
+│           │   ├── ScenePostProcessing.tsx # 双后端后处理 (WebGL EffectComposer+Bloom / WebGPU TSL RenderPipeline)
+│           │   ├── ZonePhysicsWorld.tsx # @react-three/rapier 物理世界与 KinematicCharacterController
+│           │   ├── ZoneSceneBuilder.ts # 01 青墨镇 (640×640) & 02 桃溪古道 (480×480) 程序化与 GLB 场景搭建
+│           │   ├── EntityVisualAdapter.ts # 实体 3D 表现、AnimationMixer 动画混合、兵器/披风挂点与流光
+│           │   ├── BladeAnimLoader.ts # 外部 Mixamo JSON 动作解析、防鸭步对齐与朝向自动校准
+│           │   └── VfxPipeline.ts     # Three.js 几何 + GSAP 刀光/脉冲特效与 HTML 伤害飘字
 │           └── ui/                    # React 19 + Tailwind CSS 界面层
 │               ├── AuthScreen.tsx     # 登录/注册 + 4 角色槽位选择与创建
 │               ├── GameHud.tsx        # 头像/血蓝怒/7键技能栏/PK开关与倒计时/经验巅峰条/小地图
+│               ├── components/CharacterPreviewCanvas.tsx # R3F + Drei OrbitControls + GSAP 创角展示台
 │               ├── modals/            # 背包6槽对比 / 12气功 / 百炼4页签 / 染坊 / 任务 / 组队 / 巅峰 / 舆图
 │               └── ChatAndGmBar.tsx   # 世界/队伍聊天框与 /gm 测试命令输入
 ```
@@ -177,27 +185,29 @@ InkSnow/
 
 ---
 
-## 4. 客户端核心架构（Babylon.js 8 + React/Zustand/Tailwind）
+## 4. 客户端核心架构（Three.js WebGPU/WebGL + R3F + Rapier + React/Zustand）
 
 ### 4.1 渲染线程与 UI 层严格解耦红线
 
-- **性能铁律**：`Babylon.js 8` 跑在独立的 `EngineHost` 帧循环（`60fps`）中，所有角色的实时坐标 `(x, y, z)`、朝向、骨骼/动作动画、刀光拖尾、粒子飘字全部存放在本地 `Map<id, EntityVisualAdapter>` 可变引用中直接操作 Mesh，**绝不触发 React `setState` 或 Zustand 写入**。
+- **性能铁律**：`Three.js` 场景与骨骼/粒子动画跑在 `WorldCanvas` 的 R3F `useFrame` 帧循环（`60fps`）中，所有角色的实时坐标 `(x, y, z)`、朝向、`THREE.AnimationMixer` 混合、GSAP 刀光/镜头动画与 `Points` 粒子全部存放在 `EntityVisualAdapter` / `VfxPipeline` 的可变本地 `Map` 引用中直接操作 Three.js `Object3D`，**绝不以 60fps 触发 React `setState` 或 Zustand 写入**。
 - **节流同步至 Zustand**：仅当自身血蓝、经验、CD 倒计时、目标血条、小地图坐标（按 `10Hz` 节流）、背包/任务/百炼/组队面板状态变化时才更新 `hudStore.ts`，让 React 19 UI 始终保持极低重绘开销。
 
-### 4.2 程序化 3D 表现与未来 GLB 替换接口
+### 4.2 3D 表现、物理碰撞与双后端渲染
 
-- **`EntityVisualAdapter` 抽象接口**：定义 `createMesh()`、`playAnim('idle'|'walk'|'attack_1..3'|'skill'|'dead')`、`setCloakDye(faction)`、`setWeaponEnhanceGlow(level)`、`dispose()`。MVP 阶段由程序化 Babylon `MeshBuilder`（含圆润 Q 版 `4.5–5` 头身比例、高辨识度 `10` 种怪物、青墨镇 `640×640` 雪原官道与桃溪古道 `480×480` 桃林青峰寨）实现；后续美术迭代只需替换 Adapter 内部为 `SceneLoader.ImportMeshAsync` 加载 Tripo/GLB 模型即可，业务逻辑零改动。
-- **`VfxPipeline`（刀光与阵营流光）**：
-  - 使用 Babylon 内置 `GlowLayer`（全局轻量自发光泛光）与 `ParticleSystem` 实现 `+1~+15` 七阶刀身流光、脚下阵环与挥刀拖尾；
+- **`EntityVisualAdapter` 实体接口**：统一管理玩家/NPC/怪物/掉落物的 GLB 加载（Meshopt + Draco）、程序化几何体占位、Mixamo 外部 JSON 动画混合、`YXZ` 骨骼挂点、披风染色与 `+1~+15` 强化材质流光。
+- **`ZonePhysicsWorld`（Rapier）**：使用 `@react-three/rapier` 在客户端构建地形基准、地图边界墙及青墨镇建筑碰撞体，并通过 `KinematicCharacterController` 提供即时滑动阻挡。
+- **`VfxPipeline` + `ScenePostProcessing`（刀光与后处理）**：
+  - 使用 Three.js 几何与 GSAP 缓动驱动技能特效、脚步尘/受击火花粒子及 HTML 伤害飘字；
+  - `WebGLRenderer` 下启用 `@react-three/postprocessing`（`EffectComposer` + `Bloom` + `ToneMapping`），`WebGPURenderer` 下启用原生 `RenderPipeline` + TSL `bloom`；
   - `Lv.10` 一转分宗后，青云正盟技能粒子注入晴雪银蓝（`#7dd3fc` / `#ffffff`），赤霄豪盟注入墨焰金芒（`#ff5722` / `#ffd54f`）。
 
 ### 4.3 本地移动预测与远端平滑插值
 
-- **本地玩家预测**：WASD/方向键输入后，`PredictionController` 立即在本地按 `@inksnow/shared/collision.ts` 的相同阻挡与高度逻辑移动主角并上行输入包（最大上行频率 `20Hz`）；收到服务端权威位置校正包时：
+- **本地玩家预测**：WASD/方向键或点击地面寻路输入后，本地结合 `@inksnow/shared/collision.ts` 与 Rapier `KinematicCharacterController` 立即步进主角并上行输入包（最大上行频率 `20Hz`）；收到服务端权威位置校正包时：
   - 偏差 `< 0.3m`：忽略（信任本地平滑视觉）；
   - 偏差 `0.3m ~ 3.0m`：在随后 `150ms` 内按指数衰减软拉回；
   - 偏差 `> 3.0m` 或跨图/回城传送：直接瞬移同步。
-- **远端玩家与怪物插值**：`RemoteInterpolator` 缓存最近 `2–3` 个位置快照，使用 **`100ms` 插值缓冲延迟**做平滑线性插值与朝向 Slerp，确保公网轻微抖动下远端角色移动丝滑不瞬移。
+- **远端玩家与怪物插值**：缓存最近状态快照并采用平滑线性插值与朝向最短角平滑，确保公网轻微抖动下远端角色移动丝滑不瞬移。
 
 ---
 
@@ -359,8 +369,8 @@ InkSnow/
 ### 9.4 现有资产复用与后续量产管线
 
 1. **MVP 直接复用现有刀客资产**：
-   - Babylon.js 8 场景启用 `scene.useRightHandedSystem = true`（与 glTF 右手坐标系一致），直接加载现有 `blade.glb`（含 `9` 段内嵌动画与已验证的 `R_Hand`、`Spine02` 骨骼挂点）及 `slash_01..03.json` 三段斩击动作，实现角色首版即具备高品质骨骼动画，仅其余未建模 NPC/怪物/兵器先由程序化几何体占位。
-   - 保留 `three` 仅作为根工作区 `devDependencies`（不进入客户端运行包），维持 `scripts/import-mixamo-anim.mjs`（补充 `--target` / `--ref` 参数支持任意门派骨骼）继续将免费 Mixamo 动作离线重定向为游戏动画。
+   - Three.js 原生遵循 glTF 右手坐标系（`+Z` 朝前），通过 `GLTFLoader`（Meshopt + Draco 解码）加载 `blade_male_t0.glb` 等角色素体及 `slash_01..03.json`、`idle/walk/run/sit/fall/dance_*.json` 外部动作，经 `BladeAnimLoader.resolveHumanoidFacingYaw` 自动对齐朝向与 `YXZ` 挂点。
+   - 全工作区统一共用单版本 `three`，搭配 `scripts/import-mixamo-anim.mjs`（补充 `--target` / `--ref` 参数支持任意门派骨骼）将免费 Mixamo 动作离线重定向为游戏 JSON，并使用 `scripts/optimize-glb.mjs`（`pnpm optimize:glb`）基于 `gltf-transform + Meshopt + Draco` 离线压缩资产。
 2. **后续量产标准流水线**：
    - **2D 锁画风**（`image-generator` 固定「严格 4.5 头身 Q 版明快武侠、纯白底、标准 T-Pose、空手」设定图）→ **Tripo 3D 生成/减面/绑骨**（`tripo_multiview_to_model` / `tripo_smart_low_poly_model` / `tripo_rig_model`）→ **Mixamo / Tripo 动作复用** → **`gltf-transform` 离线压包**（Meshopt 几何压缩 + WebP 贴图 + 脚底归 `y=0` + 朝向 `+Z`）。
 3. **浏览器百人同屏性能预算**：

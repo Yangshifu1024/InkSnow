@@ -1,0 +1,175 @@
+import * as THREE from 'three';
+import { getNpcsForMap } from '@inksnow/shared';
+import { describe, expect, it, vi } from 'vitest';
+import { audioEngine, encodePcm16MonoWav } from '../audio/AudioEngine.js';
+import {
+  buildClipFromRaw,
+  resolveHumanoidFacingYaw,
+  type RawAnimationClip,
+} from './BladeAnimLoader.js';
+import { STARTER_VILLAGE_BUILDINGS } from './ZoneSceneBuilder.js';
+import { disposeObject3D } from './gltfLoader.js';
+
+describe('@inksnow/client Three.js + Audio + Scene stack', () => {
+  it('resolves humanoid facing yaw to +Z across +X, -X, +Z, -Z hand spans and colon variants', () => {
+    const buildRig = (leftName: string, lPos: [number, number, number], rightName: string, rPos: [number, number, number]) => {
+      const root = new THREE.Group();
+      const lHand = new THREE.Object3D();
+      lHand.name = leftName;
+      lHand.position.set(...lPos);
+      const rHand = new THREE.Object3D();
+      rHand.name = rightName;
+      rHand.position.set(...rPos);
+      root.add(lHand, rHand);
+      return root;
+    };
+
+    // Tripo/Mixamo default (+X facing): LeftHand is at -Z, RightHand is at +Z
+    expect(resolveHumanoidFacingYaw(buildRig('mixamorig:LeftHand', [0, 1, -0.5], 'mixamorig:RightHand', [0, 1, 0.5]))).toBeCloseTo(
+      -Math.PI / 2,
+    );
+    // -X facing: LeftHand is at +Z, RightHand is at -Z
+    expect(resolveHumanoidFacingYaw(buildRig('mixamorigLeftHand', [0, 1, 0.5], 'mixamorigRightHand', [0, 1, -0.5]))).toBeCloseTo(
+      Math.PI / 2,
+    );
+    // +Z facing: LeftHand is at +X, RightHand is at -X
+    expect(resolveHumanoidFacingYaw(buildRig('L_Hand', [0.5, 1, 0], 'R_Hand', [-0.5, 1, 0]))).toBeCloseTo(0);
+    // -Z facing: LeftHand is at -X, RightHand is at +X
+    expect(resolveHumanoidFacingYaw(buildRig('L_Hand', [-0.5, 1, 0], 'R_Hand', [0.5, 1, 0]))).toBeCloseTo(
+      Math.PI,
+    );
+  });
+
+  it('binds colon-prefixed Mixamo tracks onto Three.js sanitized bone names', () => {
+    const root = new THREE.Group();
+    const hips = new THREE.Bone();
+    hips.name = 'mixamorigHips';
+    root.add(hips);
+
+    const raw: RawAnimationClip = {
+      name: 'slash_test',
+      duration: 0.5,
+      tracks: [
+        {
+          name: 'mixamorig:Hips.quaternion',
+          type: 'quaternion',
+          times: [0, 0.5],
+          values: [0, 0, 0, 1, 0, 0.7071, 0, 0.7071],
+        },
+        {
+          name: 'mixamorig:Hips.position',
+          type: 'vector',
+          times: [0, 0.5],
+          values: [0, 0.9, 0, 0, 0.95, 0],
+        },
+        {
+          name: 'mixamorig:NonExistentBone.quaternion',
+          type: 'quaternion',
+          times: [0, 0.5],
+          values: [0, 0, 0, 1, 0, 0, 0, 1],
+        },
+      ],
+    };
+
+    const clip = buildClipFromRaw(raw, root, 'slash_custom');
+    expect(clip).not.toBeNull();
+    expect(clip?.name).toBe('slash_custom');
+    expect(clip?.duration).toBe(0.5);
+    expect(clip?.tracks).toHaveLength(2);
+    expect(clip?.tracks[0]).toBeInstanceOf(THREE.QuaternionKeyframeTrack);
+    expect(clip?.tracks[0]?.name).toBe('mixamorigHips.quaternion');
+    expect(clip?.tracks[1]).toBeInstanceOf(THREE.VectorKeyframeTrack);
+    expect(clip?.tracks[1]?.name).toBe('mixamorigHips.position');
+  });
+
+  it('keeps starter_village NPCs outside enclosed building Rapier collider footprints', () => {
+    const npcs = getNpcsForMap('starter_village');
+    const enclosed = STARTER_VILLAGE_BUILDINGS.filter((b) => !b.isOpenPavilion);
+    expect(enclosed.length).toBeGreaterThan(0);
+
+    for (const npc of npcs) {
+      for (const b of enclosed) {
+        const yaw = Math.atan2(b.faceX - b.x, b.faceZ - b.z);
+        const dx = npc.x - b.x;
+        const dz = npc.z - b.z;
+        const localX = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+        const localZ = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+        const halfW = Math.max(1.5, (b.w - 1.5) * 0.5);
+        const halfD = Math.max(1.5, (b.d - 1.5) * 0.5);
+        const inside = Math.abs(localX) < halfW && Math.abs(localZ) < halfD;
+        expect(inside, `NPC ${npc.id} should not overlap ${b.assetKey}`).toBe(false);
+      }
+    }
+  });
+
+  it('preserves shared GLTF materials/geometries unless explicit disposal flags are enabled', () => {
+    const root = new THREE.Group();
+    const geom = new THREE.BoxGeometry(1, 1, 1);
+    const mat = new THREE.MeshStandardMaterial({ color: '#ffffff' });
+    const tex = new THREE.Texture();
+    mat.map = tex;
+
+    const geomDispose = vi.spyOn(geom, 'dispose');
+    const matDispose = vi.spyOn(mat, 'dispose');
+    const texDispose = vi.spyOn(tex, 'dispose');
+
+    root.add(new THREE.Mesh(geom, mat));
+
+    disposeObject3D(root, {
+      disposeGeometries: false,
+      disposeMaterials: false,
+      disposeTextures: false,
+    });
+    expect(geomDispose).not.toHaveBeenCalled();
+    expect(matDispose).not.toHaveBeenCalled();
+    expect(texDispose).not.toHaveBeenCalled();
+
+    disposeObject3D(root, {
+      disposeGeometries: true,
+      disposeMaterials: true,
+      disposeTextures: true,
+    });
+    expect(geomDispose).toHaveBeenCalledTimes(1);
+    expect(matDispose).toHaveBeenCalledTimes(1);
+    expect(texDispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('encodes valid PCM16 mono WAV headers and supports Node-safe Howler AudioEngine controls', () => {
+    const samples = new Float32Array([0, 1.5, -1.5, 0.5]);
+    const wav = encodePcm16MonoWav(samples, 22050);
+    expect(wav.byteLength).toBe(44 + samples.length * 2);
+
+    const ascii = (start: number, len: number) =>
+      String.fromCharCode(...wav.slice(start, start + len));
+    expect(ascii(0, 4)).toBe('RIFF');
+    expect(ascii(8, 4)).toBe('WAVE');
+    expect(ascii(12, 4)).toBe('fmt ');
+    expect(ascii(36, 4)).toBe('data');
+
+    const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+    expect(view.getUint32(4, true)).toBe(36 + samples.length * 2);
+    expect(view.getUint32(24, true)).toBe(22050);
+    expect(view.getInt16(44, true)).toBe(0);
+    expect(view.getInt16(46, true)).toBe(32767);
+    expect(view.getInt16(48, true)).toBe(-32767);
+
+    const initial = audioEngine.getSettings();
+    const afterMute = audioEngine.toggleMute();
+    expect(afterMute.muted).toBe(!initial.muted);
+    const restoredMute = audioEngine.toggleMute();
+    expect(restoredMute.muted).toBe(initial.muted);
+
+    const afterBgm = audioEngine.toggleBgm();
+    expect(afterBgm.bgmEnabled).toBe(!initial.bgmEnabled);
+    const restoredBgm = audioEngine.toggleBgm();
+    expect(restoredBgm.bgmEnabled).toBe(initial.bgmEnabled);
+
+    expect(() => {
+      audioEngine.unlock();
+      audioEngine.playSlash(1);
+      audioEngine.playHit(true);
+      audioEngine.playHeal();
+      audioEngine.dispose();
+    }).not.toThrow();
+  });
+});

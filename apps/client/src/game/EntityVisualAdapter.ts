@@ -1,23 +1,4 @@
-import {
-  AnimationGroup,
-  Color3,
-  Color4,
-  DynamicTexture,
-  GlowLayer,
-  LoadAssetContainerAsync,
-  Material,
-  Mesh,
-  MeshBuilder,
-  PBRMaterial,
-  ParticleSystem,
-  Quaternion,
-  StandardMaterial,
-  TransformNode,
-  Vector3,
-  type AssetContainer,
-  type Scene,
-} from '@babylonjs/core';
-import '@babylonjs/loaders/glTF';
+import * as THREE from 'three';
 import {
   CHARACTER_ASSET_MANIFEST,
   CLOAK_DYE_PALETTE,
@@ -41,25 +22,19 @@ import {
 } from '@inksnow/shared';
 import type { ZoneStateLike } from '../net/colyseusClient.js';
 import {
-  buildBladeSlashGroups,
-  buildSharedBaseAnimGroups,
+  buildBladeSlashClips,
+  buildSharedBaseClips,
   loadBladeSlashClips,
   loadSharedBaseClips,
   resolveHumanoidFacingYaw,
   type BladeClipName,
 } from './BladeAnimLoader.js';
+import { cloneGltfScene, disposeObject3D, loadGltfCached } from './gltfLoader.js';
 
 const WORLD_ENTITY_SCALE = 1.4;
 const PLAYER_MODEL_SCALE = 1.75 * WORLD_ENTITY_SCALE; // 2.45
 
-export interface PlayerNamedAnims {
-  idle: AnimationGroup | null;
-  run: AnimationGroup | null;
-  walk: AnimationGroup | null;
-  sit: AnimationGroup | null;
-  fall: AnimationGroup | null;
-  dance: AnimationGroup | null;
-}
+export type PlayerAnimKey = 'idle' | 'walk' | 'run' | 'sit' | 'fall' | 'dance';
 
 export interface PlayerVisualEntity {
   sessionId: string;
@@ -71,10 +46,10 @@ export interface PlayerVisualEntity {
   jobTier: number;
   faction: Faction;
   level: number;
-  root: TransformNode;
-  modelRoot: TransformNode | null;
-  fallbackNode: TransformNode;
-  nameplate: Mesh | null;
+  root: THREE.Group;
+  modelRoot: THREE.Group | null;
+  fallbackNode: THREE.Group;
+  nameplate: THREE.Sprite | null;
   modelAttached: boolean;
   currentModelUrl: string;
   modelGen: number;
@@ -86,26 +61,27 @@ export interface PlayerVisualEntity {
   cloakId: string;
   cloakDye: CloakDye;
   hideCloak: boolean;
-  auraRing: Mesh | null;
-  auraRingMat: StandardMaterial | null;
-  auraRingInner: Mesh | null;
-  auraRingInnerMat: StandardMaterial | null;
-  bodyAuraParticles: ParticleSystem | null;
+  auraRing: THREE.Mesh | null;
+  auraRingMat: THREE.MeshBasicMaterial | null;
+  auraRingInner: THREE.Mesh | null;
+  auraRingInnerMat: THREE.MeshBasicMaterial | null;
+  bodyAuraParticles: BodyAuraEmitter | null;
   bodyAuraKey: string;
-  weaponMountNode: TransformNode | null;
-  offhandWeaponMountNode: TransformNode | null;
-  cloakMountNode: TransformNode | null;
+  weaponMountNode: THREE.Group | null;
+  offhandWeaponMountNode: THREE.Group | null;
+  cloakMountNode: THREE.Group | null;
   cloakBasePitch: number;
-  attachedWeaponNode: TransformNode | null;
-  attachedOffhandWeaponNode: TransformNode | null;
-  attachedCloakNode: TransformNode | null;
-  weaponClonedMaterials: Material[];
-  cloakClonedMaterials: Material[];
-  animGroups: AnimationGroup[];
-  namedAnims: PlayerNamedAnims;
-  builtinSlashAnims: AnimationGroup[];
-  slashGroups: Partial<Record<BladeClipName, AnimationGroup>>;
-  activeAnim: 'idle' | 'walk' | 'run' | 'sit' | 'fall' | 'dance' | 'slash' | null;
+  attachedWeaponNode: THREE.Object3D | null;
+  attachedOffhandWeaponNode: THREE.Object3D | null;
+  attachedCloakNode: THREE.Object3D | null;
+  weaponClonedMaterials: THREE.Material[];
+  cloakClonedMaterials: THREE.Material[];
+  mixer: THREE.AnimationMixer | null;
+  actions: Partial<Record<PlayerAnimKey, THREE.AnimationAction>>;
+  builtinSlashActions: THREE.AnimationAction[];
+  slashActions: Partial<Record<BladeClipName, THREE.AnimationAction>>;
+  currentAction: THREE.AnimationAction | null;
+  activeAnim: PlayerAnimKey | 'slash' | null;
   slashIndex: number;
   slashStartedAt: number;
   slashUntil: number;
@@ -129,7 +105,7 @@ export interface PlayerVisualEntity {
   isQinggong: boolean;
   isRage: boolean;
   stallTitle: string;
-  stallNode: TransformNode | null;
+  stallNode: THREE.Group | null;
 }
 
 export interface MonsterVisualEntity {
@@ -139,16 +115,16 @@ export interface MonsterVisualEntity {
   level: number;
   isBoss: boolean;
   isAggressive: boolean;
-  root: TransformNode;
-  fallbackNode: TransformNode;
-  nameplate: Mesh | null;
-  hpBgMesh: Mesh;
-  hpFillMesh: Mesh;
-  hpFillMat: StandardMaterial;
-  pickCylMesh: Mesh;
-  bossRingMesh: Mesh | null;
-  attachedModelNode: TransformNode | null;
-  animGroups: AnimationGroup[];
+  root: THREE.Group;
+  fallbackNode: THREE.Group;
+  nameplate: THREE.Sprite | null;
+  hpBgMesh: THREE.Mesh;
+  hpFillMesh: THREE.Mesh;
+  hpFillMat: THREE.MeshBasicMaterial;
+  pickCylMesh: THREE.Mesh;
+  bossRingMesh: THREE.Mesh | null;
+  attachedModelNode: THREE.Object3D | null;
+  mixer: THREE.AnimationMixer | null;
   x: number;
   z: number;
   yaw: number;
@@ -167,11 +143,11 @@ export interface NpcVisualEntity {
   title: string;
   x: number;
   z: number;
-  root: TransformNode;
-  fallbackNode: TransformNode;
-  nameplate: Mesh | null;
-  attachedModelNode: TransformNode | null;
-  animGroups: AnimationGroup[];
+  root: THREE.Group;
+  fallbackNode: THREE.Group;
+  nameplate: THREE.Sprite | null;
+  attachedModelNode: THREE.Object3D | null;
+  mixer: THREE.AnimationMixer | null;
 }
 
 export interface LootVisualEntity {
@@ -181,86 +157,90 @@ export interface LootVisualEntity {
   rarity: ItemRarity;
   x: number;
   z: number;
-  root: TransformNode;
+  root: THREE.Group;
+}
+
+interface BodyAuraEmitter {
+  points: THREE.Points;
+  geometry: THREE.BufferGeometry;
+  material: THREE.PointsMaterial;
+  velocities: Float32Array;
+  ages: Float32Array;
+  lifetimes: Float32Array;
+  isEvil: boolean;
+  emitting: boolean;
 }
 
 const SONGTI_CANVAS_FONT_FAMILY =
   '"Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "NSimSun", "SimSun", serif';
 
+function drawNameplateCanvas(
+  canvas: HTMLCanvasElement,
+  line1: string,
+  color: string,
+): void {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'rgba(10, 15, 28, 0.68)';
+  ctx.fillRect(10, 12, 300, 50);
+  ctx.font = `bold 24px ${SONGTI_CANVAS_FONT_FAMILY}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = color;
+  ctx.fillText(line1, 160, 38);
+}
+
 function createNameplate(
-  scene: Scene,
   id: string,
   line1: string,
   color: string,
   yOffset: number,
-  parent: TransformNode,
-): Mesh {
-  const plane = MeshBuilder.CreatePlane(`plate_${id}`, { width: 2.8, height: 0.65 }, scene);
-  plane.position.y = yOffset;
-  plane.billboardMode = Mesh.BILLBOARDMODE_ALL;
-  plane.parent = parent;
-  plane.isPickable = false;
+  parent: THREE.Object3D,
+): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = 320;
+  canvas.height = 74;
+  drawNameplateCanvas(canvas, line1, color);
 
-  const tex = new DynamicTexture(`plate_tex_${id}`, { width: 320, height: 74 }, scene, true);
-  tex.hasAlpha = true;
-  const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
-  ctx.clearRect(0, 0, 320, 74);
-  ctx.fillStyle = 'rgba(10, 15, 28, 0.68)';
-  ctx.fillRect(10, 12, 300, 50);
-  ctx.font = `bold 24px ${SONGTI_CANVAS_FONT_FAMILY}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = color;
-  ctx.fillText(line1, 160, 38);
-  tex.update();
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
 
-  const mat = new StandardMaterial(`plate_mat_${id}`, scene);
-  mat.diffuseTexture = tex;
-  mat.emissiveColor = new Color3(0.9, 0.9, 0.9);
-  mat.opacityTexture = tex;
-  mat.backFaceCulling = false;
-  mat.disableLighting = true;
-  plane.material = mat;
-  const glow = scene.getGlowLayerByName('inksnowGlow');
-  if (glow instanceof GlowLayer) {
-    glow.addExcludedMesh(plane);
-  }
-  return plane;
-}
-
-function enableGroupBlending(ag: AnimationGroup, blendingSpeed = 0.16): void {
-  for (const ta of ag.targetedAnimations) {
-    ta.animation.enableBlending = true;
-    ta.animation.blendingSpeed = blendingSpeed;
-  }
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.name = `plate_${id}`;
+  sprite.position.set(0, yOffset, 0);
+  sprite.scale.set(2.8, 0.65, 1);
+  parent.add(sprite);
+  return sprite;
 }
 
 function updateNameplateText(
-  plane: Mesh | null,
+  sprite: THREE.Sprite | null,
   line1: string,
   color: string,
 ): void {
-  if (!plane || !(plane.material instanceof StandardMaterial)) return;
-  const tex = plane.material.diffuseTexture;
-  if (!(tex instanceof DynamicTexture)) return;
-  const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
-  ctx.clearRect(0, 0, 320, 74);
-  ctx.fillStyle = 'rgba(10, 15, 28, 0.68)';
-  ctx.fillRect(10, 12, 300, 50);
-  ctx.font = `bold 24px ${SONGTI_CANVAS_FONT_FAMILY}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = color;
-  ctx.fillText(line1, 160, 38);
-  tex.update();
+  if (!sprite) return;
+  const tex = sprite.material.map;
+  if (!(tex instanceof THREE.CanvasTexture)) return;
+  const canvas = tex.image as HTMLCanvasElement | undefined;
+  if (!canvas) return;
+  drawNameplateCanvas(canvas, line1, color);
+  tex.needsUpdate = true;
 }
 
-function tagPickable(root: TransformNode, metadata: { kind: string; id: string }): void {
-  for (const m of root.getChildMeshes()) {
-    if (m.name.startsWith('plate_') || m.name.startsWith('hp_')) continue;
-    m.isPickable = true;
-    m.metadata = metadata;
-  }
+function tagPickable(root: THREE.Object3D, metadata: { kind: string; id: string }): void {
+  root.traverse((obj) => {
+    if (obj.name.startsWith('plate_') || obj.name.startsWith('hp_')) return;
+    if ((obj as THREE.Mesh).isMesh || (obj as THREE.Sprite).isSprite) {
+      obj.userData.pickMeta = metadata;
+    }
+  });
 }
 
 function safeCloakDye(raw?: string): CloakDye {
@@ -293,55 +273,12 @@ function safeGender(raw?: string): Gender {
   return raw === 'female' ? 'female' : 'male';
 }
 
-function hsvToColor3(h: number, s: number, v: number): Color3 {
-  const i = Math.floor(h * 6);
-  const f = h * 6 - i;
-  const p = v * (1 - s);
-  const q = v * (1 - f * s);
-  const t = v * (1 - (1 - f) * s);
-  switch (i % 6) {
-    case 0:
-      return new Color3(v, t, p);
-    case 1:
-      return new Color3(q, v, p);
-    case 2:
-      return new Color3(p, v, t);
-    case 3:
-      return new Color3(p, q, v);
-    case 4:
-      return new Color3(t, p, v);
-    default:
-      return new Color3(v, p, q);
-  }
-}
-
-export class EntityVisualAdapter {
-  private readonly scene: Scene;
-  private characterContainers = new Map<string, AssetContainer | null>();
-  private pendingCharacterLoads = new Map<string, Promise<AssetContainer | null>>();
-  private baseAnimatedContainerUrl: string | null = null;
-  private bladeClips: Awaited<ReturnType<typeof loadBladeSlashClips>> | null = null;
-  private sharedBaseClips: Awaited<ReturnType<typeof loadSharedBaseClips>> | null = null;
-  private optionalContainers = new Map<string, AssetContainer | null>();
-  private pendingOptionalLoads = new Map<string, Promise<AssetContainer | null>>();
-  private readonly sharedMonsterMaterials = new Map<
-    string,
-    { bodyMat: StandardMaterial; headMat: StandardMaterial }
-  >();
-  private readonly bodyParticleTex: DynamicTexture;
-
-  readonly players = new Map<string, PlayerVisualEntity>();
-  readonly monsters = new Map<string, MonsterVisualEntity>();
-  readonly npcs = new Map<string, NpcVisualEntity>();
-  readonly loots = new Map<string, LootVisualEntity>();
-
-  constructor(scene: Scene) {
-    this.scene = scene;
-
-    // 同步 Canvas 2D 纹理，严禁使用 data:image/svg+xml 阻塞 Babylon 动画时钟
-    const pTex = new DynamicTexture('body_aura_ptex', { width: 32, height: 32 }, scene, false);
-    pTex.hasAlpha = true;
-    const ctx = pTex.getContext() as unknown as CanvasRenderingContext2D;
+function createBodyParticleTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 32;
+  canvas.height = 32;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
     const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
     grad.addColorStop(0, 'rgba(255,255,255,1)');
     grad.addColorStop(0.5, 'rgba(255,255,255,0.65)');
@@ -349,22 +286,50 @@ export class EntityVisualAdapter {
     ctx.clearRect(0, 0, 32, 32);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 32, 32);
-    pTex.update();
-    this.bodyParticleTex = pTex;
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
 
+export class EntityVisualAdapter {
+  private readonly scene: THREE.Scene;
+  private readonly entitiesRoot: THREE.Group;
+  private readonly bodyParticleTex: THREE.CanvasTexture;
+  private baseAnimatedModelUrl: string | null = null;
+  private bladeClips: Awaited<ReturnType<typeof loadBladeSlashClips>> | null = null;
+  private sharedBaseClips: Awaited<ReturnType<typeof loadSharedBaseClips>> | null = null;
+
+  private readonly sharedMonsterMaterials = new Map<
+    string,
+    { bodyMat: THREE.MeshStandardMaterial; headMat: THREE.MeshStandardMaterial }
+  >();
+
+  readonly players = new Map<string, PlayerVisualEntity>();
+  readonly monsters = new Map<string, MonsterVisualEntity>();
+  readonly npcs = new Map<string, NpcVisualEntity>();
+  readonly loots = new Map<string, LootVisualEntity>();
+
+  constructor(scene: THREE.Scene) {
+    this.scene = scene;
+    this.entitiesRoot = new THREE.Group();
+    this.entitiesRoot.name = 'inksnow_entities';
+    this.scene.add(this.entitiesRoot);
+    this.bodyParticleTex = createBodyParticleTexture();
     void this.preloadAssets();
   }
 
   private async preloadAssets(): Promise<void> {
     try {
       const baseUrl = CHARACTER_ASSET_MANIFEST.blade_male_t0;
-      const [baseContainer, clips, sharedClips] = await Promise.all([
-        this.ensureCharacterContainer(baseUrl),
+      const [baseGltf, clips, sharedClips] = await Promise.all([
+        loadGltfCached(baseUrl),
         loadBladeSlashClips(),
         loadSharedBaseClips(),
       ]);
-      if (baseContainer) {
-        this.baseAnimatedContainerUrl = baseUrl;
+      if (baseGltf) {
+        this.baseAnimatedModelUrl = baseUrl;
       }
       this.bladeClips = clips;
       this.sharedBaseClips = sharedClips;
@@ -376,7 +341,7 @@ export class EntityVisualAdapter {
           jobTier: p.jobTier,
           faction: p.faction,
         });
-        if (!p.modelAttached || p.currentModelUrl !== resolved.url || !p.namedAnims.idle) {
+        if (!p.modelAttached || p.currentModelUrl !== resolved.url || !p.actions.idle) {
           void this.attachCharacterModel(p, resolved.url);
         }
       }
@@ -385,204 +350,148 @@ export class EntityVisualAdapter {
     }
   }
 
-  private async ensureCharacterContainer(url: string): Promise<AssetContainer | null> {
-    if (this.characterContainers.has(url)) {
-      return this.characterContainers.get(url) ?? null;
-    }
-    const inflight = this.pendingCharacterLoads.get(url);
-    if (inflight) return inflight;
-
-    const task = LoadAssetContainerAsync(url, this.scene)
-      .then((container) => {
-        for (const ag of container.animationGroups) {
-          ag.stop();
-        }
-        this.stripHorizontalRootMotion(container);
-        this.characterContainers.set(url, container);
-        return container;
-      })
-      .catch((err) => {
-        console.warn(`角色模型加载失败 (${url}):`, err);
-        this.characterContainers.set(url, null);
-        return null;
-      })
-      .finally(() => {
-        this.pendingCharacterLoads.delete(url);
-      });
-
-    this.pendingCharacterLoads.set(url, task);
-    return task;
-  }
-
   buildNpcs(mapId: MapId): void {
     this.clearNpcs();
-    const glow = this.scene.getGlowLayerByName('inksnowGlow');
 
     for (const npc of getNpcsForMap(mapId)) {
-      const root = new TransformNode(`npc_${npc.id}`, this.scene);
+      const root = new THREE.Group();
+      root.name = `npc_${npc.id}`;
       const y = getTerrainHeight(mapId, npc.x, npc.z);
       root.position.set(npc.x, y, npc.z);
+      this.entitiesRoot.add(root);
 
-      const fallbackNode = new TransformNode(`npc_fb_${npc.id}`, this.scene);
-      fallbackNode.scaling.setAll(WORLD_ENTITY_SCALE);
-      fallbackNode.parent = root;
+      const fallbackNode = new THREE.Group();
+      fallbackNode.name = `npc_fb_${npc.id}`;
+      fallbackNode.scale.setScalar(WORLD_ENTITY_SCALE);
+      root.add(fallbackNode);
 
       const robeColor =
         npc.factionScope === 'righteous'
-          ? new Color3(0.24, 0.58, 0.86)
+          ? new THREE.Color(0.24, 0.58, 0.86)
           : npc.factionScope === 'evil'
-            ? new Color3(0.82, 0.26, 0.2)
+            ? new THREE.Color(0.82, 0.26, 0.2)
             : npc.services.includes('forge')
-              ? new Color3(0.76, 0.44, 0.18)
+              ? new THREE.Color(0.76, 0.44, 0.18)
               : npc.services.includes('shop')
-                ? new Color3(0.84, 0.68, 0.26)
-                : new Color3(0.26, 0.66, 0.56);
+                ? new THREE.Color(0.84, 0.68, 0.26)
+                : new THREE.Color(0.26, 0.66, 0.56);
 
       const sashColor =
         npc.factionScope === 'righteous'
-          ? new Color3(0.85, 0.92, 0.98)
+          ? new THREE.Color(0.85, 0.92, 0.98)
           : npc.factionScope === 'evil'
-            ? new Color3(0.95, 0.72, 0.25)
-            : new Color3(0.92, 0.84, 0.58);
+            ? new THREE.Color(0.95, 0.72, 0.25)
+            : new THREE.Color(0.92, 0.84, 0.58);
 
-      const robeMat = new StandardMaterial(`npc_mat_${npc.id}`, this.scene);
-      robeMat.diffuseColor = robeColor;
-      robeMat.specularColor = new Color3(0.12, 0.12, 0.12);
-
-      const sashMat = new StandardMaterial(`npc_sash_mat_${npc.id}`, this.scene);
-      sashMat.diffuseColor = sashColor;
-      sashMat.specularColor = new Color3(0.15, 0.15, 0.15);
-
-      const skinMat = new StandardMaterial(`npc_head_mat_${npc.id}`, this.scene);
-      skinMat.diffuseColor = new Color3(0.96, 0.83, 0.7);
-
-      const hatMat = new StandardMaterial(`npc_hat_mat_${npc.id}`, this.scene);
-      hatMat.diffuseColor =
+      const robeMat = new THREE.MeshStandardMaterial({
+        color: robeColor,
+        roughness: 0.82,
+        metalness: 0.05,
+      });
+      const sashMat = new THREE.MeshStandardMaterial({
+        color: sashColor,
+        roughness: 0.78,
+        metalness: 0.08,
+      });
+      const skinMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(0.96, 0.83, 0.7),
+        roughness: 0.85,
+      });
+      const hatColor =
         npc.services.includes('transfer') || npc.factionScope
-          ? new Color3(0.88, 0.7, 0.26)
+          ? new THREE.Color(0.88, 0.7, 0.26)
           : npc.services.includes('forge')
-            ? new Color3(0.28, 0.26, 0.28)
-            : new Color3(0.72, 0.56, 0.34);
+            ? new THREE.Color(0.28, 0.26, 0.28)
+            : new THREE.Color(0.72, 0.56, 0.34);
+      const hatMat = new THREE.MeshStandardMaterial({
+        color: hatColor,
+        roughness: 0.8,
+      });
 
-      // 脚下温润指示环
-      const baseRing = MeshBuilder.CreateTorus(
-        `npc_ring_${npc.id}`,
-        { diameter: 1.35, thickness: 0.06, tessellation: 24 },
-        this.scene,
-      );
+      const ringGeo = new THREE.TorusGeometry(0.675, 0.03, 8, 24);
+      ringGeo.rotateX(Math.PI / 2);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: robeColor,
+        transparent: true,
+        opacity: 0.75,
+        depthWrite: false,
+      });
+      const baseRing = new THREE.Mesh(ringGeo, ringMat);
       baseRing.position.y = 0.04;
-      const ringMat = new StandardMaterial(`npc_ring_mat_${npc.id}`, this.scene);
-      ringMat.emissiveColor = robeColor.scale(0.55);
-      ringMat.diffuseColor = robeColor;
-      ringMat.alpha = 0.75;
-      baseRing.material = ringMat;
-      baseRing.parent = fallbackNode;
+      fallbackNode.add(baseRing);
 
-      // 分层武侠长袍轮廓：下摆 + 上衣 + 束腰飘带 + 双袖
-      const skirt = MeshBuilder.CreateCylinder(
-        `npc_skirt_${npc.id}`,
-        { diameterTop: 0.54, diameterBottom: 0.94, height: 0.9, tessellation: 12 },
-        this.scene,
+      const skirt = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.27, 0.47, 0.9, 12),
+        robeMat,
       );
       skirt.position.y = 0.45;
-      skirt.material = robeMat;
-      skirt.parent = fallbackNode;
+      fallbackNode.add(skirt);
 
-      const tunic = MeshBuilder.CreateCylinder(
-        `npc_tunic_${npc.id}`,
-        { diameterTop: 0.5, diameterBottom: 0.54, height: 0.55, tessellation: 12 },
-        this.scene,
+      const tunic = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25, 0.27, 0.55, 12),
+        robeMat,
       );
       tunic.position.y = 1.16;
-      tunic.material = robeMat;
-      tunic.parent = fallbackNode;
+      fallbackNode.add(tunic);
 
-      const sash = MeshBuilder.CreateCylinder(
-        `npc_sash_${npc.id}`,
-        { diameter: 0.6, height: 0.16, tessellation: 12 },
-        this.scene,
+      const sash = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.3, 0.3, 0.16, 12),
+        sashMat,
       );
       sash.position.y = 0.92;
-      sash.material = sashMat;
-      sash.parent = fallbackNode;
+      fallbackNode.add(sash);
 
-      [-0.36, 0.36].forEach((sx, si) => {
-        const sleeve = MeshBuilder.CreateCylinder(
-          `npc_sleeve_${npc.id}_${si}`,
-          { diameterTop: 0.18, diameterBottom: 0.26, height: 0.52, tessellation: 8 },
-          this.scene,
+      [-0.36, 0.36].forEach((sx) => {
+        const sleeve = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.09, 0.13, 0.52, 8),
+          robeMat,
         );
         sleeve.position.set(sx, 1.15, 0.03);
         sleeve.rotation.z = sx < 0 ? 0.22 : -0.22;
-        sleeve.material = robeMat;
-        sleeve.parent = fallbackNode;
+        fallbackNode.add(sleeve);
       });
 
-      const head = MeshBuilder.CreateSphere(
-        `npc_head_${npc.id}`,
-        { diameter: 0.5, segments: 10 },
-        this.scene,
-      );
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 10), skinMat);
       head.position.y = 1.69;
-      head.material = skinMat;
-      head.parent = fallbackNode;
+      fallbackNode.add(head);
 
-      // 按职责区分发冠 / 斗笠 / 铁匠额带 / 发髻
       if (npc.services.includes('transfer') || npc.factionScope) {
-        const crown = MeshBuilder.CreateCylinder(
-          `npc_crown_${npc.id}`,
-          { diameterTop: 0.26, diameterBottom: 0.34, height: 0.26, tessellation: 8 },
-          this.scene,
+        const crown = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.13, 0.17, 0.26, 8),
+          hatMat,
         );
         crown.position.y = 1.98;
-        crown.material = hatMat;
-        crown.parent = fallbackNode;
+        fallbackNode.add(crown);
       } else if (npc.services.includes('teleport') || npc.services.includes('quests')) {
-        const douli = MeshBuilder.CreateCylinder(
-          `npc_douli_${npc.id}`,
-          { diameterTop: 0.08, diameterBottom: 0.9, height: 0.24, tessellation: 12 },
-          this.scene,
+        const douli = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.04, 0.45, 0.24, 12),
+          hatMat,
         );
         douli.position.y = 1.94;
-        douli.material = hatMat;
-        douli.parent = fallbackNode;
+        fallbackNode.add(douli);
       } else if (npc.services.includes('forge')) {
-        const band = MeshBuilder.CreateTorus(
-          `npc_band_${npc.id}`,
-          { diameter: 0.52, thickness: 0.07, tessellation: 16 },
-          this.scene,
-        );
+        const bandGeo = new THREE.TorusGeometry(0.26, 0.035, 8, 16);
+        bandGeo.rotateX(Math.PI / 2);
+        const band = new THREE.Mesh(bandGeo, hatMat);
         band.position.y = 1.76;
-        band.material = hatMat;
-        band.parent = fallbackNode;
+        fallbackNode.add(band);
       } else if (npc.services.includes('shop')) {
-        const cap = MeshBuilder.CreateCylinder(
-          `npc_cap_${npc.id}`,
-          { diameter: 0.44, height: 0.24, tessellation: 10 },
-          this.scene,
+        const cap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.22, 0.24, 10),
+          hatMat,
         );
         cap.position.y = 1.94;
-        cap.material = hatMat;
-        cap.parent = fallbackNode;
+        fallbackNode.add(cap);
       } else {
-        const bun = MeshBuilder.CreateSphere(`npc_bun_${npc.id}`, { diameter: 0.24, segments: 8 }, this.scene);
+        const bun = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), hatMat);
         bun.position.y = 1.96;
-        bun.material = hatMat;
-        bun.parent = fallbackNode;
-        const pin = MeshBuilder.CreateBox(`npc_pin_${npc.id}`, { width: 0.56, height: 0.04, depth: 0.04 }, this.scene);
+        fallbackNode.add(bun);
+        const pin = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.04, 0.04), sashMat);
         pin.position.y = 1.96;
-        pin.material = sashMat;
-        pin.parent = fallbackNode;
-      }
-
-      if (glow instanceof GlowLayer) {
-        for (const m of fallbackNode.getChildMeshes()) {
-          if (m instanceof Mesh) glow.addExcludedMesh(m);
-        }
+        fallbackNode.add(pin);
       }
 
       const nameplate = createNameplate(
-        this.scene,
         `npc_${npc.id}`,
         `${npc.name} · ${npc.title}`,
         '#fde047',
@@ -601,7 +510,7 @@ export class EntityVisualAdapter {
         fallbackNode,
         nameplate,
         attachedModelNode: null,
-        animGroups: [],
+        mixer: null,
       };
       this.npcs.set(npc.id, npcVis);
 
@@ -615,7 +524,6 @@ export class EntityVisualAdapter {
   syncState(state: ZoneStateLike, mapId: MapId, localSessionId: string): void {
     if (!state?.players) return;
 
-    // 1. 玩家
     const seenPlayers = new Set<string>();
     state.players.forEach((p, sessionId) => {
       seenPlayers.add(sessionId);
@@ -629,6 +537,7 @@ export class EntityVisualAdapter {
         vis.targetZ = p.z;
         vis.targetYaw = p.yaw;
       }
+
       const nextSect = safeSect(p.sect);
       const nextGender = safeGender(p.gender);
       const nextFaction = safeFaction(p.faction);
@@ -642,6 +551,7 @@ export class EntityVisualAdapter {
       const nextDancing = Boolean(p.isDancing);
       const nextStallTitle = p.stallTitle ?? '';
       const nameplateChanged = vis.level !== p.level || vis.name !== p.name;
+
       vis.level = p.level;
       vis.name = p.name;
       if (nameplateChanged) {
@@ -726,7 +636,6 @@ export class EntityVisualAdapter {
       }
     }
 
-    // 2. 怪物
     const seenMonsters = new Set<string>();
     state.monsters?.forEach((m, id) => {
       seenMonsters.add(id);
@@ -741,14 +650,14 @@ export class EntityVisualAdapter {
       mVis.maxHp = m.maxHp;
       mVis.state = m.state;
       const alive = m.state !== 'dead' && m.hp > 0;
-      if (mVis.root.isEnabled() !== alive) {
-        mVis.root.setEnabled(alive);
+      if (mVis.root.visible !== alive) {
+        mVis.root.visible = alive;
       }
       if (alive) {
         const ratio = Math.max(0.01, Math.min(1, m.hp / Math.max(1, m.maxHp)));
         if (Math.abs(ratio - mVis.lastHpRatio) > 0.001) {
           mVis.lastHpRatio = ratio;
-          mVis.hpFillMesh.scaling.x = ratio;
+          mVis.hpFillMesh.scale.x = ratio;
           mVis.hpFillMesh.position.x = -(1 - ratio) * 0.7;
         }
       }
@@ -761,7 +670,6 @@ export class EntityVisualAdapter {
       }
     }
 
-    // 3. 地面战利品
     const seenLoots = new Set<string>();
     state.loots?.forEach((l, id) => {
       seenLoots.add(id);
@@ -772,88 +680,52 @@ export class EntityVisualAdapter {
 
     for (const [id, lVis] of this.loots.entries()) {
       if (!seenLoots.has(id)) {
-        lVis.root.dispose(false, true);
+        this.entitiesRoot.remove(lVis.root);
+        disposeObject3D(lVis.root, {
+          disposeGeometries: true,
+          disposeMaterials: true,
+          disposeTextures: false,
+        });
         this.loots.delete(id);
       }
     }
   }
 
-  updateFrameVisuals(dt: number, localPos: Vector3 | null): void {
-    const nowSec = performance.now() * 0.001;
-    const particleCandidates: Array<{ vis: PlayerVisualEntity; distSq: number }> = [];
+  transitionPlayerAnimAction(
+    vis: PlayerVisualEntity,
+    desired: PlayerAnimKey,
+  ): void {
+    const targetAction =
+      desired === 'fall'
+        ? vis.actions.fall ?? vis.actions.idle
+        : desired === 'run'
+          ? vis.actions.run ?? vis.actions.walk ?? vis.actions.idle
+          : desired === 'walk'
+            ? vis.actions.walk ?? vis.actions.run ?? vis.actions.idle
+            : desired === 'sit'
+              ? vis.actions.sit ?? vis.actions.idle
+              : desired === 'dance'
+                ? vis.actions.dance ?? vis.actions.idle
+                : vis.actions.idle;
 
-    for (const vis of this.players.values()) {
-      const dx = vis.x - vis.lastFrameX;
-      const dz = vis.z - vis.lastFrameZ;
-      const instSpeed = dt > 0.0001 ? Math.hypot(dx, dz) / dt : 0;
-      vis.moveSpeedVisual = vis.moveSpeedVisual * 0.8 + Math.min(18, instSpeed) * 0.2;
-      vis.lastFrameX = vis.x;
-      vis.lastFrameZ = vis.z;
-
-      // 披风随速度与轻功动态后扬及轻风正弦摆动
-      if (vis.cloakMountNode && !vis.cloakMountNode.isDisposed()) {
-        const speedNorm = Math.min(1, vis.moveSpeedVisual / 11);
-        const qinggongLift = vis.isQinggong ? 0.24 : 0;
-        const sway = Math.sin(nowSec * (3.2 + speedNorm * 4.5) + vis.x * 0.2) * (0.03 + speedNorm * 0.05);
-        const targetPitch = vis.cloakBasePitch + speedNorm * 0.34 + qinggongLift + sway;
-        vis.cloakMountNode.rotation.x += (targetPitch - vis.cloakMountNode.rotation.x) * Math.min(1, dt * 10);
-      }
-
-      // 脚下阵环缓慢水平旋转
-      if (vis.auraRing && vis.auraRing.isVisible) {
-        vis.auraRing.rotation.y += dt * 0.7;
-      }
-      if (vis.auraRingInner && vis.auraRingInner.isVisible) {
-        vis.auraRingInner.rotation.y -= dt * 1.15;
-      }
-
-      // +13 ~ +15 无极七彩幻光实时色相流转
-      const peakEnhance = Math.max(vis.weaponEnhance, vis.armorEnhance);
-      if (peakEnhance >= 13) {
-        const hue = (nowSec * 0.32) % 1;
-        const rainbowCol = hsvToColor3(hue, 0.85, 1.0);
-        if (vis.auraRingMat) {
-          vis.auraRingMat.emissiveColor = rainbowCol.scale(0.85);
-        }
-        if (vis.auraRingInnerMat) {
-          vis.auraRingInnerMat.emissiveColor = hsvToColor3((hue + 0.35) % 1, 0.85, 1.0).scale(0.85);
-        }
-        if (vis.weaponEnhance >= 13) {
-          for (const mat of vis.weaponClonedMaterials) {
-            if (mat instanceof PBRMaterial || mat instanceof StandardMaterial) {
-              mat.emissiveColor = rainbowCol.scale(0.95);
-            }
-          }
-        }
-      }
-
-      if (vis.bodyAuraParticles) {
-        const dSq = localPos
-          ? (vis.x - localPos.x) * (vis.x - localPos.x) + (vis.z - localPos.z) * (vis.z - localPos.z)
-          : 0;
-        particleCandidates.push({ vis, distSq: vis.isLocal ? -1 : dSq });
-      }
+    if (!targetAction) return;
+    if (desired === 'fall') {
+      targetAction.setLoop(THREE.LoopOnce, 1);
+      targetAction.clampWhenFinished = true;
+    } else {
+      targetAction.setLoop(THREE.LoopRepeat, Infinity);
+      targetAction.clampWhenFinished = false;
     }
+    targetAction.timeScale = 1.0;
+    targetAction.reset();
 
-    // 百人同屏粒子 LOD：仅本地玩家及 35m 内最多 8 名近距高强角色保持粒子开启
-    if (particleCandidates.length > 0) {
-      particleCandidates.sort((a, b) => a.distSq - b.distSq);
-      let activeCount = 0;
-      for (const item of particleCandidates) {
-        const ps = item.vis.bodyAuraParticles;
-        if (!ps) continue;
-        const withinRange = item.vis.isLocal || item.distSq <= 35 * 35;
-        const shouldEmit = withinRange && activeCount < 8 && !item.vis.isDead;
-        if (shouldEmit) {
-          activeCount++;
-          if (!ps.isStarted()) {
-            ps.start();
-          }
-        } else if (ps.isStarted()) {
-          ps.stop();
-        }
-      }
+    if (vis.currentAction && vis.currentAction !== targetAction) {
+      targetAction.crossFadeFrom(vis.currentAction, 0.16, false);
+    } else {
+      targetAction.fadeIn(0.16);
     }
+    targetAction.play();
+    vis.currentAction = targetAction;
   }
 
   triggerPlayerSlashAnim(
@@ -872,28 +744,21 @@ export class EntityVisualAdapter {
       return vis;
     }
 
-    let chosen: AnimationGroup | undefined;
+    let chosen: THREE.AnimationAction | undefined;
     let clipKey: BladeClipName | 'builtin' = 'builtin';
-    if (vis.builtinSlashAnims.length > 0) {
-      chosen = vis.builtinSlashAnims[vis.slashIndex % vis.builtinSlashAnims.length];
+    if (vis.builtinSlashActions.length > 0) {
+      chosen = vis.builtinSlashActions[vis.slashIndex % vis.builtinSlashActions.length];
     } else {
       const keys: BladeClipName[] = ['slash_01', 'slash_02', 'slash_03'];
       const picked = keys[vis.slashIndex % keys.length];
-      chosen = vis.slashGroups[picked];
+      chosen = vis.slashActions[picked];
       clipKey = picked;
     }
     vis.slashIndex++;
 
     if (chosen) {
-      for (const ag of vis.animGroups) {
-        if (ag !== chosen) ag.stop();
-      }
-      for (const sg of Object.values(vis.slashGroups)) {
-        if (sg && sg !== chosen) sg.stop();
-      }
-      const playSpeed = vis.builtinSlashAnims.length > 0 ? 1.35 : 1.65;
-      const clipFps = chosen.targetedAnimations[0]?.animation.framePerSecond || 30;
-      const rawDurationSec = Math.max(0.4, (chosen.to - chosen.from) / clipFps);
+      const playSpeed = vis.builtinSlashActions.length > 0 ? 1.35 : 1.65;
+      const rawDurationSec = Math.max(0.4, chosen.getClip().duration || 1.0);
       const durationMs = Math.round((rawDurationSec / playSpeed) * 1000);
       const timing =
         clipKey === 'slash_01'
@@ -903,8 +768,19 @@ export class EntityVisualAdapter {
             : clipKey === 'slash_03'
               ? { vfxRatio: 0.48, cancelRatio: 0.61 }
               : { vfxRatio: 0.35, cancelRatio: 0.55 };
-      chosen.stop();
-      chosen.start(false, playSpeed);
+
+      chosen.setLoop(THREE.LoopOnce, 1);
+      chosen.clampWhenFinished = true;
+      chosen.timeScale = playSpeed;
+      chosen.reset();
+      if (vis.currentAction && vis.currentAction !== chosen) {
+        chosen.crossFadeFrom(vis.currentAction, 0.12, false);
+      } else {
+        chosen.fadeIn(0.12);
+      }
+      chosen.play();
+      vis.currentAction = chosen;
+
       vis.activeAnim = 'slash';
       vis.slashStartedAt = now;
       vis.slashUntil = now + durationMs;
@@ -913,6 +789,130 @@ export class EntityVisualAdapter {
       vis.slashClipKey = clipKey;
     }
     return vis;
+  }
+
+  updateFrameVisuals(
+    dt: number,
+    localPos: THREE.Vector3 | null,
+    camera?: THREE.Camera | null,
+  ): void {
+    const nowSec = performance.now() * 0.001;
+    const particleCandidates: Array<{ vis: PlayerVisualEntity; distSq: number }> = [];
+    const rainbowCol = new THREE.Color();
+    const rainbowInner = new THREE.Color();
+
+    for (const vis of this.players.values()) {
+      vis.mixer?.update(dt);
+
+      const dx = vis.x - vis.lastFrameX;
+      const dz = vis.z - vis.lastFrameZ;
+      const instSpeed = dt > 0.0001 ? Math.hypot(dx, dz) / dt : 0;
+      vis.moveSpeedVisual = vis.moveSpeedVisual * 0.8 + Math.min(18, instSpeed) * 0.2;
+      vis.lastFrameX = vis.x;
+      vis.lastFrameZ = vis.z;
+
+      if (vis.cloakMountNode) {
+        const speedNorm = Math.min(1, vis.moveSpeedVisual / 11);
+        const qinggongLift = vis.isQinggong ? 0.24 : 0;
+        const sway =
+          Math.sin(nowSec * (3.2 + speedNorm * 4.5) + vis.x * 0.2) *
+          (0.03 + speedNorm * 0.05);
+        const targetPitch = vis.cloakBasePitch + speedNorm * 0.34 + qinggongLift + sway;
+        vis.cloakMountNode.rotation.x +=
+          (targetPitch - vis.cloakMountNode.rotation.x) * Math.min(1, dt * 10);
+      }
+
+      if (vis.auraRing && vis.auraRing.visible) {
+        vis.auraRing.rotation.y += dt * 0.7;
+      }
+      if (vis.auraRingInner && vis.auraRingInner.visible) {
+        vis.auraRingInner.rotation.y -= dt * 1.15;
+      }
+
+      const peakEnhance = Math.max(vis.weaponEnhance, vis.armorEnhance);
+      if (peakEnhance >= 13) {
+        const hue = (nowSec * 0.32) % 1;
+        rainbowCol.setHSL(hue, 0.85, 0.58);
+        rainbowInner.setHSL((hue + 0.35) % 1, 0.85, 0.58);
+        if (vis.auraRingMat) {
+          vis.auraRingMat.color.copy(rainbowCol).multiplyScalar(1.3);
+        }
+        if (vis.auraRingInnerMat) {
+          vis.auraRingInnerMat.color.copy(rainbowInner).multiplyScalar(1.3);
+        }
+        if (vis.weaponEnhance >= 13) {
+          for (const mat of vis.weaponClonedMaterials) {
+            if (mat instanceof THREE.MeshStandardMaterial) {
+              mat.emissive.copy(rainbowCol);
+              mat.emissiveIntensity = 1.15;
+            }
+          }
+        }
+      }
+
+      if (vis.bodyAuraParticles) {
+        const dSq = localPos
+          ? (vis.x - localPos.x) * (vis.x - localPos.x) +
+            (vis.z - localPos.z) * (vis.z - localPos.z)
+          : 0;
+        particleCandidates.push({ vis, distSq: vis.isLocal ? -1 : dSq });
+      }
+    }
+
+    if (particleCandidates.length > 0) {
+      particleCandidates.sort((a, b) => a.distSq - b.distSq);
+      let activeCount = 0;
+      for (const item of particleCandidates) {
+        const emitter = item.vis.bodyAuraParticles;
+        if (!emitter) continue;
+        const withinRange = item.vis.isLocal || item.distSq <= 35 * 35;
+        const shouldEmit = withinRange && activeCount < 8 && !item.vis.isDead;
+        if (shouldEmit) activeCount++;
+        emitter.emitting = shouldEmit;
+        emitter.points.visible = shouldEmit;
+        if (shouldEmit) {
+          this.stepBodyAuraEmitter(emitter, dt);
+        }
+      }
+    }
+
+    for (const m of this.monsters.values()) {
+      m.mixer?.update(dt);
+      if (camera && m.root.visible) {
+        m.hpBgMesh.quaternion.copy(camera.quaternion);
+      }
+    }
+
+    for (const n of this.npcs.values()) {
+      n.mixer?.update(dt);
+    }
+  }
+
+  private stepBodyAuraEmitter(emitter: BodyAuraEmitter, dt: number): void {
+    const posAttr = emitter.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const arr = posAttr.array as Float32Array;
+    const count = emitter.ages.length;
+
+    for (let i = 0; i < count; i++) {
+      emitter.ages[i] += dt;
+      const i3 = i * 3;
+      if (emitter.ages[i] >= emitter.lifetimes[i]) {
+        emitter.ages[i] = 0;
+        emitter.lifetimes[i] = 0.65 + Math.random() * 0.6;
+        arr[i3] = (Math.random() - 0.5) * 0.96;
+        arr[i3 + 1] = 0.25 + Math.random() * 1.3;
+        arr[i3 + 2] = (Math.random() - 0.5) * 0.96;
+        emitter.velocities[i3] = (Math.random() - 0.5) * 0.5;
+        emitter.velocities[i3 + 1] = 0.3 + Math.random() * 0.55;
+        emitter.velocities[i3 + 2] = (Math.random() - 0.5) * 0.5;
+      } else {
+        emitter.velocities[i3 + 1] += (emitter.isEvil ? 0.35 : -0.45) * dt;
+        arr[i3] += emitter.velocities[i3] * dt;
+        arr[i3 + 1] += emitter.velocities[i3 + 1] * dt;
+        arr[i3 + 2] += emitter.velocities[i3 + 2] * dt;
+      }
+    }
+    posAttr.needsUpdate = true;
   }
 
   private createPlayerVisual(
@@ -943,32 +943,29 @@ export class EntityVisualAdapter {
     mapId: MapId,
     isLocal: boolean,
   ): PlayerVisualEntity {
-    const root = new TransformNode(`player_${sessionId}`, this.scene);
+    const root = new THREE.Group();
+    root.name = `player_${sessionId}`;
     const y = getTerrainHeight(mapId, data.x, data.z);
     root.position.set(data.x, y, data.z);
     root.rotation.y = data.yaw;
+    this.entitiesRoot.add(root);
 
-    const fallback = new TransformNode(`fallback_${sessionId}`, this.scene);
-    fallback.scaling.setAll(WORLD_ENTITY_SCALE);
-    fallback.parent = root;
-    const body = MeshBuilder.CreateCapsule(
-      `pbody_${sessionId}`,
-      { radius: 0.42, height: 1.65 },
-      this.scene,
-    );
+    const fallback = new THREE.Group();
+    fallback.name = `fallback_${sessionId}`;
+    fallback.scale.setScalar(WORLD_ENTITY_SCALE);
+    root.add(fallback);
+
+    const bodyGeo = new THREE.CapsuleGeometry(0.42, 0.81, 6, 12);
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: isLocal ? new THREE.Color(0.95, 0.72, 0.32) : new THREE.Color(0.32, 0.68, 0.92),
+      roughness: 0.78,
+    });
+    const body = new THREE.Mesh(bodyGeo, bodyMat);
+    body.name = `pbody_${sessionId}`;
     body.position.y = 0.85;
-    const bodyMat = new StandardMaterial(`pmat_${sessionId}`, this.scene);
-    bodyMat.diffuseColor = isLocal
-      ? new Color3(0.95, 0.72, 0.32)
-      : new Color3(0.32, 0.68, 0.92);
-    body.material = bodyMat;
-    body.parent = fallback;
-    if (isLocal) {
-      body.isPickable = false;
-    }
+    fallback.add(body);
 
     const nameplate = createNameplate(
-      this.scene,
       `pl_${sessionId}`,
       `Lv.${data.level} ${data.name}`,
       isLocal ? '#67e8f9' : '#f8fafc',
@@ -1020,17 +1017,11 @@ export class EntityVisualAdapter {
       attachedCloakNode: null,
       weaponClonedMaterials: [],
       cloakClonedMaterials: [],
-      animGroups: [],
-      namedAnims: {
-        idle: null,
-        run: null,
-        walk: null,
-        sit: null,
-        fall: null,
-        dance: null,
-      },
-      builtinSlashAnims: [],
-      slashGroups: {},
+      mixer: null,
+      actions: {},
+      builtinSlashActions: [],
+      slashActions: {},
+      currentAction: null,
       activeAnim: null,
       slashIndex: 0,
       slashStartedAt: 0,
@@ -1075,7 +1066,12 @@ export class EntityVisualAdapter {
   private updatePlayerStallVisual(vis: PlayerVisualEntity, title: string): void {
     vis.stallTitle = title;
     if (vis.stallNode) {
-      vis.stallNode.dispose(false, true);
+      vis.root.remove(vis.stallNode);
+      disposeObject3D(vis.stallNode, {
+        disposeGeometries: true,
+        disposeMaterials: true,
+        disposeTextures: true,
+      });
       vis.stallNode = null;
     }
     if (!title) {
@@ -1083,122 +1079,140 @@ export class EntityVisualAdapter {
       return;
     }
 
-    const stallNode = new TransformNode(`stall_${vis.sessionId}`, this.scene);
-    stallNode.parent = vis.root;
+    const stallNode = new THREE.Group();
+    stallNode.name = `stall_${vis.sessionId}`;
+    vis.root.add(stallNode);
 
-    const rug = MeshBuilder.CreateBox(
-      `stall_rug_${vis.sessionId}`,
-      { width: 2.4, height: 0.06, depth: 1.7 },
-      this.scene,
+    const rug = new THREE.Mesh(
+      new THREE.BoxGeometry(2.4, 0.06, 1.7),
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color(0.76, 0.45, 0.18),
+        emissive: new THREE.Color(0.18, 0.1, 0.04),
+        roughness: 0.9,
+      }),
     );
+    rug.name = `stall_rug_${vis.sessionId}`;
     rug.position.set(0, 0.03, 1.05);
-    const rugMat = new StandardMaterial(`stall_rug_mat_${vis.sessionId}`, this.scene);
-    rugMat.diffuseColor = new Color3(0.76, 0.45, 0.18);
-    rugMat.emissiveColor = new Color3(0.18, 0.1, 0.04);
-    rug.material = rugMat;
-    rug.parent = stallNode;
+    stallNode.add(rug);
 
-    const sign = MeshBuilder.CreatePlane(
-      `stall_sign_${vis.sessionId}`,
-      { width: 3.1, height: 0.72 },
-      this.scene,
-    );
-    sign.position.set(0, 3.05, 0);
-    sign.billboardMode = Mesh.BILLBOARDMODE_ALL;
-    sign.parent = stallNode;
-
-    const tex = new DynamicTexture(
-      `stall_tex_${vis.sessionId}_${Date.now()}`,
-      { width: 360, height: 84 },
-      this.scene,
-      true,
-    );
-    tex.hasAlpha = true;
-    const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
-    ctx.clearRect(0, 0, 360, 84);
-    ctx.fillStyle = 'rgba(120, 53, 15, 0.9)';
-    ctx.fillRect(8, 10, 344, 64);
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(10, 12, 340, 60);
-    ctx.font = `bold 23px ${SONGTI_CANVAS_FONT_FAMILY}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#fef3c7';
-    ctx.fillText(`【摊】${title}`, 180, 43);
-    tex.update();
-
-    const signMat = new StandardMaterial(`stall_sign_mat_${vis.sessionId}`, this.scene);
-    signMat.diffuseTexture = tex;
-    signMat.opacityTexture = tex;
-    signMat.emissiveColor = new Color3(0.95, 0.95, 0.95);
-    signMat.backFaceCulling = false;
-    signMat.disableLighting = true;
-    sign.material = signMat;
-
-    const glow = this.scene.getGlowLayerByName('inksnowGlow');
-    if (glow instanceof GlowLayer) {
-      glow.addExcludedMesh(rug);
-      glow.addExcludedMesh(sign);
+    const canvas = document.createElement('canvas');
+    canvas.width = 360;
+    canvas.height = 84;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.clearRect(0, 0, 360, 84);
+      ctx.fillStyle = 'rgba(120, 53, 15, 0.9)';
+      ctx.fillRect(8, 10, 344, 64);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(10, 12, 340, 60);
+      ctx.font = `bold 23px ${SONGTI_CANVAS_FONT_FAMILY}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillText(`【摊】${title}`, 180, 43);
     }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+
+    const sign = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    sign.name = `stall_sign_${vis.sessionId}`;
+    sign.position.set(0, 3.05, 0);
+    sign.scale.set(3.1, 0.72, 1);
+    stallNode.add(sign);
+
     tagPickable(stallNode, { kind: 'stall', id: vis.charId });
     vis.stallNode = stallNode;
     this.updateWeaponVisibility(vis);
   }
 
   private clearAttachedEquipment(vis: PlayerVisualEntity): void {
-    vis.attachedWeaponNode?.dispose(false, false);
-    vis.attachedWeaponNode = null;
-    vis.attachedOffhandWeaponNode?.dispose(false, false);
-    vis.attachedOffhandWeaponNode = null;
-    vis.attachedCloakNode?.dispose(false, false);
-    vis.attachedCloakNode = null;
+    if (vis.attachedWeaponNode) {
+      vis.attachedWeaponNode.parent?.remove(vis.attachedWeaponNode);
+      disposeObject3D(vis.attachedWeaponNode, {
+        disposeGeometries: false,
+        disposeMaterials: false,
+        disposeTextures: false,
+      });
+      vis.attachedWeaponNode = null;
+    }
+    if (vis.attachedOffhandWeaponNode) {
+      vis.attachedOffhandWeaponNode.parent?.remove(vis.attachedOffhandWeaponNode);
+      disposeObject3D(vis.attachedOffhandWeaponNode, {
+        disposeGeometries: false,
+        disposeMaterials: false,
+        disposeTextures: false,
+      });
+      vis.attachedOffhandWeaponNode = null;
+    }
+    if (vis.attachedCloakNode) {
+      vis.attachedCloakNode.parent?.remove(vis.attachedCloakNode);
+      disposeObject3D(vis.attachedCloakNode, {
+        disposeGeometries: false,
+        disposeMaterials: false,
+        disposeTextures: false,
+      });
+      vis.attachedCloakNode = null;
+    }
     for (const mat of vis.weaponClonedMaterials) {
-      mat.dispose(false, false);
+      mat.dispose();
     }
     vis.weaponClonedMaterials = [];
     for (const mat of vis.cloakClonedMaterials) {
-      mat.dispose(false, false);
+      mat.dispose();
     }
     vis.cloakClonedMaterials = [];
   }
 
   private cleanupModelInstance(vis: PlayerVisualEntity): void {
-    for (const ag of vis.animGroups) {
-      ag.stop();
-      ag.dispose();
+    if (vis.mixer) {
+      vis.mixer.stopAllAction();
+      if (vis.modelRoot) {
+        vis.mixer.uncacheRoot(vis.modelRoot);
+      }
+      vis.mixer = null;
     }
-    vis.animGroups = [];
-    for (const sg of Object.values(vis.slashGroups)) {
-      sg?.stop();
-      sg?.dispose();
-    }
-    vis.slashGroups = {};
-    vis.builtinSlashAnims = [];
-    vis.namedAnims = { idle: null, run: null, walk: null, sit: null, fall: null, dance: null };
+    vis.actions = {};
+    vis.builtinSlashActions = [];
+    vis.slashActions = {};
+    vis.currentAction = null;
 
     this.clearAttachedEquipment(vis);
-    vis.weaponMountNode?.dispose(false, false);
+    vis.weaponMountNode?.parent?.remove(vis.weaponMountNode);
     vis.weaponMountNode = null;
-    vis.offhandWeaponMountNode?.dispose(false, false);
+    vis.offhandWeaponMountNode?.parent?.remove(vis.offhandWeaponMountNode);
     vis.offhandWeaponMountNode = null;
-    vis.cloakMountNode?.dispose(false, false);
+    vis.cloakMountNode?.parent?.remove(vis.cloakMountNode);
     vis.cloakMountNode = null;
 
-    // 绝不对包含实例化 glTF 模型的节点传 disposeMaterialAndTextures=true，否则销毁共享贴图导致全场白模
-    vis.modelRoot?.dispose(false, false);
-    vis.modelRoot = null;
+    if (vis.modelRoot) {
+      vis.root.remove(vis.modelRoot);
+      // 严禁销毁共享 glTF 材质与贴图，避免全场白模
+      disposeObject3D(vis.modelRoot, {
+        disposeGeometries: false,
+        disposeMaterials: false,
+        disposeTextures: false,
+      });
+      vis.modelRoot = null;
+    }
     vis.modelAttached = false;
   }
 
   private async attachCharacterModel(vis: PlayerVisualEntity, url: string): Promise<void> {
     const token = ++vis.modelSyncToken;
-    const [container, clips, sharedClips] = await Promise.all([
-      this.ensureCharacterContainer(url),
+    const [gltf, clips, sharedClips] = await Promise.all([
+      loadGltfCached(url),
       loadBladeSlashClips(),
       loadSharedBaseClips(),
     ]);
-    if (!container || this.players.get(vis.sessionId) !== vis || vis.modelSyncToken !== token) {
+    if (!gltf || this.players.get(vis.sessionId) !== vis || vis.modelSyncToken !== token) {
       return;
     }
     this.bladeClips = clips;
@@ -1207,46 +1221,67 @@ export class EntityVisualAdapter {
     this.cleanupModelInstance(vis);
 
     const gen = ++vis.modelGen;
-    const prefix = `${vis.sessionId}_g${gen}_`;
-    const instance = container.instantiateModelsToScene((name) => `${prefix}${name}`);
-    const modelRoot = new TransformNode(`model_${vis.sessionId}_g${gen}`, this.scene);
-    for (const node of instance.rootNodes) {
-      node.parent = modelRoot;
-    }
-    // 根据左右手 T-Pose 横展方向自动将模型正面统一对齐 +Z，随后再挂入 vis.root
-    modelRoot.rotation.y = resolveHumanoidFacingYaw(modelRoot, prefix);
-    modelRoot.scaling.setAll(PLAYER_MODEL_SCALE);
-    modelRoot.parent = vis.root;
+    const cloned = cloneGltfScene(gltf, true);
+    const modelRoot = new THREE.Group();
+    modelRoot.name = `model_${vis.sessionId}_g${gen}`;
+    modelRoot.add(cloned);
+
+    modelRoot.rotation.y = resolveHumanoidFacingYaw(modelRoot);
+    modelRoot.scale.setScalar(PLAYER_MODEL_SCALE);
+    vis.root.add(modelRoot);
 
     vis.modelRoot = modelRoot;
     vis.currentModelUrl = url;
-    vis.animGroups = instance.animationGroups;
-    vis.builtinSlashAnims = [];
-    vis.namedAnims = { idle: null, run: null, walk: null, sit: null, fall: null, dance: null };
-    for (const ag of vis.animGroups) {
-      ag.stop();
-      const clean = (ag.name.startsWith(prefix) ? ag.name.slice(prefix.length) : ag.name)
-        .trim()
-        .toLowerCase();
-      if (clean === 'idle' || (!vis.namedAnims.idle && clean.includes('idle'))) {
-        vis.namedAnims.idle = ag;
-      } else if (clean === 'run' || (!vis.namedAnims.run && clean.includes('run'))) {
-        vis.namedAnims.run = ag;
-      } else if (clean === 'walk' || (!vis.namedAnims.walk && clean.includes('walk'))) {
-        vis.namedAnims.walk = ag;
-      } else if (clean === 'sit' || (!vis.namedAnims.sit && clean.includes('sit'))) {
-        vis.namedAnims.sit = ag;
-      } else if (clean === 'fall' || (!vis.namedAnims.fall && clean.includes('fall'))) {
-        vis.namedAnims.fall = ag;
+
+    const mixer = new THREE.AnimationMixer(modelRoot);
+    vis.mixer = mixer;
+    vis.actions = {};
+    vis.builtinSlashActions = [];
+    vis.slashActions = {};
+    vis.currentAction = null;
+
+    for (const clip of gltf.animations) {
+      const clean = clip.name.trim().toLowerCase();
+      const action = mixer.clipAction(clip);
+      if (clean === 'idle' || (!vis.actions.idle && clean.includes('idle'))) {
+        vis.actions.idle = action;
+      } else if (clean === 'run' || (!vis.actions.run && clean.includes('run'))) {
+        vis.actions.run = action;
+      } else if (clean === 'walk' || (!vis.actions.walk && clean.includes('walk'))) {
+        vis.actions.walk = action;
+      } else if (clean === 'sit' || (!vis.actions.sit && clean.includes('sit'))) {
+        vis.actions.sit = action;
+      } else if (clean === 'fall' || (!vis.actions.fall && clean.includes('fall'))) {
+        vis.actions.fall = action;
       } else if (clean.includes('chinese martial arts') || clean.includes('slash')) {
-        vis.builtinSlashAnims.push(ag);
+        vis.builtinSlashActions.push(action);
       }
     }
 
-    // 未来高转 t1~t5 素体不重复内嵌动画时，自动从基准素体按骨名复刻通用动画
-    if (!vis.namedAnims.idle) {
-      this.retargetBaseAnimsToModel(vis, modelRoot, prefix);
+    if (!vis.actions.idle && this.baseAnimatedModelUrl) {
+      const baseGltf = await loadGltfCached(this.baseAnimatedModelUrl);
+      if (baseGltf && this.players.get(vis.sessionId) === vis && vis.modelSyncToken === token) {
+        for (const clip of baseGltf.animations) {
+          const cleanName = clip.name.trim().toLowerCase();
+          const targetKey: PlayerAnimKey | null =
+            cleanName === 'idle' || cleanName.includes('idle')
+              ? 'idle'
+              : cleanName === 'run' || cleanName.includes('run')
+                ? 'run'
+                : cleanName === 'walk' || cleanName.includes('walk')
+                  ? 'walk'
+                  : cleanName === 'sit' || cleanName.includes('sit')
+                    ? 'sit'
+                    : cleanName === 'fall' || cleanName.includes('fall')
+                      ? 'fall'
+                      : null;
+          if (targetKey && !vis.actions[targetKey]) {
+            vis.actions[targetKey] = mixer.clipAction(clip);
+          }
+        }
+      }
     }
+
     if (this.sharedBaseClips && Object.keys(this.sharedBaseClips).length > 0) {
       const clipsForPlayer: typeof this.sharedBaseClips = {};
       for (const k of ['idle', 'walk', 'run', 'sit', 'fall'] as const) {
@@ -1264,145 +1299,73 @@ export class EntityVisualAdapter {
         clipsForPlayer[fallbackDanceKey] = this.sharedBaseClips[fallbackDanceKey];
       }
 
-      const sharedGroups = buildSharedBaseAnimGroups({
-        scene: this.scene,
-        root: modelRoot,
-        skeleton: instance.skeletons[0] ?? null,
-        clips: clipsForPlayer,
-        namePrefix: prefix,
-      });
-      for (const [key, overrideGroup] of Object.entries(sharedGroups) as [
+      const builtShared = buildSharedBaseClips(modelRoot, clipsForPlayer);
+      for (const [key, clip] of Object.entries(builtShared) as [
         SharedBaseAnimName,
-        AnimationGroup | undefined,
+        THREE.AnimationClip | undefined,
       ][]) {
-        if (!overrideGroup) continue;
-        vis.animGroups.push(overrideGroup);
+        if (!clip) continue;
+        const action = mixer.clipAction(clip);
         if (key === 'dance_male' || key === 'dance_female') {
-          vis.namedAnims.dance = overrideGroup;
+          vis.actions.dance = action;
         } else {
-          vis.namedAnims[key] = overrideGroup;
+          vis.actions[key] = action;
         }
       }
-    }
-    for (const ag of vis.animGroups) {
-      enableGroupBlending(ag, 0.16);
     }
 
     if (this.bladeClips) {
-      vis.slashGroups = buildBladeSlashGroups({
-        scene: this.scene,
-        root: modelRoot,
-        skeleton: instance.skeletons[0] ?? null,
-        clips: this.bladeClips,
-        namePrefix: prefix,
-      });
-      for (const sg of Object.values(vis.slashGroups)) {
-        if (sg) enableGroupBlending(sg, 0.2);
-      }
-    }
-
-    this.createBoneMountNodes(vis, modelRoot, prefix);
-    this.updatePlayerAura(vis);
-
-    const glow = this.scene.getGlowLayerByName('inksnowGlow');
-    if (glow instanceof GlowLayer) {
-      for (const m of modelRoot.getChildMeshes()) {
-        if (m instanceof Mesh) {
-          glow.addExcludedMesh(m);
+      const builtSlashes = buildBladeSlashClips(modelRoot, this.bladeClips);
+      for (const [key, clip] of Object.entries(builtSlashes) as [
+        BladeClipName,
+        THREE.AnimationClip | undefined,
+      ][]) {
+        if (clip) {
+          vis.slashActions[key] = mixer.clipAction(clip);
         }
       }
     }
 
-    vis.fallbackNode.setEnabled(false);
+    this.createBoneMountNodes(vis, modelRoot);
+    this.updatePlayerAura(vis);
+
+    vis.fallbackNode.visible = false;
     vis.modelAttached = true;
     void this.syncPlayerEquipmentVisuals(vis);
-    // 异步模型挂载完成后立即复位并启动待机动画，避免先前锁在 activeAnim='idle' 导致 T-pose
+
     vis.activeAnim = 'idle';
-    vis.namedAnims.idle?.start(true);
-    if (vis.isLocal) {
-      for (const m of vis.root.getChildMeshes()) {
-        m.isPickable = false;
-      }
-    } else {
+    if (vis.actions.idle) {
+      vis.actions.idle.setLoop(THREE.LoopRepeat, Infinity);
+      vis.actions.idle.reset().play();
+      vis.currentAction = vis.actions.idle;
+    }
+
+    if (!vis.isLocal) {
       tagPickable(modelRoot, { kind: 'player', id: vis.charId });
     }
   }
 
-  private retargetBaseAnimsToModel(
-    vis: PlayerVisualEntity,
-    modelRoot: TransformNode,
-    prefix: string,
-  ): void {
-    const baseContainer = this.baseAnimatedContainerUrl
-      ? this.characterContainers.get(this.baseAnimatedContainerUrl)
-      : null;
-    if (!baseContainer) return;
-
-    const nodeByCleanName = new Map<string, TransformNode>();
-    for (const tn of modelRoot.getChildTransformNodes(false)) {
-      const clean = tn.name.startsWith(prefix) ? tn.name.slice(prefix.length) : tn.name;
-      nodeByCleanName.set(clean, tn);
-    }
-
-    for (const srcAg of baseContainer.animationGroups) {
-      const cleanName = srcAg.name.trim().toLowerCase();
-      const targetKey =
-        cleanName === 'idle' || cleanName.includes('idle')
-          ? 'idle'
-          : cleanName === 'run' || cleanName.includes('run')
-            ? 'run'
-            : cleanName === 'walk' || cleanName.includes('walk')
-              ? 'walk'
-              : cleanName === 'sit' || cleanName.includes('sit')
-                ? 'sit'
-                : cleanName === 'fall' || cleanName.includes('fall')
-                  ? 'fall'
-                  : null;
-      if (!targetKey || vis.namedAnims[targetKey]) continue;
-
-      const cloned = new AnimationGroup(`${prefix}retarget_${srcAg.name}`, this.scene);
-      for (const ta of srcAg.targetedAnimations) {
-        const srcNodeName = (ta.target as { name?: string } | null)?.name;
-        if (!srcNodeName) continue;
-        const destNode = nodeByCleanName.get(srcNodeName);
-        if (destNode) {
-          cloned.addTargetedAnimation(ta.animation.clone(), destNode);
-        }
-      }
-      if (cloned.targetedAnimations.length > 0) {
-        vis.animGroups.push(cloned);
-        vis.namedAnims[targetKey] = cloned;
-      } else {
-        cloned.dispose();
-      }
-    }
-  }
-
-  private createBoneMountNodes(
-    vis: PlayerVisualEntity,
-    modelRoot: TransformNode,
-    prefix: string,
-  ): void {
+  private createBoneMountNodes(vis: PlayerVisualEntity, modelRoot: THREE.Object3D): void {
     const cal = HUMANOID_MOUNT_CALIBRATION[vis.sect] ?? HUMANOID_MOUNT_CALIBRATION.blade;
-    const nodes = modelRoot.getChildTransformNodes(false);
-    const isMixamoRig = nodes.some((n) => n.name.includes('mixamorig'));
+    const nodes: THREE.Object3D[] = [];
+    let isMixamoRig = false;
+    modelRoot.traverse((obj) => {
+      nodes.push(obj);
+      if (obj.name.includes('mixamorig')) isMixamoRig = true;
+    });
+
     const aliases: Record<string, string[]> = {
       R_Hand: ['R_Hand', 'mixamorigRightHand'],
       L_Hand: ['L_Hand', 'mixamorigLeftHand'],
       Spine02: ['Spine02', 'mixamorigSpine2'],
       Hip: ['Hip', 'mixamorigHips'],
     };
-    const findBone = (boneName: string) => {
+    const findBone = (boneName: string): THREE.Object3D | null => {
       const names = aliases[boneName] ?? [boneName];
       for (const candidate of names) {
-        const hit = nodes.find((n) => {
-          const clean = n.name.startsWith(prefix) ? n.name.slice(prefix.length) : n.name;
-          return (
-            clean === candidate ||
-            clean.replace(/:/g, '') === candidate ||
-            n.name === candidate
-          );
-        });
+        const hit = nodes.find(
+          (n) => n.name === candidate || n.name.replace(/:/g, '') === candidate,
+        );
         if (hit) return hit;
       }
       return null;
@@ -1410,42 +1373,45 @@ export class EntityVisualAdapter {
 
     const mainBone = findBone(cal.weapon.boneName);
     if (mainBone) {
-      const mount = new TransformNode(`weapon_mount_${vis.sessionId}_${vis.modelGen}`, this.scene);
-      mount.parent = mainBone;
+      const mount = new THREE.Group();
+      mount.name = `weapon_mount_${vis.sessionId}_${vis.modelGen}`;
+      mount.rotation.order = 'YXZ';
       if (isMixamoRig && cal.weapon.boneName === 'R_Hand' && !cal.offhandWeapon) {
         mount.position.set(0, 0.045, 0.015);
         mount.rotation.set(0, (35 * Math.PI) / 180, -Math.PI / 2);
-        mount.scaling.setAll(0.72);
+        mount.scale.setScalar(0.72);
       } else {
         mount.position.set(...cal.weapon.position);
         mount.rotation.set(...cal.weapon.rotation);
-        mount.scaling.setAll(cal.weapon.scale);
+        mount.scale.setScalar(cal.weapon.scale);
       }
+      mainBone.add(mount);
       vis.weaponMountNode = mount;
     }
 
     if (cal.offhandWeapon) {
       const offBone = findBone(cal.offhandWeapon.boneName);
       if (offBone) {
-        const mount = new TransformNode(
-          `offhand_weapon_mount_${vis.sessionId}_${vis.modelGen}`,
-          this.scene,
-        );
-        mount.parent = offBone;
+        const mount = new THREE.Group();
+        mount.name = `offhand_weapon_mount_${vis.sessionId}_${vis.modelGen}`;
+        mount.rotation.order = 'YXZ';
         mount.position.set(...cal.offhandWeapon.position);
         mount.rotation.set(...cal.offhandWeapon.rotation);
-        mount.scaling.setAll(cal.offhandWeapon.scale);
+        mount.scale.setScalar(cal.offhandWeapon.scale);
+        offBone.add(mount);
         vis.offhandWeaponMountNode = mount;
       }
     }
 
     const spine02 = findBone(cal.cloak.boneName);
     if (spine02) {
-      const mount = new TransformNode(`cloak_mount_${vis.sessionId}_${vis.modelGen}`, this.scene);
-      mount.parent = spine02;
+      const mount = new THREE.Group();
+      mount.name = `cloak_mount_${vis.sessionId}_${vis.modelGen}`;
+      mount.rotation.order = 'YXZ';
       mount.position.set(...cal.cloak.position);
       mount.rotation.set(...cal.cloak.rotation);
-      mount.scaling.setAll(cal.cloak.scale);
+      mount.scale.setScalar(cal.cloak.scale);
+      spine02.add(mount);
       vis.cloakBasePitch = cal.cloak.rotation[0];
       vis.cloakMountNode = mount;
     }
@@ -1455,124 +1421,71 @@ export class EntityVisualAdapter {
 
   private updateWeaponVisibility(vis: PlayerVisualEntity): void {
     const visible = !vis.isMeditating && !vis.isDancing && !vis.stallTitle;
-    vis.weaponMountNode?.setEnabled(visible);
-    vis.offhandWeaponMountNode?.setEnabled(visible);
-  }
-
-  private async loadOptionalContainer(
-    url: string,
-    options?: { stripRootMotion?: boolean },
-  ): Promise<AssetContainer | null> {
-    if (this.optionalContainers.has(url)) {
-      return this.optionalContainers.get(url) ?? null;
-    }
-    const inflight = this.pendingOptionalLoads.get(url);
-    if (inflight) return inflight;
-
-    const task = LoadAssetContainerAsync(url, this.scene)
-      .then((container) => {
-        for (const ag of container.animationGroups) {
-          ag.stop();
-        }
-        if (options?.stripRootMotion) {
-          this.stripHorizontalRootMotion(container);
-        }
-        this.optionalContainers.set(url, container);
-        return container;
-      })
-      .catch(() => {
-        this.optionalContainers.set(url, null);
-        return null;
-      })
-      .finally(() => {
-        this.pendingOptionalLoads.delete(url);
-      });
-
-    this.pendingOptionalLoads.set(url, task);
-    return task;
+    if (vis.weaponMountNode) vis.weaponMountNode.visible = visible;
+    if (vis.offhandWeaponMountNode) vis.offhandWeaponMountNode.visible = visible;
   }
 
   private applyClonedMaterialTint(params: {
-    meshes: ReturnType<TransformNode['getChildMeshes']>;
-    tag: string;
+    root: THREE.Object3D;
     tintHex: string;
     emissiveHex?: string;
     emissiveIntensity?: number;
     metallicBoost?: number;
-    excludeFromGlow?: boolean;
-    outList: Material[];
+    outList: THREE.Material[];
   }): void {
-    const glow = this.scene.getGlowLayerByName('inksnowGlow');
-    const tintCol = Color3.FromHexString(params.tintHex);
-    const emCol = params.emissiveHex
-      ? Color3.FromHexString(params.emissiveHex).scale(params.emissiveIntensity ?? 0)
-      : null;
+    const tintCol = new THREE.Color(params.tintHex);
+    const emIntensity = params.emissiveIntensity ?? 0;
+    const emCol = params.emissiveHex && emIntensity > 0 ? new THREE.Color(params.emissiveHex) : null;
 
-    let idx = 0;
-    for (const m of params.meshes) {
-      if (m instanceof Mesh) {
-        m.isPickable = false;
-        if (glow instanceof GlowLayer) {
-          if (params.excludeFromGlow) {
-            glow.addExcludedMesh(m);
-          } else {
-            glow.removeExcludedMesh(m);
+    params.root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.material) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const nextMats = mats.map((rawMat) => {
+        const cloned = rawMat.clone();
+        if (cloned instanceof THREE.MeshStandardMaterial) {
+          cloned.color.multiply(tintCol);
+          if (emCol) {
+            cloned.emissive.copy(emCol);
+            cloned.emissiveIntensity = 1.0 + emIntensity;
+            cloned.toneMapped = false;
           }
+          if (params.metallicBoost) {
+            cloned.metalness = Math.min(1, cloned.metalness + params.metallicBoost);
+          }
+        } else if (cloned instanceof THREE.MeshBasicMaterial) {
+          cloned.color.multiply(tintCol);
         }
-      }
-      if (!m.material) continue;
-      const cloned = m.material.clone(`${params.tag}_mat_${idx++}`);
-      if (!cloned) continue;
-      if (cloned instanceof PBRMaterial) {
-        cloned.albedoColor = cloned.albedoColor
-          ? cloned.albedoColor.multiply(tintCol)
-          : tintCol;
-        if (emCol) {
-          cloned.emissiveColor = emCol;
-        }
-        if (params.metallicBoost && typeof cloned.metallic === 'number') {
-          cloned.metallic = Math.min(1, cloned.metallic + params.metallicBoost);
-        }
-      } else if (cloned instanceof StandardMaterial) {
-        cloned.diffuseColor = cloned.diffuseColor.multiply(tintCol);
-        if (emCol) {
-          cloned.emissiveColor = emCol;
-        }
-      }
-      m.material = cloned;
-      params.outList.push(cloned);
-    }
+        params.outList.push(cloned);
+        return cloned;
+      });
+      mesh.material = Array.isArray(mesh.material) ? nextMats : nextMats[0];
+    });
   }
 
   private async attachOptionalNpcModel(vis: NpcVisualEntity, url: string): Promise<void> {
-    const container = await this.loadOptionalContainer(url);
-    if (!container || this.npcs.get(vis.id) !== vis || vis.root.isDisposed()) return;
-    const prefix = `npc_${vis.id}_`;
-    const inst = container.instantiateModelsToScene((name) => `${prefix}${name}`);
-    const modelNode = new TransformNode(`npc_model_${vis.id}`, this.scene);
-    modelNode.scaling.setAll(PLAYER_MODEL_SCALE);
-    modelNode.parent = vis.root;
-    for (const n of inst.rootNodes) {
-      n.parent = modelNode;
-    }
-    vis.animGroups = inst.animationGroups;
-    let idleAnim: AnimationGroup | null = null;
-    for (const ag of vis.animGroups) {
-      ag.stop();
-      if (!idleAnim && ag.name.toLowerCase().includes('idle')) {
-        idleAnim = ag;
-      }
-    }
-    idleAnim?.start(true);
+    const gltf = await loadGltfCached(url);
+    if (!gltf || this.npcs.get(vis.id) !== vis) return;
 
-    const glow = this.scene.getGlowLayerByName('inksnowGlow');
-    if (glow instanceof GlowLayer) {
-      for (const m of modelNode.getChildMeshes()) {
-        if (m instanceof Mesh) glow.addExcludedMesh(m);
+    const cloned = cloneGltfScene(gltf, true);
+    const modelNode = new THREE.Group();
+    modelNode.name = `npc_model_${vis.id}`;
+    modelNode.scale.setScalar(PLAYER_MODEL_SCALE);
+    modelNode.add(cloned);
+    vis.root.add(modelNode);
+
+    if (gltf.animations.length > 0) {
+      const mixer = new THREE.AnimationMixer(modelNode);
+      const idleClip =
+        gltf.animations.find((c) => c.name.toLowerCase().includes('idle')) ?? gltf.animations[0];
+      if (idleClip) {
+        mixer.clipAction(idleClip).play();
       }
+      vis.mixer = mixer;
     }
+
     tagPickable(modelNode, { kind: 'npc', id: vis.id });
-    vis.fallbackNode.setEnabled(false);
+    vis.fallbackNode.visible = false;
     vis.attachedModelNode = modelNode;
   }
 
@@ -1581,34 +1494,28 @@ export class EntityVisualAdapter {
     url: string,
     scale: number,
   ): Promise<void> {
-    const container = await this.loadOptionalContainer(url);
-    if (!container || this.monsters.get(vis.id) !== vis || vis.root.isDisposed()) return;
-    const prefix = `mon_${vis.id}_`;
-    const inst = container.instantiateModelsToScene((name) => `${prefix}${name}`);
-    const modelNode = new TransformNode(`mon_model_${vis.id}`, this.scene);
-    modelNode.parent = vis.root;
-    modelNode.scaling.setAll(scale);
-    for (const n of inst.rootNodes) {
-      n.parent = modelNode;
-    }
-    vis.animGroups = inst.animationGroups;
-    let idleAnim: AnimationGroup | null = null;
-    for (const ag of vis.animGroups) {
-      ag.stop();
-      if (!idleAnim && ag.name.toLowerCase().includes('idle')) {
-        idleAnim = ag;
-      }
-    }
-    idleAnim?.start(true);
+    const gltf = await loadGltfCached(url);
+    if (!gltf || this.monsters.get(vis.id) !== vis) return;
 
-    const glow = this.scene.getGlowLayerByName('inksnowGlow');
-    if (glow instanceof GlowLayer) {
-      for (const m of modelNode.getChildMeshes()) {
-        if (m instanceof Mesh) glow.addExcludedMesh(m);
+    const cloned = cloneGltfScene(gltf, true);
+    const modelNode = new THREE.Group();
+    modelNode.name = `mon_model_${vis.id}`;
+    modelNode.scale.setScalar(scale);
+    modelNode.add(cloned);
+    vis.root.add(modelNode);
+
+    if (gltf.animations.length > 0) {
+      const mixer = new THREE.AnimationMixer(modelNode);
+      const idleClip =
+        gltf.animations.find((c) => c.name.toLowerCase().includes('idle')) ?? gltf.animations[0];
+      if (idleClip) {
+        mixer.clipAction(idleClip).play();
       }
+      vis.mixer = mixer;
     }
+
     tagPickable(modelNode, { kind: 'monster', id: vis.id });
-    vis.fallbackNode.setEnabled(false);
+    vis.fallbackNode.visible = false;
     vis.attachedModelNode = modelNode;
   }
 
@@ -1622,178 +1529,201 @@ export class EntityVisualAdapter {
     const enhSpec = getEnhanceVfxSpec(vis.weaponEnhance, vis.faction);
 
     if (weaponSpec.url && (vis.weaponMountNode || vis.offhandWeaponMountNode)) {
-      const container = await this.loadOptionalContainer(weaponSpec.url);
-      if (
-        container &&
-        this.players.get(vis.sessionId) === vis &&
-        vis.equipSyncToken === token
-      ) {
-        if (vis.weaponMountNode && !vis.weaponMountNode.isDisposed()) {
-          const inst = container.instantiateModelsToScene(
-            (name) => `${vis.sessionId}_g${vis.modelGen}_wp_${name}`,
-          );
-          const wNode = new TransformNode(`wp_inst_${vis.sessionId}`, this.scene);
-          wNode.parent = vis.weaponMountNode;
-          for (const n of inst.rootNodes) {
-            n.parent = wNode;
-          }
+      const gltf = await loadGltfCached(weaponSpec.url);
+      if (gltf && this.players.get(vis.sessionId) === vis && vis.equipSyncToken === token) {
+        if (vis.weaponMountNode) {
+          const wNode = cloneGltfScene(gltf, false);
+          wNode.name = `wp_inst_${vis.sessionId}`;
+          vis.weaponMountNode.add(wNode);
           this.applyClonedMaterialTint({
-            meshes: wNode.getChildMeshes(),
-            tag: `${vis.sessionId}_wp`,
+            root: wNode,
             tintHex: weaponSpec.tintHex,
             emissiveHex: enhSpec.primaryHex,
             emissiveIntensity: vis.weaponEnhance > 0 ? enhSpec.emissiveIntensity * 0.55 : 0,
             metallicBoost: weaponSpec.metallicBoost,
-            excludeFromGlow: vis.weaponEnhance <= 0,
             outList: vis.weaponClonedMaterials,
           });
-          if (vis.isLocal) {
-            for (const m of wNode.getChildMeshes()) m.isPickable = false;
-          }
           vis.attachedWeaponNode = wNode;
         }
 
-        if (vis.offhandWeaponMountNode && !vis.offhandWeaponMountNode.isDisposed()) {
-          const instOff = container.instantiateModelsToScene(
-            (name) => `${vis.sessionId}_g${vis.modelGen}_wpoff_${name}`,
-          );
-          const oNode = new TransformNode(`wp_off_inst_${vis.sessionId}`, this.scene);
-          oNode.parent = vis.offhandWeaponMountNode;
-          for (const n of instOff.rootNodes) {
-            n.parent = oNode;
-          }
+        if (vis.offhandWeaponMountNode) {
+          const oNode = cloneGltfScene(gltf, false);
+          oNode.name = `wp_off_inst_${vis.sessionId}`;
+          vis.offhandWeaponMountNode.add(oNode);
           this.applyClonedMaterialTint({
-            meshes: oNode.getChildMeshes(),
-            tag: `${vis.sessionId}_wpoff`,
+            root: oNode,
             tintHex: weaponSpec.tintHex,
             emissiveHex: enhSpec.primaryHex,
             emissiveIntensity: vis.weaponEnhance > 0 ? enhSpec.emissiveIntensity * 0.55 : 0,
             metallicBoost: weaponSpec.metallicBoost,
-            excludeFromGlow: vis.weaponEnhance <= 0,
             outList: vis.weaponClonedMaterials,
           });
-          if (vis.isLocal) {
-            for (const m of oNode.getChildMeshes()) m.isPickable = false;
-          }
           vis.attachedOffhandWeaponNode = oNode;
         }
       }
     }
 
-    const cloakSpec = !vis.hideCloak
-      ? resolveCloakVisual(vis.cloakId, vis.faction)
-      : null;
+    const cloakSpec = !vis.hideCloak ? resolveCloakVisual(vis.cloakId, vis.faction) : null;
     if (cloakSpec?.url && vis.cloakMountNode) {
-      const container = await this.loadOptionalContainer(cloakSpec.url);
+      const gltf = await loadGltfCached(cloakSpec.url);
       if (
-        container &&
+        gltf &&
         this.players.get(vis.sessionId) === vis &&
         vis.equipSyncToken === token &&
-        !vis.cloakMountNode.isDisposed()
+        vis.cloakMountNode
       ) {
-        const inst = container.instantiateModelsToScene(
-          (name) => `${vis.sessionId}_g${vis.modelGen}_ck_${name}`,
-        );
-        const cNode = new TransformNode(`ck_inst_${vis.sessionId}`, this.scene);
-        cNode.parent = vis.cloakMountNode;
-        for (const n of inst.rootNodes) {
-          n.parent = cNode;
-        }
+        const cNode = cloneGltfScene(gltf, false);
+        cNode.name = `ck_inst_${vis.sessionId}`;
+        vis.cloakMountNode.add(cNode);
         const dyePalette = CLOAK_DYE_PALETTE[vis.cloakDye] ?? CLOAK_DYE_PALETTE.default;
         this.applyClonedMaterialTint({
-          meshes: cNode.getChildMeshes(),
-          tag: `${vis.sessionId}_ck`,
+          root: cNode,
           tintHex: dyePalette.hex,
           emissiveHex: dyePalette.emissiveHex,
           emissiveIntensity: vis.cloakDye === 'default' ? 0.05 : 0.16,
-          excludeFromGlow: true,
           outList: vis.cloakClonedMaterials,
         });
-        if (vis.isLocal) {
-          for (const m of cNode.getChildMeshes()) m.isPickable = false;
-        }
         vis.attachedCloakNode = cNode;
       }
     }
   }
 
   private disposePlayerVisual(vis: PlayerVisualEntity): void {
-    vis.bodyAuraParticles?.stop();
-    vis.bodyAuraParticles?.dispose(false);
-    vis.bodyAuraParticles = null;
+    if (vis.bodyAuraParticles) {
+      vis.root.remove(vis.bodyAuraParticles.points);
+      vis.bodyAuraParticles.geometry.dispose();
+      vis.bodyAuraParticles.material.dispose();
+      vis.bodyAuraParticles = null;
+    }
     this.cleanupModelInstance(vis);
-    vis.stallNode?.dispose(false, true);
-    vis.stallNode = null;
-    vis.auraRingMat?.dispose();
-    vis.auraRing?.dispose(false, false);
-    vis.auraRingInnerMat?.dispose();
-    vis.auraRingInner?.dispose(false, false);
-    vis.fallbackNode.dispose(false, true);
-    vis.nameplate?.dispose(false, true);
-    // 绝不对包含实例化 glTF 模型的 player root 传 disposeMaterialAndTextures=true，否则销毁共享贴图导致全场白模
-    vis.root.dispose(false, false);
+    if (vis.stallNode) {
+      vis.root.remove(vis.stallNode);
+      disposeObject3D(vis.stallNode, {
+        disposeGeometries: true,
+        disposeMaterials: true,
+        disposeTextures: true,
+      });
+      vis.stallNode = null;
+    }
+    if (vis.auraRing) {
+      vis.auraRing.geometry.dispose();
+      vis.auraRingMat?.dispose();
+    }
+    if (vis.auraRingInner) {
+      vis.auraRingInner.geometry.dispose();
+      vis.auraRingInnerMat?.dispose();
+    }
+    disposeObject3D(vis.fallbackNode, {
+      disposeGeometries: true,
+      disposeMaterials: true,
+      disposeTextures: false,
+    });
+    if (vis.nameplate) {
+      vis.nameplate.material.map?.dispose();
+      vis.nameplate.material.dispose();
+    }
+    this.entitiesRoot.remove(vis.root);
   }
 
   private disposeNpcVisual(vis: NpcVisualEntity): void {
-    for (const ag of vis.animGroups) {
-      ag.stop();
-      ag.dispose();
+    if (vis.mixer) {
+      vis.mixer.stopAllAction();
+      if (vis.attachedModelNode) vis.mixer.uncacheRoot(vis.attachedModelNode);
+      vis.mixer = null;
     }
-    vis.attachedModelNode?.dispose(false, false);
-    vis.attachedModelNode = null;
-    vis.fallbackNode.dispose(false, false);
-    vis.nameplate?.dispose(false, true);
-    vis.root.dispose(false, false);
+    if (vis.attachedModelNode) {
+      vis.root.remove(vis.attachedModelNode);
+      disposeObject3D(vis.attachedModelNode, {
+        disposeGeometries: false,
+        disposeMaterials: false,
+        disposeTextures: false,
+      });
+      vis.attachedModelNode = null;
+    }
+    disposeObject3D(vis.fallbackNode, {
+      disposeGeometries: true,
+      disposeMaterials: true,
+      disposeTextures: false,
+    });
+    if (vis.nameplate) {
+      vis.nameplate.material.map?.dispose();
+      vis.nameplate.material.dispose();
+    }
+    this.entitiesRoot.remove(vis.root);
   }
 
   private disposeMonsterVisual(vis: MonsterVisualEntity): void {
-    for (const ag of vis.animGroups) {
-      ag.stop();
-      ag.dispose();
+    if (vis.mixer) {
+      vis.mixer.stopAllAction();
+      if (vis.attachedModelNode) vis.mixer.uncacheRoot(vis.attachedModelNode);
+      vis.mixer = null;
     }
-    vis.attachedModelNode?.dispose(false, false);
-    vis.attachedModelNode = null;
-    vis.fallbackNode.dispose(false, false);
-    vis.nameplate?.dispose(false, true);
-    vis.hpBgMesh.dispose(false, true);
-    vis.bossRingMesh?.dispose(false, true);
-    vis.pickCylMesh.dispose(false, false);
-    vis.root.dispose(false, false);
+    if (vis.attachedModelNode) {
+      vis.root.remove(vis.attachedModelNode);
+      disposeObject3D(vis.attachedModelNode, {
+        disposeGeometries: false,
+        disposeMaterials: false,
+        disposeTextures: false,
+      });
+      vis.attachedModelNode = null;
+    }
+    disposeObject3D(vis.fallbackNode, {
+      disposeGeometries: true,
+      disposeMaterials: false,
+      disposeTextures: false,
+    });
+    if (vis.nameplate) {
+      vis.nameplate.material.map?.dispose();
+      vis.nameplate.material.dispose();
+    }
+    vis.hpBgMesh.geometry.dispose();
+    (vis.hpBgMesh.material as THREE.Material).dispose();
+    vis.hpFillMesh.geometry.dispose();
+    vis.hpFillMat.dispose();
+    vis.pickCylMesh.geometry.dispose();
+    (vis.pickCylMesh.material as THREE.Material).dispose();
+    if (vis.bossRingMesh) {
+      vis.bossRingMesh.geometry.dispose();
+      (vis.bossRingMesh.material as THREE.Material).dispose();
+    }
+    this.entitiesRoot.remove(vis.root);
   }
 
   private updatePlayerAura(vis: PlayerVisualEntity): void {
     if (!vis.auraRing || !vis.auraRingMat) {
-      const ring = MeshBuilder.CreateTorus(
-        `aura_ring_${vis.sessionId}`,
-        { diameter: 1.38, thickness: 0.048, tessellation: 28 },
-        this.scene,
-      );
+      const ringGeo = new THREE.TorusGeometry(0.69, 0.024, 8, 28);
+      ringGeo.rotateX(Math.PI / 2);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.72,
+        toneMapped: false,
+        depthWrite: false,
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.name = `aura_ring_${vis.sessionId}`;
       ring.position.y = 0.05;
-      ring.parent = vis.root;
-      ring.isPickable = false;
-      const mat = new StandardMaterial(`aura_mat_${vis.sessionId}`, this.scene);
-      mat.disableLighting = true;
-      mat.alpha = 0.72;
-      ring.material = mat;
+      vis.root.add(ring);
       vis.auraRing = ring;
-      vis.auraRingMat = mat;
+      vis.auraRingMat = ringMat;
     }
 
     if (!vis.auraRingInner || !vis.auraRingInnerMat) {
-      const inner = MeshBuilder.CreateTorus(
-        `aura_ring_inner_${vis.sessionId}`,
-        { diameter: 0.96, thickness: 0.035, tessellation: 24 },
-        this.scene,
-      );
+      const innerGeo = new THREE.TorusGeometry(0.48, 0.0175, 8, 24);
+      innerGeo.rotateX(Math.PI / 2);
+      const innerMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.78,
+        toneMapped: false,
+        depthWrite: false,
+      });
+      const inner = new THREE.Mesh(innerGeo, innerMat);
+      inner.name = `aura_ring_inner_${vis.sessionId}`;
       inner.position.y = 0.06;
-      inner.parent = vis.root;
-      inner.isPickable = false;
-      const mat = new StandardMaterial(`aura_mat_inner_${vis.sessionId}`, this.scene);
-      mat.disableLighting = true;
-      mat.alpha = 0.78;
-      inner.material = mat;
+      vis.root.add(inner);
       vis.auraRingInner = inner;
-      vis.auraRingInnerMat = mat;
+      vis.auraRingInnerMat = innerMat;
     }
 
     const effectiveEnhance = Math.max(vis.weaponEnhance, vis.armorEnhance);
@@ -1801,103 +1731,104 @@ export class EntityVisualAdapter {
     const dyeSpec = CLOAK_DYE_PALETTE[vis.cloakDye] ?? CLOAK_DYE_PALETTE.default;
 
     if (spec.auraRing !== 'none') {
-      vis.auraRingMat.emissiveColor = Color3.FromHexString(spec.primaryHex).scale(0.75);
-      vis.auraRing.isVisible = true;
+      vis.auraRingMat.color.set(spec.primaryHex).multiplyScalar(1.25);
+      vis.auraRing.visible = true;
     } else if (vis.cloakDye !== 'default') {
-      vis.auraRingMat.emissiveColor = Color3.FromHexString(dyeSpec.hex).scale(0.6);
-      vis.auraRing.isVisible = true;
+      vis.auraRingMat.color.set(dyeSpec.hex).multiplyScalar(0.95);
+      vis.auraRing.visible = true;
     } else {
-      vis.auraRing.isVisible = false;
+      vis.auraRing.visible = false;
     }
 
     if (spec.auraRing === 'double') {
-      vis.auraRingInnerMat.emissiveColor = Color3.FromHexString(spec.secondaryHex).scale(0.8);
-      vis.auraRingInner.isVisible = true;
+      vis.auraRingInnerMat.color.set(spec.secondaryHex).multiplyScalar(1.3);
+      vis.auraRingInner.visible = true;
     } else {
-      vis.auraRingInner.isVisible = false;
+      vis.auraRingInner.visible = false;
     }
 
-    // 武器 +11+ 或 防具 +7+ 触发周身护体雪华 / 墨焰火星粒子
     const needParticles = vis.weaponEnhance >= 11 || vis.armorEnhance >= 7;
     const nextParticleKey = needParticles
       ? `${vis.faction}_${vis.weaponEnhance >= 13 || vis.armorEnhance >= 13 ? 'rainbow' : vis.weaponEnhance >= 11 ? 'high' : 'mid'}`
       : '';
 
     if (nextParticleKey !== vis.bodyAuraKey) {
-      vis.bodyAuraParticles?.stop();
-      vis.bodyAuraParticles?.dispose(false);
-      vis.bodyAuraParticles = null;
+      if (vis.bodyAuraParticles) {
+        vis.root.remove(vis.bodyAuraParticles.points);
+        vis.bodyAuraParticles.geometry.dispose();
+        vis.bodyAuraParticles.material.dispose();
+        vis.bodyAuraParticles = null;
+      }
       vis.bodyAuraKey = nextParticleKey;
 
       if (needParticles) {
-        const ps = new ParticleSystem(`body_aura_ps_${vis.sessionId}`, 28, this.scene);
-        ps.particleTexture = this.bodyParticleTex;
-        ps.emitter = vis.root.position;
-        ps.minEmitBox = new Vector3(-0.48, 0.25, -0.48);
-        ps.maxEmitBox = new Vector3(0.48, 1.55, 0.48);
-
+        const count = 28;
         const isRainbow = vis.weaponEnhance >= 13 || vis.armorEnhance >= 13;
         const primary = isRainbow
-          ? new Color3(0.35, 0.9, 1.0)
+          ? new THREE.Color(0.35, 0.9, 1.0)
           : vis.faction === 'evil'
-            ? new Color3(1.0, 0.36, 0.22)
-            : new Color3(0.55, 0.88, 1.0);
+            ? new THREE.Color(1.0, 0.36, 0.22)
+            : new THREE.Color(0.55, 0.88, 1.0);
         const secondary = isRainbow
-          ? new Color3(1.0, 0.85, 0.32)
+          ? new THREE.Color(1.0, 0.85, 0.32)
           : vis.faction === 'evil'
-            ? new Color3(1.0, 0.78, 0.25)
-            : new Color3(0.95, 0.98, 1.0);
+            ? new THREE.Color(1.0, 0.78, 0.25)
+            : new THREE.Color(0.95, 0.98, 1.0);
 
-        ps.color1 = new Color4(primary.r, primary.g, primary.b, 0.95);
-        ps.color2 = new Color4(secondary.r, secondary.g, secondary.b, 0.85);
-        ps.colorDead = new Color4(primary.r, primary.g, primary.b, 0);
-        ps.minSize = 0.08;
-        ps.maxSize = isRainbow ? 0.22 : 0.16;
-        ps.minLifeTime = 0.65;
-        ps.maxLifeTime = 1.25;
-        ps.emitRate = isRainbow ? 18 : 10;
-        ps.minEmitPower = 0.15;
-        ps.maxEmitPower = 0.55;
-        ps.direction1 = new Vector3(-0.25, 0.6, -0.25);
-        ps.direction2 = new Vector3(0.25, 1.2, 0.25);
-        ps.gravity = new Vector3(0, vis.faction === 'evil' ? 0.35 : -0.45, 0);
-        vis.bodyAuraParticles = ps;
-      }
-    }
-  }
+        const positions = new Float32Array(count * 3);
+        const colors = new Float32Array(count * 3);
+        const velocities = new Float32Array(count * 3);
+        const ages = new Float32Array(count);
+        const lifetimes = new Float32Array(count);
 
-  private stripHorizontalRootMotion(container: AssetContainer): void {
-    const boneRoot = container.transformNodes.find((n) => n.name === 'BoneRoot');
-    const hip = container.transformNodes.find((n) => n.name === 'Hip');
-    const qRoot = boneRoot?.rotationQuaternion;
-    if (!boneRoot || !hip || !qRoot) return;
+        for (let i = 0; i < count; i++) {
+          const i3 = i * 3;
+          positions[i3] = (Math.random() - 0.5) * 0.96;
+          positions[i3 + 1] = 0.25 + Math.random() * 1.3;
+          positions[i3 + 2] = (Math.random() - 0.5) * 0.96;
+          velocities[i3] = (Math.random() - 0.5) * 0.5;
+          velocities[i3 + 1] = 0.3 + Math.random() * 0.55;
+          velocities[i3 + 2] = (Math.random() - 0.5) * 0.5;
+          lifetimes[i] = 0.65 + Math.random() * 0.6;
+          ages[i] = Math.random() * lifetimes[i];
 
-    const qRootClone = qRoot.clone();
-    const qRootInv = Quaternion.Inverse(qRootClone);
-    const hipBindLocal = hip.position.clone();
-    const deltaLocal = new Vector3();
-    const deltaArmature = new Vector3();
-    const restoredLocal = new Vector3();
+          const col = i % 2 === 0 ? primary : secondary;
+          colors[i3] = col.r;
+          colors[i3 + 1] = col.g;
+          colors[i3 + 2] = col.b;
+        }
 
-    for (const ag of container.animationGroups) {
-      for (const ta of ag.targetedAnimations) {
-        if (ta.target !== hip || ta.animation.targetProperty !== 'position') continue;
-        const keys = ta.animation.getKeys();
-        if (keys.length === 0) continue;
-        const cleaned = keys.map((key) => {
-          const val = key.value as Vector3;
-          val.subtractToRef(hipBindLocal, deltaLocal);
-          deltaLocal.rotateByQuaternionToRef(qRootClone, deltaArmature);
-          // 仅消除角色骨架空间中的水平 X/Z 根位移，保留 Y 向自然起伏，防止 BoneRoot 倾角造成下沉
-          deltaArmature.x = 0;
-          deltaArmature.z = 0;
-          deltaArmature.rotateByQuaternionToRef(qRootInv, restoredLocal);
-          return {
-            ...key,
-            value: hipBindLocal.add(restoredLocal),
-          };
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+        const material = new THREE.PointsMaterial({
+          size: isRainbow ? 0.24 : 0.18,
+          map: this.bodyParticleTex,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.9,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          toneMapped: false,
+          sizeAttenuation: true,
         });
-        ta.animation.setKeys(cleaned);
+
+        const points = new THREE.Points(geometry, material);
+        points.name = `body_aura_ps_${vis.sessionId}`;
+        points.frustumCulled = false;
+        vis.root.add(points);
+
+        vis.bodyAuraParticles = {
+          points,
+          geometry,
+          material,
+          velocities,
+          ages,
+          lifetimes,
+          isEvil: vis.faction === 'evil',
+          emitting: false,
+        };
       }
     }
   }
@@ -1921,137 +1852,116 @@ export class EntityVisualAdapter {
   ): MonsterVisualEntity {
     const tpl = MONSTER_TEMPLATES[data.templateId];
     const scale = (tpl?.scale ?? 1.0) * WORLD_ENTITY_SCALE;
-    const root = new TransformNode(`mon_${id}`, this.scene);
+
+    const root = new THREE.Group();
+    root.name = `mon_${id}`;
     const y = getTerrainHeight(mapId, data.x, data.z);
     root.position.set(data.x, y, data.z);
     root.rotation.y = data.yaw;
+    this.entitiesRoot.add(root);
 
-    const fallbackNode = new TransformNode(`mon_fb_${id}`, this.scene);
-    fallbackNode.parent = root;
+    const fallbackNode = new THREE.Group();
+    fallbackNode.name = `mon_fb_${id}`;
+    root.add(fallbackNode);
 
     const matKey = `${data.templateId}_${data.isBoss ? 'boss' : 'norm'}`;
     let sharedMats = this.sharedMonsterMaterials.get(matKey);
     if (!sharedMats) {
-      const primary = Color3.FromHexString(tpl?.primaryColor ?? '#78909c');
-      const accent = Color3.FromHexString(tpl?.accentColor ?? '#ffd54f');
+      const primary = new THREE.Color(tpl?.primaryColor ?? '#78909c');
+      const accent = new THREE.Color(tpl?.accentColor ?? '#ffd54f');
 
-      const bodyMat = new StandardMaterial(`mon_mat_${matKey}`, this.scene);
-      bodyMat.diffuseColor = primary;
-      bodyMat.specularColor = new Color3(0.12, 0.12, 0.12);
-      if (data.isBoss) {
-        bodyMat.emissiveColor = accent.scale(0.15);
-      }
-
-      const headMat = new StandardMaterial(`mon_hmat_${matKey}`, this.scene);
-      headMat.diffuseColor = accent;
-      headMat.specularColor = new Color3(0.15, 0.15, 0.15);
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: primary,
+        roughness: 0.85,
+        emissive: data.isBoss ? accent.clone().multiplyScalar(0.15) : new THREE.Color(0x000000),
+      });
+      const headMat = new THREE.MeshStandardMaterial({
+        color: accent,
+        roughness: 0.8,
+      });
 
       sharedMats = { bodyMat, headMat };
       this.sharedMonsterMaterials.set(matKey, sharedMats);
     }
     const { bodyMat: mat, headMat } = sharedMats;
 
-    const glow = this.scene.getGlowLayerByName('inksnowGlow');
-
-    // 四足与立姿体态
-    [-0.3 * scale, 0.3 * scale].forEach((lx, li) => {
-      [-0.36 * scale, 0.36 * scale].forEach((lz, lzi) => {
-        const leg = MeshBuilder.CreateCylinder(
-          `mon_leg_${id}_${li}_${lzi}`,
-          { diameter: 0.24 * scale, height: 0.44 * scale, tessellation: 8 },
-          this.scene,
+    [-0.3 * scale, 0.3 * scale].forEach((lx) => {
+      [-0.36 * scale, 0.36 * scale].forEach((lz) => {
+        const leg = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.12 * scale, 0.12 * scale, 0.44 * scale, 8),
+          mat,
         );
         leg.position.set(lx, 0.22 * scale, lz);
-        leg.material = mat;
-        leg.parent = fallbackNode;
+        fallbackNode.add(leg);
       });
     });
 
-    const body = MeshBuilder.CreateBox(
-      `mon_body_${id}`,
-      { width: 0.9 * scale, height: 0.84 * scale, depth: 1.24 * scale },
-      this.scene,
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(0.9 * scale, 0.84 * scale, 1.24 * scale),
+      mat,
     );
     body.position.set(0, 0.74 * scale, -0.04 * scale);
-    body.material = mat;
-    body.parent = fallbackNode;
+    fallbackNode.add(body);
 
-    const shoulder = MeshBuilder.CreateSphere(
-      `mon_shoulder_${id}`,
-      { diameter: 0.88 * scale, segments: 8 },
-      this.scene,
-    );
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.44 * scale, 12, 8), mat);
     shoulder.position.set(0, 0.86 * scale, 0.32 * scale);
-    shoulder.material = mat;
-    shoulder.parent = fallbackNode;
+    fallbackNode.add(shoulder);
 
-    const head = MeshBuilder.CreateSphere(
-      `mon_head_${id}`,
-      { diameter: 0.66 * scale, segments: 10 },
-      this.scene,
-    );
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.33 * scale, 16, 10), headMat);
     head.position.set(0, 1.08 * scale, 0.62 * scale);
-    head.material = headMat;
-    head.parent = fallbackNode;
+    fallbackNode.add(head);
 
-    const snout = MeshBuilder.CreateBox(
-      `mon_snout_${id}`,
-      { width: 0.38 * scale, height: 0.26 * scale, depth: 0.32 * scale },
-      this.scene,
+    const snout = new THREE.Mesh(
+      new THREE.BoxGeometry(0.38 * scale, 0.26 * scale, 0.32 * scale),
+      mat,
     );
     snout.position.set(0, 0.98 * scale, 0.92 * scale);
-    snout.material = mat;
-    snout.parent = fallbackNode;
+    fallbackNode.add(snout);
 
-    [-0.22 * scale, 0.22 * scale].forEach((hx, hi) => {
-      const horn = MeshBuilder.CreateCylinder(
-        `mon_horn_${id}_${hi}`,
-        { diameterTop: 0.02, diameterBottom: 0.16 * scale, height: 0.36 * scale, tessellation: 6 },
-        this.scene,
+    [-0.22 * scale, 0.22 * scale].forEach((hx) => {
+      const horn = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.01, 0.08 * scale, 0.36 * scale, 6),
+        headMat,
       );
       horn.position.set(hx, 1.42 * scale, 0.56 * scale);
       horn.rotation.z = hx < 0 ? 0.32 : -0.32;
-      horn.material = headMat;
-      horn.parent = fallbackNode;
+      fallbackNode.add(horn);
     });
 
-    let bossRingMesh: Mesh | null = null;
+    let bossRingMesh: THREE.Mesh | null = null;
     if (data.isBoss) {
-      const crownMat = new StandardMaterial(`mon_crown_mat_${id}`, this.scene);
-      crownMat.diffuseColor = new Color3(1.0, 0.82, 0.24);
-      crownMat.emissiveColor = new Color3(0.45, 0.3, 0.05);
-      const crown = MeshBuilder.CreateCylinder(
-        `mon_crown_${id}`,
-        { diameterTop: 0.54 * scale, diameterBottom: 0.36 * scale, height: 0.28 * scale, tessellation: 6 },
-        this.scene,
+      const crownMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(1.0, 0.82, 0.24),
+        emissive: new THREE.Color(0.45, 0.3, 0.05),
+      });
+      const crown = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.27 * scale, 0.18 * scale, 0.28 * scale, 6),
+        crownMat,
       );
       crown.position.set(0, 1.48 * scale, 0.62 * scale);
-      crown.material = crownMat;
-      crown.parent = fallbackNode;
+      fallbackNode.add(crown);
 
-      const aura = MeshBuilder.CreateTorus(
-        `mon_boss_ring_${id}`,
-        { diameter: 2.8 * WORLD_ENTITY_SCALE, thickness: 0.14 * WORLD_ENTITY_SCALE, tessellation: 24 },
-        this.scene,
+      const auraGeo = new THREE.TorusGeometry(
+        1.4 * WORLD_ENTITY_SCALE,
+        0.07 * WORLD_ENTITY_SCALE,
+        8,
+        24,
       );
+      auraGeo.rotateX(Math.PI / 2);
+      const auraMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(1.0, 0.72, 0.18).multiplyScalar(1.25),
+        toneMapped: false,
+      });
+      const aura = new THREE.Mesh(auraGeo, auraMat);
+      aura.name = `mon_boss_ring_${id}`;
       aura.position.y = 0.14;
-      const auraMat = new StandardMaterial(`mon_bmat_${id}`, this.scene);
-      auraMat.emissiveColor = new Color3(1.0, 0.72, 0.18);
-      aura.material = auraMat;
-      aura.parent = root;
+      root.add(aura);
       bossRingMesh = aura;
-    }
-
-    if (glow instanceof GlowLayer) {
-      for (const m of fallbackNode.getChildMeshes()) {
-        if (m instanceof Mesh) glow.addExcludedMesh(m);
-      }
     }
 
     const tag = data.isBoss ? '★首领' : data.isAggressive ? '[主动]' : '[被动]';
     const plateColor = data.isBoss ? '#fbbf24' : data.isAggressive ? '#f87171' : '#86efac';
     const nameplate = createNameplate(
-      this.scene,
       `m_${id}`,
       `${tag} Lv.${data.level} ${data.name}`,
       plateColor,
@@ -2059,52 +1969,40 @@ export class EntityVisualAdapter {
       root,
     );
 
-    const hpBg = MeshBuilder.CreatePlane(
-      `hp_bg_${id}`,
-      { width: 1.45, height: 0.14 },
-      this.scene,
-    );
+    const hpBgMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(0.08, 0.09, 0.12),
+      side: THREE.DoubleSide,
+    });
+    const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 0.14), hpBgMat);
+    hpBg.name = `hp_bg_${id}`;
     hpBg.position.y = 1.95 * scale + 0.16;
-    hpBg.billboardMode = Mesh.BILLBOARDMODE_ALL;
-    hpBg.isPickable = false;
-    hpBg.parent = root;
-    const bgMat = new StandardMaterial(`hp_bg_mat_${id}`, this.scene);
-    bgMat.diffuseColor = new Color3(0.08, 0.09, 0.12);
-    bgMat.emissiveColor = new Color3(0.08, 0.09, 0.12);
-    bgMat.disableLighting = true;
-    hpBg.material = bgMat;
+    root.add(hpBg);
 
-    const hpFill = MeshBuilder.CreatePlane(
-      `hp_fill_${id}`,
-      { width: 1.4, height: 0.1 },
-      this.scene,
-    );
-    hpFill.position.z = -0.01;
-    hpFill.isPickable = false;
-    hpFill.parent = hpBg;
-    const hpMat = new StandardMaterial(`hp_fill_mat_${id}`, this.scene);
-    hpMat.emissiveColor = data.isBoss
-      ? new Color3(0.98, 0.72, 0.15)
-      : new Color3(0.92, 0.25, 0.28);
-    hpMat.disableLighting = true;
-    hpFill.material = hpMat;
-    if (glow instanceof GlowLayer) {
-      glow.addExcludedMesh(hpBg);
-      glow.addExcludedMesh(hpFill);
-    }
+    const hpFillMat = new THREE.MeshBasicMaterial({
+      color: data.isBoss
+        ? new THREE.Color(0.98, 0.72, 0.15)
+        : new THREE.Color(0.92, 0.25, 0.28),
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const hpFill = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.1), hpFillMat);
+    hpFill.name = `hp_fill_${id}`;
+    hpFill.position.z = 0.01;
+    hpBg.add(hpFill);
 
     const pickHeight = Math.max(2.4, 2.4 * scale);
-    const pickCyl = MeshBuilder.CreateCylinder(
-      `mon_pick_${id}`,
-      { diameter: Math.max(2.0, 2.0 * scale), height: pickHeight, tessellation: 12 },
-      this.scene,
+    const pickCyl = new THREE.Mesh(
+      new THREE.CylinderGeometry(Math.max(1.0, scale), Math.max(1.0, scale), pickHeight, 12),
+      new THREE.MeshBasicMaterial({
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        colorWrite: false,
+      }),
     );
+    pickCyl.name = `mon_pick_${id}`;
     pickCyl.position.y = pickHeight / 2;
-    pickCyl.visibility = 0;
-    pickCyl.parent = root;
-    if (glow instanceof GlowLayer) {
-      glow.addExcludedMesh(pickCyl);
-    }
+    root.add(pickCyl);
 
     tagPickable(root, { kind: 'monster', id });
 
@@ -2120,11 +2018,11 @@ export class EntityVisualAdapter {
       nameplate,
       hpBgMesh: hpBg,
       hpFillMesh: hpFill,
-      hpFillMat: hpMat,
+      hpFillMat,
       pickCylMesh: pickCyl,
       bossRingMesh,
       attachedModelNode: null,
-      animGroups: [],
+      mixer: null,
       x: data.x,
       z: data.z,
       yaw: data.yaw,
@@ -2157,41 +2055,44 @@ export class EntityVisualAdapter {
     },
     mapId: MapId,
   ): void {
-    const root = new TransformNode(`loot_${id}`, this.scene);
+    const root = new THREE.Group();
+    root.name = `loot_${id}`;
     const y = getTerrainHeight(mapId, data.x, data.z);
     root.position.set(data.x, y, data.z);
+    this.entitiesRoot.add(root);
 
     const rarity = (data.rarity as ItemRarity) || 'common';
     const c =
       data.gold > 0
-        ? new Color3(1.0, 0.85, 0.22)
-        : Color3.FromHexString(RARITY_COLORS[rarity] ?? '#e0e0e0');
+        ? new THREE.Color(1.0, 0.85, 0.22)
+        : new THREE.Color(RARITY_COLORS[rarity] ?? '#e0e0e0');
 
-    const box = MeshBuilder.CreateBox(
-      `loot_box_${id}`,
-      { width: 0.48, height: 0.36, depth: 0.48 },
-      this.scene,
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(0.48, 0.36, 0.48),
+      new THREE.MeshStandardMaterial({
+        color: c,
+        emissive: c,
+        emissiveIntensity: 0.65,
+      }),
     );
+    box.name = `loot_box_${id}`;
     box.position.y = 0.25;
-    const mat = new StandardMaterial(`loot_mat_${id}`, this.scene);
-    mat.diffuseColor = c;
-    mat.emissiveColor = c.scale(0.55);
-    box.material = mat;
-    box.parent = root;
+    root.add(box);
 
     if (rarity !== 'common') {
-      const beam = MeshBuilder.CreateCylinder(
-        `loot_beam_${id}`,
-        { diameter: 0.16, height: 3.4, tessellation: 10 },
-        this.scene,
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.08, 3.4, 10),
+        new THREE.MeshBasicMaterial({
+          color: c.clone().multiplyScalar(1.3),
+          transparent: true,
+          opacity: 0.42,
+          depthWrite: false,
+          toneMapped: false,
+        }),
       );
+      beam.name = `loot_beam_${id}`;
       beam.position.y = 1.7;
-      const bMat = new StandardMaterial(`loot_bmat_${id}`, this.scene);
-      bMat.emissiveColor = c;
-      bMat.alpha = 0.42;
-      beam.material = bMat;
-      beam.parent = root;
-      beam.isPickable = false;
+      root.add(beam);
     }
 
     tagPickable(root, { kind: 'loot', id });
@@ -2219,7 +2120,12 @@ export class EntityVisualAdapter {
     this.monsters.clear();
 
     for (const l of this.loots.values()) {
-      l.root.dispose(false, true);
+      this.entitiesRoot.remove(l.root);
+      disposeObject3D(l.root, {
+        disposeGeometries: true,
+        disposeMaterials: true,
+        disposeTextures: false,
+      });
     }
     this.loots.clear();
   }
@@ -2234,22 +2140,12 @@ export class EntityVisualAdapter {
   dispose(): void {
     this.clearDynamicEntities();
     this.clearNpcs();
-    for (const container of this.characterContainers.values()) {
-      container?.dispose();
-    }
-    this.characterContainers.clear();
-    this.pendingCharacterLoads.clear();
-    this.baseAnimatedContainerUrl = null;
-    for (const container of this.optionalContainers.values()) {
-      container?.dispose();
-    }
-    this.optionalContainers.clear();
-    this.pendingOptionalLoads.clear();
     for (const mats of this.sharedMonsterMaterials.values()) {
       mats.bodyMat.dispose();
       mats.headMat.dispose();
     }
     this.sharedMonsterMaterials.clear();
     this.bodyParticleTex.dispose();
+    this.scene.remove(this.entitiesRoot);
   }
 }
