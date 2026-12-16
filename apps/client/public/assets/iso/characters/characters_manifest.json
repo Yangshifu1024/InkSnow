@@ -1,0 +1,10 @@
+{
+  "blade_male_t0": "./assets/iso/characters/blade_male_t0.json",
+  "blade_female_t0": "./assets/iso/characters/blade_female_t0.json",
+  "blade_male_t1_righteous": "./assets/iso/characters/blade_male_t1_righteous.json",
+  "blade_male_t1_evil": "./assets/iso/characters/blade_male_t1_evil.json",
+  "blade_female_t1_righteous": "./assets/iso/characters/blade_female_t1_righteous.json",
+  "blade_female_t1_evil": "./assets/iso/characters/blade_female_t1_evil.json",
+  "blade_male_t4_righteous": "./assets/iso/characters/blade_male_t4_righteous.json",
+  "blade_male_t4_evil": "./assets/iso/characters/blade_male_t4_evil.json"
+}

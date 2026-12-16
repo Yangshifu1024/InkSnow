@@ -1,0 +1,37 @@
+{
+  "key": "blade_male_t1_righteous",
+  "image": "./assets/iso/characters/blade_male_t1_righteous.png",
+  "frameWidth": 128,
+  "frameHeight": 128,
+  "cols": 22,
+  "rows": 8,
+  "anchorX": 0.5,
+  "anchorY": 0.7309,
+  "states": {
+    "idle": {
+      "startCol": 0,
+      "count": 4,
+      "fps": 5
+    },
+    "run": {
+      "startCol": 4,
+      "count": 6,
+      "fps": 12
+    },
+    "slash": {
+      "startCol": 10,
+      "count": 6,
+      "fps": 12
+    },
+    "sit": {
+      "startCol": 16,
+      "count": 2,
+      "fps": 2
+    },
+    "fall": {
+      "startCol": 18,
+      "count": 4,
+      "fps": 6
+    }
+  }
+}

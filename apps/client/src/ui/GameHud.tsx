@@ -53,6 +53,7 @@ const HP_POTION_SHORT_LABELS: Record<string, string> = {
 export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudProps) {
   const self = useHudStore((s) => s.self);
   const selectedTarget = useHudStore((s) => s.selectedTarget);
+  const castBar = useHudStore((s) => s.castBar);
   const nearestLootId = useHudStore((s) => s.nearestLootId);
   const toasts = useHudStore((s) => s.toasts);
   const dismissToast = useHudStore((s) => s.dismissToast);
@@ -69,6 +70,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
   const [chatChannel, setChatChannel] = useState<'world' | 'party' | 'guild'>('world');
   const [chatInput, setChatInput] = useState('');
   const [potionPicker, setPotionPicker] = useState<'mp' | 'hp' | null>(null);
+  const [showKeyHints, setShowKeyHints] = useState(true);
   const potionAreaRef = useRef<HTMLDivElement | null>(null);
   const handleOpenMap = useCallback(() => toggleModal('map'), [toggleModal]);
 
@@ -87,7 +89,10 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
   }, [potionPicker]);
 
   useEffect(() => {
-    const maxCdEnd = self ? Math.max(0, ...Object.values(self.cooldowns)) : 0;
+    const maxCdEnd = Math.max(
+      castBar?.endsAt ?? 0,
+      self ? Math.max(0, ...Object.values(self.cooldowns)) : 0,
+    );
     if (maxCdEnd <= Date.now()) {
       return;
     }
@@ -98,9 +103,9 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
       if (now > maxCdEnd + 150) {
         window.clearInterval(id);
       }
-    }, 100);
+    }, 60);
     return () => window.clearInterval(id);
-  }, [self?.cooldowns]);
+  }, [self?.cooldowns, castBar?.endsAt]);
 
   useEffect(() => {
     if (toasts.length === 0) return;
@@ -348,6 +353,8 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                       tone={selectedTarget.isAggressive ? 'vermilion' : 'jade'}
                       size="sm"
                     />
+                  ) : selectedTarget.kind === 'npc' ? (
+                    <SealStamp text="江湖" tone="jade" size="sm" />
                   ) : (
                     <SealStamp text="侠客" tone="azure" size="sm" />
                   )}
@@ -579,7 +586,34 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
             </div>
           )}
 
-          {/* 两行纯动作条：第一行 ASDFG 自由武功，第二行 ZXCV 固定功能 + Q 轻功 / E 拾取 */}
+          {castBar && nowMs < castBar.endsAt && (
+            <div className="inksnow-lacquer-panel w-64 rounded-full px-3 py-1">
+              <div className="mb-0.5 flex items-center justify-between text-[10px] font-semibold text-[#f6dfad]">
+                <span>{castBar.label}</span>
+                <span className="tabular-nums">
+                  {((castBar.endsAt - nowMs) / 1000).toFixed(1)}s
+                </span>
+              </div>
+              <div className="inksnow-gauge-track h-1.5 overflow-hidden rounded-full">
+                <div
+                  className="h-full bg-gradient-to-r from-[#d9a74a] to-[#fef08a]"
+                  style={{
+                    width: `${Math.max(
+                      0,
+                      Math.min(
+                        100,
+                        ((nowMs - castBar.startedAt) /
+                          Math.max(1, castBar.endsAt - castBar.startedAt)) *
+                          100,
+                      ),
+                    )}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* 两行纯动作条：第一行 1-5 自由武功，第二行 ZXCV 固定功能 + Q 轻功 / E 拾取 */}
           <div className="inksnow-lacquer-panel flex flex-col items-center gap-1.5 rounded-2xl px-3 py-2">
             {/* 第一行：A S D F G 主动武功动作槽 + 武功配置入口 */}
             <div className="flex items-center justify-center gap-1.5">
@@ -952,7 +986,31 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
         </div>
 
         {/* 右下角：江湖百阁功能菜单（背包、百炼、武功等） */}
-        <div className="inksnow-lacquer-panel pointer-events-auto relative w-[296px] shrink-0 rounded-2xl p-3 xl:w-[316px]">
+        <div className="pointer-events-auto flex w-[296px] shrink-0 flex-col items-end gap-1.5 xl:w-[316px]">
+          {showKeyHints ? (
+            <div className="inksnow-lacquer-panel flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1 text-[10px] text-[#d6cbb7]">
+              <span className="truncate">
+                WASD/左键寻路 · 右键攻/交互 · Tab切怪 · 1-5招式 · R爆发 · 滚轮缩放
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowKeyHints(false)}
+                className="shrink-0 text-[#948977] hover:text-[#f2cf82]"
+                title="收起键位提示"
+              >
+                ✕
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowKeyHints(true)}
+              className="inksnow-lacquer-panel rounded-lg px-2 py-0.5 text-[10px] text-[#f2cf82]"
+            >
+              键位提示
+            </button>
+          )}
+          <div className="inksnow-lacquer-panel relative w-full rounded-2xl p-3">
           <CornerOrnaments tone="gold" />
           <div className="mb-2 flex items-center justify-between border-b border-[rgba(216,178,108,0.18)] pb-1.5 text-[11px]">
             <span className="font-serif-wuxia font-bold text-[#f2cf82]">江湖百阁</span>
@@ -1006,6 +1064,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
             >
               返回选角
             </button>
+          </div>
           </div>
         </div>
       </div>

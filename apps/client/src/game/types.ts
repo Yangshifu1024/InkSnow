@@ -12,7 +12,7 @@ import type {
 } from '@inksnow/shared';
 import type { ZoneStateLike } from '../net/colyseusClient.js';
 
-export type ActiveRendererBackend = 'webgpu' | 'webgl';
+export type ActiveRendererBackend = 'pixi-iso-2d' | 'webgpu' | 'webgl';
 
 export interface MinimapEntityDot {
   id: string;
@@ -36,6 +36,12 @@ export interface SelectedTargetHud {
   faction?: string;
 }
 
+export interface CastBarHudState {
+  label: string;
+  startedAt: number;
+  endsAt: number;
+}
+
 export interface EngineHudSnapshot {
   coords: { x: number; z: number };
   yaw: number;
@@ -43,6 +49,7 @@ export interface EngineHudSnapshot {
   selectedTarget: SelectedTargetHud | null;
   minimapDots: MinimapEntityDot[];
   nearestLootId: string | null;
+  castBar?: CastBarHudState | null;
 }
 
 export interface WorldSelfMeta {

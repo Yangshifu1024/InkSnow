@@ -624,7 +624,7 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
                     </div>
 
                     <div className="pointer-events-none absolute right-3.5 top-3.5 z-10 hidden rounded-lg bg-[#0f161a]/65 px-2.5 py-1 text-[11px] text-[#b6aa96] backdrop-blur-sm sm:block">
-                      拖拽 360° 旋转 · 滚轮缩放
+                      左右拖拽 8向转身 · 点击切换动作
                     </div>
 
                     <CharacterPreviewCanvas
@@ -633,7 +633,7 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
                       onResolvedChange={setResolvedPreview}
                     />
                     {resolvedPreview?.isFallback && (
-                      <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-[rgba(216,178,108,0.32)] bg-[#10161a]/80 px-3 py-1 text-[11px] text-[#e5d5b3] backdrop-blur-sm">
+                      <div className="pointer-events-none absolute left-3.5 top-14 z-10 rounded-lg border border-[rgba(216,178,108,0.32)] bg-[#10161a]/80 px-3 py-1 text-[11px] text-[#e5d5b3] backdrop-blur-sm">
                         当前使用「{resolvedPreview.key}」试看（专属模型「{resolvedPreview.requestedKey}」入库后自动替换）
                       </div>
                     )}
@@ -870,7 +870,7 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
                       onResolvedChange={setResolvedPreview}
                     />
                     {resolvedPreview?.isFallback && (
-                      <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-[rgba(216,178,108,0.32)] bg-[#10161a]/80 px-3 py-1 text-[11px] text-[#e5d5b3] backdrop-blur-sm">
+                      <div className="pointer-events-none absolute left-3.5 top-3.5 z-10 rounded-lg border border-[rgba(216,178,108,0.32)] bg-[#10161a]/80 px-3 py-1 text-[11px] text-[#e5d5b3] backdrop-blur-sm">
                         当前使用「{resolvedPreview.key}」试看（专属模型「{resolvedPreview.requestedKey}」入库后自动升级）
                       </div>
                     )}

@@ -11,6 +11,7 @@
     "typecheck": "pnpm --filter @inksnow/shared typecheck && pnpm --filter @inksnow/server typecheck && pnpm --filter @inksnow/client typecheck",
     "test": "pnpm --filter @inksnow/shared test && pnpm --filter @inksnow/server test && pnpm --filter @inksnow/client test",
     "check:assets": "node scripts/check-assets.mjs",
+    "bake:iso": "node scripts/bake-iso-sprites.mjs",
     "optimize:glb": "node scripts/optimize-glb.mjs",
     "loadtest": "node scripts/load-test-bots.mjs"
   },

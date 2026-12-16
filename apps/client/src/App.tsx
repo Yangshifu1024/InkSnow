@@ -2,7 +2,12 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { AnySkillId, CharacterSummary, MapId } from '@inksnow/shared';
 import { audioEngine } from './audio/AudioEngine.js';
 import { WorldCanvas } from './game/WorldCanvas.js';
-import type { WorldCallbacks, WorldCanvasHandle, WorldSelfMeta } from './game/types.js';
+import type {
+  ActiveRendererBackend,
+  WorldCallbacks,
+  WorldCanvasHandle,
+  WorldSelfMeta,
+} from './game/types.js';
 import { fetchCharacters, getStoredToken, setStoredToken } from './net/apiClient.js';
 import { zoneClient, type JoinZoneCallbacks } from './net/colyseusClient.js';
 import { useHudStore } from './state/hudStore.js';
@@ -267,6 +272,7 @@ export function App() {
           detail?.minimapDots ?? [],
           detail?.nearestLootId ?? null,
           detail?.yaw,
+          detail?.castBar ?? null,
         ),
       onAttackRequest: (req) => zoneClient.sendAttack(req),
       onToggleQinggong: () => zoneClient.sendToggleQinggong(),
@@ -321,7 +327,7 @@ export function App() {
     }
   }, []);
 
-  const handleBackendChange = useCallback((backend: 'webgpu' | 'webgl') => {
+  const handleBackendChange = useCallback((backend: ActiveRendererBackend) => {
     if (typeof document !== 'undefined') {
       document.documentElement.dataset.rendererBackend = backend;
     }

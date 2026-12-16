@@ -16,6 +16,7 @@ import type {
   StallSummaryDTO,
 } from '@inksnow/shared';
 import type {
+  CastBarHudState,
   MinimapEntityDot,
   SelectedTargetHud,
 } from '../game/types.js';
@@ -75,6 +76,7 @@ interface HudStoreState {
   selectedTarget: SelectedTargetHud | null;
   minimapDots: MinimapEntityDot[];
   nearestLootId: string | null;
+  castBar: CastBarHudState | null;
 
   notice: string | null;
   toasts: ToastNotice[];
@@ -112,6 +114,7 @@ interface HudStoreState {
     minimapDots?: MinimapEntityDot[],
     nearestLootId?: string | null,
     playerYaw?: number,
+    castBar?: CastBarHudState | null,
   ) => void;
   setNotice: (notice: string | null) => void;
   pushToast: (level: 'info' | 'error', message: string) => void;
@@ -147,6 +150,7 @@ export const useHudStore = create<HudStoreState>((set) => ({
   selectedTarget: null,
   minimapDots: [],
   nearestLootId: null,
+  castBar: null,
   notice: null,
   toasts: [],
   activeModal: null,
@@ -231,6 +235,7 @@ export const useHudStore = create<HudStoreState>((set) => ({
     minimapDots = [],
     nearestLootId = null,
     playerYaw,
+    castBar = null,
   ) =>
     set((state) => ({
       coords,
@@ -239,6 +244,7 @@ export const useHudStore = create<HudStoreState>((set) => ({
       minimapDots,
       nearestLootId,
       playerYaw: playerYaw ?? state.playerYaw,
+      castBar,
     })),
 
   setNotice: (notice) => set({ notice }),

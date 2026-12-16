@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>InkSnow Isometric 2D Sprite Baker</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/node_modules/three/build/three.module.js",
+          "three/examples/jsm/": "/node_modules/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <pre id="log">Starting isometric baker...</pre>
+    <script type="module">
+      import * as THREE from 'three';
+      import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+      import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+
+      const logEl = document.getElementById('log');
+      const log = (msg) => {
+        logEl.textContent += '\n' + msg;
+        console.log('[baker]', msg);
+      };
+
+      async function postJson(url, data) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+        if (!res.ok) {
+          throw new Error(`POST ${url} failed: ${res.status} ${await res.text()}`);
+        }
+        return res.json();
+      }
+
+      async function savePng(relPath, canvas) {
+        const dataUrl = canvas.toDataURL('image/png');
+        return postJson(`/save?rel=${encodeURIComponent(relPath)}`, {
+          encoding: 'base64',
+          content: dataUrl.split(',')[1],
+        });
+      }
+
+      async function saveJson(relPath, obj) {
+        return postJson(`/save?rel=${encodeURIComponent(relPath)}`, {
+          encoding: 'utf8',
+          content: JSON.stringify(obj, null, 2),
+        });
+      }
+
+      function cloneGltfScene(gltf) {
+        // Skeleton-preserving clone via SkeletonUtils-compatible bone rebinding
+        const source = gltf.scene;
+        const clone = source.clone(true);
+        const sourceLookup = new Map();
+        const cloneLookup = new Map();
+        source.traverse((o) => {
+          if (o.name) sourceLookup.set(o.name, o);
+        });
+        clone.traverse((o) => {
+          if (o.name) cloneLookup.set(o.name, o);
+        });
+        clone.traverse((obj) => {
+          if (obj.isSkinnedMesh && obj.skeleton) {
+            const origBones = obj.skeleton.bones;
+            const newBones = origBones.map((b) => cloneLookup.get(b.name) || b);
+            obj.bind(new THREE.Skeleton(newBones, obj.skeleton.boneInverses), obj.bindMatrix);
+          }
+        });
+        return clone;
+      }
+
+      function resolveHumanoidFacingYaw(modelRoot) {
+        const candidatesLeft = ['mixamorigLeftHand', 'L_Hand'];
+        const candidatesRight = ['mixamorigRightHand', 'R_Hand'];
+        let lHand = null;
+        let rHand = null;
+        let hasMixamo = false;
+        modelRoot.traverse((obj) => {
+          if (!obj.name) return;
+          const bare = obj.name.replace(/:/g, '');
+          if (bare.includes('mixamorig')) hasMixamo = true;
+          if (!lHand && (candidatesLeft.includes(obj.name) || candidatesLeft.includes(bare))) {
+            lHand = obj;
+          }
+          if (!rHand && (candidatesRight.includes(obj.name) || candidatesRight.includes(bare))) {
+            rHand = obj;
+          }
+        });
+        if (lHand && rHand) {
+          modelRoot.updateMatrixWorld(true);
+          const lPos = new THREE.Vector3();
+          const rPos = new THREE.Vector3();
+          lHand.getWorldPosition(lPos);
+          rHand.getWorldPosition(rPos);
+          const spanX = lPos.x - rPos.x;
+          const spanZ = lPos.z - rPos.z;
+          if (Math.abs(spanZ) > Math.abs(spanX)) {
+            return spanZ < 0 ? -Math.PI / 2 : Math.PI / 2;
+          }
+          return spanX >= 0 ? 0 : Math.PI;
+        }
+        return hasMixamo ? 0 : -Math.PI / 2;
+      }
+
+      function collectNodeNameMap(root) {
+        const map = new Map();
+        root.traverse((obj) => {
+          if (!obj.name) return;
+          const bare = obj.name.replace(/:/g, '');
+          map.set(obj.name, obj.name);
+          if (!map.has(bare)) map.set(bare, obj.name);
+        });
+        return map;
+      }
+
+      function buildClipFromRaw(raw, root, clipName) {
+        if (!raw || !Array.isArray(raw.tracks)) return null;
+        const nodeNameMap = collectNodeNameMap(root);
+        const tracks = [];
+        for (const track of raw.tracks) {
+          const dotIdx = track.name.lastIndexOf('.');
+          if (dotIdx === -1) continue;
+          const rawBone = track.name.slice(0, dotIdx);
+          const prop = track.name.slice(dotIdx + 1);
+          const matchedName = nodeNameMap.get(rawBone) ?? nodeNameMap.get(rawBone.replace(/:/g, ''));
+          if (!matchedName || !track.times?.length) continue;
+          if (prop === 'quaternion' && track.type === 'quaternion') {
+            tracks.push(
+              new THREE.QuaternionKeyframeTrack(`${matchedName}.quaternion`, track.times, track.values),
+            );
+          } else if (prop === 'position' && track.type === 'vector') {
+            tracks.push(
+              new THREE.VectorKeyframeTrack(`${matchedName}.position`, track.times, track.values),
+            );
+          }
+        }
+        if (!tracks.length) return null;
+        return new THREE.AnimationClip(clipName, raw.duration, tracks);
+      }
+
+      function findBone(root, names) {
+        let hit = null;
+        root.traverse((obj) => {
+          if (hit || !obj.name) return;
+          const bare = obj.name.replace(/:/g, '');
+          if (names.includes(obj.name) || names.includes(bare)) {
+            hit = obj;
+          }
+        });
+        return hit;
+      }
+
+      function tuneSunnyMaterials(root, isBuilding = false, clearBrokenPbrMaps = false) {
+        root.traverse((obj) => {
+          if (!obj.isMesh || !obj.material) return;
+          if (obj.geometry?.attributes?.tangent) {
+            obj.geometry.deleteAttribute('tangent');
+          }
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const mat of mats) {
+            if (mat.isMeshStandardMaterial) {
+              if (isBuilding) {
+                mat.color.setRGB(1.06, 1.05, 1.02);
+                mat.metalness = 0.05;
+                mat.roughness = 0.76;
+              } else {
+                mat.metalness = Math.min(mat.metalness ?? 0.1, 0.3);
+                mat.roughness = Math.max(mat.roughness ?? 0.6, 0.48);
+              }
+              if (clearBrokenPbrMaps) {
+                mat.normalMap = null;
+                mat.metalnessMap = null;
+                mat.roughnessMap = null;
+              }
+              mat.emissiveMap = null;
+              mat.emissive.setHex(0x000000);
+              mat.needsUpdate = true;
+            }
+          }
+        });
+      }
+
+      function cropOpaqueCanvas(srcCanvas, padding = 6) {
+        const w = srcCanvas.width;
+        const h = srcCanvas.height;
+        const tmp = document.createElement('canvas');
+        tmp.width = w;
+        tmp.height = h;
+        const ctx = tmp.getContext('2d');
+        ctx.drawImage(srcCanvas, 0, 0);
+        const img = ctx.getImageData(0, 0, w, h).data;
+        let minX = w, minY = h, maxX = -1, maxY = -1;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const a = img[(y * w + x) * 4 + 3];
+            if (a > 8) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX < minX || maxY < minY) {
+          return { canvas: srcCanvas, minX: 0, minY: 0, width: w, height: h };
+        }
+        minX = Math.max(0, minX - padding);
+        minY = Math.max(0, minY - padding);
+        maxX = Math.min(w - 1, maxX + padding);
+        maxY = Math.min(h - 1, maxY + padding);
+        const cw = maxX - minX + 1;
+        const ch = maxY - minY + 1;
+        const out = document.createElement('canvas');
+        out.width = cw;
+        out.height = ch;
+        out.getContext('2d').drawImage(srcCanvas, minX, minY, cw, ch, 0, 0, cw, ch);
+        return { canvas: out, minX, minY, width: cw, height: ch };
+      }
+
+      function createIsoRig(size) {
+        const renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          alpha: true,
+          preserveDrawingBuffer: true,
+        });
+        renderer.setPixelRatio(1);
+        renderer.setSize(size, size);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.12;
+        renderer.setClearColor(0x000000, 0);
+
+        const scene = new THREE.Scene();
+        const hemi = new THREE.HemisphereLight(0xfef9ec, 0x7c8d6b, 1.35);
+        scene.add(hemi);
+        const sun = new THREE.DirectionalLight(0xfff4dd, 1.85);
+        sun.position.set(16, 28, 12);
+        scene.add(sun);
+        const rim = new THREE.DirectionalLight(0xbbe6ff, 0.65);
+        rim.position.set(-14, 10, -16);
+        scene.add(rim);
+
+        // Exact 2:1 isometric orthographic view:
+        // Camera looks from (+D, +D*sqrt(2/3), +D) -> pitch 30deg, +X down-right, +Z down-left
+        const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 300);
+        const D = 60;
+        camera.position.set(D, D * Math.sqrt(2 / 3), D);
+        camera.lookAt(0, 0, 0);
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld(true);
+
+        return { renderer, scene, camera };
+      }
+
+      async function main() {
+        await MeshoptDecoder.ready;
+        const loader = new GLTFLoader();
+        loader.setMeshoptDecoder(MeshoptDecoder);
+
+        const loadGltf = async (url) =>
+          new Promise((resolve, reject) => {
+            loader.load(url, resolve, undefined, reject);
+          });
+
+        const loadJson = async (url) => {
+          const r = await fetch(url);
+          if (!r.ok) throw new Error(`Failed fetch ${url}: ${r.status}`);
+          return r.json();
+        };
+
+        // ------------------------------------------------------------------
+        // 1. Bake 8 InkSnow starter_village buildings + 4 town gate orientations
+        // ------------------------------------------------------------------
+        const buildingSize = 640;
+        const bRig = createIsoRig(buildingSize);
+        const buildingSpecs = [
+          { outKey: 'sv_moxue_hall', asset: 'sv_moxue_hall', label: '墨雪堂', w: 26, h: 7.8, d: 14, faceX: 0, faceZ: -36, x: 0, z: -54, yawOff: 0 },
+          { outKey: 'sv_bailian_forge', asset: 'sv_bailian_forge', label: '百炼坊', w: 24, h: 6.2, d: 14, faceX: -38, faceZ: -2, x: -54, z: -2, yawOff: -Math.PI / 2 },
+          { outKey: 'sv_jubao_shop', asset: 'sv_jubao_shop', label: '聚宝斋', w: 24, h: 6.6, d: 14, faceX: 38, faceZ: -2, x: 54, z: -2, yawOff: -Math.PI / 2 },
+          { outKey: 'sv_chunfeng_inn', asset: 'sv_chunfeng_inn', label: '春风楼', w: 18, h: 6.8, d: 14, faceX: -30, faceZ: 42, x: -46, z: 44, yawOff: -Math.PI / 2 },
+          { outKey: 'sv_jinxiu_dye', asset: 'sv_jinxiu_dye', label: '霓裳染坊', w: 14, h: 5.6, d: 12, faceX: -30, faceZ: -34, x: -46, z: -42, yawOff: -Math.PI / 2 },
+          { outKey: 'sv_yizhan_pavilion', asset: 'sv_yizhan_pavilion', label: '江湖驿站', w: 14, h: 6.4, d: 12, faceX: 36, faceZ: -34, x: 48, z: -44, yawOff: -Math.PI / 2 },
+          { outKey: 'sv_gaze_pavilion', asset: 'sv_gaze_pavilion', label: '晴雪亭', w: 10, h: 4.8, d: 10, faceX: 0, faceZ: 0, x: 44, z: 44, yawOff: -Math.PI / 2 },
+          { outKey: 'sv_town_gate_n', asset: 'sv_town_gate', label: '北城门', w: 18, h: 8.5, d: 7, faceX: 0, faceZ: -95, x: 0, z: -96, yawOff: 0 },
+          { outKey: 'sv_town_gate_s', asset: 'sv_town_gate', label: '南城门', w: 18, h: 8.5, d: 7, faceX: 0, faceZ: 95, x: 0, z: 96, yawOff: 0 },
+          { outKey: 'sv_town_gate_w', asset: 'sv_town_gate', label: '西城门', w: 18, h: 8.5, d: 7, faceX: -95, faceZ: 0, x: -96, z: 0, yawOff: 0 },
+          { outKey: 'sv_town_gate_e', asset: 'sv_town_gate', label: '东城门', w: 18, h: 8.5, d: 7, faceX: 95, faceZ: 0, x: 96, z: 0, yawOff: 0 },
+        ];
+
+        const gltfCache = new Map();
+        const getGltf = async (url) => {
+          if (!gltfCache.has(url)) {
+            gltfCache.set(url, await loadGltf(url));
+          }
+          return gltfCache.get(url);
+        };
+
+        const buildingsManifest = {};
+        for (const spec of buildingSpecs) {
+          const url = spec.asset === 'sv_gaze_pavilion' || spec.asset === 'sv_town_gate'
+            ? `/assets/models/env/landmarks/${spec.asset}.glb`
+            : `/assets/models/env/buildings/${spec.asset}.glb`;
+          const gltf = await getGltf(url);
+          const cloned = cloneGltfScene(gltf);
+          tuneSunnyMaterials(cloned, true, spec.asset === 'sv_moxue_hall');
+
+          const pivot = new THREE.Group();
+          pivot.rotation.y = spec.yawOff;
+          pivot.add(cloned);
+
+          // Normalize scale to building target footprint/height like ZoneSceneBuilder
+          const rawBox = new THREE.Box3().setFromObject(pivot);
+          const rawSize = new THREE.Vector3();
+          const rawCenter = new THREE.Vector3();
+          rawBox.getSize(rawSize);
+          rawBox.getCenter(rawCenter);
+
+          const scaleX = spec.w / Math.max(0.1, rawSize.x);
+          const scaleZ = spec.d / Math.max(0.1, rawSize.z);
+          const targetH = spec.h + 6.5;
+          const scaleY = targetH / Math.max(0.1, rawSize.y);
+          const fitScale = Math.min(scaleX, scaleZ, scaleY);
+
+          const normGroup = new THREE.Group();
+          pivot.position.set(-rawCenter.x, -rawBox.min.y, -rawCenter.z);
+          normGroup.add(pivot);
+          normGroup.scale.setScalar(fitScale);
+
+          const bRoot = new THREE.Group();
+          bRoot.rotation.y = Math.atan2(spec.faceX - spec.x, spec.faceZ - spec.z);
+          bRoot.add(normGroup);
+
+          bRig.scene.add(bRoot);
+          bRoot.updateMatrixWorld(true);
+
+          // Fit ortho camera around projected world bounds
+          const worldBox = new THREE.Box3().setFromObject(bRoot);
+          const corners = [
+            new THREE.Vector3(worldBox.min.x, worldBox.min.y, worldBox.min.z),
+            new THREE.Vector3(worldBox.max.x, worldBox.min.y, worldBox.min.z),
+            new THREE.Vector3(worldBox.min.x, worldBox.max.y, worldBox.min.z),
+            new THREE.Vector3(worldBox.max.x, worldBox.max.y, worldBox.min.z),
+            new THREE.Vector3(worldBox.min.x, worldBox.min.y, worldBox.max.z),
+            new THREE.Vector3(worldBox.max.x, worldBox.min.y, worldBox.max.z),
+            new THREE.Vector3(worldBox.min.x, worldBox.max.y, worldBox.max.z),
+            new THREE.Vector3(worldBox.max.x, worldBox.max.y, worldBox.max.z),
+          ];
+
+          // Look at vertical center of building
+          const centerY = (worldBox.min.y + worldBox.max.y) * 0.5;
+          const D = 70;
+          bRig.camera.position.set(D, centerY + D * Math.sqrt(2 / 3), D);
+          bRig.camera.lookAt(0, centerY, 0);
+          bRig.camera.updateMatrixWorld(true);
+
+          const viewMat = bRig.camera.matrixWorldInverse;
+          let maxVx = 1, maxVy = 1;
+          for (const c of corners) {
+            const v = c.clone().applyMatrix4(viewMat);
+            maxVx = Math.max(maxVx, Math.abs(v.x));
+            maxVy = Math.max(maxVy, Math.abs(v.y));
+          }
+          const halfSpan = Math.max(maxVx, maxVy) * 1.12;
+          bRig.camera.left = -halfSpan;
+          bRig.camera.right = halfSpan;
+          bRig.camera.top = halfSpan;
+          bRig.camera.bottom = -halfSpan;
+          bRig.camera.updateProjectionMatrix();
+
+          bRig.renderer.compile(bRig.scene, bRig.camera);
+          bRig.renderer.render(bRig.scene, bRig.camera);
+          await new Promise((r) => requestAnimationFrame(r));
+          bRig.renderer.render(bRig.scene, bRig.camera);
+
+          // Project world origin (0,0,0) = ground base center
+          const originProj = new THREE.Vector3(0, 0, 0).project(bRig.camera);
+          const originPxX = (originProj.x * 0.5 + 0.5) * buildingSize;
+          const originPxY = (1 - (originProj.y * 0.5 + 0.5)) * buildingSize;
+
+          const cropped = cropOpaqueCanvas(bRig.renderer.domElement, 8);
+          const anchorX = Number(((originPxX - cropped.minX) / cropped.width).toFixed(4));
+          const anchorY = Number(((originPxY - cropped.minY) / cropped.height).toFixed(4));
+          const worldUnitsWidth = Number((2 * halfSpan * (cropped.width / buildingSize)).toFixed(3));
+
+          await savePng(`buildings/${spec.outKey}.png`, cropped.canvas);
+          buildingsManifest[spec.outKey] = {
+            image: `./assets/iso/buildings/${spec.outKey}.png`,
+            label: spec.label,
+            width: cropped.width,
+            height: cropped.height,
+            anchorX,
+            anchorY,
+            worldUnitsWidth,
+          };
+
+          bRig.scene.remove(bRoot);
+          log(`Baked building ${spec.outKey} (${cropped.width}x${cropped.height}, worldW=${worldUnitsWidth})`);
+        }
+        await saveJson('buildings/buildings_manifest.json', buildingsManifest);
+        bRig.renderer.dispose();
+
+        // ------------------------------------------------------------------
+        // 2. Bake 8-direction character spritesheets (real GLB + weapon + Mixamo clips)
+        // ------------------------------------------------------------------
+        const FRAME_SIZE = 128;
+        const STATES = [
+          { name: 'idle', clipKey: 'idle', count: 4, fps: 5, times: [0.05, 0.35, 0.65, 0.95] },
+          { name: 'run', clipKey: 'run', count: 6, fps: 12, ratios: [0.0, 0.17, 0.34, 0.5, 0.67, 0.84] },
+          { name: 'slash', clipKey: 'slash_01', count: 6, fps: 12, ratios: [0.1, 0.25, 0.42, 0.58, 0.74, 0.9] },
+          { name: 'sit', clipKey: 'sit', count: 2, fps: 2, ratios: [0.45, 0.75] },
+          { name: 'fall', clipKey: 'fall', count: 4, fps: 6, ratios: [0.15, 0.4, 0.7, 0.95] },
+        ];
+        const TOTAL_COLS = STATES.reduce((s, st) => s + st.count, 0); // 22
+
+        const rawAnims = {
+          idle: await loadJson('/assets/anims/humanoid/shared/idle.json'),
+          run: await loadJson('/assets/anims/humanoid/shared/run.json'),
+          sit: await loadJson('/assets/anims/humanoid/shared/sit.json'),
+          fall: await loadJson('/assets/anims/humanoid/shared/fall.json'),
+          slash_01: await loadJson('/assets/anims/humanoid/blade/slash_01.json'),
+        };
+
+        const charSpecs = [
+          { key: 'blade_male_t0', charUrl: '/assets/models/characters/blade_male_t0.glb', weaponUrl: '/assets/models/weapons/blade/blade_wp_t0.glb' },
+          { key: 'blade_female_t0', charUrl: '/assets/models/characters/blade_female_t0.glb', weaponUrl: '/assets/models/weapons/blade/blade_wp_t0.glb' },
+          { key: 'blade_male_t1_righteous', charUrl: '/assets/models/characters/blade_male_t1_righteous.glb', weaponUrl: '/assets/models/weapons/blade/blade_wp_t1_righteous.glb' },
+          { key: 'blade_male_t1_evil', charUrl: '/assets/models/characters/blade_male_t1_evil.glb', weaponUrl: '/assets/models/weapons/blade/blade_wp_t1_evil.glb' },
+          { key: 'blade_female_t1_righteous', charUrl: '/assets/models/characters/blade_female_t1_righteous.glb', weaponUrl: '/assets/models/weapons/blade/blade_wp_t1_righteous.glb' },
+          { key: 'blade_female_t1_evil', charUrl: '/assets/models/characters/blade_female_t1_evil.glb', weaponUrl: '/assets/models/weapons/blade/blade_wp_t1_evil.glb' },
+          { key: 'blade_male_t4_righteous', charUrl: '/assets/models/characters/blade_male_t4_righteous.glb', weaponUrl: '/assets/models/weapons/blade/blade_wp_t4_righteous.glb' },
+          { key: 'blade_male_t4_evil', charUrl: '/assets/models/characters/blade_male_t4_evil.glb', weaponUrl: '/assets/models/weapons/blade/blade_wp_t4_evil.glb' },
+        ];
+
+        const cRig = createIsoRig(FRAME_SIZE);
+        const charHalfSpan = 1.65;
+        cRig.camera.left = -charHalfSpan;
+        cRig.camera.right = charHalfSpan;
+        cRig.camera.top = charHalfSpan;
+        cRig.camera.bottom = -charHalfSpan;
+        const cD = 20;
+        const cCenterY = 0.88;
+        cRig.camera.position.set(cD, cCenterY + cD * Math.sqrt(2 / 3), cD);
+        cRig.camera.lookAt(0, cCenterY, 0);
+        cRig.camera.updateProjectionMatrix();
+        cRig.camera.updateMatrixWorld(true);
+
+        const originCharProj = new THREE.Vector3(0, 0, 0).project(cRig.camera);
+        const charAnchorX = Number((originCharProj.x * 0.5 + 0.5).toFixed(4));
+        const charAnchorY = Number((1 - (originCharProj.y * 0.5 + 0.5)).toFixed(4));
+
+        const charactersManifest = {};
+
+        for (const spec of charSpecs) {
+          const gltf = await getGltf(spec.charUrl);
+          const charMesh = cloneGltfScene(gltf);
+          tuneSunnyMaterials(charMesh, false);
+
+          // Normalize standing character height to ~1.58m and feet at y=0
+          const box = new THREE.Box3().setFromObject(charMesh);
+          const sz = new THREE.Vector3();
+          box.getSize(sz);
+          const normScale = 1.58 / Math.max(0.2, sz.y);
+
+          const modelRoot = new THREE.Group();
+          charMesh.scale.setScalar(normScale);
+          charMesh.position.y = -box.min.y * normScale;
+          modelRoot.add(charMesh);
+
+          const facingYaw = resolveHumanoidFacingYaw(modelRoot);
+          modelRoot.rotation.y = facingYaw;
+
+          // Attach calibrated weapon to RightHand / weapon_socket_r
+          const wpGltf = await getGltf(spec.weaponUrl);
+          const wpClone = cloneGltfScene(wpGltf);
+          tuneSunnyMaterials(wpClone, false);
+
+          const socketR = findBone(charMesh, ['weapon_socket_r']);
+          const handR = findBone(charMesh, ['mixamorigRightHand', 'R_Hand']);
+          const wpHolder = socketR || handR;
+          if (wpHolder) {
+            const mount = new THREE.Group();
+            mount.rotation.order = 'YXZ';
+            if (socketR) {
+              mount.position.set(0, 0, 0);
+              mount.rotation.set(0, 0, 0);
+              mount.scale.setScalar(1);
+            } else {
+              mount.position.set(0, 0.045, 0.015);
+              mount.rotation.set((-75 * Math.PI) / 180, -Math.PI / 2, 0);
+              mount.scale.setScalar(0.72 / normScale);
+            }
+            mount.add(wpClone);
+            wpHolder.add(mount);
+          }
+
+          const yawWrapper = new THREE.Group();
+          yawWrapper.add(modelRoot);
+          cRig.scene.add(yawWrapper);
+
+          const mixer = new THREE.AnimationMixer(charMesh);
+          const hipBone = findBone(charMesh, ['mixamorigHips', 'Hip']);
+          const restHipX = hipBone ? hipBone.position.x : 0;
+          const restHipZ = hipBone ? hipBone.position.z : 0;
+
+          const sheet = document.createElement('canvas');
+          sheet.width = TOTAL_COLS * FRAME_SIZE;
+          sheet.height = 8 * FRAME_SIZE;
+          const sheetCtx = sheet.getContext('2d');
+
+          const builtClips = {};
+          for (const st of STATES) {
+            builtClips[st.name] = buildClipFromRaw(rawAnims[st.clipKey], charMesh, st.name);
+          }
+
+          // Render columns state-by-state, across all 8 directions
+          let colOffset = 0;
+          const stateMeta = {};
+          for (const st of STATES) {
+            stateMeta[st.name] = { startCol: colOffset, count: st.count, fps: st.fps };
+            const clip = builtClips[st.name];
+            let action = null;
+            if (clip) {
+              action = mixer.clipAction(clip);
+              action.reset().play();
+            }
+
+            for (let f = 0; f < st.count; f++) {
+              const t = st.times
+                ? st.times[f] % (clip?.duration || 1)
+                : (st.ratios[f] ?? 0) * Math.max(0.1, clip?.duration || 1);
+              if (action && clip) {
+                mixer.setTime(t);
+                // Strip horizontal Hip root motion so character never drifts inside frame
+                if (hipBone) {
+                  hipBone.position.x = restHipX;
+                  hipBone.position.z = restHipZ;
+                }
+              }
+
+              for (let dir = 0; dir < 8; dir++) {
+                // isoDirToWorldYaw(dir) = PI/4 - dir * PI/4
+                yawWrapper.rotation.y = Math.PI / 4 - dir * (Math.PI / 4);
+                yawWrapper.updateMatrixWorld(true);
+                cRig.renderer.render(cRig.scene, cRig.camera);
+                sheetCtx.drawImage(
+                  cRig.renderer.domElement,
+                  (colOffset + f) * FRAME_SIZE,
+                  dir * FRAME_SIZE,
+                );
+              }
+            }
+
+            if (action) action.stop();
+            colOffset += st.count;
+          }
+
+          cRig.scene.remove(yawWrapper);
+
+          const meta = {
+            key: spec.key,
+            image: `./assets/iso/characters/${spec.key}.png`,
+            frameWidth: FRAME_SIZE,
+            frameHeight: FRAME_SIZE,
+            cols: TOTAL_COLS,
+            rows: 8,
+            anchorX: charAnchorX,
+            anchorY: charAnchorY,
+            states: stateMeta,
+          };
+
+          await savePng(`characters/${spec.key}.png`, sheet);
+          await saveJson(`characters/${spec.key}.json`, meta);
+          charactersManifest[spec.key] = `./assets/iso/characters/${spec.key}.json`;
+          log(`Baked character sheet ${spec.key} (${sheet.width}x${sheet.height})`);
+        }
+
+        await saveJson('characters/characters_manifest.json', charactersManifest);
+        cRig.renderer.dispose();
+
+        log('ALL BAKING COMPLETE');
+        await postJson('/done', {
+          buildings: Object.keys(buildingsManifest).length,
+          characters: Object.keys(charactersManifest).length,
+        });
+      }
+
+      main().catch(async (err) => {
+        const msg = err?.stack || err?.message || String(err);
+        log('ERROR: ' + msg);
+        try {
+          await postJson('/error', { error: msg });
+        } catch {}
+      });
+    </script>
+  </body>
+</html>

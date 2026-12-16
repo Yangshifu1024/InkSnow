@@ -14,6 +14,7 @@
 | [post-mvp-roadmap.md](./post-mvp-roadmap.md) | **已定稿 · 后续拆解蓝图** | **MVP 之后续开发计划（`P1–P6`）**：摆摊经济与音效手感、其余 5 大门派、`03–10` 大域与无极雪境、3D 美术量产替换、帮派社交与百人压测部署 |
 | [pitfalls-and-fixes.md](./pitfalls-and-fixes.md) | **实战避坑手册** | **客户端与全栈实战踩坑总结**：Babylon 8 动画时钟冻结、白模共享材质销毁、`Hip` 水平 Root Motion 剥离、20Hz 防回退与范围全拾规范 |
 | [tech-architecture.md](./tech-architecture.md) | **已定稿 · 技术架构总纲** | **前后端全栈技术底座**：`Babylon.js 8 + React/Tailwind`、`Colyseus + 20Hz/15Hz + 网格 AOI`、`SQLite WAL + Drizzle`、JWT 四角色账号、防丢档与 Docker/Caddy 部署 |
+| [iso-2d-demo-handoff.md](./iso-2d-demo-handoff.md) | **2D 等距分支交接** | **路线 B（`feat/iso-2d-demo`）交接手册**：PixiJS 8 纯 2D 等距引擎、3D→2D 离线烘焙管线、A* 寻路与 Dreadmyst 手感键位、已踩坑修复与后续演进建议 |
 | [worldview.md](./worldview.md) | 设定基石 | **世界观总纲**：「墨雪」核心意象、盛世武林背景、「墨雪六绝器」与十年论剑、正邪双盟哲学与《墨雪盟约》 |
 | [progression.md](./progression.md) | **已定稿** | **1. 等级与经验**：`Lv.100` 封顶（新手半小时 / 满级 1 个月）、五段严格卡级转职、`10` 级正邪分宗、`1/2/3/4/5/6` 分段气功点、自愿 PK 加成与「墨雪巅峰」无上限线性成长 |
 | [geography.md](./geography.md) | **已定稿** | **2. 江湖版图**：全服共用 `Lv.1–100` 线性十域（`480×480m` 阶梯大域）、扩容 16 倍（`640×640m`）安全新手村与纯公共阶梯「无极雪境」 |

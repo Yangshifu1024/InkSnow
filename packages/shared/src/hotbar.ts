@@ -1,7 +1,7 @@
 import { ALL_SKILLS, SKILL_ORDER_BY_SECT } from './constants/sect_skills.js';
 import type { AnySkillId, SectId } from './types.js';
 
-export const HOTBAR_SKILL_KEYS = ['A', 'S', 'D', 'F', 'G'] as const;
+export const HOTBAR_SKILL_KEYS = ['1', '2', '3', '4', '5'] as const;
 export type HotbarSkillKey = (typeof HOTBAR_SKILL_KEYS)[number];
 export const HOTBAR_SKILL_SLOT_COUNT = 5;
 

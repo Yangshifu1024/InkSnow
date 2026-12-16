@@ -1,0 +1,101 @@
+{
+  "sv_moxue_hall": {
+    "image": "./assets/iso/buildings/sv_moxue_hall.png",
+    "label": "墨雪堂",
+    "width": 488,
+    "height": 472,
+    "anchorX": 0.4713,
+    "anchorY": 0.7856,
+    "worldUnitsWidth": 19.15
+  },
+  "sv_bailian_forge": {
+    "image": "./assets/iso/buildings/sv_bailian_forge.png",
+    "label": "百炼坊",
+    "width": 474,
+    "height": 472,
+    "anchorX": 0.5232,
+    "anchorY": 0.7725,
+    "worldUnitsWidth": 16.436
+  },
+  "sv_jubao_shop": {
+    "image": "./assets/iso/buildings/sv_jubao_shop.png",
+    "label": "聚宝斋",
+    "width": 482,
+    "height": 477,
+    "anchorX": 0.4689,
+    "anchorY": 0.7516,
+    "worldUnitsWidth": 17.251
+  },
+  "sv_chunfeng_inn": {
+    "image": "./assets/iso/buildings/sv_chunfeng_inn.png",
+    "label": "春风楼",
+    "width": 445,
+    "height": 447,
+    "anchorX": 0.5596,
+    "anchorY": 0.7604,
+    "worldUnitsWidth": 17.685
+  },
+  "sv_jinxiu_dye": {
+    "image": "./assets/iso/buildings/sv_jinxiu_dye.png",
+    "label": "霓裳染坊",
+    "width": 380,
+    "height": 406,
+    "anchorX": 0.5132,
+    "anchorY": 0.8203,
+    "worldUnitsWidth": 13.447
+  },
+  "sv_yizhan_pavilion": {
+    "image": "./assets/iso/buildings/sv_yizhan_pavilion.png",
+    "label": "江湖驿站",
+    "width": 308,
+    "height": 326,
+    "anchorX": 0.5065,
+    "anchorY": 0.7739,
+    "worldUnitsWidth": 12.699
+  },
+  "sv_gaze_pavilion": {
+    "image": "./assets/iso/buildings/sv_gaze_pavilion.png",
+    "label": "晴雪亭",
+    "width": 302,
+    "height": 292,
+    "anchorX": 0.5,
+    "anchorY": 0.7853,
+    "worldUnitsWidth": 10.528
+  },
+  "sv_town_gate_n": {
+    "image": "./assets/iso/buildings/sv_town_gate_n.png",
+    "label": "北城门",
+    "width": 444,
+    "height": 479,
+    "anchorX": 0.4955,
+    "anchorY": 0.8045,
+    "worldUnitsWidth": 7.41
+  },
+  "sv_town_gate_s": {
+    "image": "./assets/iso/buildings/sv_town_gate_s.png",
+    "label": "南城门",
+    "width": 444,
+    "height": 475,
+    "anchorX": 0.5045,
+    "anchorY": 0.8112,
+    "worldUnitsWidth": 7.41
+  },
+  "sv_town_gate_w": {
+    "image": "./assets/iso/buildings/sv_town_gate_w.png",
+    "label": "西城门",
+    "width": 473,
+    "height": 456,
+    "anchorX": 0.5032,
+    "anchorY": 0.8385,
+    "worldUnitsWidth": 7.894
+  },
+  "sv_town_gate_e": {
+    "image": "./assets/iso/buildings/sv_town_gate_e.png",
+    "label": "东城门",
+    "width": 473,
+    "height": 472,
+    "anchorX": 0.4968,
+    "anchorY": 0.8143,
+    "worldUnitsWidth": 7.894
+  }
+}
