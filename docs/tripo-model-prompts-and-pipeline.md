@@ -1,8 +1,8 @@
-# Tripo 3D 全模型清单、统一中文提示词与 Mixamo 动画制作完全手册
+# 动态人形角色提示词库与 Tripo / Mixamo 离线模具手册
 
-> **适用范围**：《墨雪江湖（InkSnow）》全部主角转职装、六大门派兵器、1–5 转正邪披风及 MVP 核心 NPC / 怪物（核心角色/兵器/披风/NPC/怪物全清单，其中断雪门兵器已率先升级为 `0转通用 + 1–5转正邪双盟 = 11 把`）。  
-> **场景静态资产提示词**：`01 青墨镇 · 映雪原` 全 `21` 项建筑、地标与环境 Props（静态无绑骨、门牌保持空白）的 2D 单体设定图提示词真值已单独归档于 [starter-village-level-design.md](./starter-village-level-design.md) 第六节。  
-> **核心理念**：用「**固定画风前缀 + 标尺垫图参考 + 门派剪影/阶梯视觉 + 双盟色盘 + 固定技术后缀**」锁死 100% 统一 4.5 头身 Q 版武侠比例，再通过「**Tripo HD v3.5 + Mixamo 标准 53 骨（`animations: 0` 纯静态绑骨 GLB）+ 100% 外部轻量化动作 JSON**」实现 `1` 套通用动作库驱动全门派 `132` 套主角模型。
+> **文档定位**：本手册服务于 [iso-2d-asset-pipeline.md](./iso-2d-asset-pipeline.md) 中的 **「轨道二：动态人形角色离线模具 → `pnpm bake:iso` 烘焙 2D 8 方向精灵表」**，专门沉淀主角（`132` 套）、独立兵器、披风及人形角色/Boss 的统一中文提示词、4.5 头身比例标尺与 Tripo/Mixamo 模具参数。  
+> **静物与怪物分流提示**：建筑、地标、植被与站桩 NPC 走**轨道一（纯 2D 等距直出，不再走 Tripo3D，详见 [starter-village-level-design.md](./starter-village-level-design.md)）**；野兽/异形怪物走**轨道三（纯 2D 4 方向镜像）**。客户端运行时彻底零 `.glb`，本手册产出的 `.glb` 仅作离线烘焙模具使用。  
+> **核心理念**：用「**固定画风前缀 + 标尺垫图参考 + 门派剪影/阶梯视觉 + 双盟色盘 + 固定技术后缀**」锁死 100% 统一 4.5 头身 Q 版武侠比例，再通过「**Tripo HD v3.5 + Mixamo 标准 53 骨（`animations: 0` 纯静态绑骨模具 GLB）+ 100% 外部轻量化动作 JSON → `pnpm bake:iso` 离线烘焙**」实现 `1` 套通用动作库驱动全门派 `132` 套主角 8 方向精灵表。
 
 ---
 
@@ -380,9 +380,9 @@ flowchart TD
 ```
 
 ### 3.1 四步核心机制拆解
-1. **统一 Mixamo `53` 骨静态模型（`animations: 0`）**：
+1. **统一 Mixamo `53` 骨静态模具模型（`animations: 0`）**：
    - 所有门派 `t0~t5` 主角一律通过 Tripo `spec: "mixamo"` 绑定标准 `53` 根 `mixamorig:*` 人形骨骼（导出后保留静态绑骨网格，**零内嵌动画**）；
-   - 注意：Three.js `GLTFLoader` 解析时会剥离骨骼名中的冒号（`mixamorigHips`），而 Babylon.js 8 会保留冒号（`mixamorig:Hips`），[BladeAnimLoader.ts](../apps/client/src/game/BladeAnimLoader.ts) 与离线脚本均已按忽略 `:` 的规范做 1:1 映射。
+   - 注意：Three.js `GLTFLoader` 解析时会剥离骨骼名中的冒号（`mixamorigHips`），[scripts/iso-baker.html](../scripts/iso-baker.html) 与离线重定向脚本均已按忽略 `:` 的规范做 1:1 映射。
 2. **通用参考尺 `mixamo_ref_tpose.fbx` 与多门派复用**：
    - 无需每个门派重复上传 Mixamo 绑骨；[scripts/import-mixamo-anim.mjs](../scripts/import-mixamo-anim.mjs) 默认使用仓库中已验证的通用 T-Pose 参考骨架 `assets/animations/mixamo/mixamo_ref_tpose.fbx`（结合各门派 `*_t0.glb` 作为 `--target` 测量地面高度与旋转差 `qOff = qS⁻¹ × qT`），即可导出平滑贴合的动作 JSON。
 3. **脚本与运行时自动帮做的防翻车校准**：
@@ -490,19 +490,19 @@ npx --yes @gltf-transform/cli optimize \
   --compress meshopt --texture-compress webp --texture-size 1024
 ```
 
-### Step 7：登记注册表、跑质检并同屏对比验收
-1. 打开 [packages/shared/src/constants/assets.ts](../packages/shared/src/constants/assets.ts)：
-   - 主角模型登记进 `CHARACTER_ASSET_MANIFEST`（例如 `'sword_male_t0': './assets/models/characters/sword_male_t0.glb'`）；
-   - 门派攻击动作登记进 `SECT_SLASH_ANIM_MANIFEST`；
-   - 兵器模型登记进 `OPTIONAL_ASSET_MANIFEST.weapons`（按视觉档位键 `'sword_wp_t5'`）；
-   - 披风模型登记进 `OPTIONAL_ASSET_MANIFEST.cloaks`（如 `'cloak_t1': './assets/models/cloaks/cloak_t1.glb'`）；
-   - 青墨镇场景建筑与 Props 登记进 `SCENE_ASSET_MANIFEST`（如 `'sv_moxue_hall': './assets/models/env/sv_moxue_hall.glb'`，详见 [starter-village-level-design.md](./starter-village-level-design.md) 第六节）。
-2. 在根目录运行全自动质检与全栈构建验证：
-   - PowerShell 5.1：`pnpm check:assets; pnpm build:shared; pnpm typecheck; pnpm test; pnpm build`
-   - 确认 `check:assets` 输出 `"errors": []`、`"warnings": []`。
-3. 运行 `pnpm dev` 打开浏览器进入创角 3D 展示台：
-   - 同屏切换 `0转初入` 与 `4转`，确认均正面直视镜头、与 `blade_male_t4_righteous` 保持统一 4.5 头身高度与比例；
-   - 拖拽 360° 与点击「演示招式」确认待机不驼背、行走/跑步腿型与持武角度自然、招式挥砍连贯无穿模。
+### Step 7：登记烘焙清单、一键出 2D 精灵表并同屏对比验收
+1. 在 [scripts/iso-baker.html](../scripts/iso-baker.html) 的 `charSpecs` 数组中登记新角色与对应兵器模具路径（例如 `{ key: 'sword_male_t0', charUrl: '/assets/models/characters/sword_male_t0.glb', weaponUrl: '/assets/models/weapons/sword/sword_wp_t0.glb' }`）；
+2. 在根目录运行离线烘焙与全栈构建质检：
+   ```bash
+   pnpm bake:iso
+   pnpm check:assets && pnpm build:shared && pnpm typecheck && pnpm test && pnpm build
+   ```
+   - 确认 `apps/client/public/assets/iso/characters/` 下产出 `<key>.png`、`<.json>` 并自动刷新 `characters_manifest.json`；
+   - 确认 `pnpm check:assets` 输出 `"errors": []`、`"warnings": []`。
+3. 运行 `pnpm dev` 打开浏览器进入 **2D 8 方向创角展示台**：
+   - 同屏切换 `0转初入` 与高转造型，拖拽或点击旋转 8 个方向并切换「站姿 / 疾跑 / 挥刀 / 调息」；
+   - 确认 8 方向朝向正确、头身比例统一、脚底稳踩石台无漂移、持武角度与挥刀连贯自然。
+4. **发版包体说明**：正式发版打包前，可将已完成烘焙的 `.glb` 模具迁出 `apps/client/public/assets/models/` 回存仓库根 `assets/`，仅保留 `iso/` 下的 2D 精灵表参与前端构建。
 
 ---
 
@@ -511,7 +511,7 @@ npx --yes @gltf-transform/cli optimize \
 | 现象 | 常见根因 | 一句话修复办法 |
 | :--- | :--- | :--- |
 | **角色进游戏 T-Pose 完全不动** | 场景存在 `data:image/svg+xml` 纹理卡住 `scene._pendingData`，或容器加载后未触发 `idle.start(true)` | 检查 [pitfalls-and-fixes.md](./pitfalls-and-fixes.md) 第 1 条；新模型确认有 `idle` 动作或共用基准动画源 |
-| **跑动时人物往前飘/循环回弹** | `run`/`walk` 轨道里的 `Hip.position` 带水平 Root Motion | 确保 Mixamo 跑走动作勾选 `In Place`，或由 [EntityVisualAdapter.ts](../apps/client/src/game/EntityVisualAdapter.ts) `stripHorizontalRootMotion` 自动剥离 |
+| **烘焙后人物在画框内漂移/出框** | `run`/`walk` 轨道里的 `Hip.position` 带水平 Root Motion | 确保 Mixamo 跑走动作勾选 `In Place`，并由 [iso-baker.html](../scripts/iso-baker.html) 锁定 `hipBone.position.x/z` 自动剥离 |
 | **角色背对或侧对镜头/行进方向** | Tripo MCP 模型面向 `+X` 而网页模型面向 `+Z` 导致 `90°` 偏差 | 已由 [BladeAnimLoader.ts](../apps/client/src/game/BladeAnimLoader.ts) `resolveHumanoidFacingYaw` 与脚本 `detectWrapperYawToPlusZ` 自动检测左右手轴统一拧回 `+Z` |
 | **待机低头驼背 / 跑步鸭子腿 / 兵器斜偏** | Mixamo 原始姿态含胸、股骨外旋未拉正，或右手挂载旋转未匹配刀柄朝向 | `idle` 重导加 `--upright-deg 16`，`walk`/`run` 加 `--align-legs`，长动作降 `--fps 20`；并校准 `RightHand` 挂载欧拉角确保行走刀尖向前 |
 | **跨转职切换头大身短比例跳变** | 裸跑文生 3D 或未参照标尺图导致 `neckY` / `approxHeadRatio` 漂移 | 严禁裸文生 3D！必须以 `blade_male_t4_righteous` 为垫图先出白底 T-Pose 2D 立绘并验证 `hipsY/neckY` 后再建 3D |
@@ -519,5 +519,5 @@ npx --yes @gltf-transform/cli optimize \
 | **Windows 下上传 Tripo S3 报 `403`** | `curl.exe --upload-file` 附带不兼容签名头 | 改用 Node `fetch(url, { method: 'PUT', headers, body })` 静默上传，下载禁传 `--http2` |
 | **兵器插在手臂外/倒插手背** | Blender 导出兵器时原点没放在握柄中心或刃尖没朝 `+Y` | 按 Step 2B 在 Blender 重置原点到握柄并 `Apply All Transforms`，结合 `idle`/`walk` 校准挂载欧拉角 |
 | **披风跑动时穿透小腿** | 披风网格呈纯垂直平板、下摆贴身体太近 | 生成和修模时下摆必须向后（`-Z`）倾角 `15°–20°`，游戏内已附带随速度增大倾角摆动 |
-| **切换地图或有人出视野全场变白模** | 销毁实例化节点时误传 `dispose(false, true)` 毁掉了共享材质贴图 | 严禁传 `true`！仅释放克隆材质，根节点一律 `dispose(false, false)` |
+| **切换地图或有人出视野材质丢失** | 卸载共享 GLB 模具节点时误销毁共享材质贴图 | 仅释放克隆材质，共享资源卸载须保留 `{ disposeGeometries: false, disposeMaterials: false, disposeTextures: false }` |
 | **`pnpm check:assets` 报体积超标** | 角色贴图超 `1.5 MB` 或超长动作 JSON 超过 `512 KB` | 角色保持 `--prune false` 并降 `--texture-size 1024`（兵器 `1024/512`），超长动作降 `--fps 20` |

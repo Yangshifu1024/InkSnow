@@ -303,88 +303,19 @@ InkSnow/
 
 ---
 
-## 9. 美术资产目录、命名与量产流水线规范
+## 9. 美术资产目录边界与生产流水线索引
 
-### 9.1 核心管理四铁律
+> **唯一真值文档**：全仓库美术资产的三轨生产流水线（静物纯 2D 直出零 `.glb`、主角离线模具烘焙、野兽怪 4 方向纯 2D）、目录树、命名正则与实时进度总账已统一收口至 **[iso-2d-asset-pipeline.md](./iso-2d-asset-pipeline.md)**，本节仅保留架构级边界约束，不再重复维护资产清单。
 
-1. **源/产彻底隔离**：根目录 `assets/` 为**上游制作源文件库**（2D 概念图、未绑骨静模、Mixamo 绑骨源与原始 FBX），**绝不打包进浏览器产物**；`apps/client/public/assets/` 为**下游运行时资源库**（仅放压缩后的 `.glb`、动作 `.json`、音频等），代码未引用的文件严禁放入 `public/`。
-2. **全小写 `snake_case`**：严禁空格、中文或无意义模糊序号，统一采用 `<类别>_<业务ID>_<动作/部位>.<ext>`。
-3. **文件名与 `@inksnow/shared` 业务 ID 1:1 对齐**：如怪物 `taoxi_chieftain` 对应 `models/monsters/taoxi_chieftain.glb`，兵器 `blade_wp_lv10` 对应 `models/weapons/blade/blade_wp_lv10.glb`，NPC `shen_qingya` 对应 `models/npcs/shen_qingya.glb`。代码按 ID 拼接路径加载，有模型即渲染 GLB，未就绪则由 `EntityVisualAdapter` 自动降级为程序化占位。
-4. **动画按骨骼类型独立共享**：人形通用动作（待机、跑动、轻功、打坐、受击、倒地）放在 `anims/humanoid/shared/` 供全门派与人形 NPC/山贼共用；门派专属招式放在 `anims/humanoid/<sect>/`。
-
-### 9.2 标准双目录结构
-
-```text
-InkSnow/
-├── assets/                                  # 【上游源文件库：按角色/实体聚合，不进构建包】
-│   ├── characters/
-│   │   └── blade/
-│   │       ├── concept.png                  # 2D 概念设定图（锁画风用）
-│   │       ├── blade_static.glb             # 未绑骨历史静模归档
-│   │       └── blade_mixamo_rig.fbx         # 刀客专属 Mixamo 绑骨参考源
-│   ├── monsters/
-│   │   └── <monster_id>/                    # 各怪物 concept / raw_glb / rig_fbx
-│   ├── weapons/
-│   │   └── blade/                           # 刀客兵器源文件
-│   └── animations/
-│       └── mixamo/                          # Mixamo 无皮肤动作 FBX
-│           ├── blade_slash_01_outward.fbx
-│           ├── blade_slash_02_chop.fbx
-│           └── blade_slash_03_diagonal.fbx
-│
-└── apps/client/public/assets/               # 【下游运行时目录：仅放压缩成品，随 Vite 构建发布】
-    ├── models/
-    │   ├── characters/
-    │   │   └── blade.glb                    # 带骨骼 + 基础动画集的可运行刀客模型
-    │   ├── weapons/
-    │   │   └── blade/                       # 与 itemId 同名: wood_blade.glb / blade_wp_lv10.glb ...
-    │   ├── cloaks/                          # 披风背饰: cloak_base.glb
-    │   ├── npcs/                            # 与 npcId 同名: shen_qingya.glb / zhou_butou.glb ...
-    │   ├── monsters/                        # 与 monsterId 同名: mad_bull.glb / taoxi_chieftain.glb ...
-    │   └── env/                             # common/（ThinInstances 合批复用树石）+ starter_village/ + taoxi_road/
-    ├── anims/
-    │   └── humanoid/
-    │       ├── shared/                      # 全人形共享: qinggong.json / sit.json ...
-    │       └── blade/
-    │           ├── slash_01.json
-    │           ├── slash_02.json
-    │           └── slash_03.json
-    └── audio/                               # bgm/、sfx/
-```
-
-### 9.3 当前已入库美术资产清单（`9` 项）
-
-| 资产路径 | 分类 | 用途说明 |
-| :--- | :---: | :--- |
-| `assets/characters/blade/blade_mixamo_rig.fbx` | 上游源文件 | 刀客专属 Mixamo 骨骼参考源（用于动作重定向） |
-| `assets/characters/blade/blade_static.glb` | 上游源文件 | 刀客静态模型备份 |
-| `assets/animations/mixamo/blade_slash_01_outward.fbx` | 上游源文件 | Mixamo 原始动作：第一式寒锋横扫 |
-| `assets/animations/mixamo/blade_slash_02_chop.fbx` | 上游源文件 | Mixamo 原始动作：第二式断浪重劈 |
-| `assets/animations/mixamo/blade_slash_03_diagonal.fbx` | 上游源文件 | Mixamo 原始动作：第三式斜雪破风 |
-| `apps/client/public/assets/models/characters/blade.glb` | 运行时产物 | 压缩后带骨骼与基础动画集的可运行刀客模型 |
-| `apps/client/public/assets/anims/humanoid/blade/slash_01.json` | 运行时产物 | 重定向动作 JSON：第一式横扫 |
-| `apps/client/public/assets/anims/humanoid/blade/slash_02.json` | 运行时产物 | 重定向动作 JSON：第二式重劈 |
-| `apps/client/public/assets/anims/humanoid/blade/slash_03.json` | 运行时产物 | 重定向动作 JSON：第三式斜劈 |
-
-### 9.4 现有资产复用与后续量产管线
-
-1. **MVP 直接复用现有刀客资产**：
-   - Three.js 原生遵循 glTF 右手坐标系（`+Z` 朝前），通过 `GLTFLoader`（Meshopt + Draco 解码）加载 `blade_male_t0.glb` 等角色素体及 `slash_01..03.json`、`idle/walk/run/sit/fall/dance_*.json` 外部动作，经 `BladeAnimLoader.resolveHumanoidFacingYaw` 自动对齐朝向与 `YXZ` 挂点。
-   - 全工作区统一共用单版本 `three`，搭配 `scripts/import-mixamo-anim.mjs`（补充 `--target` / `--ref` 参数支持任意门派骨骼）将免费 Mixamo 动作离线重定向为游戏 JSON，并使用 `scripts/optimize-glb.mjs`（`pnpm optimize:glb`）基于 `gltf-transform + Meshopt + Draco` 离线压缩资产。
-2. **后续量产标准流水线**：
-   - **2D 锁画风**（`image-generator` 固定「严格 4.5 头身 Q 版明快武侠、纯白底、标准 T-Pose、空手」设定图）→ **Tripo 3D 生成/减面/绑骨**（`tripo_multiview_to_model` / `tripo_smart_low_poly_model` / `tripo_rig_model`）→ **Mixamo / Tripo 动作复用** → **`gltf-transform` 离线压包**（Meshopt 几何压缩 + WebP 贴图 + 脚底归 `y=0` + 朝向 `+Z`）。
-3. **浏览器百人同屏性能预算**：
-
-| 资产类型 | 三角面预算 | 贴图分辨率 | 压缩后单文件上限 |
-| :--- | :---: | :---: | :---: |
-| **门派主角（空手素体）** | `8k – 15k` | `1024×1024` | `≤ 1.5 MB` |
-| **人形 NPC / 人形怪** | `4k – 8k` | `512×512` | `≤ 800 KB` |
-| **野外小怪 / 区域首领** | 小怪 `4k–6k` / Boss `10k–15k` | `512–1024` | `≤ 1.2 MB` |
-| **独立兵器 / 披风 / 建筑单件** | 兵器 `1k–3k` / 建筑 `3k–8k` | `512×512` | `≤ 500 KB` |
+1. **源/产彻底隔离**：根目录 `assets/` 为上游制作源文件库（2D 设定图、展示图、Tripo 原始模具 `.glb`、Mixamo 原始 `.fbx`），**绝不打包进前端构建产物**；`apps/client/public/assets/` 为运行时目录，2D 等距客户端仅从 `iso/` 与 `audio/` 加载 PNG 精灵表、JSON 与音频。
+2. **1:1 业务 ID 命名与自动质检**：全部运行时目录与文件名须满足 `/^[a-z0-9_]+(\.[a-z0-9]+)?$/` 且与 `@inksnow/shared` 业务 ID 1:1 对齐，变更后统一执行 `pnpm check:assets` 验收。
+3. **发版包体零 `.glb` 红线**：`apps/client/public/assets/models/` 与 `anims/` 仅作为当前分支离线烘焙脚本 `pnpm bake:iso` 的临时读取目录；正式发版前须将其迁回仓库根 `assets/`，确保前端 `dist/` 仅包含 2D 精灵与音频资产。
 
 ---
 
 ## 延伸阅读
 
+- **2D 美术资产生产流水线与总账** → [iso-2d-asset-pipeline.md](./iso-2d-asset-pipeline.md)
+- **当前 2D 等距分支交接文档** → [iso-2d-demo-handoff.md](./iso-2d-demo-handoff.md)
 - **首版 MVP 功能与工程里程碑** → [mvp-spec.md](./mvp-spec.md)
 - **文档中心总览** → [README.md](./README.md)

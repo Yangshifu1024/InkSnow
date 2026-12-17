@@ -89,6 +89,9 @@ pnpm dev
 
 ## 5. 后续演进建议
 
-1. **补齐角色与怪物 2D 精灵**：扩展 `scripts/bake-iso-sprites.mjs` 烘焙剩余 `t2/t3/t5` 刀客与其余五大门派模型，并为青墨镇/桃溪怪物绘制或烘焙 8 方向帧序列精灵替换程序化矢量绘制。
+1. **按三轨流水线量产 2D 资产**（唯一真值规范见 [iso-2d-asset-pipeline.md](./iso-2d-asset-pipeline.md)）：
+   - **轨道一（静物纯 2D 直出，零 `.glb`）**：直接将 `assets/scenes/starter_village/buildings/*.jpg` 与 `landmarks/*.jpg` 抠图去白底（西侧建筑水平镜像）替换升级青墨镇建筑，后续大域建筑/植被/Props 与站桩 NPC 均不再走 Tripo3D；
+   - **轨道二（主角离线模具烘焙）**：扩展 `scripts/iso-baker.html` 补烘剩余 `t2/t3/t5` 及 `t4` 女号重刀与其余五大门派角色精灵表（发版前将 `.glb` 模具迁出 `public/`）；
+   - **轨道三（野兽/异形怪纯 2D）**：采用 4 方向（2 朝向左右镜像）帧序列精灵替换程序化矢量绘制。
 2. **接入 Tiled 地图工作流**：建立 `Tiled (.tmj)` → `IsoMapData` JSON 导出脚本，高效生产 `03–10` 号大域与更多副本关卡。
 3. **秘境副本与竞技场房间**：在服务端基于 `ZoneRoom` 扩展 `DungeonRoom`（1 人/4 人钥匙准入与 Boss 条件技能轮询）与 `ArenaRoom`（2v2 演武场），复用 `IsoNavGrid.hasLineOfSight` 实现卡墙角掩体博弈。

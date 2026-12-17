@@ -74,16 +74,16 @@ flowchart LR
 
 ---
 
-### P4（Art Pipeline）：3D 美术资产量产与运行时替换
+### P4（Art Pipeline）：2D 等距美术资产量产与双轨管线替换
 
-> 依据规范：[tech-architecture.md §9](./tech-architecture.md#L296)、[pitfalls-and-fixes.md](./pitfalls-and-fixes.md)。严格贯彻源/产分离（源文件入 `assets/`，运行成品入 `apps/client/public/assets/`）。
+> 依据规范：[iso-2d-asset-pipeline.md](./iso-2d-asset-pipeline.md)、[pitfalls-and-fixes.md](./pitfalls-and-fixes.md)。严格贯彻源/产分离与客户端零 `.glb` 铁律（建筑/Props/NPC 走纯 2D 直出；主角/人形 Boss 离线模具烘焙 8 方向精灵表；野兽怪走 4 方向镜像纯 2D）。
 
 | 任务 ID | 模块与涉及路径 | 具体施工内容 | 前置依赖 | 验收标准 |
 | :---: | --- | --- | :---: | --- |
-| **`P4-1`** | **离线资产管线与质检工具**<br>`scripts/import-mixamo-anim.mjs`<br>`scripts/check-assets.mjs` | 1. 升级 `import-mixamo-anim.mjs` 支持 `--target` / `--ref` 参数重定向至任意门派素体。<br>2. 新增 `scripts/check-assets.mjs` 自动检测 GLB 三角面/贴图分辨率/文件大小预算与动画 `Hip` 水平 Root Motion 告警。 | `P1` | `node scripts/check-assets.mjs` 纳入质检命令并 0 告警通过 |
-| **`P4-2`** | **新手两图首批外部 GLB 资产上线**<br>`apps/client/public/assets/models/`<br>`apps/client/src/game/EntityVisualAdapter.ts` | 优先替换 `01 青墨镇` `8` 位核心 NPC、`02 桃溪古道` `5` 位 NPC、两图 `10` 种怪物（含 `mad_bull` 与 `taoxi_chieftain`）及重刀代表兵器 GLB；保留未建模实体自动几何降级。 | `P4-1` | 两图 NPC 与怪物正常加载骨骼/贴图，`dispose(false, false)` 切换地图零白模 |
-| **`P4-3`** | **其余 5 门派素体与动作库制作**<br>`assets/characters/`<br>`apps/client/public/assets/` | 为轻剑/长枪/杏林谷/追星楼/影刃制作 Q 版 4.5 头身素体 `*.glb`，抽取共享 `anims/humanoid/shared/`（轻功、打坐、受击、倒地）与门派专属招式 JSON。 | `P2-3`, `P4-1` | 全 6 门派素体动画流畅、无水平 Root Motion 飘移且单文件 `≤ 1.5 MB` |
-| **`P4-4`** | **环境建筑 `ThinInstances` 合批与同屏性能优化**<br>`apps/client/src/game/ZoneSceneBuilder.ts` | 将重复树石、灯笼、栏杆合批为 Babylon `ThinInstances` 并启用 LOD/视距裁剪，确保百人同屏或高密度刷怪区 Draw Calls 控制在 `< 120`、客户端稳定 ~`60fps`。 | `P3-5`, `P4-2` | 浏览器性能监控采样满足百人场景帧率与内存稳定目标 |
+| **`P4-1`** | **离线烘焙与资产质检工具**<br>`scripts/import-mixamo-anim.mjs`<br>`scripts/bake-iso-sprites.mjs`<br>`scripts/check-assets.mjs` | 1. 维护 Mixamo 动作重定向脚本与 `pnpm bake:iso` 8 方向离线精灵烘焙管线。<br>2. 通过 `scripts/check-assets.mjs` 自动检测命名规范、资产体积与 `iso/` 清单完整性。 | `P1` | `pnpm check:assets` 0 错误 0 警告通过 |
+| **`P4-2`** | **新手两图首批 2D 建筑/NPC/怪物精灵上线**<br>`apps/client/public/assets/iso/`<br>`apps/client/src/game/iso/IsoSpriteRegistry.ts` | 1. 建筑与 Props 走轨道一：直接抠图替换青墨镇设定图并校准 `buildings_manifest.json` 锚点。<br>2. 两图 `13` 位 NPC 走轨道一、两图 `10` 种怪物走轨道三（4 方向镜像）或轨道二（人形 Boss），保留缺失安全降级。 | `P4-1` | 两图建筑、NPC 与怪物 Y-Sort 遮挡准确，全程零 404 |
+| **`P4-3`** | **全六大门派主角 8 方向精灵表量产**<br>`assets/characters/`<br>`apps/client/public/assets/iso/characters/` | 按轨道二补烘重刀剩余 `t2/t3/t5` 及 `t4` 女号，并为其余五大门派制作 4.5 头身模具 `.glb` + 门派专属 3 式招式 JSON，一键烘焙 8 方向 `22×8` 帧精灵表。 | `P2-3`, `P4-1` | 全 6 门派 8 方向精灵切换流畅、2D 展示台验收通过 |
+| **`P4-4`** | **2D 视口裁剪、合批与发版包体清理**<br>`apps/client/src/game/iso/IsoMapRenderer.ts` | 保持 PixiJS 8 纹理图集合批与视口裁剪，发版前将离线烘焙 `.glb` 模具迁出 `public/`，确保百人同屏稳定 `60fps` 且构建包体轻量化。 | `P3-5`, `P4-2` | 同屏帧率稳定 `60fps`，`dist/` 零 `.glb` 冗余 |
 
 ---
 
@@ -143,7 +143,7 @@ flowchart LR
 | **`P1-1`~`P1-4`** | **已完成** | 青墨镇自由摆摊街、Web Audio 零外部资产五声雅乐/打击音效、HUD/可点击小地图与对比提示、重刀兵器/披风骨骼挂点校准 |
 | **`P2-1`~`P2-4`** | **已完成** | 全 6 门派（重刀/轻剑/长枪/杏林谷/追星楼/听风堂）、49 技能、72 项气功、24 条绝世词缀、全防具分系与双盟流光特效 |
 | **`P3-1`~`P3-5`** | **已完成** | `01–10` 十域 +「无极雪境 `paragon_realm`」共 11 图、56 位 NPC、1,328 只怪物与 47 首领、按层分房缩放与三大地形范式 |
-| **`P4-1` / `P4-4`** | **已完成** | 离线质检工具 `pnpm check:assets`、Mixamo 动作重定向去根位移脚本、前端场景植被/岩石 `ThinInstances` GPU 合批 |
-| **`P4-2` / `P4-3`** | **待美术素材入库** | 客户端已具备骨骼挂点、GLB 缓存、缺失安全回退与质检管线，待外部 3D 模型与动作素材到位后按目录规范导入即可热替换 |
+| **`P4-1` / `P4-4`** | **已完成** | 离线质检工具 `pnpm check:assets`、Mixamo 动作重定向去根位移脚本、PixiJS 8 视口裁剪与 `pnpm bake:iso` 离线烘焙管线 |
+| **`P4-2` / `P4-3`** | **按新三轨流水线推进中** | 青墨镇建筑与断雪门 8 套角色 2D 精灵已上线；剩余角色按轨道二补烘、建筑精修/NPC/怪物按轨道一与轨道三持续替换为纯 2D 精灵（详见 [iso-2d-asset-pipeline.md](./iso-2d-asset-pipeline.md)） |
 | **`P5-1`~`P5-4`** | **已完成** | 双向好友/跨图私聊/黑名单屏蔽、帮派门庭（建帮/加入/签到/公告/职级/帮聊）、三大风云榜、称号图鉴与原子事务邮箱 |
 | **`P6-1`~`P6-4`** | **已完成** | Docker + Caddy 部署清单、SQLite 在线热备（`db.backup()` 7 天保留）、生产密钥/GM 守卫、REST/WS 限流反外挂及 100 并发压测 |

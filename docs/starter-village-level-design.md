@@ -92,9 +92,9 @@ flowchart TB
 
 ---
 
-## 四、青墨镇 3D 建筑与环境资产拆解清单（共 `21` 项，供 Tripo 3D 分批制作）
+## 四、青墨镇 2D 等距建筑与环境资产拆解清单（共 `21` 项，走轨道一纯 2D 直出）
 
-> **策略**：主建筑与核心地标走 **2D 设定图 → Tripo HD v3.5（`face_limit: 4000–8000`、`--texture-size 1024/2048`）**；植被/岩石/灯笼等高频小件走 **低面单体（`face_limit: 1200–2500`）+ Babylon `ThinInstance` 合批渲染**，保证 60fps 丝滑。
+> **策略（对齐 [iso-2d-asset-pipeline.md](./iso-2d-asset-pipeline.md) 轨道一）**：主建筑、地标与高频环境 Props **全部走纯 2D 等距直出（彻底放弃 Tripo3D 与 `.glb`）**——AI 生图生成 `3/4` 等距纯白底设定图 → 抠图去白底裁剪（西侧建筑按需水平镜像）→ 直接输出透明底 PNG 并登记 `buildings_manifest.json` / `props` 清单。仅东西南北 4 朝向城门可按需复用既有烘焙图或双朝向镜像。
 
 ### A. 视觉定调概念图（`2` 张 · 已优先产出）
 - `assets/scenes/starter_village/starter_village_overview_concept.jpg` — 青墨镇全景鸟瞰概念图
@@ -116,7 +116,7 @@ flowchart TB
 11. `sv_dye_rack` — **霓裳染坊晾布彩绸架 + 青瓷染缸**
 12. `sv_gaze_pavilion` — **晴雪桃园八角赏花凉亭**（东南休憩区 + 野外复用）
 
-### D. 高频环境植被与氛围 Props（`9` 类 · `ThinInstance` 合批复用）
+### D. 高频环境植被与氛围 Props（`9` 类 · 2D 精灵复用）
 13. `prop_peach_tree` — 盛开粉白桃花树
 14. `prop_pine_tree` — 苍劲青墨松树
 15. `prop_maple_tree` — 丹红金橙枫树
@@ -132,9 +132,9 @@ flowchart TB
 ## 五、分阶段落地路线
 
 1. **阶段 1（定调概念图 · 已完成）**：定稿总规文档并生成 2 张青墨镇全景/广场定调概念图，锁死视觉色调与建筑比例。
-2. **阶段 A1（代码骨架落地 · 已完成）**：完成前后端共享地形与东清溪曲率对齐（[collision.ts](../packages/shared/src/collision.ts)），修复 [ZoneSceneBuilder.ts](../apps/client/src/game/ZoneSceneBuilder.ts) 中的 3 处坐标错位与 6 大微地貌生态，并在 [assets.ts](../packages/shared/src/constants/assets.ts) 接入 `SCENE_ASSET_MANIFEST` 替换钩子。
-3. **阶段 A2（单体设定稿 · 提示词已落盘待生图）**：按第六节定稿的 21 项纯白底无阴影、**空白匾额/旗面**（实机由 `DynamicTexture` 贴高清毛笔字）提示词，生成 B 类 6 栋主建筑 + C 类 6 类核心地标 + D 类 9 类环境 Props 的 `3/4` 等轴测 2D 设定图。
-4. **阶段 A3（Tripo 3D 化与替换白盒）**：将 A2 成品图批量送入 Tripo HD `v3.5`（静态无绑骨），经 `gltf-transform` 压包后放入 `apps/client/public/assets/models/env/` 并登记 `SCENE_ASSET_MANIFEST` 自动替换白盒，同步用 `DynamicTexture` 为各门楣补齐高清中文匾额。
+2. **阶段 A1（等距地图与导航骨架 · 已完成）**：完成 `buildIsoMapData('starter_village')` 确定性等距地图、东清溪阻挡/木桥通行与 `IsoNavGrid` A* 寻路，并导出静态地图 `apps/client/public/assets/iso/maps/starter_village.json`。
+3. **阶段 A2（2D 单体设定图 · 主建筑/地标已出图）**：已按第六节提示词产出 B 类 6 栋主建筑（`assets/scenes/starter_village/buildings/*.jpg`）与 C 类 6 类地标（`assets/scenes/starter_village/landmarks/*.jpg`），D 类 9 类环境 Props 按需补齐。
+4. **阶段 A3（纯 2D 去背直装，零 `.glb`）**：将 A2 成品设定图直接抠图去白底、裁剪留白（西侧建筑水平镜像），替换 `apps/client/public/assets/iso/buildings/` 与 `props/` 下的透明底 PNG 并校准 `anchorX/anchorY` 与 `worldUnitsWidth`，门楣中文匾额由 2D 客户端叠加高清毛笔字渲染。
 
 ---
 
@@ -142,7 +142,7 @@ flowchart TB
 
 > **生成铁律（V2 矮胖 Q 版 Low-Poly 积木定版）**：
 > 1. **风格锚点**：建筑与建筑类地标统一采用 **Low-Poly 低多边形平直着色（Flat Shading）+ 矮胖 Q 版积木比例**（夸张厚重大屋顶占总高一半以上、每排少量宽厚大琉璃瓦、粗短圆润几何柱、清晰硬朗几何切面与干净纯色块、零繁复微雕与细密栏杆）；自然植被与小 Props 同样采用低多边形切面色块，与新版 Low-Poly 角色同台视觉完全统一；
-> 2. **空白门牌约定**：所有门牌匾额、酒旗与旗幡均在 2D/3D 资产阶段**保持空白无字**，进入游戏后由 [ZoneSceneBuilder.ts](../apps/client/src/game/ZoneSceneBuilder.ts) 通过同步 Canvas `DynamicTexture` 渲染高清鎏金或阴刻毛笔字（「墨雪堂」「百炼坊」「聚宝斋」「春风楼」「霓裳染坊」「江湖驿站」「晴雪亭」「青墨镇」「青云 / 赤霄」），彻底杜绝 Tripo 3D 重建文字糊掉或乱码；
+> 2. **空白门牌约定**：所有门牌匾额、酒旗与旗幡均在 2D 设定图阶段**保持空白无字**，进入游戏后由客户端 2D 渲染层叠加高清鎏金或阴刻毛笔字（「墨雪堂」「百炼坊」「聚宝斋」「春风楼」「霓裳染坊」「江湖驿站」「晴雪亭」「青墨镇」「青云 / 赤霄」），彻底杜绝 AI 生图文字糊掉或乱码；
 > 3. **背景与光照**：高位 `3/4` 等轴测清晰展示全貌，居中留足白边，纯白 `#FFFFFF` 无缝背景，**无细碎雕花、无地面草皮延伸、无投射阴影、无描边黑线、无人物、无文字水印**，柔和均匀漫反射光照。
 
 - **建筑/建筑地标 V2 统一中文前缀**：

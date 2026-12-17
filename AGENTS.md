@@ -6,7 +6,7 @@
 
 ## 1. 项目定位与命名红线
 
-- **项目名称**：《墨雪江湖（InkSnow）》——阳光青野、桃花酒肆、少年豪气、轻松幽默的 Q 版武侠 3D 网页 MMORPG。
+- **项目名称**：《墨雪江湖（InkSnow）》——阳光青野、桃花酒肆、少年豪气、轻松幽默的 Q 版武侠 2D 等距网页 MMORPG（当前 `feat/iso-2d-demo` 分支采用 PixiJS 8 纯 2D 等距引擎，`main` 分支保留原 Three.js 3D 版本可回滚）。
 - **包命名空间**：全工作区统一使用 `@inksnow/*`（`@inksnow/shared`、`@inksnow/server`、`@inksnow/client`）。
 - **严格禁用词**：代码、配表、UI、测试与日常文档中**严禁使用**暗黑血腥、末世废土或修真术语，坚持明快阳光的武侠风格。
 - **全字完整拼音 ID 规则**：重刀技能、气功、绝世词缀与新增标识符必须与中文名称 1:1 全拼对应（如 `blade_duanshan_zhongpi`、`bl_liba_qianjun`、`kuanglan_juanxue`），禁止缩写黑话。
@@ -26,7 +26,9 @@
 | [docs/sect-skills.md](./docs/sect-skills.md) | 全 6 门派 7 键技能数值、双盟光效色系（青云晴雪蓝 vs 赤霄墨焰红）、PVP `0.45×` 系数与 `72` 项气功 |
 | [docs/sect-equipment.md](./docs/sect-equipment.md) | 精简 `6` 槽全百级兵器/衣甲/护腕/战靴/护心玉/披风数值、`24` 条绝世词缀与披风染坊配色 |
 | [docs/forging-and-enhancement.md](./docs/forging-and-enhancement.md) | `+1~+15` 淬锋概率/材料、永不碎装、`100` 祝福保底、`0` 碎银全阶段免费无损继承、`7` 阶神兵流光 |
-| [docs/tripo-model-prompts-and-pipeline.md](./docs/tripo-model-prompts-and-pipeline.md) | **3D 角色/兵器/披风与 Mixamo 动作流水线标准**：4.5 头身垫图比例标尺、Tripo HD v3.5 2K + Mixamo 53 骨参数、纯外部动作 JSON 与朝向自动对齐铁律 |
+| [docs/iso-2d-demo-handoff.md](./docs/iso-2d-demo-handoff.md) | **当前分支唯一交接文档**：PixiJS 8 纯 2D 等距客户端架构、A* 寻路、Dreadmyst 手感键位与验收基线 |
+| [docs/iso-2d-asset-pipeline.md](./docs/iso-2d-asset-pipeline.md) | **2D 美术资产生产唯一真值**：三轨分流流水线（静物零 `.glb` 纯 2D 直出、主角离线 `.glb` 模具烘焙、野兽怪 4 方向纯 2D）、目录/命名红线与全仓资产实时总账 |
+| [docs/tripo-model-prompts-and-pipeline.md](./docs/tripo-model-prompts-and-pipeline.md) | **轨道二动态角色提示词库与离线模具 SOP**：4.5 头身标尺、Tripo HD v3.5 + Mixamo 53 骨参数与外部动作 JSON 重定向细则 |
 | [docs/pitfalls-and-fixes.md](./docs/pitfalls-and-fixes.md) | **实战踩坑与根因手册**：共享材质释放、贴图同步生成、`Hip` 水平根位移剥离、20Hz 移动同步防回退与挂机全拾要点 |
 | [docs/post-mvp-roadmap.md](./docs/post-mvp-roadmap.md) | **MVP 后续研发任务拆解蓝图**：`P1–P6` 里程碑规划（摆摊/音效/五大门派/`03–10` 大域/无极雪境/美术管线/帮派社交/压测部署） |
 
@@ -93,41 +95,20 @@ InkSnow/
 
 ---
 
-## 6. 美术资产存放与命名规范
+## 6. 美术资产存放与生产红线
 
-- **源/产彻底分离**：
-  - 上游源文件放 `assets/`（按角色/实体聚合，如 `assets/characters/blade/blade_mixamo_rig.fbx`、`assets/animations/mixamo/blade_slash_01_outward.fbx`），绝不进入前端构建；
-  - 运行时压缩资源放 `apps/client/public/assets/`（`models/`、`anims/`、`audio/`），未引用的文件严禁留存在 `public/` 下。
-- **1:1 业务 ID 命名（全小写 `snake_case`，禁用空格与中文）**：
-  - 主角：`models/characters/<sect>.glb`
-  - 兵器：`models/weapons/<sect>/<itemId>.glb`
-  - 怪物：`models/monsters/<monsterId>.glb`
-  - NPC：`models/npcs/<npcId>.glb`
-  - 动画：`anims/humanoid/shared/*.json` 与 `anims/humanoid/<sect>/*.json`
+全仓资产生产流程、目录结构、三轨分工与实时进度总账以 **[docs/iso-2d-asset-pipeline.md](./docs/iso-2d-asset-pipeline.md)** 为唯一真值源，此处仅强调不可违背的核心红线：
 
-### 多门派角色与兵器制作强制标准（重刀实战定版，后续门派必须遵守）
-
-1. **Low-Poly 风格、握拳 T-Pose 与头身比例标尺铁律**：
-   - 全项目角色、兵器、披风、NPC 与怪物统一采用 **Low-Poly 平直着色（Flat Shading）几何切面风格**（干净明快纯色块、无写实噪点、无卡通黑线描边）；全人形角色标准正面水平 T-Pose 统一为**双手空手自然握拳**。
-   - 全门派统一以已定版的 `blade_male_t4_righteous.glb` 与 `blade_male_t0.glb` 为 4.5 头身黄金比例标尺（归一化网格 `Y ∈ [-1, 1]` 下：`hipsY ≈ 0.385–0.412`、`neckY ≈ 0.600–0.604`、`headTopY ≈ 0.732–0.736`、`approxHeadRatio ≈ 5.54–5.57`）。
-   - **严禁脱离垫图裸跑文生 3D**：制作新门派或新性别 `t0–t5` 时，必须先以标尺渲染/展示图为垫图参考（Reference）生成纯白底、Low-Poly 握拳、标准水平 T-Pose 的 2D 正面立绘，目视与比例核验无大头短腿漂移后，再走 Tripo **Image to 3D**。
-2. **Tripo Studio MCP 固定参数**：
-   - 统一使用 **HD `v3.5`**（`model_family: "hd"`、`model_version: "v3.5-20261108"`、`texture_quality: "standard"`、`pbr: true`、`delight: true`），角色 `face_limit: 14000`，独立兵器/披风 `face_limit: 2500`；
-   - 角色绑骨统一调用 `tripo_rig_model(topology: "biped", spec: "mixamo")`（标准 53 骨 `mixamorig:*`，**严禁将任何动作内嵌进 `.glb`**）；导出统一 `format: "glb", texture_size: 2048`。
-3. **`gltf-transform` 压包防剥骨铁律（`--prune false`）**：
-   - 角色压包必须携带 `--prune false`（`npx @gltf-transform/cli optimize <raw.glb> <out.glb> --compress meshopt --texture-compress webp --texture-size 2048 --prune false`），防止无内嵌动画的静态绑骨 GLB 被误剪末端骨骼；
-   - 仅当角色压包体积超过 `1.5 MB`（`1,572,864` 字节）时才降级为 `--texture-size 1024`；独立兵器统一 `--texture-size 1024`（预算 `≤ 500 KB`）。
-4. **100% 纯外部动作 JSON 与实战校正参数**：
-   - 全门派共用 `apps/client/public/assets/anims/humanoid/shared/` 下的 7 个基础动作（`idle`、`walk`、`run`、`sit`、`fall`、`dance_male`、`dance_female`），后续新门派**无需重复导出基础动作**，仅需以 `assets/animations/mixamo/mixamo_ref_tpose.fbx` 为 `--ref` 导出门派专属攻击动作（`anims/humanoid/<sect>/slash_01..03.json`）；
-   - 如需重导基础动作，必须保留实战校正参数：`idle` 加 `--upright-deg 16`（防低头含胸）、`walk` 与 `run` 加 `--align-legs`（防背后鸭子腿外撇）、超长动作（如 `sit`）使用 `--fps 20` 控制单文件 `< 512 KB`。
-5. **骨骼朝向（`+X` vs `+Z`）与 `mixamorig:` 冒号自动兼容**：
-   - Tripo MCP 导出的 Mixamo 角色原始面向 `+X`（`LeftHand.z < 0`、`RightHand.z > 0`），网页或 Blender 手工导出可能面向 `+Z`，且 Three.js `GLTFLoader` 会自动剥离骨骼名中的 `:` 冒号；
-   - **严禁按文件名硬编码朝向分支**，统一通过运行时 `BladeAnimLoader.resolveHumanoidFacingYaw` 与离线脚本 `detectWrapperYawToPlusZ` 自动对齐至 `+Z`，骨骼查找统一忽略 `:`。
-6. **兵器几何原点与双态持握校验**：
-   - 独立兵器绝不绑骨，握柄中心必须置于 `(0, 0, 0)`、刃尖/枪尖朝正上方 `+Y`；入库后须同时验证 `idle` 与 `walk` 状态下的右手挂载角（如重刀 Mixamo 右手校准为旋转 `(0, 35°, -90°)`、缩放 `0.72`），确保行走时兵器朝正前方而非斜偏。
-7. **MCP S3 上传/下载与双档同屏验收门槛**：
-   - 向 Tripo 预签名 S3 `upload_url` 上传参考图必须使用 Node `fetch(url, { method: 'PUT', headers, body })`（Windows `curl.exe --upload-file` 会因额外请求头返回 `403`），下载禁传 `--http2`，且**严禁在终端输出或回复中打印带签名 URL**；
-   - 每批新模型入库后必须跑通 `pnpm check:assets`，并在创角 3D 展示台对比 `0转初入` 与 `4转` 的正面朝向、头身比例与持武姿态。
+1. **客户端运行时零 `.glb` 与源/产彻底分离**：
+   - 上游源文件（2D 设定图、展示图、Tripo 原始模具 `.glb`、Mixamo 动作 `.fbx`）全部归档于根目录 `assets/`，绝不进入前端构建；
+   - 2D 等距客户端运行时图形资源统一存放于 `apps/client/public/assets/iso/`（透明底建筑/物件 PNG、8 方向角色精灵表 PNG + JSON、静态地图 JSON）；正式发版前须将离线烘焙临时使用的 `.glb` 模具迁出 `public/`。
+2. **三轨分流生产铁律（禁止一刀切）**：
+   - **轨道一（建筑 / 植被 / 道具 / 站桩 NPC）**：**彻底放弃 Tripo3D 与 `.glb`**，直接用生图工具产出 3/4 等距设定图 → 抠图裁剪（西侧建筑按需水平镜像）→ 登记 manifest 锚点入 `iso/`。
+   - **轨道二（六大门派主角 / 兵器 / 人形 Boss）**：仅将 `.glb` 作为离线烘焙模具——按 [docs/tripo-model-prompts-and-pipeline.md](./docs/tripo-model-prompts-and-pipeline.md) 垫图出 Low-Poly 握拳 T-Pose → Tripo HD v3.5 + Mixamo 53 骨（压包须带 `--prune false`、零内嵌动画）→ 复用共享动作库跑 `pnpm bake:iso` 输出 `22×8` 帧精灵表。
+   - **轨道三（野兽 / 异形怪物）**：走纯 2D 4 方向（2 个斜侧朝向左右镜像），避开非人形绑骨成本。
+3. **1:1 业务 ID 命名与入库质检**：
+   - `apps/client/public/assets/` 下所有目录与文件名必须严格满足 `/^[a-z0-9_]+(\.[a-z0-9]+)?$/`（全小写 `snake_case`，禁用连字符 `-`、空格与中文），并与 `@inksnow/shared` 业务 ID 1:1 对齐；
+   - 向 Tripo S3 预签名 URL 上传图片必须用 Node `fetch` `PUT`（严禁打印带签名 URL），每批新资产入库后必须跑通 `pnpm check:assets` 且零错误零警告。
 
 ---
 

@@ -1,13 +1,13 @@
 # 《墨雪江湖（InkSnow）》
 
-阳光青野、桃花酒肆、少年豪气、轻松幽默的 Q 版武侠 3D 网页 MMORPG。
+阳光青野、桃花酒肆、少年豪气、轻松幽默的 Q 版武侠 2D 等距网页 MMORPG（`feat/iso-2d-demo` 主线为 PixiJS 8 纯 2D 等距引擎，`main` 分支保留原 Three.js 3D 版本）。
 
 ## 全栈技术架构
 
 - **工程工作区**：`pnpm` Monorepo + TypeScript 5.7（`@inksnow/*`）
-- **共享层**（[packages/shared](./packages/shared)）：`@inksnow/shared` — 核心类型、配表常数、战斗/成长公式、2D 碰撞与地形高度函数、协议契约
+- **共享层**（[packages/shared](./packages/shared)）：`@inksnow/shared` — 核心类型、配表常数、战斗/成长公式、2:1 等距地图与 A* 寻路、协议契约
 - **服务端**（[apps/server](./apps/server)）：`@inksnow/server` — **Colyseus 0.16** 权威地图房间（`20Hz` 仿真 / `15Hz` 二进制增量同步 / `StateView` 视野裁剪）+ **Express + JWT** 认证 + **SQLite (WAL) + Drizzle ORM**
-- **客户端**（[apps/client](./apps/client)）：`@inksnow/client` — **Babylon.js 8** 3D 引擎 + **React 19 + Zustand + Tailwind CSS**
+- **客户端**（[apps/client](./apps/client)）：`@inksnow/client` — **PixiJS 8** 纯 2D 等距渲染引擎 + **Howler.js** 音频 + **React 19 + Zustand + Tailwind CSS**
 
 ## 快速启动
 
