@@ -273,25 +273,6 @@
           return r.json();
         };
 
-        // ------------------------------------------------------------------
-        // 1. Bake 8 InkSnow starter_village buildings + 4 town gate orientations
-        // ------------------------------------------------------------------
-        const buildingSize = 640;
-        const bRig = createIsoRig(buildingSize);
-        const buildingSpecs = [
-          { outKey: 'sv_moxue_hall', asset: 'sv_moxue_hall', label: '墨雪堂', w: 26, h: 7.8, d: 14, faceX: 0, faceZ: -36, x: 0, z: -54, yawOff: 0 },
-          { outKey: 'sv_bailian_forge', asset: 'sv_bailian_forge', label: '百炼坊', w: 24, h: 6.2, d: 14, faceX: -38, faceZ: -2, x: -54, z: -2, yawOff: -Math.PI / 2 },
-          { outKey: 'sv_jubao_shop', asset: 'sv_jubao_shop', label: '聚宝斋', w: 24, h: 6.6, d: 14, faceX: 38, faceZ: -2, x: 54, z: -2, yawOff: -Math.PI / 2 },
-          { outKey: 'sv_chunfeng_inn', asset: 'sv_chunfeng_inn', label: '春风楼', w: 18, h: 6.8, d: 14, faceX: -30, faceZ: 42, x: -46, z: 44, yawOff: -Math.PI / 2 },
-          { outKey: 'sv_jinxiu_dye', asset: 'sv_jinxiu_dye', label: '霓裳染坊', w: 14, h: 5.6, d: 12, faceX: -30, faceZ: -34, x: -46, z: -42, yawOff: -Math.PI / 2 },
-          { outKey: 'sv_yizhan_pavilion', asset: 'sv_yizhan_pavilion', label: '江湖驿站', w: 14, h: 6.4, d: 12, faceX: 36, faceZ: -34, x: 48, z: -44, yawOff: -Math.PI / 2 },
-          { outKey: 'sv_gaze_pavilion', asset: 'sv_gaze_pavilion', label: '晴雪亭', w: 10, h: 4.8, d: 10, faceX: 0, faceZ: 0, x: 44, z: 44, yawOff: -Math.PI / 2 },
-          { outKey: 'sv_town_gate_n', asset: 'sv_town_gate', label: '北城门', w: 18, h: 8.5, d: 7, faceX: 0, faceZ: -95, x: 0, z: -96, yawOff: 0 },
-          { outKey: 'sv_town_gate_s', asset: 'sv_town_gate', label: '南城门', w: 18, h: 8.5, d: 7, faceX: 0, faceZ: 95, x: 0, z: 96, yawOff: 0 },
-          { outKey: 'sv_town_gate_w', asset: 'sv_town_gate', label: '西城门', w: 18, h: 8.5, d: 7, faceX: -95, faceZ: 0, x: -96, z: 0, yawOff: 0 },
-          { outKey: 'sv_town_gate_e', asset: 'sv_town_gate', label: '东城门', w: 18, h: 8.5, d: 7, faceX: 95, faceZ: 0, x: 96, z: 0, yawOff: 0 },
-        ];
-
         const gltfCache = new Map();
         const getGltf = async (url) => {
           if (!gltfCache.has(url)) {
@@ -300,112 +281,10 @@
           return gltfCache.get(url);
         };
 
-        const buildingsManifest = {};
-        for (const spec of buildingSpecs) {
-          const url = spec.asset === 'sv_gaze_pavilion' || spec.asset === 'sv_town_gate'
-            ? `/assets/models/env/landmarks/${spec.asset}.glb`
-            : `/assets/models/env/buildings/${spec.asset}.glb`;
-          const gltf = await getGltf(url);
-          const cloned = cloneGltfScene(gltf);
-          tuneSunnyMaterials(cloned, true, spec.asset === 'sv_moxue_hall');
-
-          const pivot = new THREE.Group();
-          pivot.rotation.y = spec.yawOff;
-          pivot.add(cloned);
-
-          // Normalize scale to building target footprint/height like ZoneSceneBuilder
-          const rawBox = new THREE.Box3().setFromObject(pivot);
-          const rawSize = new THREE.Vector3();
-          const rawCenter = new THREE.Vector3();
-          rawBox.getSize(rawSize);
-          rawBox.getCenter(rawCenter);
-
-          const scaleX = spec.w / Math.max(0.1, rawSize.x);
-          const scaleZ = spec.d / Math.max(0.1, rawSize.z);
-          const targetH = spec.h + 6.5;
-          const scaleY = targetH / Math.max(0.1, rawSize.y);
-          const fitScale = Math.min(scaleX, scaleZ, scaleY);
-
-          const normGroup = new THREE.Group();
-          pivot.position.set(-rawCenter.x, -rawBox.min.y, -rawCenter.z);
-          normGroup.add(pivot);
-          normGroup.scale.setScalar(fitScale);
-
-          const bRoot = new THREE.Group();
-          bRoot.rotation.y = Math.atan2(spec.faceX - spec.x, spec.faceZ - spec.z);
-          bRoot.add(normGroup);
-
-          bRig.scene.add(bRoot);
-          bRoot.updateMatrixWorld(true);
-
-          // Fit ortho camera around projected world bounds
-          const worldBox = new THREE.Box3().setFromObject(bRoot);
-          const corners = [
-            new THREE.Vector3(worldBox.min.x, worldBox.min.y, worldBox.min.z),
-            new THREE.Vector3(worldBox.max.x, worldBox.min.y, worldBox.min.z),
-            new THREE.Vector3(worldBox.min.x, worldBox.max.y, worldBox.min.z),
-            new THREE.Vector3(worldBox.max.x, worldBox.max.y, worldBox.min.z),
-            new THREE.Vector3(worldBox.min.x, worldBox.min.y, worldBox.max.z),
-            new THREE.Vector3(worldBox.max.x, worldBox.min.y, worldBox.max.z),
-            new THREE.Vector3(worldBox.min.x, worldBox.max.y, worldBox.max.z),
-            new THREE.Vector3(worldBox.max.x, worldBox.max.y, worldBox.max.z),
-          ];
-
-          // Look at vertical center of building
-          const centerY = (worldBox.min.y + worldBox.max.y) * 0.5;
-          const D = 70;
-          bRig.camera.position.set(D, centerY + D * Math.sqrt(2 / 3), D);
-          bRig.camera.lookAt(0, centerY, 0);
-          bRig.camera.updateMatrixWorld(true);
-
-          const viewMat = bRig.camera.matrixWorldInverse;
-          let maxVx = 1, maxVy = 1;
-          for (const c of corners) {
-            const v = c.clone().applyMatrix4(viewMat);
-            maxVx = Math.max(maxVx, Math.abs(v.x));
-            maxVy = Math.max(maxVy, Math.abs(v.y));
-          }
-          const halfSpan = Math.max(maxVx, maxVy) * 1.12;
-          bRig.camera.left = -halfSpan;
-          bRig.camera.right = halfSpan;
-          bRig.camera.top = halfSpan;
-          bRig.camera.bottom = -halfSpan;
-          bRig.camera.updateProjectionMatrix();
-
-          bRig.renderer.compile(bRig.scene, bRig.camera);
-          bRig.renderer.render(bRig.scene, bRig.camera);
-          await new Promise((r) => requestAnimationFrame(r));
-          bRig.renderer.render(bRig.scene, bRig.camera);
-
-          // Project world origin (0,0,0) = ground base center
-          const originProj = new THREE.Vector3(0, 0, 0).project(bRig.camera);
-          const originPxX = (originProj.x * 0.5 + 0.5) * buildingSize;
-          const originPxY = (1 - (originProj.y * 0.5 + 0.5)) * buildingSize;
-
-          const cropped = cropOpaqueCanvas(bRig.renderer.domElement, 8);
-          const anchorX = Number(((originPxX - cropped.minX) / cropped.width).toFixed(4));
-          const anchorY = Number(((originPxY - cropped.minY) / cropped.height).toFixed(4));
-          const worldUnitsWidth = Number((2 * halfSpan * (cropped.width / buildingSize)).toFixed(3));
-
-          await savePng(`buildings/${spec.outKey}.png`, cropped.canvas);
-          buildingsManifest[spec.outKey] = {
-            image: `./assets/iso/buildings/${spec.outKey}.png`,
-            label: spec.label,
-            width: cropped.width,
-            height: cropped.height,
-            anchorX,
-            anchorY,
-            worldUnitsWidth,
-          };
-
-          bRig.scene.remove(bRoot);
-          log(`Baked building ${spec.outKey} (${cropped.width}x${cropped.height}, worldW=${worldUnitsWidth})`);
-        }
-        await saveJson('buildings/buildings_manifest.json', buildingsManifest);
-        bRig.renderer.dispose();
-
+        // Note: Static buildings/props follow Track 1 (pure 2D via scripts/process-iso-buildings.mjs, zero GLB).
+        // This baker handles Track 2: 8-direction humanoid character spritesheets.
         // ------------------------------------------------------------------
-        // 2. Bake 8-direction character spritesheets (real GLB + weapon + Mixamo clips)
+        // Bake 8-direction character spritesheets (offline GLB mold + weapon + Mixamo clips)
         // ------------------------------------------------------------------
         const FRAME_SIZE = 128;
         const STATES = [
@@ -584,7 +463,6 @@
 
         log('ALL BAKING COMPLETE');
         await postJson('/done', {
-          buildings: Object.keys(buildingsManifest).length,
           characters: Object.keys(charactersManifest).length,
         });
       }

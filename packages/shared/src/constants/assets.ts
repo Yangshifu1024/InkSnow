@@ -209,19 +209,11 @@ export type StarterVillageSceneAssetKey =
   | 'prop_waterwheel';
 
 /**
- * 场景建筑与环境 Props GLB 运行时注册表：
- * 仅登记已入库压缩成品（public/assets/models/env/*.glb），未登记条目自动回退程序化白盒，零 404 请求。
+ * 场景建筑与环境 Props 历史 GLB 注册表：
+ * 2D 等距客户端（轨道一）建筑已切换为纯 2D 精灵（apps/client/public/assets/iso/buildings/），
+ * 不再挂载建筑 .glb，此处保持空表以避免 404 请求（保留接口兼容自定义覆写）。
  */
-export const SCENE_ASSET_MANIFEST: Record<string, string> = {
-  sv_moxue_hall: './assets/models/env/buildings/sv_moxue_hall.glb',
-  sv_bailian_forge: './assets/models/env/buildings/sv_bailian_forge.glb',
-  sv_jubao_shop: './assets/models/env/buildings/sv_jubao_shop.glb',
-  sv_chunfeng_inn: './assets/models/env/buildings/sv_chunfeng_inn.glb',
-  sv_jinxiu_dye: './assets/models/env/buildings/sv_jinxiu_dye.glb',
-  sv_yizhan_pavilion: './assets/models/env/buildings/sv_yizhan_pavilion.glb',
-  sv_gaze_pavilion: './assets/models/env/landmarks/sv_gaze_pavilion.glb',
-  sv_town_gate: './assets/models/env/landmarks/sv_town_gate.glb',
-};
+export const SCENE_ASSET_MANIFEST: Record<string, string> = {};
 
 export function resolveSceneAssetUrl(
   assetKey: string,
