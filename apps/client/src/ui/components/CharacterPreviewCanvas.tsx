@@ -40,8 +40,22 @@ const BAKED_KEYS_FALLBACK = [
   'blade_male_t1_evil',
   'blade_female_t1_righteous',
   'blade_female_t1_evil',
+  'blade_male_t2_righteous',
+  'blade_male_t2_evil',
+  'blade_female_t2_righteous',
+  'blade_female_t2_evil',
+  'blade_male_t3_righteous',
+  'blade_male_t3_evil',
+  'blade_female_t3_righteous',
+  'blade_female_t3_evil',
   'blade_male_t4_righteous',
   'blade_male_t4_evil',
+  'blade_female_t4_righteous',
+  'blade_female_t4_evil',
+  'blade_male_t5_righteous',
+  'blade_male_t5_evil',
+  'blade_female_t5_righteous',
+  'blade_female_t5_evil',
 ] as const;
 
 const DIR_LABELS = ['正面', '西南', '左侧', '西北', '背面', '东北', '右侧', '东南'] as const;

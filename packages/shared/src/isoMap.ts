@@ -66,6 +66,8 @@ export interface IsoPropSpec {
     | 'banner'
     | 'furnace'
     | 'stall'
+    | 'dye_rack'
+    | 'bridge'
     | 'waypoint';
   assetKey: string;
   x: number;
@@ -426,6 +428,46 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
         stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, g.x, g.z - 8, 2.5, 2.2, IsoCellFlag.LOS_BLOCKED);
         stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, g.x, g.z + 8, 2.5, 2.2, IsoCellFlag.LOS_BLOCKED);
       }
+    }
+
+    // 4.5 Starter village 2D landmarks (bridges, forge furnaces, market stalls, dye racks)
+    for (const bz of [-140, 0, 140]) {
+      props.push({
+        id: `bridge_prop_${bz}`,
+        kind: 'bridge',
+        assetKey: 'sv_wood_bridge',
+        x: getStarterVillageCreekCenterX(bz),
+        z: bz,
+        w: 16,
+        d: 9,
+      });
+    }
+    const landmarkPlacements: Array<{
+      id: string;
+      kind: 'furnace' | 'stall' | 'dye_rack';
+      assetKey: string;
+      x: number;
+      z: number;
+      w: number;
+      d: number;
+    }> = [
+      { id: 'sv_furnace_n', kind: 'furnace', assetKey: 'sv_forge_furnace', x: -38, z: -10, w: 4, d: 4 },
+      { id: 'sv_furnace_s', kind: 'furnace', assetKey: 'sv_forge_furnace', x: -38, z: 6, w: 4, d: 4 },
+      { id: 'sv_stall_s', kind: 'stall', assetKey: 'sv_market_stall', x: 36, z: 14, w: 6, d: 5 },
+      { id: 'sv_stall_n', kind: 'stall', assetKey: 'sv_market_stall', x: 36, z: -16, w: 6, d: 5 },
+      { id: 'sv_dye_rack_e', kind: 'dye_rack', assetKey: 'sv_dye_rack', x: -34, z: -34, w: 5, d: 4 },
+      { id: 'sv_dye_rack_w', kind: 'dye_rack', assetKey: 'sv_dye_rack', x: -56, z: -30, w: 5, d: 4 },
+    ];
+    for (const lm of landmarkPlacements) {
+      props.push({
+        id: lm.id,
+        kind: lm.kind,
+        assetKey: lm.assetKey,
+        x: lm.x,
+        z: lm.z,
+        w: lm.w,
+        d: lm.d,
+      });
     }
 
     // Stone lanterns along main roads & safe square

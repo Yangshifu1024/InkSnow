@@ -1,0 +1,93 @@
+{
+  "gu_qingchuan": {
+    "image": "./assets/iso/npcs/gu_qingchuan.png",
+    "width": 155,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "lie_qianshan": {
+    "image": "./assets/iso/npcs/lie_qianshan.png",
+    "width": 156,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "liu_ruyan": {
+    "image": "./assets/iso/npcs/liu_ruyan.png",
+    "width": 155,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "qian_manguan": {
+    "image": "./assets/iso/npcs/qian_manguan.png",
+    "width": 165,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "shen_qingya": {
+    "image": "./assets/iso/npcs/shen_qingya.png",
+    "width": 154,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "shen_xingyuan": {
+    "image": "./assets/iso/npcs/shen_xingyuan.png",
+    "width": 156,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "su_jinniang": {
+    "image": "./assets/iso/npcs/su_jinniang.png",
+    "width": 157,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "tie_qianchui": {
+    "image": "./assets/iso/npcs/tie_qianchui.png",
+    "width": 164,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "hua_xiaoman": {
+    "image": "./assets/iso/npcs/hua_xiaoman.png",
+    "width": 164,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "lu_feiyu": {
+    "image": "./assets/iso/npcs/lu_feiyu.png",
+    "width": 150,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "lu_sanchui": {
+    "image": "./assets/iso/npcs/lu_sanchui.png",
+    "width": 168,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "wen_qingxue": {
+    "image": "./assets/iso/npcs/wen_qingxue.png",
+    "width": 167,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "zhou_butou": {
+    "image": "./assets/iso/npcs/zhou_butou.png",
+    "width": 157,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  }
+}

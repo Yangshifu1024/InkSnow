@@ -296,6 +296,33 @@ export class IsoMapRenderer {
         container.addChild(g);
       }
       this.cullables.push({ node: container, sx: scr.sx, sy: scr.sy, pad: 460 });
+    } else if (
+      prop.kind === 'bridge' ||
+      prop.kind === 'furnace' ||
+      prop.kind === 'stall' ||
+      prop.kind === 'dye_rack'
+    ) {
+      const landmark = this.registry.getLandmark(prop.assetKey);
+      if (landmark) {
+        if (prop.kind !== 'bridge') {
+          const shadow = new Graphics();
+          shadow
+            .ellipse(0, 4, prop.w * 12, prop.d * 7)
+            .fill({ color: 0x16201a, alpha: 0.24 });
+          container.addChild(shadow);
+        }
+        const sp = new Sprite(landmark.texture);
+        sp.anchor.set(landmark.meta.anchorX, landmark.meta.anchorY);
+        const targetPxW = landmark.meta.worldUnitsWidth * PX_PER_WORLD_METER;
+        const scale = targetPxW / Math.max(1, landmark.meta.width);
+        sp.scale.set(scale);
+        container.addChild(sp);
+      }
+      this.cullables.push({ node: container, sx: scr.sx, sy: scr.sy, pad: 360 });
+      if (prop.kind === 'bridge') {
+        this.decalLayer.addChild(container);
+        return;
+      }
     } else if (prop.kind === 'waypoint') {
       const tex = this.registry.getPropTexture('waypoint');
       if (tex) {

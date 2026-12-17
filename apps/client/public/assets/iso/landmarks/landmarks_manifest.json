@@ -1,0 +1,38 @@
+{
+  "sv_wood_bridge": {
+    "image": "./assets/iso/landmarks/sv_wood_bridge.png",
+    "label": "东溪木拱桥",
+    "width": 460,
+    "height": 377,
+    "anchorX": 0.5,
+    "anchorY": 0.62,
+    "worldUnitsWidth": 16.5
+  },
+  "sv_forge_furnace": {
+    "image": "./assets/iso/landmarks/sv_forge_furnace.png",
+    "label": "淬火锻造炉",
+    "width": 253,
+    "height": 280,
+    "anchorX": 0.5,
+    "anchorY": 0.84,
+    "worldUnitsWidth": 4.8
+  },
+  "sv_market_stall": {
+    "image": "./assets/iso/landmarks/sv_market_stall.png",
+    "label": "自由摆摊木亭",
+    "width": 340,
+    "height": 333,
+    "anchorX": 0.5,
+    "anchorY": 0.82,
+    "worldUnitsWidth": 6.8
+  },
+  "sv_dye_rack": {
+    "image": "./assets/iso/landmarks/sv_dye_rack.png",
+    "label": "晾布彩绸架",
+    "width": 277,
+    "height": 320,
+    "anchorX": 0.5,
+    "anchorY": 0.84,
+    "worldUnitsWidth": 5.8
+  }
+}

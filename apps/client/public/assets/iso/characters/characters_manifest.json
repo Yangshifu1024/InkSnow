@@ -5,6 +5,20 @@
   "blade_male_t1_evil": "./assets/iso/characters/blade_male_t1_evil.json",
   "blade_female_t1_righteous": "./assets/iso/characters/blade_female_t1_righteous.json",
   "blade_female_t1_evil": "./assets/iso/characters/blade_female_t1_evil.json",
+  "blade_male_t2_righteous": "./assets/iso/characters/blade_male_t2_righteous.json",
+  "blade_male_t2_evil": "./assets/iso/characters/blade_male_t2_evil.json",
+  "blade_female_t2_righteous": "./assets/iso/characters/blade_female_t2_righteous.json",
+  "blade_female_t2_evil": "./assets/iso/characters/blade_female_t2_evil.json",
+  "blade_male_t3_righteous": "./assets/iso/characters/blade_male_t3_righteous.json",
+  "blade_male_t3_evil": "./assets/iso/characters/blade_male_t3_evil.json",
+  "blade_female_t3_righteous": "./assets/iso/characters/blade_female_t3_righteous.json",
+  "blade_female_t3_evil": "./assets/iso/characters/blade_female_t3_evil.json",
   "blade_male_t4_righteous": "./assets/iso/characters/blade_male_t4_righteous.json",
-  "blade_male_t4_evil": "./assets/iso/characters/blade_male_t4_evil.json"
+  "blade_male_t4_evil": "./assets/iso/characters/blade_male_t4_evil.json",
+  "blade_female_t4_righteous": "./assets/iso/characters/blade_female_t4_righteous.json",
+  "blade_female_t4_evil": "./assets/iso/characters/blade_female_t4_evil.json",
+  "blade_male_t5_righteous": "./assets/iso/characters/blade_male_t5_righteous.json",
+  "blade_male_t5_evil": "./assets/iso/characters/blade_male_t5_evil.json",
+  "blade_female_t5_righteous": "./assets/iso/characters/blade_female_t5_righteous.json",
+  "blade_female_t5_evil": "./assets/iso/characters/blade_female_t5_evil.json"
 }

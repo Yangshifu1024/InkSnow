@@ -186,8 +186,8 @@ async function main() {
   });
 
   const timeout = setTimeout(() => {
-    rejectBake(new Error(`Isometric baker timed out after 120s. stderr: ${stderrTail}`));
-  }, 120_000);
+    rejectBake(new Error(`Isometric baker timed out after 240s. stderr: ${stderrTail}`));
+  }, 240_000);
 
   try {
     const summary = await bakePromise;

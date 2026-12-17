@@ -49,6 +49,19 @@ export interface LoadedBakedBuilding {
   texture: Texture;
 }
 
+export interface SpriteCutoutMeta {
+  image: string;
+  width: number;
+  height: number;
+  anchorX: number;
+  anchorY: number;
+}
+
+export interface LoadedSpriteCutout {
+  meta: SpriteCutoutMeta;
+  texture: Texture;
+}
+
 const DEFAULT_BAKED_CHARACTER_KEYS = [
   'blade_male_t0',
   'blade_female_t0',
@@ -56,8 +69,22 @@ const DEFAULT_BAKED_CHARACTER_KEYS = [
   'blade_male_t1_evil',
   'blade_female_t1_righteous',
   'blade_female_t1_evil',
+  'blade_male_t2_righteous',
+  'blade_male_t2_evil',
+  'blade_female_t2_righteous',
+  'blade_female_t2_evil',
+  'blade_male_t3_righteous',
+  'blade_male_t3_evil',
+  'blade_female_t3_righteous',
+  'blade_female_t3_evil',
   'blade_male_t4_righteous',
   'blade_male_t4_evil',
+  'blade_female_t4_righteous',
+  'blade_female_t4_evil',
+  'blade_male_t5_righteous',
+  'blade_male_t5_evil',
+  'blade_female_t5_righteous',
+  'blade_female_t5_evil',
 ] as const;
 
 export function resolveBakedIsoCharacterKey(
@@ -98,8 +125,14 @@ export function resolveBakedIsoCharacterKey(
 
 export class IsoSpriteRegistry {
   private buildingsManifest: Record<string, BakedBuildingMeta> = {};
+  private landmarksManifest: Record<string, BakedBuildingMeta> = {};
+  private npcsManifest: Record<string, SpriteCutoutMeta> = {};
+  private monstersManifest: Record<string, SpriteCutoutMeta> = {};
   private charactersManifest: Record<string, string> = {};
   private buildingTextures = new Map<string, LoadedBakedBuilding>();
+  private landmarkTextures = new Map<string, LoadedBakedBuilding>();
+  private npcTextures = new Map<string, LoadedSpriteCutout>();
+  private monsterTextures = new Map<string, LoadedSpriteCutout>();
   private characterSheets = new Map<string, LoadedBakedCharacterSheet>();
   private characterPromises = new Map<string, Promise<LoadedBakedCharacterSheet | null>>();
   private propTextures = new Map<string, Texture>();
@@ -115,12 +148,24 @@ export class IsoSpriteRegistry {
 
   private async loadManifests(renderer?: Renderer): Promise<void> {
     try {
-      const [bRes, cRes] = await Promise.all([
+      const [bRes, lRes, nRes, mRes, cRes] = await Promise.all([
         fetch('./assets/iso/buildings/buildings_manifest.json'),
+        fetch('./assets/iso/landmarks/landmarks_manifest.json'),
+        fetch('./assets/iso/npcs/npcs_manifest.json'),
+        fetch('./assets/iso/monsters/monsters_manifest.json'),
         fetch('./assets/iso/characters/characters_manifest.json'),
       ]);
       if (bRes.ok) {
         this.buildingsManifest = (await bRes.json()) as Record<string, BakedBuildingMeta>;
+      }
+      if (lRes.ok) {
+        this.landmarksManifest = (await lRes.json()) as Record<string, BakedBuildingMeta>;
+      }
+      if (nRes.ok) {
+        this.npcsManifest = (await nRes.json()) as Record<string, SpriteCutoutMeta>;
+      }
+      if (mRes.ok) {
+        this.monstersManifest = (await mRes.json()) as Record<string, SpriteCutoutMeta>;
       }
       if (cRes.ok) {
         this.charactersManifest = (await cRes.json()) as Record<string, string>;
@@ -133,8 +178,8 @@ export class IsoSpriteRegistry {
       this.buildProceduralPropTextures(renderer);
     }
 
-    await Promise.all(
-      Object.entries(this.buildingsManifest).map(async ([key, meta]) => {
+    await Promise.all([
+      ...Object.entries(this.buildingsManifest).map(async ([key, meta]) => {
         if (this.disposed) return;
         try {
           const tex = await Assets.load<Texture>(meta.image);
@@ -145,7 +190,40 @@ export class IsoSpriteRegistry {
           // Ignore individual load failures
         }
       }),
-    );
+      ...Object.entries(this.landmarksManifest).map(async ([key, meta]) => {
+        if (this.disposed) return;
+        try {
+          const tex = await Assets.load<Texture>(meta.image);
+          if (!this.disposed) {
+            this.landmarkTextures.set(key, { meta, texture: tex });
+          }
+        } catch {
+          // Ignore individual load failures
+        }
+      }),
+      ...Object.entries(this.npcsManifest).map(async ([key, meta]) => {
+        if (this.disposed) return;
+        try {
+          const tex = await Assets.load<Texture>(meta.image);
+          if (!this.disposed) {
+            this.npcTextures.set(key, { meta, texture: tex });
+          }
+        } catch {
+          // Ignore individual load failures
+        }
+      }),
+      ...Object.entries(this.monstersManifest).map(async ([key, meta]) => {
+        if (this.disposed) return;
+        try {
+          const tex = await Assets.load<Texture>(meta.image);
+          if (!this.disposed) {
+            this.monsterTextures.set(key, { meta, texture: tex });
+          }
+        } catch {
+          // Ignore individual load failures
+        }
+      }),
+    ]);
 
     // Preload starter character sheets immediately so players render on frame 1
     await Promise.all([
@@ -161,6 +239,18 @@ export class IsoSpriteRegistry {
 
   getBuilding(assetKey: string): LoadedBakedBuilding | null {
     return this.buildingTextures.get(assetKey) ?? null;
+  }
+
+  getLandmark(assetKey: string): LoadedBakedBuilding | null {
+    return this.landmarkTextures.get(assetKey) ?? null;
+  }
+
+  getNpc(npcId: string): LoadedSpriteCutout | null {
+    return this.npcTextures.get(npcId) ?? null;
+  }
+
+  getMonster(templateId: string): LoadedSpriteCutout | null {
+    return this.monsterTextures.get(templateId) ?? null;
   }
 
   getPropTexture(kind: string): Texture | null {
@@ -332,5 +422,8 @@ export class IsoSpriteRegistry {
     }
     this.propTextures.clear();
     this.buildingTextures.clear();
+    this.landmarkTextures.clear();
+    this.npcTextures.clear();
+    this.monsterTextures.clear();
   }
 }

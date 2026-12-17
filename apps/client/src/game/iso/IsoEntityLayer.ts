@@ -258,6 +258,17 @@ export class IsoEntityLayer {
 
   private createNpcVisual(def: NpcDef): Container {
     const c = new Container();
+    const cutout = this.registry.getNpc(def.id);
+    if (cutout) {
+      const sp = new Sprite(cutout.texture);
+      sp.anchor.set(cutout.meta.anchorX, cutout.meta.anchorY);
+      const targetHeight = 80;
+      const scale = targetHeight / Math.max(1, cutout.meta.height);
+      sp.scale.set(scale);
+      c.addChild(sp);
+      return c;
+    }
+
     const g = new Graphics();
     let robeColor = 0x3b82f6;
     let trimColor = 0xf2cf82;
@@ -629,6 +640,17 @@ export class IsoEntityLayer {
     isBoss: boolean,
   ): Container {
     const c = new Container();
+    const cutout = this.registry.getMonster(templateId);
+    if (cutout) {
+      const sp = new Sprite(cutout.texture);
+      sp.anchor.set(cutout.meta.anchorX, cutout.meta.anchorY);
+      const targetHeight = (isBoss ? 86 : 68) * scale;
+      const s = targetHeight / Math.max(1, cutout.meta.height);
+      sp.scale.set(s);
+      c.addChild(sp);
+      return c;
+    }
+
     const g = new Graphics();
 
     if (templateId === 'toad') {
@@ -869,6 +891,12 @@ export class IsoEntityLayer {
         const step = Math.min(dist, dist * Math.min(1, dt * 12));
         m.x += (dx / dist) * step;
         m.z += (dz / dist) * step;
+        // Auto-flip 2D monster sprite horizontally based on isometric screen travel direction
+        const screenDx = dx - dz;
+        if (Math.abs(screenDx) > 0.02) {
+          const absScaleX = Math.abs(m.bodyContainer.scale.x) || 1;
+          m.bodyContainer.scale.x = screenDx < 0 ? -absScaleX : absScaleX;
+        }
       } else {
         m.x = m.targetX;
         m.z = m.targetZ;
@@ -891,6 +919,11 @@ export class IsoEntityLayer {
         m.bodyContainer.position.y = -bounce + lungeY;
         m.bodyContainer.tint = nowMs < m.hitFlashUntil ? 0xffaaaa : 0xffffff;
       }
+    }
+
+    // Gentle breathing animation on NPCs
+    for (const npc of this.npcs.values()) {
+      npc.body.scale.y = 1 + Math.sin(nowSec * 2.4 + npc.x * 0.2) * 0.015;
     }
 
     // Gentle float on loots

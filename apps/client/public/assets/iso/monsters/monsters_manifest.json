@@ -1,0 +1,72 @@
+{
+  "boar": {
+    "image": "./assets/iso/monsters/boar.png",
+    "width": 190,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "fox": {
+    "image": "./assets/iso/monsters/fox.png",
+    "width": 200,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "grey_wolf": {
+    "image": "./assets/iso/monsters/grey_wolf.png",
+    "width": 177,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "mad_bull": {
+    "image": "./assets/iso/monsters/mad_bull.png",
+    "width": 200,
+    "height": 195,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "toad": {
+    "image": "./assets/iso/monsters/toad.png",
+    "width": 200,
+    "height": 173,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "wild_cat": {
+    "image": "./assets/iso/monsters/wild_cat.png",
+    "width": 169,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "taoxi_bandit": {
+    "image": "./assets/iso/monsters/taoxi_bandit.png",
+    "width": 162,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "taoxi_chieftain": {
+    "image": "./assets/iso/monsters/taoxi_chieftain.png",
+    "width": 155,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "taoxi_leopard": {
+    "image": "./assets/iso/monsters/taoxi_leopard.png",
+    "width": 199,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "taoxi_patrol": {
+    "image": "./assets/iso/monsters/taoxi_patrol.png",
+    "width": 163,
+    "height": 200,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  }
+}
