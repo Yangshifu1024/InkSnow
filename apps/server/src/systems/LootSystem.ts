@@ -4,6 +4,7 @@ import {
   PARTY_EXP_RADIUS,
   ZERO_REWARD_LEVEL_DELTA,
   distance2D,
+  getZeroRewardReason,
   isZeroRewardDelta,
   levelDeltaExpMultiplier,
   partyPoolMultiplier,
@@ -111,6 +112,14 @@ export function distributeMonsterKillRewards(params: {
   const notifyZeroReward = (target: ServerPlayerRuntime) => {
     if (notifiedZeroRewardIds.has(target.characterId)) return;
     notifiedZeroRewardIds.add(target.characterId);
+    const reason = getZeroRewardReason(target.level, tpl.level);
+    if (reason === 'underleveled') {
+      ctx.sendNotice(
+        target,
+        `击杀「${tpl.name}」(Lv.${tpl.level})：目标等级高出你超过 ${ZERO_REWARD_LEVEL_DELTA} 级，无法领悟经验与战利品`,
+      );
+      return;
+    }
     ctx.sendNotice(
       target,
       `击杀「${tpl.name}」(Lv.${tpl.level})：等级高出怪物超过 ${ZERO_REWARD_LEVEL_DELTA} 级，无经验与掉落`,

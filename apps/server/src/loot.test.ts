@@ -338,5 +338,26 @@ describe('6-sect starter_village loot pools & boss_chest_10 adaptation', () => {
     expect(overBoss.player.inventory.some((i) => i.itemId === 'boss_chest_10')).toBe(false);
     expect(overBoss.sendNotice).toHaveBeenCalledTimes(1);
     expect(overBoss.sendNotice.mock.calls[0]?.[1]).toContain('超过 5 级');
+
+    // Lv.1 vs Lv.8 grey_wolf (monster 7 levels higher > 5): zero exp, zero drops, underleveled notice
+    const underWolf = runKill(1, 'grey_wolf');
+    expect(underWolf.player.exp).toBe(0);
+    expect(underWolf.spawned).toHaveLength(0);
+    expect(underWolf.sendNotice).toHaveBeenCalledTimes(1);
+    expect(underWolf.sendNotice.mock.calls[0]?.[1]).toContain('高出你超过 5 级');
+
+    // Lv.4 vs Lv.10 mad_bull boss (monster 6 levels higher > 5): zero exp, zero drops, zero chest
+    const underBoss = runKill(4, 'mad_bull');
+    expect(underBoss.player.exp).toBe(0);
+    expect(underBoss.spawned).toHaveLength(0);
+    expect(underBoss.player.inventory.some((i) => i.itemId === 'boss_chest_10')).toBe(false);
+    expect(underBoss.sendNotice).toHaveBeenCalledTimes(1);
+    expect(underBoss.sendNotice.mock.calls[0]?.[1]).toContain('高出你超过 5 级');
+
+    // Lv.5 vs Lv.10 mad_bull boss (exact boundary +5 <= 5): receives exp & drops & chest
+    const boundaryBoss = runKill(5, 'mad_bull');
+    expect(boundaryBoss.player.exp).toBeGreaterThan(0);
+    expect(boundaryBoss.spawned.length).toBeGreaterThan(0);
+    expect(boundaryBoss.player.inventory.some((i) => i.itemId === 'boss_chest_10')).toBe(true);
   });
 });

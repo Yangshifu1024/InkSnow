@@ -18,6 +18,7 @@ import {
   getUsableHpPotionIds,
   getUsableMpPotionIds,
   isSkillUnlocked,
+  resolveMonsterLevelThreat,
   type AnySkillId,
 } from '@inksnow/shared';
 import { zoneClient } from '../net/colyseusClient.js';
@@ -516,48 +517,95 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
 
         {/* 中上目标条与系统飞鸽提示 */}
         <div className="flex flex-1 flex-col items-center gap-2">
-          {selectedTarget && (
-            <div className="inksnow-lacquer-panel inksnow-fade-up pointer-events-auto relative w-80 rounded-2xl px-4 py-2.5">
-              <CornerOrnaments tone="gold" />
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  {selectedTarget.isBoss ? (
-                    <SealStamp text="首领" tone="gold" size="sm" />
-                  ) : selectedTarget.kind === 'monster' ? (
-                    <SealStamp
-                      text={selectedTarget.isAggressive ? '主动' : '被动'}
-                      tone={selectedTarget.isAggressive ? 'vermilion' : 'jade'}
-                      size="sm"
-                    />
-                  ) : selectedTarget.kind === 'npc' ? (
-                    <SealStamp text="江湖" tone="jade" size="sm" />
-                  ) : (
-                    <SealStamp text="侠客" tone="azure" size="sm" />
-                  )}
-                  <span className="font-serif-wuxia truncate font-bold text-[#fff8ea]">
-                    {selectedTarget.name}
-                  </span>
-                </div>
-                <span className="shrink-0 text-[11px] font-semibold text-[#d6cbb7]">
-                  Lv.{selectedTarget.level}
-                </span>
-              </div>
+          {selectedTarget &&
+            (() => {
+              const targetThreat =
+                selectedTarget.kind === 'monster'
+                  ? resolveMonsterLevelThreat(self.level, selectedTarget.level)
+                  : null;
+              const lvDelta = selectedTarget.level - self.level;
+              return (
+                <div className="inksnow-lacquer-panel inksnow-fade-up pointer-events-auto relative w-80 rounded-2xl px-4 py-2.5">
+                  <CornerOrnaments tone="gold" />
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      {targetThreat === 'dangerous' && (
+                        <SealStamp text="险" tone="vermilion" size="sm" />
+                      )}
+                      {selectedTarget.isBoss ? (
+                        <SealStamp text="首领" tone="gold" size="sm" />
+                      ) : selectedTarget.kind === 'monster' ? (
+                        <SealStamp
+                          text={selectedTarget.isAggressive ? '主动' : '被动'}
+                          tone={selectedTarget.isAggressive ? 'vermilion' : 'jade'}
+                          size="sm"
+                        />
+                      ) : selectedTarget.kind === 'npc' ? (
+                        <SealStamp text="江湖" tone="jade" size="sm" />
+                      ) : (
+                        <SealStamp text="侠客" tone="azure" size="sm" />
+                      )}
+                      <span
+                        className={`font-serif-wuxia truncate font-bold ${
+                          targetThreat === 'dangerous'
+                            ? 'text-[#f87171]'
+                            : targetThreat === 'elevated'
+                              ? 'text-[#fb923c]'
+                              : targetThreat === 'trivial'
+                                ? 'text-[#9ca3af]'
+                                : 'text-[#fff8ea]'
+                        }`}
+                      >
+                        {selectedTarget.name}
+                      </span>
+                    </div>
+                    <span
+                      className={`shrink-0 text-[11px] font-semibold ${
+                        targetThreat === 'dangerous'
+                          ? 'text-[#f87171]'
+                          : targetThreat === 'elevated'
+                            ? 'text-[#fb923c]'
+                            : targetThreat === 'trivial'
+                              ? 'text-[#9ca3af]'
+                              : 'text-[#d6cbb7]'
+                      }`}
+                    >
+                      Lv.{selectedTarget.level}
+                    </span>
+                  </div>
 
-              <div className="mt-1.5 flex items-center gap-2">
-                <div className="inksnow-gauge-track h-2 flex-1 overflow-hidden rounded-full">
-                  <div
-                    className="inksnow-gauge-hp h-full transition-all duration-150"
-                    style={{
-                      width: `${Math.max(0, Math.min(100, (selectedTarget.hp / Math.max(1, selectedTarget.maxHp)) * 100))}%`,
-                    }}
-                  />
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <div className="inksnow-gauge-track h-2 flex-1 overflow-hidden rounded-full">
+                      <div
+                        className="inksnow-gauge-hp h-full transition-all duration-150"
+                        style={{
+                          width: `${Math.max(0, Math.min(100, (selectedTarget.hp / Math.max(1, selectedTarget.maxHp)) * 100))}%`,
+                        }}
+                      />
+                    </div>
+                    <span className="w-20 text-right text-[10px] tabular-nums text-[#d6cbb7]">
+                      {selectedTarget.hp}/{selectedTarget.maxHp}
+                    </span>
+                  </div>
+
+                  {targetThreat === 'dangerous' && (
+                    <div className="mt-1.5 rounded-md border border-[#e05a47]/50 bg-[#4c1712]/70 px-2 py-0.5 text-center text-[10px] font-semibold text-[#ffb4a9]">
+                      境界压制（高出 {lvDelta} 级）· 命中/伤害骤降且无经验掉落
+                    </div>
+                  )}
+                  {targetThreat === 'elevated' && (
+                    <div className="mt-1.5 rounded-md border border-[#fb923c]/45 bg-[#3b2210]/65 px-2 py-0.5 text-center text-[10px] font-semibold text-[#fdba74]">
+                      境界略高（+{lvDelta} 级）· 攻防受轻度压制
+                    </div>
+                  )}
+                  {targetThreat === 'trivial' && (
+                    <div className="mt-1.5 rounded-md border border-[#6b7280]/40 bg-[#1f2428]/70 px-2 py-0.5 text-center text-[10px] text-[#9ca3af]">
+                      等级过低（低出 {Math.abs(lvDelta)} 级）· 击杀无经验与掉落
+                    </div>
+                  )}
                 </div>
-                <span className="w-20 text-right text-[10px] tabular-nums text-[#d6cbb7]">
-                  {selectedTarget.hp}/{selectedTarget.maxHp}
-                </span>
-              </div>
-            </div>
-          )}
+              );
+            })()}
 
           <div className="flex flex-col items-center gap-1.5">
             {toasts.map((t) => (

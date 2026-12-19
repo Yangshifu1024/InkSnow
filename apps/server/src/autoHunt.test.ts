@@ -444,4 +444,79 @@ describe('Auto-hunt hotbar-only skill picking and 35m origin leash', () => {
     expect(player.lastAutoAttackAt).toBe(11_500);
     expect(player.cooldowns.blade_putong_zhanji).toBe(12_150);
   });
+
+  it('skips dangerous (>5 levels higher) monsters and prefers in-range targets over trivial ones', () => {
+    const player = makePlayer({
+      level: 8,
+      x: 0,
+      z: -150,
+      autoHuntOrigin: { x: 0, z: -150 },
+      autoTargetMonsterId: null,
+    });
+    const dangerousMob = makeMonster({
+      id: 'm_danger',
+      templateId: 'taoxi_bandit', // Lv.12 (still <= +5), use custom monster template fallback
+      x: 0,
+      z: -152,
+      state: 'idle',
+    });
+    const veryHighMob = makeMonster({
+      id: 'm_too_high',
+      templateId: 'taoxi_chieftain', // Lv.20 -> 12 levels higher than Lv.8 -> hard skipped
+      x: 0,
+      z: -151,
+      state: 'idle',
+    });
+    const trivialMob = makeMonster({
+      id: 'm_trivial',
+      templateId: 'toad', // Lv.1 -> 7 levels lower -> deprioritized
+      x: 0,
+      z: -153,
+      state: 'idle',
+    });
+    const normalMob = makeMonster({
+      id: 'm_normal',
+      templateId: 'boar', // Lv.6 -> within +-5 -> preferred even though farther
+      x: 0,
+      z: -162,
+      state: 'idle',
+    });
+    const monsters = new Map<string, ServerMonsterRuntime>([
+      [veryHighMob.id, veryHighMob],
+      [trivialMob.id, trivialMob],
+      [normalMob.id, normalMob],
+    ]);
+    const monsterSchemas = new Map([
+      [veryHighMob.id, new MonsterSchema()],
+      [trivialMob.id, new MonsterSchema()],
+      [normalMob.id, new MonsterSchema()],
+    ]);
+    const ctx = makeCtx(player, monsters, []);
+    tickPlayerBuffsAndAuto({
+      ctx,
+      repo: {} as GameRepository,
+      monsterSchemas,
+      player,
+      dt: 0.05,
+      now: 10_000,
+      hooks: {},
+    });
+    expect(player.autoTargetMonsterId).toBe('m_normal');
+
+    // Remove normal mob and too-high only -> must stay idle (never target dangerous mob)
+    monsters.delete(normalMob.id);
+    monsters.delete(trivialMob.id);
+    player.autoTargetMonsterId = dangerousMob.id; // ensure unused var lint clean
+    player.autoTargetMonsterId = null;
+    tickPlayerBuffsAndAuto({
+      ctx,
+      repo: {} as GameRepository,
+      monsterSchemas,
+      player,
+      dt: 0.05,
+      now: 10_100,
+      hooks: {},
+    });
+    expect(player.autoTargetMonsterId).toBeNull();
+  });
 });

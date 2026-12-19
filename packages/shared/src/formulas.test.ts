@@ -12,15 +12,18 @@ import {
   computeDeathExpPenalty,
   computeDerivedStats,
   computeSalvageYield,
+  computeUnderlevelSuppression,
   createDefaultParagon,
   createDefaultQigong,
   expRequiredForParagon,
   expToNextLevel,
   getSpawnZonesForMap,
+  getZeroRewardReason,
   isLevelLockedByTier,
   isZeroRewardDelta,
   levelDeltaExpMultiplier,
   partyPoolMultiplier,
+  resolveMonsterLevelThreat,
   rollItemAffixes,
   rollSingleAffix,
   totalQigongPointsForLevel,
@@ -81,9 +84,30 @@ describe('@inksnow/shared formulas & tables', () => {
 
     expect(isZeroRewardDelta(7, 1)).toBe(true);
     expect(isZeroRewardDelta(6, 1)).toBe(false);
+    expect(isZeroRewardDelta(4, 10)).toBe(true);
+    expect(isZeroRewardDelta(5, 10)).toBe(false);
+    expect(getZeroRewardReason(7, 1)).toBe('overleveled');
+    expect(getZeroRewardReason(4, 10)).toBe('underleveled');
+    expect(getZeroRewardReason(5, 10)).toBeNull();
     expect(levelDeltaExpMultiplier(7, 1)).toBe(0);
     expect(levelDeltaExpMultiplier(6, 1)).toBe(1);
-    expect(levelDeltaExpMultiplier(5, 10)).toBeCloseTo(1.15);
+    expect(levelDeltaExpMultiplier(4, 10)).toBe(0);
+    expect(levelDeltaExpMultiplier(5, 10)).toBe(1);
+    expect(levelDeltaExpMultiplier(6, 10)).toBe(1);
+    expect(levelDeltaExpMultiplier(7, 10)).toBeCloseTo(1.09);
+
+    expect(resolveMonsterLevelThreat(10, 4)).toBe('trivial');
+    expect(resolveMonsterLevelThreat(10, 10)).toBe('normal');
+    expect(resolveMonsterLevelThreat(10, 14)).toBe('elevated');
+    expect(resolveMonsterLevelThreat(10, 16)).toBe('dangerous');
+
+    const supMild = computeUnderlevelSuppression(10, 14);
+    expect(supMild.playerDamageMult).toBeCloseTo(0.88);
+    expect(supMild.monsterDamageMult).toBeCloseTo(1.15);
+    const supExtreme = computeUnderlevelSuppression(1, 15);
+    expect(supExtreme.playerMinHitChance).toBeCloseTo(0.15);
+    expect(supExtreme.playerDamageMult).toBeCloseTo(0.05);
+    expect(supExtreme.monsterDamageMult).toBeCloseTo(3.0);
 
     expect(partyPoolMultiplier(1)).toBe(1);
     expect(partyPoolMultiplier(2)).toBeCloseTo(1.1);
@@ -124,6 +148,34 @@ describe('@inksnow/shared formulas & tables', () => {
       rng: () => 0.5,
     });
     expect(pvp.damage).toBe(Math.max(1, Math.round(pve.damage * 0.45)));
+
+    // Underlevel suppression: finalDamageMult applies AFTER crit/armorPen, and minHitChance opens below 0.72
+    const suppressed = calculateDamage({
+      attacker: stats,
+      targetDef: 100,
+      forceCrit: true,
+      forceArmorPen: true,
+      finalDamageMult: 0.05,
+      rng: () => 0.1,
+    });
+    const unsuppressed = calculateDamage({
+      attacker: stats,
+      targetDef: 100,
+      forceCrit: true,
+      forceArmorPen: true,
+      rng: () => 0.1,
+    });
+    expect(suppressed.damage).toBe(Math.max(1, Math.round(unsuppressed.damage * 0.05)));
+
+    const missed = calculateDamage({
+      attacker: { ...stats, hit: 50 },
+      targetDef: 10,
+      targetDodge: 50,
+      hitChanceBonus: -0.78,
+      minHitChance: 0.15,
+      rng: () => 0.25,
+    });
+    expect(missed.isMiss).toBe(true);
   });
 
   it('validates 7-step voluntary PK matrix and item affix/salvage formulas', () => {

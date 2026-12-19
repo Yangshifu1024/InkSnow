@@ -6,6 +6,7 @@ import {
   getEnhanceVfxSpec,
   getItemDisplayName,
   getNpcsForMap,
+  resolveMonsterLevelThreat,
   worldToIsoScreen,
   worldYawToIsoDir,
   type CloakDye,
@@ -13,6 +14,7 @@ import {
   type Gender,
   type ItemRarity,
   type MapId,
+  type MonsterLevelThreat,
   type NpcDef,
   type SectId,
 } from '@inksnow/shared';
@@ -298,6 +300,32 @@ export interface IsoNpcEntity {
   serviceBadge: Container;
   questSprite: Sprite;
   questIndicator: NpcQuestIndicatorKind;
+}
+
+export function resolveMonsterNameplateStyle(params: {
+  name: string;
+  level: number;
+  isBoss: boolean;
+  isAggressive: boolean;
+  playerLevel: number;
+}): { text: string; fill: number; threat: MonsterLevelThreat } {
+  const { name, level, isBoss, isAggressive, playerLevel } = params;
+  const threat = resolveMonsterLevelThreat(playerLevel, level);
+  const star = isBoss ? '★ ' : '';
+  if (threat === 'dangerous') {
+    return { text: `[险] ${star}${name} Lv.${level}`, fill: 0xf87171, threat };
+  }
+  if (threat === 'elevated') {
+    return { text: `${star}${name} Lv.${level}`, fill: 0xfb923c, threat };
+  }
+  if (threat === 'trivial') {
+    return { text: `${star}${name} Lv.${level}`, fill: 0x9ca3af, threat };
+  }
+  return {
+    text: `${star}${name} Lv.${level}`,
+    fill: isBoss ? 0xfde047 : isAggressive ? 0xfecaca : 0xfef9c3,
+    threat,
+  };
 }
 
 export interface GroundLootVisualSpec {
@@ -752,6 +780,7 @@ export class IsoEntityLayer {
   private lastQuestSelf: QuestIndicatorSelfView | null = null;
   private localReturnCastActive = false;
   private localFaction: Faction = 'none';
+  private localLevel = 1;
   private bridges: IsoBridgeSpan[] = [];
   private hills: IsoHillMound[] = [];
 
@@ -970,6 +999,20 @@ export class IsoEntityLayer {
     const localPlayer = state.players?.get(localSessionId);
     if (localPlayer) {
       this.localFaction = safeFaction(localPlayer.faction);
+      if (localPlayer.level !== this.localLevel) {
+        this.localLevel = localPlayer.level;
+        for (const vis of this.monsters.values()) {
+          const np = resolveMonsterNameplateStyle({
+            name: vis.name,
+            level: vis.level,
+            isBoss: vis.isBoss,
+            isAggressive: vis.isAggressive,
+            playerLevel: this.localLevel,
+          });
+          vis.nameText.text = np.text;
+          vis.nameText.style.fill = np.fill;
+        }
+      }
     }
     // 1. Players
     const activePlayers = new Set<string>();
@@ -1330,13 +1373,20 @@ export class IsoEntityLayer {
     });
     root.addChild(hpBg, hpFill);
 
+    const nameplate = resolveMonsterNameplateStyle({
+      name: m.name,
+      level: m.level,
+      isBoss: m.isBoss,
+      isAggressive: m.isAggressive,
+      playerLevel: this.localLevel,
+    });
     const nameText = new Text({
-      text: `${m.isBoss ? '★ ' : ''}${m.name} Lv.${m.level}`,
+      text: nameplate.text,
       style: {
         fontFamily: '"Microsoft YaHei", sans-serif',
         fontSize: m.isBoss ? 12 : 11,
         fontWeight: 'bold',
-        fill: m.isBoss ? 0xfde047 : m.isAggressive ? 0xfecaca : 0xfef9c3,
+        fill: nameplate.fill,
         stroke: { color: 0x0f172a, width: 3 },
       },
     });

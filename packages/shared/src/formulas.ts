@@ -4,6 +4,7 @@ import {
   MAX_LEVEL,
   PVP_DAMAGE_MULT,
   PVP_SHIELD_HEAL_MULT,
+  UNDERLEVEL_SUPPRESSION_START_DELTA,
   ZERO_REWARD_LEVEL_DELTA,
 } from './constants.js';
 import {
@@ -148,14 +149,138 @@ export function totalQigongPointsForLevel(
   return pts;
 }
 
+export type MonsterLevelThreat = 'trivial' | 'normal' | 'elevated' | 'dangerous';
+
+export function resolveMonsterLevelThreat(
+  playerLevel: number,
+  monsterLevel: number,
+): MonsterLevelThreat {
+  if (playerLevel - monsterLevel > ZERO_REWARD_LEVEL_DELTA) return 'trivial';
+  if (monsterLevel - playerLevel > ZERO_REWARD_LEVEL_DELTA) return 'dangerous';
+  if (monsterLevel - playerLevel >= UNDERLEVEL_SUPPRESSION_START_DELTA) return 'elevated';
+  return 'normal';
+}
+
+export interface UnderlevelSuppression {
+  overLevel: number;
+  threat: MonsterLevelThreat;
+  playerHitPenalty: number;
+  playerMinHitChance: number;
+  playerDamageMult: number;
+  monsterHitBonus: number;
+  monsterDamageMult: number;
+}
+
+export function computeUnderlevelSuppression(
+  playerLevel: number,
+  monsterLevel: number,
+): UnderlevelSuppression {
+  const overLevel = Math.max(0, monsterLevel - playerLevel);
+  const threat = resolveMonsterLevelThreat(playerLevel, monsterLevel);
+  if (overLevel <= 3) {
+    return {
+      overLevel,
+      threat,
+      playerHitPenalty: 0,
+      playerMinHitChance: 0.72,
+      playerDamageMult: 1,
+      monsterHitBonus: 0,
+      monsterDamageMult: 1,
+    };
+  }
+  if (overLevel === 4) {
+    return {
+      overLevel,
+      threat,
+      playerHitPenalty: -0.08,
+      playerMinHitChance: 0.72,
+      playerDamageMult: 0.88,
+      monsterHitBonus: 0,
+      monsterDamageMult: 1.15,
+    };
+  }
+  if (overLevel === 5) {
+    return {
+      overLevel,
+      threat,
+      playerHitPenalty: -0.16,
+      playerMinHitChance: 0.72,
+      playerDamageMult: 0.76,
+      monsterHitBonus: 0,
+      monsterDamageMult: 1.3,
+    };
+  }
+  if (overLevel === 6) {
+    return {
+      overLevel,
+      threat,
+      playerHitPenalty: -0.3,
+      playerMinHitChance: 0.15,
+      playerDamageMult: 0.45,
+      monsterHitBonus: 0.15,
+      monsterDamageMult: 1.6,
+    };
+  }
+  if (overLevel === 7) {
+    return {
+      overLevel,
+      threat,
+      playerHitPenalty: -0.42,
+      playerMinHitChance: 0.15,
+      playerDamageMult: 0.3,
+      monsterHitBonus: 0.18,
+      monsterDamageMult: 1.85,
+    };
+  }
+  if (overLevel === 8) {
+    return {
+      overLevel,
+      threat,
+      playerHitPenalty: -0.54,
+      playerMinHitChance: 0.15,
+      playerDamageMult: 0.18,
+      monsterHitBonus: 0.2,
+      monsterDamageMult: 2.1,
+    };
+  }
+  if (overLevel === 9) {
+    return {
+      overLevel,
+      threat,
+      playerHitPenalty: -0.64,
+      playerMinHitChance: 0.15,
+      playerDamageMult: 0.1,
+      monsterHitBonus: 0.25,
+      monsterDamageMult: 2.5,
+    };
+  }
+  return {
+    overLevel,
+    threat,
+    playerHitPenalty: -0.78,
+    playerMinHitChance: 0.15,
+    playerDamageMult: 0.05,
+    monsterHitBonus: 0.3,
+    monsterDamageMult: 3.0,
+  };
+}
+
+export function getZeroRewardReason(
+  playerLevel: number,
+  monsterLevel: number,
+): 'overleveled' | 'underleveled' | null {
+  if (playerLevel - monsterLevel > ZERO_REWARD_LEVEL_DELTA) return 'overleveled';
+  if (monsterLevel - playerLevel > ZERO_REWARD_LEVEL_DELTA) return 'underleveled';
+  return null;
+}
+
 export function levelDeltaExpMultiplier(
   playerLevel: number,
   monsterLevel: number,
 ): number {
-  const delta = playerLevel - monsterLevel;
-  if (delta > ZERO_REWARD_LEVEL_DELTA) return 0;
-  if (delta >= 0) return 1;
-  if (delta >= -5) return 1 + 0.03 * Math.abs(delta);
+  if (Math.abs(playerLevel - monsterLevel) > ZERO_REWARD_LEVEL_DELTA) return 0;
+  const over = monsterLevel - playerLevel;
+  if (over >= 1 && over <= 3) return 1 + 0.03 * over;
   return 1;
 }
 
@@ -163,7 +288,7 @@ export function isZeroRewardDelta(
   playerLevel: number,
   monsterLevel: number,
 ): boolean {
-  return playerLevel - monsterLevel > ZERO_REWARD_LEVEL_DELTA;
+  return Math.abs(playerLevel - monsterLevel) > ZERO_REWARD_LEVEL_DELTA;
 }
 
 export function partyPoolMultiplier(nearbyMemberCount: number): number {
@@ -560,6 +685,9 @@ export function calculateDamage(params: {
   isBossTarget?: boolean;
   extraCritPct?: number;
   extraDamageMult?: number;
+  hitChanceBonus?: number;
+  minHitChance?: number;
+  finalDamageMult?: number;
   rng?: () => number;
 }): {
   damage: number;
@@ -571,9 +699,11 @@ export function calculateDamage(params: {
 
   // 命中与闪避判定
   const targetDodge = params.targetDodge ?? 0;
+  const minHit = params.minHitChance ?? 0.72;
+  const hitBonus = params.hitChanceBonus ?? 0;
   const hitChance = Math.max(
-    0.72,
-    Math.min(0.99, 0.92 + (params.attacker.hit - targetDodge) * 0.002),
+    minHit,
+    Math.min(0.99, 0.92 + (params.attacker.hit - targetDodge) * 0.002 + hitBonus),
   );
   if (rng() > hitChance) {
     return { damage: 0, isCrit: false, isMiss: true, armorPenTriggered: false };
@@ -619,6 +749,10 @@ export function calculateDamage(params: {
 
   if (params.isPvp) {
     baseDmg *= PVP_DAMAGE_MULT;
+  }
+
+  if (params.finalDamageMult !== undefined && params.finalDamageMult !== 1) {
+    baseDmg *= params.finalDamageMult;
   }
 
   return {

@@ -76,6 +76,7 @@ export interface ServerPlayerRuntime {
   lastAutoAttackAt: number;
   lastAutoPotionAt: number;
   lastAutoLootFullAt?: number;
+  lastUnderlevelWarnAt?: number;
   partyId: string | null;
   pendingMove: { dx: number; dz: number; yaw: number; updatedAt: number } | null;
   moveWindowStartAt?: number;

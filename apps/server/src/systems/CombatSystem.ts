@@ -4,9 +4,11 @@ import {
   SECT_CONFIGS,
   SKILL_ORDER_BY_SECT,
   WORLD_MAPS,
+  ZERO_REWARD_LEVEL_DELTA,
   calculateDamage,
   canPlayerAttackPlayer,
   clampToMap,
+  computeUnderlevelSuppression,
   distance2D,
   isInsideSafeZone,
   scaleMonsterTemplateForParagonTier,
@@ -624,6 +626,15 @@ function applySingleHitToMonster(params: {
     extraDamageMult += 0.18;
   }
 
+  const suppression = computeUnderlevelSuppression(attacker.level, tpl.level);
+  if (suppression.threat === 'dangerous' && now - (attacker.lastUnderlevelWarnAt ?? 0) >= 8000) {
+    attacker.lastUnderlevelWarnAt = now;
+    ctx.sendNotice(
+      attacker,
+      `目标「${tpl.name}」(Lv.${tpl.level})境界远高于你（高出 ${suppression.overLevel} 级），攻势受制且击杀无经验与掉落`,
+    );
+  }
+
   const res = calculateDamage({
     attacker: attacker.stats,
     targetDef: effectiveDef,
@@ -635,6 +646,9 @@ function applySingleHitToMonster(params: {
     isBossTarget: tpl.isBoss,
     extraCritPct: skillOverride.extraCritPct,
     extraDamageMult,
+    hitChanceBonus: suppression.playerHitPenalty,
+    minHitChance: suppression.playerMinHitChance,
+    finalDamageMult: suppression.playerDamageMult,
     rng,
   });
 
@@ -926,6 +940,7 @@ export function handleMonsterHitPlayer(params: {
   }
 
   const bonusDodge = target.dodgeCounterEndsAt > now ? 35 : 0;
+  const suppression = computeUnderlevelSuppression(target.level, tpl.level);
 
   const res = calculateDamage({
     attacker: {
@@ -957,6 +972,8 @@ export function handleMonsterHitPlayer(params: {
     targetDodge: target.stats.dodge + bonusDodge,
     targetDamageReduction: target.stats.damageReduction,
     isPvp: false,
+    hitChanceBonus: suppression.monsterHitBonus,
+    finalDamageMult: suppression.monsterDamageMult,
     rng,
   });
 
@@ -977,8 +994,12 @@ export function handleMonsterHitPlayer(params: {
     if (target.dodgeCounterEndsAt > now && monster.state !== 'dead') {
       const mult = hasEquippedLegendary(target, 'liuyun_huanying') ? 1.8 : 1.2;
       const counterDmg = Math.max(
-        2,
-        Math.round(((target.stats.atkMin + target.stats.atkMax) / 2) * mult),
+        1,
+        Math.round(
+          ((target.stats.atkMin + target.stats.atkMax) / 2) *
+            mult *
+            suppression.playerDamageMult,
+        ),
       );
       monster.hp = Math.max(1, monster.hp - counterDmg);
       ctx.emitCombatEvent({
@@ -1001,9 +1022,12 @@ export function handleMonsterHitPlayer(params: {
   target.hp = Math.max(0, target.hp - netDamage);
   target.dirty = true;
 
-  // 借力打力：受击概率反弹 35% 伤害
+  // 借力打力：受击概率反弹 35% 伤害（同样受越级压制系数约束）
   if (target.stats.reflectChance > 0 && rng() < target.stats.reflectChance) {
-    const reflectDmg = Math.max(1, Math.round(res.damage * 0.35));
+    const reflectDmg = Math.max(
+      1,
+      Math.round(res.damage * 0.35 * suppression.playerDamageMult),
+    );
     monster.hp = Math.max(1, monster.hp - reflectDmg);
     ctx.emitCombatEvent({
       id: crypto.randomUUID(),
@@ -1302,7 +1326,14 @@ export function tickPlayerBuffsAndAuto(params: {
     let target = player.autoTargetMonsterId
       ? ctx.monsters.get(player.autoTargetMonsterId)
       : undefined;
-    if (!target || target.state === 'dead') {
+    const currentTargetLevel = target
+      ? (MONSTER_TEMPLATES[target.templateId]?.level ?? 0)
+      : 0;
+    if (
+      !target ||
+      target.state === 'dead' ||
+      (currentTargetLevel > 0 && currentTargetLevel - player.level > ZERO_REWARD_LEVEL_DELTA)
+    ) {
       player.autoTargetMonsterId = null;
       const lootTarget = autoLoot?.findNearbyLoot(18);
       if (lootTarget) {
@@ -1331,7 +1362,7 @@ export function tickPlayerBuffsAndAuto(params: {
         return;
       }
 
-      target = findNearestAliveMonster(ctx.monsters, player.x, player.z, 35);
+      target = findNearestAliveMonster(ctx.monsters, player.x, player.z, 35, player.level);
       player.autoTargetMonsterId = target?.id ?? null;
     }
     syncAutoTargetIfChanged();
@@ -1379,18 +1410,39 @@ function findNearestAliveMonster(
   x: number,
   z: number,
   maxRadius: number,
+  playerLevel?: number,
 ): ServerMonsterRuntime | undefined {
-  let best: ServerMonsterRuntime | undefined;
-  let bestDist = maxRadius;
+  let bestPreferred: ServerMonsterRuntime | undefined;
+  let bestPreferredDist = maxRadius;
+  let bestTrivial: ServerMonsterRuntime | undefined;
+  let bestTrivialDist = maxRadius;
   for (const m of monsters.values()) {
     if (m.state === 'dead') continue;
+    const monsterLevel = MONSTER_TEMPLATES[m.templateId]?.level;
+    // 防越级保护：挂机绝不主动攻击高出自身超过 5 级的危险怪物
+    if (
+      playerLevel !== undefined &&
+      monsterLevel !== undefined &&
+      monsterLevel - playerLevel > ZERO_REWARD_LEVEL_DELTA
+    ) {
+      continue;
+    }
     const d = distance2D({ x, z }, m);
-    if (d < bestDist) {
-      bestDist = d;
-      best = m;
+    const isTrivial =
+      playerLevel !== undefined &&
+      monsterLevel !== undefined &&
+      playerLevel - monsterLevel > ZERO_REWARD_LEVEL_DELTA;
+    if (isTrivial) {
+      if (d < bestTrivialDist) {
+        bestTrivialDist = d;
+        bestTrivial = m;
+      }
+    } else if (d < bestPreferredDist) {
+      bestPreferredDist = d;
+      bestPreferred = m;
     }
   }
-  return best;
+  return bestPreferred ?? bestTrivial;
 }
 
 export function pickAutoSkill(player: ServerPlayerRuntime, now: number): AnySkillId {

@@ -12,6 +12,7 @@ import {
   computePlayerSpriteScale,
   pickIsoEntityAt,
   resolveGroundLootVisualSpec,
+  resolveMonsterNameplateStyle,
 } from './IsoEntityLayer.js';
 import {
   AUTO_ATTACK_CD_BUFFER_MS,
@@ -1235,5 +1236,47 @@ describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
         players: [],
       }),
     ).toEqual({ kind: 'loot', id: 'loot_icon_hit' });
+  });
+
+  it('colors monster nameplates by symmetric level-delta threat tiers', () => {
+    expect(
+      resolveMonsterNameplateStyle({
+        name: '蛤蟆',
+        level: 1,
+        isBoss: false,
+        isAggressive: false,
+        playerLevel: 10,
+      }),
+    ).toEqual({ text: '蛤蟆 Lv.1', fill: 0x9ca3af, threat: 'trivial' });
+
+    expect(
+      resolveMonsterNameplateStyle({
+        name: '野猪',
+        level: 6,
+        isBoss: false,
+        isAggressive: false,
+        playerLevel: 6,
+      }),
+    ).toEqual({ text: '野猪 Lv.6', fill: 0xfef9c3, threat: 'normal' });
+
+    expect(
+      resolveMonsterNameplateStyle({
+        name: '灰狼',
+        level: 8,
+        isBoss: false,
+        isAggressive: false,
+        playerLevel: 4,
+      }),
+    ).toEqual({ text: '灰狼 Lv.8', fill: 0xfb923c, threat: 'elevated' });
+
+    expect(
+      resolveMonsterNameplateStyle({
+        name: '狂牛',
+        level: 10,
+        isBoss: true,
+        isAggressive: false,
+        playerLevel: 1,
+      }),
+    ).toEqual({ text: '[险] ★ 狂牛 Lv.10', fill: 0xf87171, threat: 'dangerous' });
   });
 });
