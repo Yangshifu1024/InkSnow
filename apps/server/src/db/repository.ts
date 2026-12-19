@@ -88,6 +88,7 @@ export function rowToItemInstance(row: CharacterItemRow): ItemInstance {
     affixes,
     legendaryAffixId: (row.legendaryAffixId as LegendaryAffixId | null) ?? null,
     lockedRerollIndex: row.lockedRerollIndex ?? null,
+    ...(row.locked === 1 ? { locked: true } : {}),
     ...(row.poolRemaining !== null && row.poolRemaining !== undefined
       ? { poolRemaining: row.poolRemaining }
       : {}),
@@ -317,6 +318,7 @@ export class GameRepository {
         affixesJson: '[]',
         legendaryAffixId: null,
         lockedRerollIndex: null,
+        locked: 0,
         createdAt: now,
       },
       {
@@ -332,6 +334,7 @@ export class GameRepository {
         affixesJson: '[]',
         legendaryAffixId: null,
         lockedRerollIndex: null,
+        locked: 0,
         createdAt: now,
       },
       {
@@ -347,6 +350,7 @@ export class GameRepository {
         affixesJson: '[]',
         legendaryAffixId: null,
         lockedRerollIndex: null,
+        locked: 0,
         createdAt: now,
       },
       {
@@ -362,6 +366,7 @@ export class GameRepository {
         affixesJson: '[]',
         legendaryAffixId: null,
         lockedRerollIndex: null,
+        locked: 0,
         createdAt: now,
       },
     ];
@@ -464,6 +469,7 @@ export class GameRepository {
             affixesJson: JSON.stringify(item.affixes ?? []),
             legendaryAffixId: item.legendaryAffixId,
             lockedRerollIndex: item.lockedRerollIndex,
+            locked: item.locked ? 1 : 0,
             poolRemaining: item.poolRemaining ?? null,
             createdAt: now,
           })),

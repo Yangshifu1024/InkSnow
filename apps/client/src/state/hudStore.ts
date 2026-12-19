@@ -11,6 +11,7 @@ import type {
   LeaderboardSnapshotDTO,
   MailDTO,
   PartyStateDTO,
+  PlayerInspectDTO,
   PlayerSelfSnapshot,
   StallSnapshotDTO,
   StallSummaryDTO,
@@ -61,6 +62,7 @@ export type ActiveModalType =
   | 'map'
   | 'npc'
   | 'stall'
+  | 'inspect'
   | 'gm';
 
 export interface ToastNotice {
@@ -97,6 +99,7 @@ interface HudStoreState {
   combatLogs: CombatLogEntry[];
   inspectedStall: StallSnapshotDTO | null;
   stallList: StallSummaryDTO[];
+  inspectedPlayer: PlayerInspectDTO | null;
   friends: FriendEntryDTO[];
   blacklist: BlacklistEntryDTO[];
   guild: GuildInfoDTO | null;
@@ -145,6 +148,7 @@ interface HudStoreState {
   clearCombatLogs: () => void;
   setInspectedStall: (stall: StallSnapshotDTO | null) => void;
   setStallList: (stalls: StallSummaryDTO[]) => void;
+  setInspectedPlayer: (profile: PlayerInspectDTO | null) => void;
   setSocialState: (payload: {
     friends: FriendEntryDTO[];
     blacklist: BlacklistEntryDTO[];
@@ -192,6 +196,7 @@ function buildInitialHudState(): HudStoreData {
     combatLogs: [] as CombatLogEntry[],
     inspectedStall: null as StallSnapshotDTO | null,
     stallList: [] as StallSummaryDTO[],
+    inspectedPlayer: null as PlayerInspectDTO | null,
     friends: [] as FriendEntryDTO[],
     blacklist: [] as BlacklistEntryDTO[],
     guild: null as GuildInfoDTO | null,
@@ -260,6 +265,7 @@ function buildHudStoreActions(set: StoreApi<HudStoreState>['setState']): HudStor
       navPath: [],
       inspectedStall: null,
       stallList: [],
+      inspectedPlayer: null,
       friends: [],
       blacklist: [],
       guild: null,
@@ -422,6 +428,8 @@ function buildHudStoreActions(set: StoreApi<HudStoreState>['setState']): HudStor
   setInspectedStall: (inspectedStall) => set({ inspectedStall }),
 
   setStallList: (stallList) => set({ stallList }),
+
+  setInspectedPlayer: (inspectedPlayer) => set({ inspectedPlayer }),
 
   setSocialState: ({ friends, blacklist }) => set({ friends, blacklist }),
 

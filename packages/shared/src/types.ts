@@ -288,6 +288,8 @@ export interface ItemInstance {
   affixes: Affix[];
   legendaryAffixId: LegendaryAffixId | null;
   lockedRerollIndex: number | null;
+  /** 背包/装备保护锁：锁定后禁止卖店、一键售出、拆解、强化、继承、洗练、摆摊与自动消耗 */
+  locked?: boolean;
   /** 仅池子类药品使用：当前剩余可补充的气血/内力储备量 */
   poolRemaining?: number;
 }
@@ -827,4 +829,28 @@ export interface StallSummaryDTO {
   itemCount: number;
   x: number;
   z: number;
+}
+
+export interface PlayerInspectDTO {
+  characterId: string;
+  name: string;
+  sect: SectId;
+  gender: Gender;
+  faction: Faction;
+  jobTier: number;
+  level: number;
+  paragonLevel: number;
+  activeTitle: string;
+  guildName: string | null;
+  hp: number;
+  maxHp: number;
+  mp: number;
+  maxMp: number;
+  pkMode: boolean;
+  hideCloak: boolean;
+  cloakDye: CloakDye;
+  partyId: string | null;
+  stallTitle: string | null;
+  equipped: Partial<Record<EquipmentSlot, ItemInstance>>;
+  stats: DerivedStats;
 }

@@ -136,6 +136,9 @@ export function addStallItem(params: {
   }
 
   const bagItem = player.inventory[bagIndex];
+  if (bagItem.locked) {
+    return { ok: false, message: '该物品已锁定，请先解锁后再上架摆摊' };
+  }
   const tpl = ITEM_TEMPLATES[bagItem.itemId];
   if (!tpl) {
     return { ok: false, message: '未知物品，无法上架' };

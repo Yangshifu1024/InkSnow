@@ -294,6 +294,7 @@ export interface IsoPlayerEntity {
   isMeditating: boolean;
   isDancing: boolean;
   localMoving: boolean;
+  partyId: string;
   activeTitle: string;
   stallTitle: string;
   slashUntil: number;
@@ -793,16 +794,19 @@ export interface PickableEntitiesView {
     state: string;
     scale: number;
     isBoss: boolean;
+    terrainLiftPx?: number;
   }>;
   npcs: Iterable<{ id: string; x: number; z: number }>;
   loots: Iterable<{ id: string; x: number; z: number }>;
   waypoints?: Iterable<{ id: string; x: number; z: number }>;
   players: Iterable<{
+    sessionId?: string;
     charId: string;
     isLocal: boolean;
     x: number;
     z: number;
     stallTitle: string;
+    terrainLiftPx?: number;
   }>;
 }
 
@@ -821,48 +825,76 @@ export function pickIsoEntityAt(
   for (const p of entities.players) {
     if (!p.stallTitle) continue;
     const scr = worldToIsoScreen(p.x, p.z);
-    if (Math.abs(sx - scr.sx) <= 44 && sy >= scr.sy - 128 && sy <= scr.sy - 100) {
-      if (!bestStall || scr.sy > bestStall.sy) {
-        bestStall = { id: p.charId, sy: scr.sy };
+    const visSy = scr.sy - (p.terrainLiftPx ?? 0);
+    if (Math.abs(sx - scr.sx) <= 44 && sy >= visSy - 128 && sy <= visSy - 100) {
+      const id = p.charId || p.sessionId || '';
+      if (id && (!bestStall || scr.sy > bestStall.sy)) {
+        bestStall = { id, sy: scr.sy };
       }
     }
   }
   if (bestStall) return { kind: 'stall', id: bestStall.id };
 
-  // 2. Alive monsters (front-to-back by screen Y, tie-broken by distance to visual center)
-  let bestMonster: { id: string; sy: number; dist: number } | null = null;
+  // 2. Unified front-to-back depth picking across other players, alive monsters, and NPCs
+  let bestActor: { kind: 'player' | 'monster' | 'npc'; id: string; depth: number; dist: number } | null =
+    null;
+  const considerActor = (
+    kind: 'player' | 'monster' | 'npc',
+    id: string,
+    depth: number,
+    dist: number,
+  ) => {
+    if (!id) return;
+    if (
+      !bestActor ||
+      depth > bestActor.depth + 0.5 ||
+      (Math.abs(depth - bestActor.depth) <= 0.5 && dist < bestActor.dist)
+    ) {
+      bestActor = { kind, id, depth, dist };
+    }
+  };
+
+  for (const p of entities.players) {
+    if (p.isLocal) continue;
+    const scr = worldToIsoScreen(p.x, p.z);
+    const visSy = scr.sy - (p.terrainLiftPx ?? 0);
+    const hitBody =
+      Math.abs(sx - scr.sx) <= 42 && sy >= visSy - 102 && sy <= visSy + 22;
+    const hitNameplate =
+      Math.abs(sx - scr.sx) <= 64 && sy >= visSy - 122 && sy <= visSy - 82;
+    if (hitBody || hitNameplate) {
+      const dist = Math.hypot(sx - scr.sx, sy - (visSy - 40));
+      considerActor('player', p.charId || p.sessionId || '', scr.sy + 6, dist);
+    }
+  }
+
   for (const m of entities.monsters) {
     if (m.state === 'dead' || m.hp <= 0) continue;
     const scr = worldToIsoScreen(m.x, m.z);
+    const visSy = scr.sy - (m.terrainLiftPx ?? 0);
     const halfW = (m.isBoss ? 48 : 40) * m.scale;
     const topY = -(m.isBoss ? 102 : 84) * m.scale;
     const bottomY = 20 * m.scale;
-    if (Math.abs(sx - scr.sx) <= halfW && sy >= scr.sy + topY && sy <= scr.sy + bottomY) {
-      const dist = Math.hypot(sx - scr.sx, sy - (scr.sy - 28 * m.scale));
-      if (
-        !bestMonster ||
-        scr.sy > bestMonster.sy + 0.5 ||
-        (Math.abs(scr.sy - bestMonster.sy) <= 0.5 && dist < bestMonster.dist)
-      ) {
-        bestMonster = { id: m.id, sy: scr.sy, dist };
-      }
+    if (Math.abs(sx - scr.sx) <= halfW && sy >= visSy + topY && sy <= visSy + bottomY) {
+      const dist = Math.hypot(sx - scr.sx, sy - (visSy - 28 * m.scale));
+      considerActor('monster', m.id, scr.sy, dist);
     }
   }
-  if (bestMonster) return { kind: 'monster', id: bestMonster.id };
 
-  // 3. NPCs
-  let bestNpc: { id: string; sy: number } | null = null;
   for (const npc of entities.npcs) {
     const scr = worldToIsoScreen(npc.x, npc.z);
     if (Math.abs(sx - scr.sx) <= 34 && sy >= scr.sy - 112 && sy <= scr.sy + 16) {
-      if (!bestNpc || scr.sy > bestNpc.sy) {
-        bestNpc = { id: npc.id, sy: scr.sy };
-      }
+      const dist = Math.hypot(sx - scr.sx, sy - (scr.sy - 40));
+      considerActor('npc', npc.id, scr.sy, dist);
     }
   }
-  if (bestNpc) return { kind: 'npc', id: bestNpc.id };
 
-  // 4. Loots
+  if (bestActor) {
+    const chosen: { kind: 'player' | 'monster' | 'npc'; id: string } = bestActor;
+    return { kind: chosen.kind, id: chosen.id };
+  }
+
+  // 3. Loots
   let bestLoot: { id: string; sy: number } | null = null;
   for (const l of entities.loots) {
     const scr = worldToIsoScreen(l.x, l.z);
@@ -874,7 +906,7 @@ export function pickIsoEntityAt(
   }
   if (bestLoot) return { kind: 'loot', id: bestLoot.id };
 
-  // 5. Waypoints / obelisks
+  // 4. Waypoints / obelisks
   if (entities.waypoints) {
     let bestWaypoint: { id: string; sy: number } | null = null;
     for (const wp of entities.waypoints) {
@@ -888,29 +920,25 @@ export function pickIsoEntityAt(
     if (bestWaypoint) return { kind: 'waypoint', id: bestWaypoint.id };
   }
 
-  // 6. Other players
-  let bestPlayer: { id: string; sy: number } | null = null;
-  for (const p of entities.players) {
-    if (p.isLocal) continue;
-    const scr = worldToIsoScreen(p.x, p.z);
-    if (Math.abs(sx - scr.sx) <= 30 && sy >= scr.sy - 100 && sy <= scr.sy + 16) {
-      if (!bestPlayer || scr.sy > bestPlayer.sy) {
-        bestPlayer = { id: p.charId, sy: scr.sy };
-      }
-    }
-  }
-  if (bestPlayer) return { kind: 'player', id: bestPlayer.id };
-
-  // 6. World-space proximity fallback for alive monsters
-  let nearMonster: { id: string; dist: number } | null = null;
+  // 5. World-space proximity fallback across alive monsters and other players
+  let bestFallback: { kind: 'monster' | 'player'; id: string; dist: number } | null = null;
   for (const m of entities.monsters) {
     if (m.state === 'dead' || m.hp <= 0) continue;
     const dist = Math.hypot(m.x - worldX, m.z - worldZ);
-    if (dist <= 1.65 && (!nearMonster || dist < nearMonster.dist)) {
-      nearMonster = { id: m.id, dist };
+    if (dist <= 1.65 && (!bestFallback || dist < bestFallback.dist)) {
+      bestFallback = { kind: 'monster', id: m.id, dist };
     }
   }
-  if (nearMonster) return { kind: 'monster', id: nearMonster.id };
+  for (const p of entities.players) {
+    if (p.isLocal) continue;
+    const id = p.charId || p.sessionId || '';
+    if (!id) continue;
+    const dist = Math.hypot(p.x - worldX, p.z - worldZ);
+    if (dist <= 1.45 && (!bestFallback || dist < bestFallback.dist)) {
+      bestFallback = { kind: 'player', id, dist };
+    }
+  }
+  if (bestFallback) return { kind: bestFallback.kind, id: bestFallback.id };
 
   return null;
 }
@@ -995,12 +1023,37 @@ export class IsoEntityLayer {
     worldZ: number,
     waypoints?: Iterable<{ id: string; x: number; z: number }>,
   ): IsoPickTarget | null {
+    const monsters = Array.from(this.monsters.values(), (m) => ({
+      id: m.id,
+      x: m.x,
+      z: m.z,
+      hp: m.hp,
+      state: m.state,
+      scale: m.scale,
+      isBoss: m.isBoss,
+      terrainLiftPx: Math.max(
+        computeBridgeArchLiftPx(m.x, m.z, this.bridges, 94),
+        computeHillMoundLiftPx(m.x, m.z, this.hills),
+      ),
+    }));
+    const players = Array.from(this.players.values(), (p) => ({
+      sessionId: p.sessionId,
+      charId: p.charId,
+      isLocal: p.isLocal,
+      x: p.x,
+      z: p.z,
+      stallTitle: p.stallTitle,
+      terrainLiftPx: Math.max(
+        computeBridgeArchLiftPx(p.x, p.z, this.bridges, 94),
+        computeHillMoundLiftPx(p.x, p.z, this.hills),
+      ),
+    }));
     return pickIsoEntityAt(sx, sy, worldX, worldZ, {
-      monsters: this.monsters.values(),
+      monsters,
       npcs: this.npcs.values(),
       loots: this.loots.values(),
       waypoints,
-      players: this.players.values(),
+      players,
     });
   }
 
@@ -1213,6 +1266,7 @@ export class IsoEntityLayer {
         this.players.set(sid, vis);
       } else {
         vis.isLocal = isLocal;
+        if (p.id) vis.charId = p.id;
         vis.name = p.name;
         vis.level = p.level;
         vis.sect = safeSect(p.sect);
@@ -1238,6 +1292,7 @@ export class IsoEntityLayer {
         vis.isRage = Boolean(p.isRage);
         vis.isMeditating = Boolean(p.isMeditating);
         vis.isDancing = Boolean(p.isDancing);
+        vis.partyId = p.partyId || '';
         vis.activeTitle = p.activeTitle || '';
         vis.stallTitle = p.stallTitle || '';
         if (!isLocal) {
@@ -1435,6 +1490,7 @@ export class IsoEntityLayer {
       isMeditating: Boolean(p.isMeditating),
       isDancing: Boolean(p.isDancing),
       localMoving: false,
+      partyId: p.partyId || '',
       activeTitle: p.activeTitle || '',
       stallTitle: p.stallTitle || '',
       slashUntil: 0,
@@ -2086,7 +2142,7 @@ export class IsoEntityLayer {
 
       const scr = worldToIsoScreen(vis.x, vis.z);
       const terrainLift = Math.max(
-        computeBridgeArchLiftPx(vis.x, vis.z, this.bridges),
+        computeBridgeArchLiftPx(vis.x, vis.z, this.bridges, 94),
         computeHillMoundLiftPx(vis.x, vis.z, this.hills),
       );
       vis.root.position.set(scr.sx, scr.sy - terrainLift);
@@ -2590,7 +2646,7 @@ export class IsoEntityLayer {
 
       const scr = worldToIsoScreen(m.x, m.z);
       const terrainLift = Math.max(
-        computeBridgeArchLiftPx(m.x, m.z, this.bridges),
+        computeBridgeArchLiftPx(m.x, m.z, this.bridges, 94),
         computeHillMoundLiftPx(m.x, m.z, this.hills),
       );
       m.root.position.set(scr.sx, scr.sy - terrainLift);

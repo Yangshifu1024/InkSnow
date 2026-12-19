@@ -5,6 +5,7 @@ import {
   distance2D,
   getSpawnZonesForMap,
   isInsideSafeZone,
+  resolveMapMovement,
   scaleMonsterTemplateForParagonTier,
   type MapId,
   type MonsterTemplate,
@@ -256,14 +257,15 @@ function clampOutsideSafeZone(
   const safe = WORLD_MAPS[mapId].safeZone;
   const dist = distance2D(clamped, safe);
   if (dist >= safe.radius + 3) {
-    return clamped;
+    return resolveMapMovement(mapId, clamped.x, clamped.z, clamped.x, clamped.z, 1.5);
   }
   const dx = clamped.x - safe.x;
   const dz = clamped.z - safe.z;
   const len = Math.hypot(dx, dz) || 1;
   const pushedX = safe.x + (dx / len) * (safe.radius + 4);
   const pushedZ = safe.z + (dz / len) * (safe.radius + 4);
-  return clampToMap(mapId, pushedX, pushedZ);
+  const c2 = clampToMap(mapId, pushedX, pushedZ);
+  return resolveMapMovement(mapId, c2.x, c2.z, c2.x, c2.z, 1.5);
 }
 
 export function markMonsterDamaged(

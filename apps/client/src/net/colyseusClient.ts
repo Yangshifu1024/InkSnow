@@ -21,6 +21,7 @@ import type {
   NpcServiceType,
   ParagonAllocation,
   PartyStateDTO,
+  PlayerInspectDTO,
   PlayerSelfSnapshot,
   StallSnapshotDTO,
   StallSummaryDTO,
@@ -131,6 +132,7 @@ export interface JoinZoneCallbacks {
   onChatMessage: (msg: ChatMessageDTO) => void;
   onStallData?: (stall: StallSnapshotDTO | null) => void;
   onStallList?: (stalls: StallSummaryDTO[]) => void;
+  onPlayerInspect?: (profile: PlayerInspectDTO | null) => void;
   onSocialState?: (payload: {
     friends: FriendEntryDTO[];
     blacklist: BlacklistEntryDTO[];
@@ -153,9 +155,27 @@ export class ColyseusZoneClient {
   private readonly sdk = new Client(resolveWsEndpoint());
   private room: Room<ZoneStateLike> | null = null;
   private isSwitchingMap = false;
+  private activeCallbacks: JoinZoneCallbacks | null = null;
+  private inspectBoundRooms?: WeakSet<Room<ZoneStateLike>>;
 
   get currentRoom(): Room<ZoneStateLike> | null {
     return this.room;
+  }
+
+  syncCallbacks(callbacks: JoinZoneCallbacks): void {
+    this.activeCallbacks = callbacks;
+    if (this.room) {
+      this.ensurePlayerInspectListener(this.room);
+    }
+  }
+
+  private ensurePlayerInspectListener(room: Room<ZoneStateLike>): void {
+    this.inspectBoundRooms ??= new WeakSet();
+    if (this.inspectBoundRooms.has(room)) return;
+    this.inspectBoundRooms.add(room);
+    room.onMessage('player_inspect', (payload: { profile: PlayerInspectDTO | null }) => {
+      this.activeCallbacks?.onPlayerInspect?.(payload?.profile ?? null);
+    });
   }
 
   async joinZone(params: {
@@ -167,6 +187,8 @@ export class ColyseusZoneClient {
     this.isSwitchingMap = true;
     await this.leave();
     this.isSwitchingMap = false;
+
+    this.activeCallbacks = params;
 
     const joinOpts: { token: string; characterId: string; mapId: MapId; paragonTier?: number } = {
       token: params.token,
@@ -181,71 +203,72 @@ export class ColyseusZoneClient {
     this.room = room;
 
     room.onMessage('player_self', (snapshot: PlayerSelfSnapshot) => {
-      params.onSelfSnapshot(snapshot);
+      this.activeCallbacks?.onSelfSnapshot(snapshot);
     });
     room.onMessage('combat_events', (payload: { events: CombatEvent[] }) => {
-      if (payload?.events) params.onCombatEvents(payload.events);
+      if (payload?.events) this.activeCallbacks?.onCombatEvents(payload.events);
     });
     room.onMessage(
       'system_notice',
       (payload: { level: 'info' | 'error'; message: string }) => {
-        if (payload?.message) params.onSystemNotice(payload);
+        if (payload?.message) this.activeCallbacks?.onSystemNotice(payload);
       },
     );
     room.onMessage('npc_dialogue', (dlg: NpcDialoguePayload) => {
-      params.onNpcDialogue(dlg);
+      this.activeCallbacks?.onNpcDialogue(dlg);
     });
     room.onMessage('enhance_result', (res: EnhanceResultPayload) => {
-      params.onEnhanceResult(res);
+      this.activeCallbacks?.onEnhanceResult(res);
     });
     room.onMessage('party_update', (payload: { party: PartyStateDTO | null }) => {
-      params.onPartyUpdate(payload?.party ?? null);
+      this.activeCallbacks?.onPartyUpdate(payload?.party ?? null);
     });
     room.onMessage('party_invite', (invite: PartyInvitePayload) => {
-      params.onPartyInvite(invite);
+      this.activeCallbacks?.onPartyInvite(invite);
     });
     room.onMessage('chat_message', (payload: { message: ChatMessageDTO }) => {
-      if (payload?.message) params.onChatMessage(payload.message);
+      if (payload?.message) this.activeCallbacks?.onChatMessage(payload.message);
     });
     room.onMessage('stall_data', (payload: { stall: StallSnapshotDTO | null }) => {
-      params.onStallData?.(payload?.stall ?? null);
+      this.activeCallbacks?.onStallData?.(payload?.stall ?? null);
     });
     room.onMessage('stall_list', (payload: { stalls: StallSummaryDTO[] }) => {
-      params.onStallList?.(payload?.stalls ?? []);
+      this.activeCallbacks?.onStallList?.(payload?.stalls ?? []);
     });
+    this.ensurePlayerInspectListener(room);
     room.onMessage(
       'social_state',
       (payload: { friends: FriendEntryDTO[]; blacklist: BlacklistEntryDTO[] }) => {
-        params.onSocialState?.(payload ?? { friends: [], blacklist: [] });
+        this.activeCallbacks?.onSocialState?.(payload ?? { friends: [], blacklist: [] });
       },
     );
     room.onMessage('guild_state', (payload: { guild: GuildInfoDTO | null }) => {
-      params.onGuildState?.(payload?.guild ?? null);
+      this.activeCallbacks?.onGuildState?.(payload?.guild ?? null);
     });
     room.onMessage('guild_list_data', (payload: { guilds: GuildSummaryDTO[] }) => {
-      params.onGuildList?.(payload?.guilds ?? []);
+      this.activeCallbacks?.onGuildList?.(payload?.guilds ?? []);
     });
     room.onMessage('leaderboard_data', (payload: LeaderboardSnapshotDTO) => {
-      if (payload?.category) params.onLeaderboardData?.(payload);
+      if (payload?.category) this.activeCallbacks?.onLeaderboardData?.(payload);
     });
     room.onMessage(
       'titles_data',
       (payload: { unlocked: string[]; activeTitle: string }) => {
-        params.onTitlesData?.(payload ?? { unlocked: [], activeTitle: '' });
+        this.activeCallbacks?.onTitlesData?.(payload ?? { unlocked: [], activeTitle: '' });
       },
     );
     room.onMessage('mail_list_data', (payload: { mails: MailDTO[] }) => {
-      params.onMailList?.(payload?.mails ?? []);
+      this.activeCallbacks?.onMailList?.(payload?.mails ?? []);
     });
     room.onMessage(
       'map_transfer',
       (payload: { mapId: MapId; x: number; z: number; paragonTier?: number }) => {
-        params.onMapTransfer(payload);
+        this.activeCallbacks?.onMapTransfer(payload);
       },
     );
 
     room.onStateChange((state) => {
-      params.onStateChange(state, room.sessionId);
+      this.activeCallbacks?.onStateChange(state, room.sessionId);
     });
 
     room.onLeave((code) => {
@@ -253,7 +276,7 @@ export class ColyseusZoneClient {
         this.room = null;
       }
       if (!this.isSwitchingMap) {
-        params.onDisconnected(code);
+        this.activeCallbacks?.onDisconnected(code);
       }
     });
 
@@ -316,8 +339,8 @@ export class ColyseusZoneClient {
   sendSalvage(itemUid: string): void {
     this.room?.send('salvage', { itemUid });
   }
-  sendCraftStone(): void {
-    this.room?.send('craft_stone', {});
+  sendCraftStone(count = 1): void {
+    this.room?.send('craft_stone', { count });
   }
   sendRerollAffix(itemUid: string, slotIndex: number): void {
     this.room?.send('reroll_affix', { itemUid, slotIndex });
@@ -330,6 +353,9 @@ export class ColyseusZoneClient {
   }
   sendSellJunkItems(): void {
     this.room?.send('sell_junk_items', {});
+  }
+  sendToggleItemLock(itemUid: string, locked?: boolean): void {
+    this.room?.send('toggle_item_lock', { itemUid, locked });
   }
   sendEquipItem(itemUid: string): void {
     this.room?.send('equip_item', { itemUid });
@@ -481,6 +507,9 @@ export class ColyseusZoneClient {
   }
   sendStallList(): void {
     this.room?.send('stall_list', {});
+  }
+  sendInspectPlayer(characterId: string): void {
+    this.room?.send('inspect_player', { characterId });
   }
 
   async leave(): Promise<void> {

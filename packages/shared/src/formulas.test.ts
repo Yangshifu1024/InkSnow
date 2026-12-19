@@ -197,14 +197,47 @@ describe('@inksnow/shared formulas & tables', () => {
     };
 
     expect(
-      canPlayerAttackPlayer({ mapId: 'starter_village', attacker: base, target: enemy }).allowed,
-    ).toBe(false);
+      canPlayerAttackPlayer({
+        mapId: 'starter_village',
+        attacker: { ...base, pkMode: false, x: 0, z: 0 },
+        target: { ...enemy, pkMode: false, x: 0, z: 0 },
+      }),
+    ).toEqual({
+      allowed: false,
+      reason: '您尚未开启 PK 模式，无法发起攻击',
+    });
+    expect(
+      canPlayerAttackPlayer({
+        mapId: 'starter_village',
+        attacker: { ...base, x: 0, z: 0 },
+        target: { ...enemy, pkMode: false, x: 0, z: 0 },
+      }),
+    ).toEqual({
+      allowed: false,
+      reason: '对方未开启 PK 模式，无法攻击',
+    });
     expect(
       canPlayerAttackPlayer({
         mapId: 'taoxi_road',
         attacker: { ...base, x: 5, z: 5 },
         target: enemy,
-      }).allowed,
+      }),
+    ).toEqual({
+      allowed: false,
+      reason: '当前处于安全区内，无法发起攻击',
+    });
+    expect(
+      canPlayerAttackPlayer({
+        mapId: 'starter_village',
+        attacker: { ...base, x: 150, z: 0 },
+        target: { ...enemy, x: 152, z: 0 },
+      }),
+    ).toEqual({
+      allowed: false,
+      reason: '当前地图为安全区域，严禁切磋与争斗',
+    });
+    expect(
+      canPlayerAttackPlayer({ mapId: 'starter_village', attacker: base, target: enemy }).allowed,
     ).toBe(false);
     expect(
       canPlayerAttackPlayer({

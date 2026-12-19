@@ -618,6 +618,11 @@ export function NpcShopPanel({ npcId, shopItems, self }: NpcShopPanelProps) {
                               绝世
                             </span>
                           )}
+                          {item.locked && (
+                            <span className="rounded border border-[#b8842d]/60 bg-[#f5e3b8] px-1 font-semibold text-[#784e0e]">
+                              已锁定
+                            </span>
+                          )}
                           {isQuestCollect && (
                             <span className="rounded border border-[#3f7c66]/45 bg-[#e2f0e8] px-1 font-semibold text-[#1c6247]">
                               任务需用
@@ -628,7 +633,15 @@ export function NpcShopPanel({ npcId, shopItems, self }: NpcShopPanelProps) {
                     </div>
 
                     <div className="flex items-center justify-end gap-1.5 border-t border-[rgba(216,178,108,0.12)] pt-2">
-                      {isConfirming ? (
+                      {item.locked ? (
+                        <button
+                          type="button"
+                          disabled
+                          className="cursor-not-allowed rounded-lg border border-[#b8842d]/45 bg-[#efe4cb] px-3 py-1 text-[11px] font-semibold text-[#8a7048]"
+                        >
+                          已锁定（请先在背包解锁）
+                        </button>
+                      ) : isConfirming ? (
                         <>
                           <span className="mr-auto text-[10px] text-[#ffb4a9]">
                             确认卖 ×{confirmSellQty}？

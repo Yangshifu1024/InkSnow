@@ -82,6 +82,14 @@ export function enhanceEquipment(params: {
     return { success: false, message: '未找到指定装备', newLevel: 0, blessing: 0 };
   }
   const { item } = found;
+  if (item.locked) {
+    return {
+      success: false,
+      message: '该装备已锁定，请先解锁后再淬锋强化',
+      newLevel: item.enhanceLevel,
+      blessing: item.blessing,
+    };
+  }
   const tpl = ITEM_TEMPLATES[item.itemId];
   if (!tpl || !tpl.enhanceable) {
     return {
@@ -266,6 +274,9 @@ export function inheritEnhancement(params: {
   if (!srcFound || !dstFound) {
     return { ok: false, message: '未找到待继承的装备' };
   }
+  if (srcFound.item.locked || dstFound.item.locked) {
+    return { ok: false, message: '已锁定的装备无法参与强化继承，请先解锁' };
+  }
 
   const srcTpl = ITEM_TEMPLATES[srcFound.item.itemId];
   const dstTpl = ITEM_TEMPLATES[dstFound.item.itemId];
@@ -308,6 +319,9 @@ export function salvageEquipment(params: {
     return { ok: false, message: '仅可拆解背包内未穿戴的装备' };
   }
   const item = player.inventory[idx];
+  if (item.locked) {
+    return { ok: false, message: '该装备已锁定，请先解锁后再拆解' };
+  }
   const tpl = ITEM_TEMPLATES[item.itemId];
   if (
     !tpl ||
@@ -379,6 +393,9 @@ export function rerollEquipmentAffix(params: {
     return { ok: false, message: '未找到指定装备' };
   }
   const { item } = found;
+  if (item.locked) {
+    return { ok: false, message: '该装备已锁定，请先解锁后再洗练词条' };
+  }
   const tpl = ITEM_TEMPLATES[item.itemId];
   if (!tpl || item.rarity === 'common' || item.affixes.length === 0) {
     return {

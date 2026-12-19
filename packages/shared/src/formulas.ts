@@ -791,24 +791,27 @@ export function canPlayerAttackPlayer(params: {
     partyId: string | null;
   };
 }): PkTargetCheckResult {
-  const map = WORLD_MAPS[params.mapId];
-  if (!map.pkAllowed) {
-    return { allowed: false, reason: '当前地图严禁切磋与争斗' };
+  if (!params.attacker.pkMode) {
+    return { allowed: false, reason: '您尚未开启 PK 模式，无法发起攻击' };
+  }
+  if (!params.target.pkMode) {
+    return { allowed: false, reason: '对方未开启 PK 模式，无法攻击' };
   }
   if (
     isInsideSafeZone(params.mapId, params.attacker.x, params.attacker.z) ||
     isInsideSafeZone(params.mapId, params.target.x, params.target.z)
   ) {
-    return { allowed: false, reason: '对方或您处于安全区内，受盟约庇护' };
+    return { allowed: false, reason: '当前处于安全区内，无法发起攻击' };
+  }
+  const map = WORLD_MAPS[params.mapId];
+  if (!map.pkAllowed) {
+    return { allowed: false, reason: '当前地图为安全区域，严禁切磋与争斗' };
   }
   if (params.attacker.faction === 'none' || params.target.faction === 'none') {
     return {
       allowed: false,
       reason: '未分正邪的初入门弟子受《墨雪盟约》保护',
     };
-  }
-  if (!params.attacker.pkMode || !params.target.pkMode) {
-    return { allowed: false, reason: '须双方同时开启 PK 模式方可交锋' };
   }
   if (
     params.attacker.partyId &&

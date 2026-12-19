@@ -4,6 +4,7 @@ import {
   BASE_MOVE_SPEED,
   IsoNavGrid,
   SKILL_ORDER_BY_SECT,
+  canPlayerAttackPlayer,
   clampToMap,
   getBurstSkillForSect,
   getMapStaticColliders,
@@ -72,7 +73,7 @@ export function resolveWorldMouseAction(
     if (picked.kind === 'npc') {
       return { type: 'select', target: { kind: 'npc', id: picked.id } };
     }
-    if (picked.kind === 'player') {
+    if (picked.kind === 'player' || picked.kind === 'stall') {
       return { type: 'select', target: { kind: 'player', id: picked.id } };
     }
     if (picked.kind === 'monster') {
@@ -253,6 +254,7 @@ export function resolveAutoHuntSelectedTarget(
   autoTargetMonsterId: string | null | undefined,
 ): { kind: 'monster' | 'player' | 'npc'; id: string } | null {
   if (!isAutoHunt || autoTargetMonsterId === undefined) return current;
+  if (current?.kind === 'player' || current?.kind === 'npc') return current;
   if (autoTargetMonsterId) {
     return { kind: 'monster', id: autoTargetMonsterId };
   }
@@ -446,6 +448,10 @@ export class IsoWorldEngine implements WorldCanvasHandle {
   private localHotbar: HotbarConfig | null = null;
   private localLevel = 1;
   private localJobTier = 0;
+  private localPkMode = false;
+  private hasSelfPkMeta = false;
+  private localPartyId: string | null = null;
+  private hasSelfPartyMeta = false;
   private localMp = 0;
   private localCooldowns: Partial<Record<AnySkillId, number>> = {};
   private localQigong: Record<string, number> = {};
@@ -500,6 +506,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
   private activeCastBar: CastBarHudState | null = null;
   private serverActiveCast: ActiveCastDTO | null = null;
   private lastQuestView: QuestIndicatorSelfView | null = null;
+  private lastSyncedState: ZoneStateLike | null = null;
   private pendingPortalBurst = false;
 
   private disposed = false;
@@ -610,6 +617,9 @@ export class IsoWorldEngine implements WorldCanvasHandle {
     this.updateBackgroundForMap(mapData.theme.skyHex);
 
     this.attachInputListeners(app.canvas);
+    if (this.lastSyncedState) {
+      this.syncZoneState(this.lastSyncedState);
+    }
     app.ticker.add((ticker) => this.tick(ticker.deltaMS / 1000));
     onBackendReady?.('pixi-iso-2d');
   }
@@ -729,20 +739,8 @@ export class IsoWorldEngine implements WorldCanvasHandle {
       if (picked.kind === 'monster') {
         const m = this.entityLayer?.monsters.get(picked.id);
         isMonsterAlive = Boolean(m && m.state !== 'dead' && m.hp > 0);
-      } else if (picked.kind === 'player' && this.mapId !== 'starter_village') {
-        const local = this.entityLayer?.players.get(this.localSessionId);
-        const target = this.entityLayer?.players.get(picked.id);
-        if (
-          local &&
-          target &&
-          !target.isDead &&
-          local.pkMode &&
-          target.pkMode &&
-          ((local.faction === 'righteous' && target.faction === 'evil') ||
-            (local.faction === 'evil' && target.faction === 'righteous'))
-        ) {
-          isHostilePvpPlayer = true;
-        }
+      } else if (picked.kind === 'player') {
+        isHostilePvpPlayer = this.checkCanAttackPlayer(picked.id).allowed;
       }
       this.applyWorldCursor(
         resolveWorldCursorKind(picked, { isMonsterAlive, isHostilePvpPlayer }),
@@ -1007,6 +1005,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
           type: 'select',
           target: action.target,
         });
+        this.lastHudSyncAt = 0;
         return;
       case 'interact_loot':
         this.pickupLootWithWalk(action.id);
@@ -1048,8 +1047,13 @@ export class IsoWorldEngine implements WorldCanvasHandle {
           type: 'select',
           target: { kind: 'player', id: action.id },
         });
-        this.waypoints = [];
         this.lastHudSyncAt = 0;
+        const pkCheck = this.checkCanAttackPlayer(action.id);
+        if (!pkCheck.allowed) {
+          this.callbacks.onClientNotice?.('error', pkCheck.reason);
+          return;
+        }
+        this.waypoints = [];
         this.pendingLootId = null;
         this.onArriveAction = null;
         this.autoAttackTarget = null;
@@ -1068,11 +1072,25 @@ export class IsoWorldEngine implements WorldCanvasHandle {
     }
   }
 
+  clearSelectedTarget(): void {
+    if (!this.selectedTarget) return;
+    this.selectedTarget = resolveStickyTarget(this.selectedTarget, { type: 'clear' });
+    this.lastHudSyncAt = 0;
+  }
+
   setSelfMeta(meta: WorldSelfMeta): void {
     if (meta.sect) this.localSect = meta.sect;
     if (meta.hotbar) this.localHotbar = meta.hotbar;
     if (meta.level !== undefined) this.localLevel = meta.level;
     if (meta.jobTier !== undefined) this.localJobTier = meta.jobTier;
+    if (meta.pkMode !== undefined) {
+      this.localPkMode = meta.pkMode;
+      this.hasSelfPkMeta = true;
+    }
+    if (meta.partyId !== undefined) {
+      this.localPartyId = meta.partyId;
+      this.hasSelfPartyMeta = true;
+    }
     if (meta.mp !== undefined) this.localMp = meta.mp;
     if (meta.qigong !== undefined) this.localQigong = meta.qigong;
     if (meta.isRageActive !== undefined) this.localIsRageActive = meta.isRageActive;
@@ -1154,7 +1172,9 @@ export class IsoWorldEngine implements WorldCanvasHandle {
   }
 
   syncZoneState(state: ZoneStateLike): void {
-    if (!state?.players || !this.entityLayer) return;
+    if (!state?.players) return;
+    this.lastSyncedState = state;
+    if (!this.entityLayer) return;
     this.entityLayer.syncState(state, this.localSessionId);
 
     const serverSelf = state.players.get(this.localSessionId);
@@ -1336,6 +1356,39 @@ export class IsoWorldEngine implements WorldCanvasHandle {
     return null;
   }
 
+  private checkCanAttackPlayer(
+    targetId: string,
+  ): { allowed: true; target: IsoPlayerEntity } | { allowed: false; reason: string } {
+    const local = this.entityLayer?.players.get(this.localSessionId);
+    const target = this.findPlayerByAnyId(targetId);
+    if (!local || !target || target.isDead) {
+      return { allowed: false, reason: '目标侠客不在附近或已重伤' };
+    }
+    const res = canPlayerAttackPlayer({
+      mapId: this.mapId,
+      attacker: {
+        id: local.charId || local.sessionId,
+        x: local.x,
+        z: local.z,
+        faction: local.faction,
+        pkMode: this.hasSelfPkMeta ? this.localPkMode : local.pkMode,
+        partyId: this.hasSelfPartyMeta ? this.localPartyId : local.partyId || null,
+      },
+      target: {
+        id: target.charId || target.sessionId,
+        x: target.x,
+        z: target.z,
+        faction: target.faction,
+        pkMode: target.pkMode,
+        partyId: target.partyId || null,
+      },
+    });
+    if (!res.allowed) {
+      return { allowed: false, reason: res.reason ?? '当前无法攻击该侠客' };
+    }
+    return { allowed: true, target };
+  }
+
   rebuildMap(mapId: MapId, localSessionId: string, x: number, z: number): void {
     this.mapId = mapId;
     if (localSessionId) this.localSessionId = localSessionId;
@@ -1419,10 +1472,10 @@ export class IsoWorldEngine implements WorldCanvasHandle {
       let targetType: 'monster' | 'player' = 'monster';
       let targetId = '';
       if (this.selectedTarget?.kind === 'player' && local && this.entityLayer) {
-        const p = this.findPlayerByAnyId(this.selectedTarget.id);
-        if (p && !p.isDead && Math.hypot(p.x - local.x, p.z - local.z) <= aoeR) {
+        const check = this.checkCanAttackPlayer(this.selectedTarget.id);
+        if (check.allowed && Math.hypot(check.target.x - local.x, check.target.z - local.z) <= aoeR) {
           targetType = 'player';
-          targetId = p.charId;
+          targetId = check.target.charId;
         }
       } else if (this.selectedTarget?.kind === 'monster' && local && this.entityLayer) {
         const m = this.entityLayer.monsters.get(this.selectedTarget.id);
@@ -1465,6 +1518,11 @@ export class IsoWorldEngine implements WorldCanvasHandle {
         targetId = m.id;
       }
     } else if (this.selectedTarget?.kind === 'player') {
+      const check = this.checkCanAttackPlayer(this.selectedTarget.id);
+      if (!check.allowed) {
+        this.callbacks.onClientNotice?.('error', check.reason);
+        return;
+      }
       targetType = 'player';
       targetId = this.selectedTarget.id;
     }
@@ -1632,19 +1690,23 @@ export class IsoWorldEngine implements WorldCanvasHandle {
         };
       }
     } else if (this.entityLayer && this.selectedTarget?.kind === 'player') {
-      for (const p of this.entityLayer.players.values()) {
-        if (p.charId === this.selectedTarget.id) {
-          selectedTarget = {
-            kind: 'player',
-            id: p.charId,
-            name: p.name,
-            level: p.level,
-            hp: p.hp,
-            maxHp: p.maxHp,
-            faction: p.faction,
-          };
-          break;
-        }
+      const p = this.findPlayerByAnyId(this.selectedTarget.id);
+      if (p) {
+        selectedTarget = {
+          kind: 'player',
+          id: p.charId || p.sessionId,
+          name: p.name,
+          level: p.level,
+          hp: p.hp,
+          maxHp: p.maxHp,
+          faction: p.faction,
+          sect: p.sect,
+          jobTier: p.jobTier,
+          partyId: p.partyId || undefined,
+          pkMode: p.pkMode,
+          stallTitle: p.stallTitle || undefined,
+          activeTitle: p.activeTitle || undefined,
+        };
       }
     } else if (this.entityLayer && this.selectedTarget?.kind === 'npc') {
       const npc = this.entityLayer.npcs.get(this.selectedTarget.id);
@@ -1727,6 +1789,12 @@ export class IsoWorldEngine implements WorldCanvasHandle {
 
         if (tx === null || tz === null) {
           this.pursueRequest = null;
+        } else if (req.targetType === 'player' && !this.checkCanAttackPlayer(req.targetId).allowed) {
+          const pkCheck = this.checkCanAttackPlayer(req.targetId);
+          this.pursueRequest = null;
+          if (!pkCheck.allowed) {
+            this.callbacks.onClientNotice?.('error', pkCheck.reason);
+          }
         } else {
           const dx = tx - local.x;
           const dz = tz - local.z;
@@ -1975,7 +2043,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
         this.lastHudSyncAt = nowPerf;
         const snapshot = this.buildHudSnapshot(local, nowDate);
         const selKey = snapshot.selectedTarget
-          ? `${snapshot.selectedTarget.id}:${snapshot.selectedTarget.hp}`
+          ? `${snapshot.selectedTarget.id}:${snapshot.selectedTarget.hp}:${snapshot.selectedTarget.partyId ?? ''}:${snapshot.selectedTarget.pkMode ? 1 : 0}:${snapshot.selectedTarget.stallTitle ?? ''}`
           : '';
         const castKey = snapshot.castBar
           ? `${snapshot.castBar.label}:${snapshot.castBar.endsAt}`
@@ -2012,11 +2080,9 @@ export class IsoWorldEngine implements WorldCanvasHandle {
         };
       }
     } else if (this.selectedTarget?.kind === 'player') {
-      for (const p of this.entityLayer.players.values()) {
-        if (p.charId === this.selectedTarget.id) {
-          ringSpec = { x: p.x, z: p.z, radius: 1.05, color: p.pkMode ? 0xef4444 : 0x38bdf8 };
-          break;
-        }
+      const p = this.findPlayerByAnyId(this.selectedTarget.id);
+      if (p) {
+        ringSpec = { x: p.x, z: p.z, radius: 1.05, color: p.pkMode ? 0xef4444 : 0x38bdf8 };
       }
     } else if (this.selectedTarget?.kind === 'npc') {
       const npc = this.entityLayer.npcs.get(this.selectedTarget.id);

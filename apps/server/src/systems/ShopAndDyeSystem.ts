@@ -25,6 +25,7 @@ import {
   addInventoryById,
   consumeInventoryItem,
   countInventoryItem,
+  findItemByUid,
 } from './InventoryHelper.js';
 import { recalculatePlayerStats } from './ProgressionSystem.js';
 import type { ServerMonsterRuntime, ServerPlayerRuntime } from './types.js';
@@ -72,6 +73,32 @@ export function buyShopItem(params: {
   };
 }
 
+export function toggleItemLock(params: {
+  repo: GameRepository;
+  player: ServerPlayerRuntime;
+  itemUid: string;
+  locked?: boolean;
+}): { ok: boolean; locked?: boolean; message: string } {
+  const { repo, player, itemUid } = params;
+  const found = findItemByUid(player, itemUid);
+  if (!found) {
+    return { ok: false, message: '未找到指定物品' };
+  }
+  const { item } = found;
+  const nextLocked = params.locked !== undefined ? Boolean(params.locked) : !Boolean(item.locked);
+  item.locked = nextLocked ? true : undefined;
+  persistFullPlayer(repo, player);
+  const tpl = ITEM_TEMPLATES[item.itemId];
+  const name = tpl?.name ?? item.itemId;
+  return {
+    ok: true,
+    locked: nextLocked,
+    message: nextLocked
+      ? `已锁定「${name}」，无法卖出、拆解、强化、洗练或上架摆摊`
+      : `已解锁「${name}」`,
+  };
+}
+
 export function sellInventoryItem(params: {
   repo: GameRepository;
   player: ServerPlayerRuntime;
@@ -84,6 +111,9 @@ export function sellInventoryItem(params: {
     return { ok: false, message: '未找到待出售物品' };
   }
   const item = player.inventory[idx];
+  if (item.locked) {
+    return { ok: false, message: '该物品已锁定，请先在背包中解锁后再出售' };
+  }
   const tpl = ITEM_TEMPLATES[item.itemId];
   const unitSellPrice = tpl ? computeItemUnitSellPrice(item, tpl) : 0;
   if (!tpl || unitSellPrice <= 0) {
@@ -385,7 +415,7 @@ export function useConsumableItem(params: {
     const isHp = tpl.consumableEffect === 'hp_pool';
     const cap = tpl.poolCapacity ?? 0;
     const candidates = player.inventory
-      .filter((x) => x.itemId === itemId)
+      .filter((x) => x.itemId === itemId && !x.locked)
       .sort(
         (a, b) =>
           (a.poolRemaining ?? cap) - (b.poolRemaining ?? cap),

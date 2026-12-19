@@ -66,6 +66,7 @@ CREATE TABLE IF NOT EXISTS character_items (
   affixes_json TEXT NOT NULL,
   legendary_affix_id TEXT,
   locked_reroll_index INTEGER,
+  locked INTEGER NOT NULL DEFAULT 0,
   pool_remaining INTEGER,
   created_at INTEGER NOT NULL
 );
@@ -168,6 +169,9 @@ function ensureCharacterItemColumns(sqlite: Database.Database): void {
   const existing = new Set(cols.map((c) => c.name));
   if (!existing.has('pool_remaining')) {
     sqlite.exec(`ALTER TABLE character_items ADD COLUMN pool_remaining INTEGER;`);
+  }
+  if (!existing.has('locked')) {
+    sqlite.exec(`ALTER TABLE character_items ADD COLUMN locked INTEGER NOT NULL DEFAULT 0;`);
   }
   sqlite.exec(`DELETE FROM character_items WHERE item_id = 'return_scroll';`);
 }

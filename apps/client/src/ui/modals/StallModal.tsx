@@ -280,6 +280,11 @@ export function StallModal() {
                         <div className="mt-0.5 flex justify-between gap-1 text-[10px] text-[#b6aa96]">
                           <span className="flex min-w-0 items-center gap-1">
                             <span>{RARITY_LABELS[item.rarity]}</span>
+                            {item.locked && (
+                              <span className="rounded border border-[#b8842d]/60 bg-[#f5e3b8] px-1 font-semibold text-[#784e0e]">
+                                已锁定
+                              </span>
+                            )}
                             {tpl?.sectReq && (
                               <span
                                 className={
@@ -341,7 +346,7 @@ export function StallModal() {
                   </div>
                   <button
                     type="button"
-                    disabled={!self.stall}
+                    disabled={!self.stall || Boolean(activeBagItem.locked)}
                     onClick={() =>
                       zoneClient.sendStallAddItem(
                         activeBagItem.uid,
@@ -353,7 +358,11 @@ export function StallModal() {
                     }
                     className="inksnow-btn-jade w-full rounded-lg py-2 font-bold disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {self.stall ? '标价上架' : '请先点击左侧开摊营业'}
+                    {activeBagItem.locked
+                      ? '物品已锁定，请先在背包解锁'
+                      : self.stall
+                        ? '标价上架'
+                        : '请先点击左侧开摊营业'}
                   </button>
                 </div>
               )}

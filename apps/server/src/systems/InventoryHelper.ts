@@ -75,10 +75,13 @@ export function createItemInstance(params: {
 export function countInventoryItem(
   player: ServerPlayerRuntime,
   itemId: string,
+  includeLocked = false,
 ): number {
   let total = 0;
   for (const item of player.inventory) {
-    if (item.itemId === itemId) total += item.quantity;
+    if (item.itemId === itemId && (includeLocked || !item.locked)) {
+      total += item.quantity;
+    }
   }
   return total;
 }
@@ -93,7 +96,7 @@ export function consumeInventoryItem(
   let remaining = count;
   for (let i = player.inventory.length - 1; i >= 0 && remaining > 0; i--) {
     const item = player.inventory[i];
-    if (item.itemId !== itemId) continue;
+    if (item.itemId !== itemId || item.locked) continue;
     const take = Math.min(item.quantity, remaining);
     item.quantity -= take;
     remaining -= take;
@@ -115,7 +118,11 @@ export function canAddInventoryItem(
   if (tpl.stackable) {
     let remaining = item.quantity;
     for (const existing of player.inventory) {
-      if (existing.itemId === item.itemId && existing.quantity < tpl.maxStack) {
+      if (
+        !existing.locked &&
+        existing.itemId === item.itemId &&
+        existing.quantity < tpl.maxStack
+      ) {
         remaining -= tpl.maxStack - existing.quantity;
         if (remaining <= 0) return true;
       }
@@ -135,7 +142,11 @@ export function returnEscrowedItemToInventory(
   if (tpl?.stackable) {
     let remaining = item.quantity;
     for (const existing of player.inventory) {
-      if (existing.itemId === item.itemId && existing.quantity < tpl.maxStack) {
+      if (
+        !existing.locked &&
+        existing.itemId === item.itemId &&
+        existing.quantity < tpl.maxStack
+      ) {
         const add = Math.min(tpl.maxStack - existing.quantity, remaining);
         existing.quantity += add;
         remaining -= add;
@@ -172,7 +183,11 @@ export function addInventoryItem(
   if (tpl.stackable) {
     let remaining = item.quantity;
     for (const existing of player.inventory) {
-      if (existing.itemId === item.itemId && existing.quantity < tpl.maxStack) {
+      if (
+        !existing.locked &&
+        existing.itemId === item.itemId &&
+        existing.quantity < tpl.maxStack
+      ) {
         const space = tpl.maxStack - existing.quantity;
         const add = Math.min(space, remaining);
         existing.quantity += add;

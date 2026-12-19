@@ -210,7 +210,7 @@ export function InventoryPanel() {
                 <button
                   key={item.uid}
                   type="button"
-                  aria-label={`${item.enhanceLevel > 0 ? `+${item.enhanceLevel} ` : ''}${displayName}${unusableReason ? `（${unusableReason}）` : ''}`}
+                  aria-label={`${item.enhanceLevel > 0 ? `+${item.enhanceLevel} ` : ''}${displayName}${item.locked ? '（已锁定）' : ''}${unusableReason ? `（${unusableReason}）` : ''}`}
                   onMouseEnter={(e) => {
                     if (!pinnedUid) {
                       setHoveredUid(item.uid);
@@ -257,6 +257,20 @@ export function InventoryPanel() {
                   {item.enhanceLevel > 0 && (
                     <span className="pointer-events-none absolute left-0.5 top-0.5 rounded px-1 py-px text-[9px] font-bold leading-none inksnow-slot-pill-gold">
                       +{item.enhanceLevel}
+                    </span>
+                  )}
+
+                  {item.locked && (
+                    <span
+                      aria-label="已锁定"
+                      className="pointer-events-none absolute bottom-0.5 left-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full border border-[#f2cf82]/80 bg-[#2b2012]/90 shadow-[0_1px_2px_rgba(0,0,0,0.6)]"
+                    >
+                      <svg viewBox="0 0 12 12" className="h-2.5 w-2.5" aria-hidden="true">
+                        <path
+                          d="M3.5 5V3.8a2.5 2.5 0 0 1 5 0V5h.7c.44 0 .8.36.8.8v4.1a.8.8 0 0 1-.8.8H2.8a.8.8 0 0 1-.8-.8V5.8c0-.44.36-.8.8-.8h.7Zm1.2 0h2.6V3.8a1.3 1.3 0 0 0-2.6 0V5Z"
+                          fill="#f6dfad"
+                        />
+                      </svg>
                     </span>
                   )}
 

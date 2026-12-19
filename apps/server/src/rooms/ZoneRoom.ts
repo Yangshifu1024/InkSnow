@@ -40,6 +40,7 @@ import {
   type MapId,
   type MoveInputMessage,
   type ParagonAllocation,
+  type PlayerInspectDTO,
   type PlayerSelfSnapshot,
   type SectId,
   type ZoneJoinOptions,
@@ -110,6 +111,7 @@ import {
   sellJunkInventoryItems,
   setHideCloak,
   tickMeditationAndSafeRegen,
+  toggleItemLock,
   unequipSlot,
   useConsumableItem,
 } from '../systems/ShopAndDyeSystem.js';
@@ -757,8 +759,12 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       else ctx.sendError(player, res.message);
     });
 
-    handle('craft_stone', (player, _p, ctx) => {
-      const res = craftEnhanceStoneFromFragments(this.deps.repo, player);
+    handle<{ count?: number }>('craft_stone', (player, payload, ctx) => {
+      const count =
+        typeof payload?.count === 'number' && Number.isFinite(payload.count)
+          ? Math.max(1, Math.min(999, Math.floor(payload.count)))
+          : 1;
+      const res = craftEnhanceStoneFromFragments(this.deps.repo, player, count);
       ctx.syncPlayerState(player);
       if (res.ok) ctx.sendNotice(player, res.message);
       else ctx.sendError(player, res.message);
@@ -788,6 +794,21 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
           npcId: payload?.npcId,
           itemId: payload?.itemId,
           quantity: payload?.quantity,
+        });
+        ctx.syncPlayerState(player);
+        if (res.ok) ctx.sendNotice(player, res.message);
+        else ctx.sendError(player, res.message);
+      },
+    );
+
+    handle<{ itemUid: string; locked?: boolean }>(
+      'toggle_item_lock',
+      (player, payload, ctx) => {
+        const res = toggleItemLock({
+          repo: this.deps.repo,
+          player,
+          itemUid: payload?.itemUid,
+          locked: payload?.locked,
         });
         ctx.syncPlayerState(player);
         if (res.ok) ctx.sendNotice(player, res.message);
@@ -1234,6 +1255,58 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
         ctx.sendError(player, '未找到该摊位或摊主已收摊');
       }
       player.client.send('stall_data', { stall });
+    });
+
+    handle<{ characterId: string }>('inspect_player', (player, payload, ctx) => {
+      const targetCharId = String(payload?.characterId ?? '').trim();
+      if (!targetCharId) {
+        ctx.sendError(player, '请选择要查看的侠客');
+        return;
+      }
+      let target: ServerPlayerRuntime | undefined;
+      for (const p of this.runtimes.values()) {
+        if (p.characterId === targetCharId) {
+          target = p;
+          break;
+        }
+      }
+      if (!target) {
+        ctx.sendError(player, '目标侠客不在附近或已离开当前场景');
+        return;
+      }
+      const equipped: Partial<Record<EquipmentSlot, ItemInstance>> = {};
+      for (const [slot, item] of Object.entries(target.equipped)) {
+        if (item) {
+          equipped[slot as EquipmentSlot] = {
+            ...item,
+            affixes: item.affixes.map((a) => ({ ...a })),
+          };
+        }
+      }
+      const profile: PlayerInspectDTO = {
+        characterId: target.characterId,
+        name: target.name,
+        sect: target.sect,
+        gender: target.gender,
+        faction: target.faction,
+        jobTier: target.jobTier,
+        level: target.level,
+        paragonLevel: target.paragonLevel,
+        activeTitle: target.activeTitle,
+        guildName: this.deps.social.getCharacterGuildName(target.characterId),
+        hp: target.hp,
+        maxHp: target.stats.maxHp,
+        mp: target.mp,
+        maxMp: target.stats.maxMp,
+        pkMode: target.pkMode,
+        hideCloak: target.hideCloak,
+        cloakDye: target.cloakDye,
+        partyId: target.partyId,
+        stallTitle: target.stall?.title ?? null,
+        equipped,
+        stats: { ...target.stats },
+      };
+      player.client.send('player_inspect', { profile });
     });
 
     handle<{ ownerCharacterId: string; slotIndex: number }>(

@@ -60,7 +60,7 @@ export function ForgeModal() {
 
   const countMat = (id: string) =>
     self.inventory
-      .filter((x) => x.itemId === id)
+      .filter((x) => x.itemId === id && !x.locked)
       .reduce((s, x) => s + x.quantity, 0);
 
   const fragments = countMat('enhance_fragment');
@@ -165,6 +165,11 @@ export function ForgeModal() {
                         </span>
                       </span>
                       <span className="flex shrink-0 items-center gap-1.5 text-[10px] text-[#b6aa96]">
+                        {it.locked && (
+                          <span className="rounded border border-[#b8842d]/60 bg-[#f5e3b8] px-1 font-semibold text-[#784e0e]">
+                            已锁定
+                          </span>
+                        )}
                         {tpl?.sectReq && (
                           <span
                             className={
@@ -373,6 +378,7 @@ export function ForgeModal() {
 
                     <button
                       type="button"
+                      disabled={Boolean(targetItem.locked)}
                       onClick={() =>
                         zoneClient.sendEnhance({
                           itemUid: targetItem.uid,
@@ -380,9 +386,9 @@ export function ForgeModal() {
                           luckCharmItemId: luckCharm,
                         })
                       }
-                      className="inksnow-btn-gold w-full rounded-xl py-2.5 text-xs font-bold tracking-wider"
+                      className="inksnow-btn-gold w-full rounded-xl py-2.5 text-xs font-bold tracking-wider disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      开始淬锋强化
+                      {targetItem.locked ? '装备已锁定（请先在背包解锁）' : '开始淬锋强化'}
                     </button>
                   </div>
                 ) : (
@@ -444,7 +450,8 @@ export function ForgeModal() {
                     .filter((it) => it.enhanceLevel > 0)
                     .map((it) => (
                       <option key={it.uid} value={it.uid}>
-                        +{it.enhanceLevel} {getItemDisplayName(ITEM_TEMPLATES[it.itemId], self.faction)} (
+                        {it.locked ? '[已锁定] ' : ''}+{it.enhanceLevel}{' '}
+                        {getItemDisplayName(ITEM_TEMPLATES[it.itemId], self.faction)} (
                         {it.slotType})
                       </option>
                     ))}
@@ -464,25 +471,35 @@ export function ForgeModal() {
                     .filter((it) => it.uid !== inheritSrcUid)
                     .map((it) => (
                       <option key={it.uid} value={it.uid}>
-                        +{it.enhanceLevel} {getItemDisplayName(ITEM_TEMPLATES[it.itemId], self.faction)} (
+                        {it.locked ? '[已锁定] ' : ''}+{it.enhanceLevel}{' '}
+                        {getItemDisplayName(ITEM_TEMPLATES[it.itemId], self.faction)} (
                         {it.slotType})
                       </option>
                     ))}
                 </select>
               </div>
             </div>
-            <button
-              type="button"
-              disabled={!inheritSrcUid || !inheritDstUid}
-              onClick={() => zoneClient.sendInherit(inheritSrcUid, inheritDstUid)}
-              className="inksnow-btn-jade rounded-xl px-6 py-2.5 font-bold disabled:opacity-40"
-            >
-              立即继承强化
-            </button>
+            {(() => {
+              const srcLocked = Boolean(allEquip.find((it) => it.uid === inheritSrcUid)?.locked);
+              const dstLocked = Boolean(allEquip.find((it) => it.uid === inheritDstUid)?.locked);
+              const anyLocked = srcLocked || dstLocked;
+              return (
+                <button
+                  type="button"
+                  disabled={!inheritSrcUid || !inheritDstUid || anyLocked}
+                  onClick={() => zoneClient.sendInherit(inheritSrcUid, inheritDstUid)}
+                  className="inksnow-btn-jade rounded-xl px-6 py-2.5 font-bold disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {anyLocked ? '所选装备已锁定（请先解锁）' : '立即继承强化'}
+                </button>
+              );
+            })()}
           </div>
         )}
 
-        {tab === 'salvage' && (
+        {tab === 'salvage' && (() => {
+          const maxCraftableStones = Math.floor(fragments / FRAGMENTS_PER_STONE);
+          return (
           <div className="space-y-4">
             <div className="inksnow-lacquer-subcard flex items-center justify-between gap-4 rounded-xl p-4">
               <div>
@@ -493,14 +510,24 @@ export function ForgeModal() {
                   每 {FRAGMENTS_PER_STONE} 颗强化石碎片可合成 1 颗完整「强化石」
                 </div>
               </div>
-              <button
-                type="button"
-                disabled={fragments < FRAGMENTS_PER_STONE}
-                onClick={() => zoneClient.sendCraftStone()}
-                className="inksnow-btn-azure rounded-xl px-4 py-2 font-semibold disabled:opacity-40"
-              >
-                合成强化石 ({FRAGMENTS_PER_STONE}→1)
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  disabled={maxCraftableStones < 1}
+                  onClick={() => zoneClient.sendCraftStone(1)}
+                  className="inksnow-btn-azure rounded-xl px-4 py-2 font-semibold disabled:opacity-40"
+                >
+                  合成强化石 ({FRAGMENTS_PER_STONE}→1)
+                </button>
+                <button
+                  type="button"
+                  disabled={maxCraftableStones < 1}
+                  onClick={() => zoneClient.sendCraftStone(maxCraftableStones)}
+                  className="inksnow-btn-gold rounded-xl px-4 py-2 font-semibold disabled:opacity-40"
+                >
+                  合成全部{maxCraftableStones > 0 ? ` (${maxCraftableStones}颗)` : ''}
+                </button>
+              </div>
             </div>
 
             <div className="grid gap-2.5 sm:grid-cols-2">
@@ -540,10 +567,15 @@ export function ForgeModal() {
                     </div>
                     <button
                       type="button"
+                      disabled={Boolean(it.locked)}
                       onClick={() => zoneClient.sendSalvage(it.uid)}
-                      className="inksnow-btn-vermilion rounded-lg px-3 py-1.5 font-semibold"
+                      className={`rounded-lg px-3 py-1.5 font-semibold ${
+                        it.locked
+                          ? 'cursor-not-allowed border border-[#b8842d]/45 bg-[#efe4cb] text-[#8a7048]'
+                          : 'inksnow-btn-vermilion'
+                      }`}
                     >
-                      拆解
+                      {it.locked ? '已锁定' : '拆解'}
                     </button>
                   </div>
                 );
@@ -555,7 +587,8 @@ export function ForgeModal() {
               )}
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {tab === 'reroll' && (
           <div className="grid gap-4 md:grid-cols-12">
@@ -574,8 +607,13 @@ export function ForgeModal() {
                   <span style={{ color: PAPER_RARITY_COLORS[it.rarity] }}>
                     {getItemDisplayName(ITEM_TEMPLATES[it.itemId], self.faction)}
                   </span>
-                  <span className="text-[11px] text-[#b6aa96]">
-                    {it.affixes.length} 条词缀
+                  <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-[#b6aa96]">
+                    {it.locked && (
+                      <span className="rounded border border-[#b8842d]/60 bg-[#f5e3b8] px-1 font-semibold text-[#784e0e]">
+                        已锁定
+                      </span>
+                    )}
+                    <span>{it.affixes.length} 条词缀</span>
                   </span>
                 </button>
               ))}
@@ -635,13 +673,17 @@ export function ForgeModal() {
                           </span>
                           <button
                             type="button"
-                            disabled={!canClick}
+                            disabled={!canClick || Boolean(rerollTarget.locked)}
                             onClick={() =>
                               zoneClient.sendRerollAffix(rerollTarget.uid, idx)
                             }
-                            className="inksnow-btn-azure rounded-lg px-3 py-1 font-semibold disabled:opacity-35"
+                            className="inksnow-btn-azure rounded-lg px-3 py-1 font-semibold disabled:cursor-not-allowed disabled:opacity-35"
                           >
-                            {canClick ? '洗练此条' : '已锁定'}
+                            {rerollTarget.locked
+                              ? '装备已锁定'
+                              : canClick
+                                ? '洗练此条'
+                                : '已锁定'}
                           </button>
                         </div>
                       );

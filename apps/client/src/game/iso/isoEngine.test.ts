@@ -59,7 +59,10 @@ describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
     expect(resolveWorldMouseAction(0, null)).toEqual({ type: 'none' });
     expect(resolveWorldMouseAction(0, { kind: 'loot', id: 'l1' })).toEqual({ type: 'none' });
     expect(resolveWorldMouseAction(0, { kind: 'waypoint', id: 'w1' })).toEqual({ type: 'none' });
-    expect(resolveWorldMouseAction(0, { kind: 'stall', id: 's1' })).toEqual({ type: 'none' });
+    expect(resolveWorldMouseAction(0, { kind: 'stall', id: 's1' })).toEqual({
+      type: 'select',
+      target: { kind: 'player', id: 's1' },
+    });
     expect(
       resolveWorldMouseAction(0, { kind: 'monster', id: 'm_dead' }, { isMonsterAlive: false }),
     ).toEqual({ type: 'none' });
@@ -313,6 +316,8 @@ describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
     // When auto-hunt clears target, clear monster selection but preserve non-monster target
     expect(resolveAutoHuntSelectedTarget(manualMonster, true, null)).toBeNull();
     expect(resolveAutoHuntSelectedTarget(manualNpc, true, null)).toBe(manualNpc);
+    const manualPlayer = { kind: 'player' as const, id: 'p_2' };
+    expect(resolveAutoHuntSelectedTarget(manualPlayer, true, 'm_auto_3')).toBe(manualPlayer);
     expect(resolveAutoHuntSelectedTarget(manualMonster, true, undefined)).toBe(manualMonster);
   });
 
@@ -368,6 +373,68 @@ describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
     expect(pickIsoEntityAt(playerScr.sx, playerScr.sy - 40, remotePlayer.x, remotePlayer.z, entities)).toEqual({
       kind: 'player',
       id: 'p_2',
+    });
+
+    // Overhead name/bar pick on a non-stalling remote player
+    const plainRemote = { charId: 'p_3', isLocal: false, x: 42, z: -6, stallTitle: '' };
+    const plainScr = worldToIsoScreen(plainRemote.x, plainRemote.z);
+    const plainEntities = { ...entities, players: [localPlayer, plainRemote] };
+    expect(pickIsoEntityAt(plainScr.sx, plainScr.sy - 110, plainRemote.x, plainRemote.z, plainEntities)).toEqual({
+      kind: 'player',
+      id: 'p_3',
+    });
+    // World-space proximity fallback picks remote player
+    expect(pickIsoEntityAt(9999, 9999, plainRemote.x + 1.0, plainRemote.z + 0.5, plainEntities)).toEqual({
+      kind: 'player',
+      id: 'p_3',
+    });
+    // Local player is never picked
+    expect(pickIsoEntityAt(9999, 9999, localPlayer.x + 0.2, localPlayer.z + 0.2, { ...entities, monsters: [], npcs: [], loots: [], players: [localPlayer] })).toBeNull();
+
+    // Remote player standing in front of an NPC wins over the NPC
+    const playerInFrontOfNpc = { charId: 'p_front', isLocal: false, x: npc.x, z: npc.z + 0.5, stallTitle: '' };
+    const frontPlayerScr = worldToIsoScreen(playerInFrontOfNpc.x, playerInFrontOfNpc.z);
+    expect(
+      pickIsoEntityAt(frontPlayerScr.sx, frontPlayerScr.sy - 45, playerInFrontOfNpc.x, playerInFrontOfNpc.z, {
+        ...entities,
+        monsters: [],
+        loots: [],
+        players: [localPlayer, playerInFrontOfNpc],
+      }),
+    ).toEqual({
+      kind: 'player',
+      id: 'p_front',
+    });
+
+    // Remote player standing on an arched bridge is picked at lifted screen position
+    const bridgePlayer = {
+      charId: 'p_bridge',
+      isLocal: false,
+      x: 129,
+      z: 0,
+      stallTitle: '',
+      terrainLiftPx: 94,
+    };
+    const bridgeScr = worldToIsoScreen(bridgePlayer.x, bridgePlayer.z);
+    expect(
+      pickIsoEntityAt(bridgeScr.sx, bridgeScr.sy - 94 - 40, bridgePlayer.x, bridgePlayer.z, {
+        ...entities,
+        monsters: [],
+        npcs: [],
+        loots: [],
+        players: [localPlayer, bridgePlayer],
+      }),
+    ).toEqual({
+      kind: 'player',
+      id: 'p_bridge',
+    });
+
+    // Wide overhead nameplate click picks remote player
+    expect(
+      pickIsoEntityAt(plainScr.sx + 52, plainScr.sy - 108, plainRemote.x, plainRemote.z, plainEntities),
+    ).toEqual({
+      kind: 'player',
+      id: 'p_3',
     });
 
     // Empty ground returns null

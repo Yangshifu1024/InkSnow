@@ -1467,9 +1467,13 @@ const EQUIPMENT_CATEGORIES = new Set([
  * - 严防误卖强化石/精铁/洗练石/护符等锻造材料与消耗品、任务物。
  */
 export function isBatchSellableJunkItem(
-  item: Pick<ItemInstance, 'itemId' | 'equippedSlot' | 'rarity' | 'enhanceLevel' | 'legendaryAffixId'>,
+  item: Pick<
+    ItemInstance,
+    'itemId' | 'equippedSlot' | 'rarity' | 'enhanceLevel' | 'legendaryAffixId' | 'locked'
+  >,
   activeCollectTargetIds?: ReadonlySet<string>,
 ): boolean {
+  if (item.locked) return false;
   if (item.equippedSlot !== null) return false;
   if (item.enhanceLevel > 0) return false;
   if (item.legendaryAffixId) return false;

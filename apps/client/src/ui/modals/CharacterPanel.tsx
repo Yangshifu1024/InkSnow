@@ -274,7 +274,17 @@ export function CharacterPanel() {
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1 text-[10px] text-[#9f9380]">
-                    <span className="truncate">{displayLabel}</span>
+                    <span className="flex min-w-0 items-center gap-1 truncate">
+                      <span className="truncate">{displayLabel}</span>
+                      {eq?.locked && (
+                        <span
+                          aria-label="已锁定"
+                          className="shrink-0 rounded border border-[#b8842d]/60 bg-[#f5e3b8] px-1 py-px text-[9px] font-bold leading-none text-[#784e0e]"
+                        >
+                          锁
+                        </span>
+                      )}
+                    </span>
                     {eq && tpl?.sectReq && (
                       <span className="shrink-0 text-[#9ae3c8]">
                         {SECT_LABELS[tpl.sectReq]}

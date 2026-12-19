@@ -503,6 +503,18 @@ export class SocialService {
     };
   }
 
+  getCharacterGuildName(characterId: string): string | null {
+    const row = this.sqlite
+      .prepare(
+        `SELECT g.name
+         FROM guild_members gm
+         JOIN guilds g ON g.id = gm.guild_id
+         WHERE gm.character_id = ?`,
+      )
+      .get(characterId) as { name: string } | undefined;
+    return row?.name ?? null;
+  }
+
   getCharacterGuild(
     characterId: string,
     onlineCharIds: Set<string>,

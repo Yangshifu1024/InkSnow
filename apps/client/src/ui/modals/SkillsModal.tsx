@@ -426,14 +426,14 @@ export function SkillsModal() {
                 }}
                 className={`group relative flex h-20 cursor-pointer flex-col justify-between rounded-xl border p-2.5 transition ${
                   isOver || isSlotSelected
-                    ? 'border-[#f2cf82] bg-[#d9a74a]/18 shadow-[0_0_16px_rgba(217,167,74,0.22)]'
+                    ? 'border-[#b8842d] bg-[#f5e3b8] shadow-[0_0_12px_rgba(184,132,45,0.28)]'
                     : boundSkill
-                      ? 'inksnow-skill-slot border-[rgba(216,178,108,0.42)]'
+                      ? 'inksnow-lacquer-subcard border-[rgba(107,82,52,0.42)] bg-[#faf2df] shadow-[0_2px_6px_rgba(64,48,26,0.12)] hover:border-[#b8842d]'
                       : 'border-dashed border-[rgba(107,82,52,0.42)] bg-[#f4ebda]/80 hover:border-[#3f7c66]'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="rounded bg-[#faf2de]/92 px-1.5 py-0.5 text-[10px] font-bold text-[#6e4c0f] shadow-sm">
+                  <span className="rounded border border-[rgba(148,107,38,0.45)] bg-[#efe1be] px-1.5 py-0.5 text-[10px] font-bold text-[#5e3d0a] shadow-sm">
                     {keyLabel}
                   </span>
                   {boundSkill && (
@@ -445,7 +445,7 @@ export function SkillsModal() {
                         commitSkills(assignSkillToHotbarSlot(slots, idx, null));
                         if (selectedSlotIndex === idx) setSelectedSlotIndex(null);
                       }}
-                      className="rounded px-1 text-xs leading-none text-[#b6aa96] hover:bg-[#c84333]/25 hover:text-[#ffb4a9]"
+                      className="rounded px-1 text-xs leading-none text-[#7a6448] hover:bg-[#c84333]/18 hover:text-[#9e261a]"
                     >
                       ×
                     </button>
@@ -459,15 +459,15 @@ export function SkillsModal() {
                         <img
                           src={getSkillIconUrl(boundId)!}
                           alt={boundSkill.name}
-                          className="h-7 w-7 shrink-0 rounded-md border border-[rgba(242,207,130,0.4)] object-cover transition-transform duration-200 group-hover:scale-110"
+                          className="h-7 w-7 shrink-0 rounded-md border border-[rgba(107,82,52,0.35)] object-cover transition-transform duration-200 group-hover:scale-110"
                         />
                       )}
-                      <div className="font-serif-wuxia truncate text-center text-xs font-bold text-[#fff8ea]">
+                      <div className="font-serif-wuxia truncate text-center text-xs font-bold text-[#241b12]">
                         {boundSkill.name}
                       </div>
                     </div>
-                    <div className="flex items-center justify-between text-[10px] text-[#9e9482]">
-                      <span className="text-[#8ad0e8]">内 {boundSkill.mpCost}</span>
+                    <div className="flex items-center justify-between text-[10px] text-[#5e4e3a]">
+                      <span className="font-semibold text-[#1b6482]">内 {boundSkill.mpCost}</span>
                       <span>{boundSkill.cooldownSec}s</span>
                     </div>
                   </>

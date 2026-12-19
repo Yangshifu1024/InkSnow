@@ -260,7 +260,7 @@ export function SkillTooltipCard({
             }`}
           />
         ) : (
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-[rgba(242,207,130,0.45)] bg-[#141c21] font-serif-wuxia text-base font-bold text-[#f2cf82]">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-[rgba(107,82,52,0.35)] bg-[#efe4cb] font-serif-wuxia text-base font-bold text-[#6e4c0f]">
             {skill.name.slice(0, 1)}
           </div>
         )}
@@ -272,7 +272,7 @@ export function SkillTooltipCard({
                 {skill.name}
               </span>
               {hotkeyLabel && (
-                <span className="shrink-0 rounded border border-[rgba(242,207,130,0.45)] bg-[#0b1014] px-1.5 py-0.2 text-[10px] font-bold text-[#f2cf82]">
+                <span className="shrink-0 rounded border border-[rgba(148,107,38,0.45)] bg-[#efe1be] px-1.5 py-0.2 text-[10px] font-bold text-[#5e3d0a]">
                   {hotkeyLabel}
                 </span>
               )}
@@ -290,10 +290,10 @@ export function SkillTooltipCard({
       </div>
 
       {/* 2x2 关键数值面板 */}
-      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-lg border border-[rgba(216,178,108,0.18)] bg-[#0d1317]/75 px-2.5 py-2 text-[11px]">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-lg border border-[rgba(107,82,52,0.28)] bg-[#efe4cc]/85 px-2.5 py-2 text-[11px]">
         {stats.map((st) => (
           <div key={st.label} className="flex items-center justify-between gap-1">
-            <span className="text-[#8e8577]">{st.label}</span>
+            <span className="text-[#685742]">{st.label}</span>
             <span className={`font-semibold tabular-nums ${st.cls}`}>{st.value}</span>
           </div>
         ))}
@@ -351,7 +351,7 @@ export function ActionTooltipCard({
             {title}
           </span>
           {hotkey && (
-            <span className="shrink-0 rounded border border-[rgba(242,207,130,0.45)] bg-[#0b1014] px-1.5 py-0.2 text-[10px] font-bold text-[#f2cf82]">
+            <span className="shrink-0 rounded border border-[rgba(148,107,38,0.45)] bg-[#efe1be] px-1.5 py-0.2 text-[10px] font-bold text-[#5e3d0a]">
               {hotkey}
             </span>
           )}
@@ -360,10 +360,10 @@ export function ActionTooltipCard({
       </div>
 
       {meta && meta.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-[rgba(216,178,108,0.16)] bg-[#0d1317]/75 px-2.5 py-1.5 text-[11px]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-[rgba(107,82,52,0.28)] bg-[#efe4cc]/85 px-2.5 py-1.5 text-[11px]">
           {meta.map((item) => (
             <span key={item.label} className="flex items-center gap-1">
-              <span className="text-[#8e8577]">{item.label}</span>
+              <span className="text-[#685742]">{item.label}</span>
               <span className={`font-semibold ${META_TONE_CLASS[item.tone ?? 'gold']}`}>
                 {item.value}
               </span>

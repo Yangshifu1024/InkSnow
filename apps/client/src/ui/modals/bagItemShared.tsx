@@ -83,6 +83,7 @@ interface ItemDetailCardProps {
   playerLevel?: number;
   pinned?: boolean;
   interactive?: boolean;
+  readOnlyInspect?: boolean;
   compact?: boolean;
   opaque?: boolean;
   onDismiss?: () => void;
@@ -96,6 +97,7 @@ export function ItemDetailCard({
   playerLevel,
   pinned = false,
   interactive = true,
+  readOnlyInspect = false,
   compact = false,
   opaque = false,
   onDismiss,
@@ -110,7 +112,9 @@ export function ItemDetailCard({
   const unusableReason =
     !isEquipped && sect ? getItemUnusableReason(tpl, sect, playerLevel) : null;
   const comparedEq =
-    canEquip && !sectUnusableReason ? equipped[tpl.category as EquipmentSlot] : undefined;
+    canEquip && !sectUnusableReason && !readOnlyInspect
+      ? equipped[tpl.category as EquipmentSlot]
+      : undefined;
   const unitSellPrice = computeItemUnitSellPrice(item, tpl);
   const sectLabel = getEquipmentSectLabel(tpl);
   const sectMismatch = Boolean(sectUnusableReason);
@@ -167,6 +171,11 @@ export function ItemDetailCard({
                 </span>
               )}
               {item.quantity > 1 && <span>· 数量 {item.quantity}</span>}
+              {item.locked && (
+                <span className="rounded border border-[#b8842d]/60 bg-[#f5e3b8] px-1.5 py-0.5 font-semibold text-[#784e0e]">
+                  已锁定
+                </span>
+              )}
               {sectLabel && (
                 <span
                   className={`rounded border px-1.5 py-0.5 font-medium ${
@@ -344,15 +353,26 @@ export function ItemDetailCard({
       {interactive ? (
         <div className={`${compact ? 'mt-2' : 'mt-2.5'} flex flex-wrap gap-1.5`}>
           {isEquipped ? (
-            <button
-              type="button"
-              onClick={() =>
-                item.equippedSlot && zoneClient.sendUnequipSlot(item.equippedSlot)
-              }
-              className="inksnow-btn-ink rounded-lg px-2.5 py-1 text-[11px] font-semibold"
-            >
-              卸下至背包
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  item.equippedSlot && zoneClient.sendUnequipSlot(item.equippedSlot)
+                }
+                className="inksnow-btn-ink rounded-lg px-2.5 py-1 text-[11px] font-semibold"
+              >
+                卸下至背包
+              </button>
+              <button
+                type="button"
+                onClick={() => zoneClient.sendToggleItemLock(item.uid, !item.locked)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                  item.locked ? 'inksnow-btn-gold' : 'inksnow-btn-ink'
+                }`}
+              >
+                {item.locked ? '解锁' : '锁定'}
+              </button>
+            </>
           ) : (
             <>
               {tpl.category === 'consumable' && (
@@ -387,19 +407,54 @@ export function ItemDetailCard({
                       : '穿戴'}
                 </button>
               )}
-              {unitSellPrice > 0 && (
-                <button
-                  type="button"
-                  onClick={() => zoneClient.sendSellItem(item.uid, 1)}
-                  className="inksnow-btn-ink rounded-lg border-[#e05a47]/45 px-2.5 py-1 text-[11px] text-[#ffb4a9] hover:border-[#e05a47]"
-                >
-                  卖店 (+{unitSellPrice.toLocaleString()}两)
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => zoneClient.sendToggleItemLock(item.uid, !item.locked)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                  item.locked ? 'inksnow-btn-gold' : 'inksnow-btn-ink'
+                }`}
+              >
+                {item.locked ? '解锁' : '锁定'}
+              </button>
+              {unitSellPrice > 0 &&
+                (item.locked ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="cursor-not-allowed rounded-lg border border-[#b8842d]/45 bg-[#efe4cb] px-2.5 py-1 text-[11px] text-[#8a7048]"
+                  >
+                    已锁定不可卖
+                  </button>
+                ) : item.quantity > 1 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => zoneClient.sendSellItem(item.uid, 1)}
+                      className="inksnow-btn-ink rounded-lg border-[#e05a47]/45 px-2.5 py-1 text-[11px] text-[#ffb4a9] hover:border-[#e05a47]"
+                    >
+                      卖 1 个 (+{unitSellPrice.toLocaleString()}两)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => zoneClient.sendSellItem(item.uid, item.quantity)}
+                      className="inksnow-btn-vermilion rounded-lg px-2.5 py-1 text-[11px] font-semibold"
+                    >
+                      卖出全部 (+{(unitSellPrice * item.quantity).toLocaleString()}两)
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => zoneClient.sendSellItem(item.uid, 1)}
+                    className="inksnow-btn-ink rounded-lg border-[#e05a47]/45 px-2.5 py-1 text-[11px] text-[#ffb4a9] hover:border-[#e05a47]"
+                  >
+                    卖店 (+{unitSellPrice.toLocaleString()}两)
+                  </button>
+                ))}
             </>
           )}
         </div>
-      ) : (
+      ) : readOnlyInspect ? null : (
         <div className="mt-2 border-t border-[rgba(216,178,108,0.14)] pt-1.5 text-[10px] text-[#948977]">
           点击物品格可固定信息框并操作 · 双击快速穿戴/使用
         </div>

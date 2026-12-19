@@ -37,6 +37,12 @@ export interface SelectedTargetHud {
   isBoss?: boolean;
   isAggressive?: boolean;
   faction?: string;
+  sect?: SectId;
+  jobTier?: number;
+  partyId?: string;
+  pkMode?: boolean;
+  stallTitle?: string;
+  activeTitle?: string;
 }
 
 export interface CastBarHudState {
@@ -67,6 +73,8 @@ export interface WorldSelfMeta {
   level?: number;
   jobTier?: number;
   faction?: Faction;
+  pkMode?: boolean;
+  partyId?: string | null;
   mp?: number;
   cooldowns?: Partial<Record<AnySkillId, number>>;
   qigong?: Record<string, number>;
@@ -94,6 +102,7 @@ export interface WorldCallbacks {
   onStallInspect?: (ownerCharacterId: string) => void;
   onQuickUseItem?: (itemId: string) => void;
   onCastRecall?: () => void;
+  onClientNotice?: (level: 'info' | 'error', message: string) => void;
   onHotkeyPanel?: (
     panel: 'inventory' | 'skills' | 'qigong' | 'quests' | 'party' | 'map' | 'paragon',
   ) => void;
@@ -108,6 +117,7 @@ export interface WorldCanvasHandle {
   setTryOnCameraMode: (enabled: boolean) => void;
   triggerSkillHotkey: (skillId: AnySkillId) => void;
   moveToWorld: (x: number, z: number) => void;
+  clearSelectedTarget: () => void;
 }
 
 export interface CharacterPreviewState {

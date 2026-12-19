@@ -58,6 +58,7 @@ export const characterItems = sqliteTable('character_items', {
   affixesJson: text('affixes_json').notNull(),
   legendaryAffixId: text('legendary_affix_id'),
   lockedRerollIndex: integer('locked_reroll_index'),
+  locked: integer('locked').notNull().default(0),
   poolRemaining: integer('pool_remaining'),
   createdAt: integer('created_at').notNull(),
 });

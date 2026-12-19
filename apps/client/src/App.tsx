@@ -47,6 +47,7 @@ export function App() {
   const pushCombatLogs = useHudStore((s) => s.pushCombatLogs);
   const setInspectedStall = useHudStore((s) => s.setInspectedStall);
   const setStallList = useHudStore((s) => s.setStallList);
+  const setInspectedPlayer = useHudStore((s) => s.setInspectedPlayer);
   const setSocialState = useHudStore((s) => s.setSocialState);
   const setGuild = useHudStore((s) => s.setGuild);
   const setGuildList = useHudStore((s) => s.setGuildList);
@@ -121,15 +122,8 @@ export function App() {
     };
   }, [setSession]);
 
-  const joinZoneWithCallbacks = useCallback(
-    async (
-      authToken: string,
-      characterId: string,
-      mapId: MapId,
-      paragonTier?: number,
-    ) => {
-      manualLeaveRef.current = false;
-      const callbacks: JoinZoneCallbacks = {
+  const buildZoneCallbacks = useCallback(
+    (): JoinZoneCallbacks => ({
         onSelfSnapshot: (snap) => {
           hostRef.current?.setSelfMeta({
             sect: snap.sect,
@@ -142,6 +136,8 @@ export function App() {
             level: snap.level,
             jobTier: snap.jobTier,
             faction: snap.faction,
+            pkMode: snap.pkMode,
+            partyId: snap.party?.id ?? null,
             mp: snap.mp,
             cooldowns: snap.cooldowns,
             qigong: snap.qigong,
@@ -257,6 +253,12 @@ export function App() {
         onStallList: (stalls) => {
           setStallList(stalls);
         },
+        onPlayerInspect: (profile) => {
+          setInspectedPlayer(profile);
+          if (profile) {
+            setActiveModal('inspect');
+          }
+        },
         onSocialState: (snap) => {
           setSocialState(snap);
         },
@@ -286,14 +288,16 @@ export function App() {
             payload.x,
             payload.z,
           );
-          const newRoom = await joinZoneWithCallbacks(
+          const newRoom = (await joinZoneWithCallbacksRef.current?.(
             curToken,
             curSelf.id,
             payload.mapId,
             payload.paragonTier,
-          );
-          hostRef.current?.setLocalSessionId(newRoom.sessionId);
-          if (newRoom.state?.players) {
+          )) as { sessionId?: string; state?: ZoneStateLike } | undefined;
+          if (newRoom?.sessionId) {
+            hostRef.current?.setLocalSessionId(newRoom.sessionId);
+          }
+          if (newRoom?.state?.players) {
             updateEntityNameCache(newRoom.state);
             hostRef.current?.syncZoneState(newRoom.state);
           }
@@ -309,22 +313,7 @@ export function App() {
                 : '与服务器连接已断开，请重新选择角色踏入江湖',
           );
         },
-      };
-
-      const room = await zoneClient.joinZone({
-        token: authToken,
-        characterId,
-        mapId,
-        paragonTier,
-        ...callbacks,
-      });
-
-      if (room.state?.players) {
-        updateEntityNameCache(room.state);
-        hostRef.current?.syncZoneState(room.state);
-      }
-      return room;
-    },
+    }),
     [
       enterWorld,
       leaveWorld,
@@ -339,6 +328,7 @@ export function App() {
       setSelf,
       setInspectedStall,
       setStallList,
+      setInspectedPlayer,
       setSocialState,
       setGuild,
       setGuildList,
@@ -348,6 +338,49 @@ export function App() {
       setActiveModal,
     ],
   );
+
+  const joinZoneWithCallbacksRef = useRef<
+    | ((
+        authToken: string,
+        characterId: string,
+        mapId: MapId,
+        paragonTier?: number,
+      ) => Promise<unknown>)
+    | null
+  >(null);
+
+  const joinZoneWithCallbacks = useCallback(
+    async (
+      authToken: string,
+      characterId: string,
+      mapId: MapId,
+      paragonTier?: number,
+    ) => {
+      manualLeaveRef.current = false;
+      const room = await zoneClient.joinZone({
+        token: authToken,
+        characterId,
+        mapId,
+        paragonTier,
+        ...buildZoneCallbacks(),
+      });
+
+      if (room.state?.players) {
+        updateEntityNameCache(room.state);
+        hostRef.current?.syncZoneState(room.state);
+      }
+      return room;
+    },
+    [buildZoneCallbacks, updateEntityNameCache],
+  );
+
+  joinZoneWithCallbacksRef.current = joinZoneWithCallbacks;
+
+  useEffect(() => {
+    if (inWorld) {
+      zoneClient.syncCallbacks(buildZoneCallbacks());
+    }
+  }, [inWorld, buildZoneCallbacks]);
 
   async function handleEnterWorld(character: CharacterSummary) {
     audioEngine.unlock();
@@ -406,9 +439,10 @@ export function App() {
       onStallInspect: (ownerId) => zoneClient.sendStallInspect(ownerId),
       onQuickUseItem: (itemId) => zoneClient.sendUseItem(itemId),
       onCastRecall: () => zoneClient.sendCastRecall(),
+      onClientNotice: (level, message) => pushToast(level, message),
       onHotkeyPanel: (panel) => toggleModal(panel),
     }),
-    [openWorldMap, toggleModal, updateHudTick],
+    [openWorldMap, pushToast, toggleModal, updateHudTick],
   );
 
   const initialSelfMeta = useMemo<WorldSelfMeta>(() => {
@@ -424,6 +458,8 @@ export function App() {
       level: snap?.level ?? 1,
       jobTier: snap?.jobTier ?? 0,
       faction: snap?.faction ?? 'none',
+      pkMode: snap?.pkMode ?? false,
+      partyId: snap?.party?.id ?? null,
       mp: snap?.mp ?? 0,
       cooldowns: snap?.cooldowns ?? {},
       qigong: snap?.qigong ?? {},
@@ -454,6 +490,8 @@ export function App() {
         level: snap.level,
         jobTier: snap.jobTier,
         faction: snap.faction,
+        pkMode: snap.pkMode,
+        partyId: snap.party?.id ?? null,
         mp: snap.mp,
         cooldowns: snap.cooldowns,
         qigong: snap.qigong,
@@ -518,6 +556,7 @@ export function App() {
           onLeaveWorld={handleLeaveWorld}
           onCastSkill={handleCastSkill}
           onMinimapMove={handleMinimapMove}
+          onClearTarget={() => hostRef.current?.clearSelectedTarget()}
         />
       ) : (
         <AuthScreen onEnterWorld={handleEnterWorld} />

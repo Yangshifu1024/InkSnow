@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -59,6 +60,7 @@ import { GmModal } from './modals/GmModal.js';
 import { NpcModal } from './modals/NpcModal.js';
 import { ParagonModal } from './modals/ParagonModal.js';
 import { PartyModal } from './modals/PartyModal.js';
+import { PlayerInspectModal } from './modals/PlayerInspectModal.js';
 import { QigongModal } from './modals/QigongModal.js';
 import { QuestModal } from './modals/QuestModal.js';
 import { SkillsModal } from './modals/SkillsModal.js';
@@ -70,6 +72,7 @@ interface GameHudProps {
   onLeaveWorld: () => Promise<void>;
   onCastSkill: (skillId: AnySkillId) => void;
   onMinimapMove?: (x: number, z: number) => void;
+  onClearTarget?: () => void;
 }
 
 const MP_POTION_SHORT_LABELS: Record<string, string> = {
@@ -104,9 +107,15 @@ type HudBarTooltip =
       footerHint?: string;
     };
 
-export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudProps) {
+export function GameHud({
+  onLeaveWorld,
+  onCastSkill,
+  onMinimapMove,
+  onClearTarget,
+}: GameHudProps) {
   const self = useHudStore((s) => s.self);
   const selectedTarget = useHudStore((s) => s.selectedTarget);
+  const friends = useHudStore((s) => s.friends);
   const castBar = useHudStore((s) => s.castBar);
   const nearestLootId = useHudStore((s) => s.nearestLootId);
   const toasts = useHudStore((s) => s.toasts);
@@ -137,9 +146,19 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
   const [resizingChat, setResizingChat] = useState(false);
   const potionAreaRef = useRef<HTMLDivElement | null>(null);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const chatInputRef = useRef<HTMLInputElement | null>(null);
   const chatWasNearBottomRef = useRef(true);
   const chatResizeCleanupRef = useRef<(() => void) | null>(null);
   const handleOpenMap = useCallback(() => openWorldMap('zone'), [openWorldMap]);
+  const friendIdSet = useMemo(
+    () => new Set(friends.map((f) => f.characterId)),
+    [friends],
+  );
+  const handleWhisperPlayer = useCallback((targetName: string) => {
+    setChatCollapsed(false);
+    setChatInput(`/w ${targetName} `);
+    requestAnimationFrame(() => chatInputRef.current?.focus());
+  }, []);
 
   useEffect(() => {
     const onResize = () => {
@@ -327,7 +346,20 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
         {/* 中上目标条与系统飞鸽提示 */}
         <div className="flex flex-1 flex-col items-center gap-2 pt-1">
           {selectedTarget && (
-            <TargetUnitFrame target={selectedTarget} playerLevel={self.level} />
+            <TargetUnitFrame
+              target={selectedTarget}
+              playerLevel={self.level}
+              selfPartyId={self.party?.id ?? null}
+              selfFaction={self.faction}
+              friendIds={friendIdSet}
+              onInspectPlayer={(id) => zoneClient.sendInspectPlayer(id)}
+              onInviteParty={(id) => zoneClient.sendPartyInvite(id)}
+              onAddFriend={(name) => zoneClient.sendFriendAdd(name)}
+              onWhisperPlayer={handleWhisperPlayer}
+              onInspectStall={(id) => zoneClient.sendStallInspect(id)}
+              onBlacklistPlayer={(name) => zoneClient.sendBlacklistAdd(name)}
+              onClearTarget={onClearTarget}
+            />
           )}
 
           <div className="flex flex-col items-center gap-1.5">
@@ -717,12 +749,19 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                     setChatInput('');
                     return;
                   }
+                  const whisperMatch = /^\/w\s+(\S+)\s+(.+)$/.exec(trimmed);
+                  if (whisperMatch) {
+                    zoneClient.sendWhisper(whisperMatch[1]!, whisperMatch[2]!.trim());
+                    setChatInput('');
+                    return;
+                  }
                   zoneClient.sendChat(chatTab === 'combat' ? 'world' : chatTab, trimmed);
                   setChatInput('');
                 }}
                 className="mt-1.5 flex gap-1.5"
               >
                 <input
+                  ref={chatInputRef}
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                   placeholder="江湖传音或输入 /gm 呼出调试面板..."
@@ -1669,6 +1708,9 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
       {activeModal === 'quests' && <QuestModal onMoveToWorld={onMinimapMove} />}
       {activeModal === 'party' && <PartyModal />}
       {activeModal === 'social' && <SocialModal />}
+      {activeModal === 'inspect' && (
+        <PlayerInspectModal onWhisperPlayer={handleWhisperPlayer} />
+      )}
       {activeModal === 'endgame' && <EndgameModal />}
       {activeModal === 'map' && <WorldMapModal onMoveToWorld={onMinimapMove} />}
       {activeModal === 'npc' && <NpcModal />}
