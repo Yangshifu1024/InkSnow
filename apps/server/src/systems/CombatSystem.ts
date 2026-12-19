@@ -13,6 +13,7 @@ import {
   distance2D,
   isInsideSafeZone,
   isSelfCenteredAoeSkill,
+  resolveMapMovement,
   scaleMonsterTemplateForParagonTier,
   scalePvpHealOrShield,
   type AnySkillId,
@@ -1437,8 +1438,10 @@ export function tickPlayerBuffsAndAuto(params: {
         const dz = player.autoHuntOrigin.z - player.z;
         const step = Math.min(distFromOrigin, player.stats.moveSpeed * dt);
         if (step > 0 && distFromOrigin > 0.001) {
-          const next = clampToMap(
+          const next = resolveMapMovement(
             ctx.mapId,
+            player.x,
+            player.z,
             player.x + (dx / distFromOrigin) * step,
             player.z + (dz / distFromOrigin) * step,
           );
@@ -1478,8 +1481,10 @@ export function tickPlayerBuffsAndAuto(params: {
           const dz = lootTarget.z - player.z;
           const step = Math.min(Math.max(0, lDist - 4.0), player.stats.moveSpeed * dt);
           if (step > 0 && lDist > 0.001) {
-            const next = clampToMap(
+            const next = resolveMapMovement(
               ctx.mapId,
+              player.x,
+              player.z,
               player.x + (dx / lDist) * step,
               player.z + (dz / lDist) * step,
             );
@@ -1510,8 +1515,10 @@ export function tickPlayerBuffsAndAuto(params: {
         const dz = target.z - player.z;
         const step = Math.min(Math.max(0, dist - Math.max(2.0, stopRange - 0.6)), player.stats.moveSpeed * dt);
         if (step > 0 && dist > 0.001) {
-          const next = clampToMap(
+          const next = resolveMapMovement(
             ctx.mapId,
+            player.x,
+            player.z,
             player.x + (dx / dist) * step,
             player.z + (dz / dist) * step,
           );

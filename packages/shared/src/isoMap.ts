@@ -1,7 +1,11 @@
 import {
+  STARTER_VILLAGE_BUILDING_COLLIDERS,
   clampToMap,
   getStarterVillageCreekCenterX,
   isInsideSafeZone,
+  isPointInsideStaticCollider,
+  resolveMapMovement,
+  type MapStaticCollider,
 } from './collision.js';
 import { WORLD_MAPS, getNpcsForMap } from './constants/maps.js';
 import type { MapId } from './types.js';
@@ -293,6 +297,54 @@ function stampBoxBlocked(
   }
 }
 
+function stampStaticColliderBlocked(
+  cellMap: Map<number, number>,
+  gridDim: number,
+  halfExtent: number,
+  cellSize: number,
+  col: MapStaticCollider,
+  flag: number,
+): void {
+  if (col.kind === 'box') {
+    const pad = 0.45;
+    const minGx = Math.max(0, Math.floor((col.minX - pad + halfExtent) / cellSize));
+    const maxGx = Math.min(gridDim - 1, Math.floor((col.maxX + pad + halfExtent) / cellSize));
+    const minGz = Math.max(0, Math.floor((col.minZ - pad + halfExtent) / cellSize));
+    const maxGz = Math.min(gridDim - 1, Math.floor((col.maxZ + pad + halfExtent) / cellSize));
+    for (let gz = minGz; gz <= maxGz; gz++) {
+      for (let gx = minGx; gx <= maxGx; gx++) {
+        const wx = -halfExtent + (gx + 0.5) * cellSize;
+        const wz = -halfExtent + (gz + 0.5) * cellSize;
+        if (
+          wx >= col.minX - pad &&
+          wx <= col.maxX + pad &&
+          wz >= col.minZ - pad &&
+          wz <= col.maxZ + pad
+        ) {
+          const key = gz * gridDim + gx;
+          cellMap.set(key, (cellMap.get(key) ?? 0) | flag);
+        }
+      }
+    }
+  } else {
+    const r = col.radius + 0.35;
+    const minGx = Math.max(0, Math.floor((col.x - r + halfExtent) / cellSize));
+    const maxGx = Math.min(gridDim - 1, Math.floor((col.x + r + halfExtent) / cellSize));
+    const minGz = Math.max(0, Math.floor((col.z - r + halfExtent) / cellSize));
+    const maxGz = Math.min(gridDim - 1, Math.floor((col.z + r + halfExtent) / cellSize));
+    for (let gz = minGz; gz <= maxGz; gz++) {
+      for (let gx = minGx; gx <= maxGx; gx++) {
+        const wx = -halfExtent + (gx + 0.5) * cellSize;
+        const wz = -halfExtent + (gz + 0.5) * cellSize;
+        if (Math.hypot(wx - col.x, wz - col.z) <= r) {
+          const key = gz * gridDim + gx;
+          cellMap.set(key, (cellMap.get(key) ?? 0) | flag);
+        }
+      }
+    }
+  }
+}
+
 function clearCircleWalkable(
   cellMap: Map<number, number>,
   gridDim: number,
@@ -428,23 +480,9 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
         isOpenPavilion: b.isOpenPavilion,
         lightHex: b.assetKey === 'sv_bailian_forge' ? '#fb923c' : '#fde68a',
       });
-      if (!b.isOpenPavilion) {
-        stampBoxBlocked(
-          cellMap,
-          gridDim,
-          halfExtent,
-          cellSize,
-          b.x,
-          b.z,
-          Math.max(2, b.w * 0.42),
-          Math.max(2, b.d * 0.4),
-          IsoCellFlag.LOS_BLOCKED,
-          yaw,
-        );
-      }
     }
 
-    // 4 town gates with gate pillars blocked on sides and road archway open
+    // 4 town gates (exact pillar colliders stamped below from STARTER_VILLAGE_BUILDING_COLLIDERS)
     const gates: Array<{ id: string; key: string; x: number; z: number; yaw: number; pillarSide: 'x' | 'z' }> = [
       { id: 'gate_north', key: 'sv_town_gate_n', x: 0, z: -96, yaw: 0, pillarSide: 'x' },
       { id: 'gate_south', key: 'sv_town_gate_s', x: 0, z: 96, yaw: Math.PI, pillarSide: 'x' },
@@ -463,13 +501,6 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
         label: '青墨城门',
         rotationYaw: g.yaw,
       });
-      if (g.pillarSide === 'x') {
-        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, g.x - 8, g.z, 2.2, 2.5, IsoCellFlag.LOS_BLOCKED);
-        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, g.x + 8, g.z, 2.2, 2.5, IsoCellFlag.LOS_BLOCKED);
-      } else {
-        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, g.x, g.z - 8, 2.5, 2.2, IsoCellFlag.LOS_BLOCKED);
-        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, g.x, g.z + 8, 2.5, 2.2, IsoCellFlag.LOS_BLOCKED);
-      }
     }
 
     // 4.2 Circular perimeter wall collision (R = 96m, matching 13.2m wide gates at N/S/W/E)
@@ -543,9 +574,19 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
       });
     }
 
-    // Ensure all 4 gate corridors & NPC spots stay cleanly walkable
+    // Ensure all 4 gate corridors & NPC spots stay cleanly walkable, then stamp exact building/pillar/moon-gate colliders
     for (const g of gates) {
-      clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, g.x, g.z, 5.5);
+      clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, g.x, g.z, 2.2);
+    }
+    for (const col of STARTER_VILLAGE_BUILDING_COLLIDERS) {
+      stampStaticColliderBlocked(
+        cellMap,
+        gridDim,
+        halfExtent,
+        cellSize,
+        col,
+        IsoCellFlag.LOS_BLOCKED,
+      );
     }
     for (const npc of npcs) {
       clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, npc.x, npc.z, 2.0);
@@ -582,7 +623,7 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
       { kind: 'peony_pot', x: -36, z: -38 },
       { kind: 'peony_pot', x: -53, z: -42 },
       // 晴雪亭旁翠竹丛；月亮门移至南街正中 (0, 59)
-      { kind: 'moon_gate', x: 0, z: 59, w: 6, d: 3 },
+      { kind: 'moon_gate', x: 0, z: 59, w: 11, d: 3 },
       { kind: 'bamboo', x: 52, z: 38, w: 3.8, d: 3.8 },
       { kind: 'bamboo', x: 51, z: 52, w: 3.8, d: 3.8 },
       { kind: 'bamboo', x: 38, z: 53, w: 3.8, d: 3.8 },
@@ -1307,7 +1348,9 @@ export class IsoNavGrid {
     if (this.isWalkableLine(startCell.gx, startCell.gz, goalCell.gx, goalCell.gz)) {
       const targetPt =
         goalCell.gx === goalCellRaw.gx && goalCell.gz === goalCellRaw.gz
-          ? clampedGoal
+          ? isPointInsideStaticCollider(this.mapId, clampedGoal.x, clampedGoal.z)
+            ? resolveMapMovement(this.mapId, startX, startZ, clampedGoal.x, clampedGoal.z)
+            : clampedGoal
           : this.cellToWorld(goalCell.gx, goalCell.gz);
       return [targetPt];
     }
@@ -1452,7 +1495,13 @@ export class IsoNavGrid {
         furthest === rawCells.length - 1 &&
         goalCell.gx === goalCellRaw.gx &&
         goalCell.gz === goalCellRaw.gz;
-      smoothed.push(isFinalGoal ? clampedGoal : this.cellToWorld(chosen.gx, chosen.gz));
+      smoothed.push(
+        isFinalGoal
+          ? isPointInsideStaticCollider(this.mapId, clampedGoal.x, clampedGoal.z)
+            ? resolveMapMovement(this.mapId, anchor.gx * this.cellSize - this.halfExtent, anchor.gz * this.cellSize - this.halfExtent, clampedGoal.x, clampedGoal.z)
+            : clampedGoal
+          : this.cellToWorld(chosen.gx, chosen.gz),
+      );
       anchor = chosen;
       i = furthest + 1;
     }

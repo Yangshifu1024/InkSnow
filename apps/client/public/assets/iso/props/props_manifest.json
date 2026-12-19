@@ -93,9 +93,9 @@
     "image": "./assets/iso/props/moon_gate.png",
     "width": 340,
     "height": 316,
-    "anchorX": 0.5,
-    "anchorY": 0.85,
-    "worldUnitsWidth": 6.6,
+    "anchorX": 0.465,
+    "anchorY": 0.835,
+    "worldUnitsWidth": 11.4,
     "sway": false,
     "pixelArt": false
   },

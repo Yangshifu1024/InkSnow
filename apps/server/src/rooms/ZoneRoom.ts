@@ -21,6 +21,7 @@ import {
   expToNextLevel,
   isInsideSafeZone,
   isLevelLockedByTier,
+  resolveMapMovement,
   sanitizeHotbarConfig,
   scaleMonsterTemplateForParagonTier,
   type AnyQigongId,
@@ -261,8 +262,9 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
     }
 
     const spawn = WORLD_MAPS[this.mapId].spawnPoint;
-    const clamped =
+    const rawPos =
       row.mapId === this.mapId ? clampToMap(this.mapId, row.x, row.z) : spawn;
+    const clamped = resolveMapMovement(this.mapId, rawPos.x, rawPos.z, rawPos.x, rawPos.z);
 
     let cosmeticOverrides: CosmeticOverrides = {};
     try {
@@ -1809,8 +1811,10 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
         if (Math.abs(dx) > 0.001 || Math.abs(dz) > 0.001) {
           const prevX = player.x;
           const prevZ = player.z;
-          const next = clampToMap(
+          const next = resolveMapMovement(
             this.mapId,
+            prevX,
+            prevZ,
             prevX + dx * player.stats.moveSpeed * dt,
             prevZ + dz * player.stats.moveSpeed * dt,
           );

@@ -6,8 +6,10 @@ import {
   SKILL_ORDER_BY_SECT,
   clampToMap,
   getBurstSkillForSect,
+  getMapStaticColliders,
   isSelfCenteredAoeSkill,
   isoScreenToWorld,
+  resolveMapMovement,
   worldToIsoScreen,
   type ActiveCastDTO,
   type AnySkillId,
@@ -1563,6 +1565,9 @@ export class IsoWorldEngine implements WorldCanvasHandle {
   private resolveWalkableStep(x: number, z: number, stepX: number, stepZ: number): IsoWorldPoint {
     const nx = x + stepX;
     const nz = z + stepZ;
+    if (getMapStaticColliders(this.mapId).length > 0) {
+      return resolveMapMovement(this.mapId, x, z, nx, nz);
+    }
     const clamped = clampToMap(this.mapId, nx, nz, 2);
     if (!this.navGrid) return clamped;
     if (this.navGrid.isWalkable(clamped.x, clamped.z)) return clamped;

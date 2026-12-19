@@ -874,6 +874,48 @@ export class IsoMapRenderer {
         }
       }
       this.cullables.push({ node: container, sx: scr.sx, sy: scr.sy, pad: 140 });
+    } else if (prop.kind === 'moon_gate') {
+      const propAsset =
+        this.registry.getPropAsset(prop.kind) ?? this.registry.getPropAsset(prop.assetKey);
+      if (propAsset) {
+        const targetPxW = propAsset.meta.worldUnitsWidth * PX_PER_WORLD_METER;
+        const scale = (targetPxW / Math.max(1, propAsset.meta.width)) * (prop.scale ?? 1.0);
+        // 仅在左右石基脚下绘制紧贴 2:1 等距轴线的接地阴影，门洞中央保持透空杜绝悬浮感
+        const shadow = new Graphics();
+        const addPlinthStrip = (x0: number, x1: number) => {
+          const sx0 = x0 * scale;
+          const sx1 = x1 * scale;
+          const sy0 = sx0 * 0.5;
+          const sy1 = sx1 * 0.5;
+          const fx = -6 * scale;
+          const fy = 3 * scale;
+          const bx = 28 * scale;
+          const by = -14 * scale;
+          shadow
+            .poly([
+              sx0 + fx,
+              sy0 + fy,
+              sx1 + fx,
+              sy1 + fy,
+              sx1 + bx,
+              sy1 + by,
+              sx0 + bx,
+              sy0 + by,
+            ])
+            .fill({ color: 0x16201a, alpha: 0.22 });
+        };
+        addPlinthStrip(-130, -32);
+        addPlinthStrip(32, 130);
+        container.addChild(shadow);
+
+        const sp = new Sprite(propAsset.texture);
+        sp.anchor.set(propAsset.meta.anchorX, propAsset.meta.anchorY);
+        sp.scale.set(scale);
+        // 原图墙基斜率约 98/256 (0.383)，施加 skew.y = 0.117 使墙柱保持竖直且墙基严丝合缝贴合 2:1 砖缝
+        sp.skew.y = 0.117;
+        container.addChild(sp);
+      }
+      this.cullables.push({ node: container, sx: scr.sx, sy: scr.sy, pad: 340 });
     } else {
       const propAsset =
         this.registry.getPropAsset(prop.kind) ?? this.registry.getPropAsset(prop.assetKey);

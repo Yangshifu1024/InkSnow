@@ -382,10 +382,10 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
                 <div className="mb-5 flex items-center justify-between border-b border-[rgba(154,114,54,0.28)] pb-3">
                   <div>
                     <h2 className="font-serif-wuxia text-xl font-bold tracking-wider text-[#1f272b]">
-                      {mode === 'login' ? '少侠登榜入镇' : '名录立号启程'}
+                      {mode === 'login' ? '仗剑重逢' : '题名江湖'}
                     </h2>
                   </div>
-                  <SealStamp text={mode === 'login' ? '入籍' : '立契'} tone="vermilion" size="sm" />
+                  <SealStamp text={mode === 'login' ? '归来' : '题名'} tone="vermilion" size="sm" />
                 </div>
 
                 {error && (
@@ -426,7 +426,7 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
                         : 'text-[#4f473c] hover:text-[#1f272b]'
                     }`}
                   >
-                    注册新账号
+                    注册账号
                   </button>
                 </div>
 
@@ -516,10 +516,10 @@ export function AuthScreen({ onEnterWorld }: AuthScreenProps) {
                     className="inksnow-btn-vermilion w-full rounded-xl py-3 text-sm font-bold tracking-[0.14em] disabled:opacity-50"
                   >
                     {busy
-                      ? '驿站核验中...'
+                      ? '核验拜帖中...'
                       : mode === 'login'
-                        ? '踏入青墨镇'
-                        : '立名入江湖'}
+                        ? '再入江湖'
+                        : '仗剑启程'}
                   </button>
                 </form>
               </div>
