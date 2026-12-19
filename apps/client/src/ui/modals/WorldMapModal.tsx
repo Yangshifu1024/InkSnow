@@ -29,6 +29,7 @@ const LARGE_MAP_HALF = LARGE_MAP_SIZE / 2;
 const HAND_PAINTED_MAPS: Partial<Record<MapId, string>> = {
   starter_village: './assets/iso/ui/starter_village_map.png',
   taoxi_road: './assets/iso/ui/taoxi_road_map.png',
+  cuisong_forest: './assets/iso/ui/cuisong_forest_map.png',
 };
 
 const PARADIGM_LABELS: Record<string, string> = {
@@ -69,7 +70,22 @@ const TAOXI_ROAD_PLAQUES: RegionPlaqueDef[] = [
   { id: 'pl_tx_bandit_n', label: '桃溪北坡', levelText: 'Lv.12', x: 0, z: -74, tone: 'jade' },
 ];
 
-// 将镇内与桃溪营地 NPC 姓名错落排布在安全区内外缘（带细引线），彻底杜绝相互遮挡
+const REGION_PLAQUES_BY_MAP: Partial<Record<MapId, RegionPlaqueDef[]>> = {
+  starter_village: STARTER_VILLAGE_PLAQUES,
+  taoxi_road: TAOXI_ROAD_PLAQUES,
+  cuisong_forest: [
+    { id: 'pl_cs_bear_sw', label: '巨熊林洞', levelText: 'Lv.29', x: -185, z: 185, tone: 'vermilion' },
+    { id: 'pl_cs_pine_se', label: '断松岗', levelText: 'Lv.29', x: 185, z: 185, tone: 'vermilion' },
+    { id: 'pl_cs_ape_n', label: '北松猿道', levelText: 'Lv.24', x: 0, z: -108, tone: 'gold' },
+    { id: 'pl_cs_ape_s', label: '南松猿道', levelText: 'Lv.24', x: 0, z: 108, tone: 'gold' },
+    { id: 'pl_cs_bear_e', label: '东深松径', levelText: 'Lv.27', x: 158, z: 0, tone: 'vermilion' },
+    { id: 'pl_cs_bear_w', label: '西深松径', levelText: 'Lv.27', x: -158, z: 0, tone: 'vermilion' },
+    { id: 'pl_cs_sq_e', label: '东松狸林', levelText: 'Lv.22', x: 74, z: 0, tone: 'jade' },
+    { id: 'pl_cs_sq_w', label: '西松狸林', levelText: 'Lv.22', x: -74, z: 0, tone: 'jade' },
+  ],
+};
+
+// 将各域安全营地 NPC 姓名错落排布在安全区内外缘（带细引线），彻底杜绝相互遮挡
 const NPC_LABEL_POSITIONS: Record<string, { dx: number; dy: number; anchor?: 'start' | 'middle' | 'end' }> = {
   shen_qingya: { dx: 0, dy: -52, anchor: 'middle' },
   gu_qingchuan: { dx: -52, dy: -40, anchor: 'end' },
@@ -79,11 +95,18 @@ const NPC_LABEL_POSITIONS: Record<string, { dx: number; dy: number; anchor?: 'st
   lie_qianshan: { dx: 52, dy: -40, anchor: 'start' },
   shen_xingyuan: { dx: 56, dy: -14, anchor: 'start' },
   qian_manguan: { dx: 54, dy: 14, anchor: 'start' },
+  // 02 桃溪古道
   lu_feiyu: { dx: 0, dy: -36, anchor: 'middle' },
   hua_xiaoman: { dx: 42, dy: -16, anchor: 'start' },
   lu_sanchui: { dx: -42, dy: -16, anchor: 'end' },
   wen_qingxue: { dx: -40, dy: 24, anchor: 'end' },
   zhou_butou: { dx: 40, dy: 24, anchor: 'start' },
+  // 03 翠松林海
+  lin_shufeng: { dx: 0, dy: -36, anchor: 'middle' },
+  song_renbo: { dx: 42, dy: -16, anchor: 'start' },
+  shi_gandang: { dx: -42, dy: -16, anchor: 'end' },
+  mu_wanqing: { dx: -40, dy: 24, anchor: 'end' },
+  wei_changqing: { dx: 40, dy: 24, anchor: 'start' },
 };
 
 interface WorldMapModalProps {
@@ -394,9 +417,9 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                     );
                   })}
 
-                {/* 古风竖排刷怪地名印签（青墨镇 / 桃溪古道聚合去重，清晰通透不重叠） */}
-                {mapId === 'starter_village' || mapId === 'taoxi_road'
-                  ? (mapId === 'starter_village' ? STARTER_VILLAGE_PLAQUES : TAOXI_ROAD_PLAQUES).map(
+                {/* 古风竖排刷怪地名印签（手绘大域聚合去重，清晰通透不重叠） */}
+                {REGION_PLAQUES_BY_MAP[mapId]
+                  ? REGION_PLAQUES_BY_MAP[mapId]!.map(
                       (pl) => {
                         const pt = project(pl.x, pl.z);
                         const bgHex =

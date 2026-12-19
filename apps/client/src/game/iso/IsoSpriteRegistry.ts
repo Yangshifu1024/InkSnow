@@ -765,7 +765,14 @@ export class IsoSpriteRegistry {
       | 'autumn_leaf'
       | 'barren_rock'
       | 'bamboo_moss'
-      | 'creek_water',
+      | 'creek_water'
+      | 'pine_forest'
+      | 'waterfall_stone'
+      | 'marsh_flower'
+      | 'forge_ochre'
+      | 'lava_stream'
+      | 'snow_stone'
+      | 'snow_field',
   ): LoadedTilePattern | null {
     return this.tilePatterns.get(key) ?? null;
   }

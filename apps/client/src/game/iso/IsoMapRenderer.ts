@@ -57,7 +57,7 @@ export class IsoMapRenderer {
   private lanternHalos: Array<{ g: Graphics; phase: number }> = [];
   private ambientParticles: Array<{
     g: Graphics;
-    kind: 'petal' | 'leaf' | 'smoke' | 'ember';
+    kind: 'petal' | 'leaf' | 'smoke' | 'ember' | 'snow';
     originX: number;
     originY: number;
     life: number;
@@ -178,7 +178,43 @@ export class IsoMapRenderer {
       .fill({ color: data.theme.groundHex })
       .stroke({ color: 0x3b4d36, width: 6, alpha: 0.45 });
 
-    const grassTile = this.registry.getTilePattern('grass');
+    const resolveBaseTileKey = (
+      id: MapId,
+    ):
+      | 'grass'
+      | 'pine_forest'
+      | 'autumn_leaf'
+      | 'waterfall_stone'
+      | 'bamboo_moss'
+      | 'marsh_flower'
+      | 'forge_ochre'
+      | 'snow_stone'
+      | 'snow_field' => {
+      switch (id) {
+        case 'cuisong_forest':
+          return 'pine_forest';
+        case 'redmaple_valley':
+          return 'autumn_leaf';
+        case 'waterfall_plank':
+          return 'waterfall_stone';
+        case 'bamboo_mist':
+          return 'bamboo_moss';
+        case 'herb_marsh':
+          return 'marsh_flower';
+        case 'crimson_forge':
+          return 'forge_ochre';
+        case 'snowlisten_pass':
+          return 'snow_stone';
+        case 'snow_summit':
+        case 'paragon_realm':
+          return 'snow_field';
+        default:
+          return 'grass';
+      }
+    };
+    const grassTile =
+      this.registry.getTilePattern(resolveBaseTileKey(data.mapId)) ??
+      this.registry.getTilePattern('grass');
     if (grassTile) {
       const boxW = ext * ISO_HALF_W * 4;
       const boxH = ext * ISO_HALF_H * 4;
@@ -233,7 +269,13 @@ export class IsoMapRenderer {
     const autumnTile = this.registry.getTilePattern('autumn_leaf');
     const barrenTile = this.registry.getTilePattern('barren_rock');
     const bambooTile = this.registry.getTilePattern('bamboo_moss');
+    const lavaStreamTile = this.registry.getTilePattern('lava_stream');
     const creekWaterTile = this.registry.getTilePattern('creek_water');
+    const isForgeMap = data.mapId === 'crimson_forge';
+    const isSnowMap =
+      data.mapId === 'snowlisten_pass' ||
+      data.mapId === 'snow_summit' ||
+      data.mapId === 'paragon_realm';
 
     // Macro sunlit/dappled-shade ground variation to eliminate wallpaper repetition
     const macroG = new Graphics();
@@ -498,10 +540,12 @@ export class IsoMapRenderer {
     const plazaOverlays: Container[] = [];
     for (const d of data.decals) {
       if (d.kind === 'creek') {
-        // S 形多段线溪流（桃溪古道 1:1 对齐设定图曲流）
-        if (data.mapId === 'taoxi_road' && d.points && d.points.length >= 2) {
+        // S 形多段线溪流 / 熔岩槽 / 冰溪（桃溪古道与 03-11 大域共用）
+        if (d.points && d.points.length >= 2) {
           const pts = d.points;
           const baseHalfW = d.w * 0.5;
+          const isLava = isForgeMap && d.colorHex.toLowerCase().includes('e0');
+          const streamTile = isLava ? (lavaStreamTile ?? creekWaterTile) : creekWaterTile;
           const makePolyRibbon = (extraHalfW: number, wobAmp: number, phaseShift: number) => {
             const left: Array<{ x: number; y: number }> = [];
             const right: Array<{ x: number; y: number }> = [];
@@ -516,7 +560,9 @@ export class IsoMapRenderer {
               tz /= len;
               const nx = -tz;
               const nz = tx;
-              const nearBridge = TAOXI_BRIDGES.some((b) => Math.hypot(cur.x - b.x, cur.z - b.z) < 14);
+              const nearBridge =
+                data.mapId === 'taoxi_road' &&
+                TAOXI_BRIDGES.some((b) => Math.hypot(cur.x - b.x, cur.z - b.z) < 14);
               const pinch = nearBridge ? 0.2 : 1.0;
               const lw = (Math.sin(i * 0.7 + phaseShift) * 0.6 + Math.cos(i * 1.4 - phaseShift) * 0.4) * wobAmp * pinch;
               const rw = (Math.cos(i * 0.65 - phaseShift) * 0.6 + Math.sin(i * 1.3 + phaseShift) * 0.4) * wobAmp * pinch;
@@ -528,18 +574,40 @@ export class IsoMapRenderer {
             return [...left, ...right.reverse()];
           };
 
-          creekG
-            .poly(makePolyRibbon(4.0, 0.7, 0.4))
-            .fill({ color: 0x6f9458, alpha: 0.34 })
-            .poly(makePolyRibbon(2.3, 0.55, 1.5))
-            .fill({ color: 0x9ab072, alpha: 0.46 })
-            .poly(makePolyRibbon(1.2, 0.4, 2.7))
-            .fill({ color: 0xcab88c, alpha: 0.84 })
-            .poly(makePolyRibbon(0.25, 0.22, 3.6))
-            .fill({ color: 0x7fd2da, alpha: 0.94 });
+          if (isLava) {
+            creekG
+              .poly(makePolyRibbon(4.0, 0.6, 0.4))
+              .fill({ color: 0x6b3f2b, alpha: 0.42 })
+              .poly(makePolyRibbon(2.2, 0.45, 1.5))
+              .fill({ color: 0x8f4d28, alpha: 0.62 })
+              .poly(makePolyRibbon(1.0, 0.3, 2.7))
+              .fill({ color: 0xc9732a, alpha: 0.88 })
+              .poly(makePolyRibbon(0.25, 0.2, 3.6))
+              .fill({ color: 0xffb347, alpha: 0.94 });
+          } else if (isSnowMap) {
+            creekG
+              .poly(makePolyRibbon(4.0, 0.6, 0.4))
+              .fill({ color: 0x8baec4, alpha: 0.34 })
+              .poly(makePolyRibbon(2.2, 0.45, 1.5))
+              .fill({ color: 0xb6d3e6, alpha: 0.56 })
+              .poly(makePolyRibbon(1.0, 0.3, 2.7))
+              .fill({ color: 0xd9edf7, alpha: 0.88 })
+              .poly(makePolyRibbon(0.25, 0.2, 3.6))
+              .fill({ color: 0x88cde8, alpha: 0.94 });
+          } else {
+            creekG
+              .poly(makePolyRibbon(4.0, 0.7, 0.4))
+              .fill({ color: 0x6f9458, alpha: 0.34 })
+              .poly(makePolyRibbon(2.3, 0.55, 1.5))
+              .fill({ color: 0x9ab072, alpha: 0.46 })
+              .poly(makePolyRibbon(1.2, 0.4, 2.7))
+              .fill({ color: 0xcab88c, alpha: 0.84 })
+              .poly(makePolyRibbon(0.25, 0.22, 3.6))
+              .fill({ color: 0x7fd2da, alpha: 0.94 });
+          }
 
           const waterPoly = makePolyRibbon(0.0, 0.0, 0.0);
-          if (creekWaterTile) {
+          if (streamTile) {
             let minX = Infinity;
             let maxX = -Infinity;
             let minY = Infinity;
@@ -551,29 +619,30 @@ export class IsoMapRenderer {
               if (p.y > maxY) maxY = p.y;
             }
             const waterTiling = new TilingSprite({
-              texture: creekWaterTile.texture,
+              texture: streamTile.texture,
               width: Math.max(1, Math.ceil(maxX - minX)),
               height: Math.max(1, Math.ceil(maxY - minY)),
             });
             waterTiling.position.set(minX, minY);
-            const wtScale = creekWaterTile.meta.tileScale ?? 0.65;
+            const wtScale = streamTile.meta.tileScale ?? 0.65;
             waterTiling.tileScale.set(wtScale, wtScale);
             waterTiling.alpha = 0.95;
             const waterMask = new Graphics().poly(waterPoly).fill({ color: 0xffffff });
             waterTiling.mask = waterMask;
             creekLayers.push(waterMask, waterTiling);
-            this.creekWaterTilings.push({ tiling: waterTiling, speedX: -24, speedY: 16 });
+            this.creekWaterTilings.push({ tiling: waterTiling, speedX: isLava ? -12 : -24, speedY: isLava ? 8 : 16 });
           } else {
-            creekG.poly(waterPoly).fill({ color: 0x7ed4df, alpha: 0.94 });
+            creekG.poly(waterPoly).fill({ color: isLava ? 0xf59e0b : 0x7ed4df, alpha: 0.94 });
           }
 
           const shimmer = new Graphics();
+          const shimColor = isLava ? 0xffe082 : 0xe8fbff;
           for (let i = 0; i < pts.length; i += 3) {
             const p = pts[i]!;
             const sc = worldToIsoScreen(p.x, p.z);
-            shimmer.ellipse(sc.sx, sc.sy, 20, 5).fill({ color: 0xe8fbff, alpha: 0.28 });
+            shimmer.ellipse(sc.sx, sc.sy, 20, 5).fill({ color: shimColor, alpha: 0.28 });
             if (i % 6 === 0) {
-              shimmer.ellipse(sc.sx + 8, sc.sy - 2.5, 11, 2.8).fill({ color: 0xffffff, alpha: 0.44 });
+              shimmer.ellipse(sc.sx + 8, sc.sy - 2.5, 11, 2.8).fill({ color: 0xffffff, alpha: isLava ? 0.36 : 0.44 });
             }
           }
           this.creekShimmer = shimmer;
@@ -875,8 +944,8 @@ export class IsoMapRenderer {
         continue;
       }
 
-      if (data.mapId === 'taoxi_road' && d.kind === 'camp_pad') {
-        // 设定图 1:1 规整方形（等距正菱形）暖青石板营地
+      if (data.mapId !== 'starter_village' && d.kind === 'camp_pad') {
+        // 规整方形（等距正菱形）暖青石板营地（桃溪古道与 03-11 大域共用）
         const hw = d.w * 0.5;
         const hd = d.d * 0.5;
         const sqPts = [
@@ -896,8 +965,8 @@ export class IsoMapRenderer {
         const decoG = new Graphics();
         decoG
           .poly(sqPts.map((p) => ({ x: p.sx, y: p.sy })))
-          .stroke({ color: 0x807462, width: 6, alpha: 0.66 })
-          .stroke({ color: 0xd8cab2, width: 2.5, alpha: 0.85 });
+          .stroke({ color: isSnowMap ? 0x9ab4c8 : isForgeMap ? 0x7c4e32 : 0x807462, width: 6, alpha: 0.66 })
+          .stroke({ color: isSnowMap ? 0xeaf4fa : isForgeMap ? 0xd9a774 : 0xd8cab2, width: 2.5, alpha: 0.85 });
         plazaOverlays.push(decoG);
         continue;
       }
@@ -1337,6 +1406,75 @@ export class IsoMapRenderer {
         for (let i = 0; i < 5; i++) {
           addTaoxiParticle('ember', fx, fz, -34, 1.8 + (i % 3) * 0.3, 6, -34, i * 1.25);
         }
+      }
+    } else {
+      const addBiomeParticle = (
+        kind: 'petal' | 'leaf' | 'ember' | 'snow',
+        wx: number,
+        wz: number,
+        vyOffset: number,
+        maxLife: number,
+        vx: number,
+        vy: number,
+        phase: number,
+      ) => {
+        const sc = worldToIsoScreen(wx, wz);
+        const g = new Graphics();
+        if (kind === 'snow') {
+          g.circle(0, 0, 2.2 + (phase > 3 ? 0.9 : 0)).fill({ color: 0xffffff, alpha: 0.88 });
+        } else if (kind === 'ember') {
+          g.circle(0, 0, 2.4).fill({ color: phase > 3 ? 0xffd166 : 0xff9f43, alpha: 0.9 });
+        } else if (kind === 'petal') {
+          g.ellipse(0, 0, 4.2, 2.4).fill({ color: phase > 3 ? 0xfee2e2 : 0xf9a8d4, alpha: 0.86 });
+        } else {
+          const leafCol =
+            data.mapId === 'redmaple_valley'
+              ? phase > 3
+                ? 0xe05a3a
+                : 0xf4a261
+              : data.mapId === 'bamboo_mist'
+                ? 0x76b87f
+                : 0x5fa667;
+          g.ellipse(0, 0, 4.6, 2.2).fill({ color: leafCol, alpha: 0.86 });
+        }
+        g.position.set(sc.sx, sc.sy + vyOffset);
+        this.ambientLayer.addChild(g);
+        this.ambientParticles.push({
+          g,
+          kind,
+          originX: sc.sx,
+          originY: sc.sy + vyOffset,
+          life: (phase / (Math.PI * 2)) * maxLife,
+          maxLife,
+          vx,
+          vy,
+          phase,
+        });
+      };
+      const kind: 'petal' | 'leaf' | 'ember' | 'snow' = isSnowMap
+        ? 'snow'
+        : isForgeMap
+          ? 'ember'
+          : data.mapId === 'herb_marsh'
+            ? 'petal'
+            : 'leaf';
+      const count = isSnowMap ? 44 : 28;
+      const spread = Math.min(200, ext - 20);
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2;
+        const r = 18 + (i % 7) * (spread / 7);
+        const wx = cfg.safeZone.x + Math.cos(a) * r;
+        const wz = cfg.safeZone.z + Math.sin(a) * r;
+        addBiomeParticle(
+          kind,
+          wx,
+          wz,
+          kind === 'ember' ? -30 : -140,
+          kind === 'ember' ? 2.8 + (i % 3) * 0.4 : 6.2 + (i % 4),
+          kind === 'ember' ? 8 : 22,
+          kind === 'ember' ? -38 : 30,
+          (i * 0.91) % (Math.PI * 2),
+        );
       }
     }
   }
@@ -2189,6 +2327,8 @@ export class IsoMapRenderer {
       } else if (p.kind === 'ember') {
         p.g.scale.set(1.0 - t * 0.65);
         p.g.alpha = Math.sin(t * Math.PI);
+      } else if (p.kind === 'snow') {
+        p.g.alpha = Math.sin(t * Math.PI) * 0.92;
       } else {
         p.g.rotation = Math.sin(nowSec * 1.8 + p.phase) * 0.5;
         p.g.alpha = Math.sin(t * Math.PI) * 0.9;

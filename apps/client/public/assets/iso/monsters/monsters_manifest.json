@@ -388,5 +388,33 @@
         }
       }
     }
+  },
+  "cuisong_squirrel": {
+    "image": "./assets/iso/monsters/cuisong_squirrel.png",
+    "width": 240,
+    "height": 240,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "cuisong_ape": {
+    "image": "./assets/iso/monsters/cuisong_ape.png",
+    "width": 260,
+    "height": 234,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "cuisong_bear": {
+    "image": "./assets/iso/monsters/cuisong_bear.png",
+    "width": 280,
+    "height": 259,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "cuisong_giantbear": {
+    "image": "./assets/iso/monsters/cuisong_giantbear.png",
+    "width": 320,
+    "height": 308,
+    "anchorX": 0.5,
+    "anchorY": 0.92
   }
 }

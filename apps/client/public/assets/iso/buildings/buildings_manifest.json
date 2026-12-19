@@ -191,5 +191,27 @@
     "worldUnitsWidth": 17.5,
     "pixelArt": false,
     "hasBakedPlaque": true
+  },
+  "cs_post_pavilion": {
+    "image": "./assets/iso/buildings/cs_post_pavilion.png",
+    "label": "松林驿亭",
+    "width": 620,
+    "height": 601,
+    "anchorX": 0.5,
+    "anchorY": 0.80,
+    "worldUnitsWidth": 14.5,
+    "pixelArt": false,
+    "hasBakedPlaque": true
+  },
+  "cs_tea_pavilion": {
+    "image": "./assets/iso/buildings/cs_tea_pavilion.png",
+    "label": "松风茶亭",
+    "width": 600,
+    "height": 532,
+    "anchorX": 0.5,
+    "anchorY": 0.80,
+    "worldUnitsWidth": 12.2,
+    "pixelArt": false,
+    "hasBakedPlaque": true
   }
 }

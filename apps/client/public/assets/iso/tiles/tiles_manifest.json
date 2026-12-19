@@ -47,5 +47,12 @@
     "height": 512,
     "tileScale": 0.65,
     "pixelArt": false
+  },
+  "pine_forest": {
+    "image": "./assets/iso/tiles/pine_forest_pattern.png",
+    "width": 512,
+    "height": 512,
+    "tileScale": 0.56,
+    "pixelArt": false
   }
 }

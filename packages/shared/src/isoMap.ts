@@ -13,6 +13,10 @@ import {
   TAOXI_ROAD_STATIC_COLLIDERS,
   TAOXI_STRONGHOLDS,
   clampToMap,
+  getMapRiverPolyline,
+  getMapRiverSpec,
+  getMapStaticColliders,
+  getPolylineNearest,
   getStarterVillageCreekCenterX,
   getStarterVillageCreekEdges,
   getStarterVillageWallSignedDist,
@@ -1885,6 +1889,117 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
       x: 8,
       z: -14,
     });
+  } else if (mapId === 'cuisong_forest') {
+    const sx = cfg.safeZone.x;
+    const sz = cfg.safeZone.z;
+    const riverSpec = getMapRiverSpec(mapId)!;
+    const riverPoly = getMapRiverPolyline(mapId)!;
+
+    // 1) 规整方形「松风营」青石板营地 + 曲流松溪 + 双首领坪 + 四向泥土林道
+    decals.push(
+      { kind: 'camp_pad', x: sx, z: sz, w: 56, d: 56, colorHex: '#d4c8b2', alpha: 0.96 },
+      { kind: 'creek', x: 0, z: 0, w: riverSpec.halfWidth * 2, d: 0, colorHex: '#5ca9b8', points: riverPoly.map((p) => ({ x: p.x, z: p.z })) },
+      { kind: 'arena_ring', x: -185, z: 185, w: 46, d: 46, colorHex: '#b4afa0', alpha: 0.65 },
+      { kind: 'arena_ring', x: 185, z: 185, w: 48, d: 48, colorHex: '#c2b9a2', alpha: 0.72 },
+      // 四向蜿蜒林道（北/西/东桥/南桥/双首领支路）
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.5, d: 0, colorHex: '#c6ad84', points: [{ x: 0, z: -28 }, { x: -6, z: -82 }, { x: 8, z: -138 }, { x: 0, z: -206 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.5, d: 0, colorHex: '#c6ad84', points: [{ x: -28, z: 0 }, { x: -84, z: -8 }, { x: -146, z: 6 }, { x: -204, z: 0 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.0, d: 0, colorHex: '#c6ad84', points: [{ x: 28, z: 0 }, { x: 64, z: 26 }, { x: 88, z: 68 }, { x: 112, z: 86 }, { x: 158, z: 98 }, { x: 204, z: 94 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.0, d: 0, colorHex: '#c6ad84', points: [{ x: 0, z: 28 }, { x: -12, z: 86 }, { x: 6, z: 138 }, { x: 26, z: 174 }, { x: 76, z: 186 }, { x: 162, z: 185 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 7.5, d: 0, colorHex: '#c6ad84', points: [{ x: -12, z: 86 }, { x: -78, z: 118 }, { x: -136, z: 156 }, { x: -168, z: 182 }] },
+    );
+
+    // 2) 标记松溪水域阻挡 + 两座原木拱桥通行
+    for (let gz = 0; gz < gridDim; gz++) {
+      for (let gx = 0; gx < gridDim; gx++) {
+        const pt = { x: -halfExtent + (gx + 0.5) * cellSize, z: -halfExtent + (gz + 0.5) * cellSize };
+        const near = getPolylineNearest(riverPoly, pt.x, pt.z, riverSpec.halfWidth + 0.6);
+        if (!near.inWater) continue;
+        const onBridge = riverSpec.bridges.some((br) =>
+          br.axis === 'ew'
+            ? Math.abs(pt.x - br.x) <= br.halfAlong && Math.abs(pt.z - br.z) <= br.deckHalfAcross + 0.4
+            : Math.abs(pt.z - br.z) <= br.halfAlong && Math.abs(pt.x - br.x) <= br.deckHalfAcross + 0.4,
+        );
+        if (!onBridge) {
+          cellMap.set(gz * gridDim + gx, IsoCellFlag.WATER | IsoCellFlag.BLOCKED);
+        }
+      }
+    }
+
+    // 3) 营地建筑 + 双首领台地标 + 两座松木拱桥
+    props.push(
+      { id: 'cs_post_pavilion', kind: 'building', assetKey: 'cs_post_pavilion', x: 0, z: -26, w: 12.4, d: 9.0, label: '松林驿亭', lightHex: '#fde68a' },
+      { id: 'cs_herb_stall', kind: 'stall', assetKey: 'cs_herb_stall', x: 21.5, z: -5.2, w: 7.0, d: 6.5, label: '山草堂' },
+      { id: 'cs_forge_furnace', kind: 'furnace', assetKey: 'sv_forge_furnace', x: -21.5, z: -5.5, w: 6.0, d: 6.0, label: '林间锻炉', lightHex: '#ffaa55' },
+      { id: 'cs_tea_pavilion', kind: 'building', assetKey: 'cs_tea_pavilion', x: -19.8, z: 17.0, w: 10.0, d: 8.0, label: '松风茶亭', lightHex: '#fde68a' },
+      { id: 'cs_bounty_sign', kind: 'trail_sign', assetKey: 'prop_trail_sign', x: 18.5, z: 16.0, w: 2.2, d: 2.2 },
+      { id: 'cs_camp_lantern_w', kind: 'lantern', assetKey: 'prop_stone_lantern', x: -10, z: -26, w: 2, d: 2, lightHex: '#ffd166' },
+      { id: 'cs_camp_lantern_e', kind: 'lantern', assetKey: 'prop_stone_lantern', x: 10, z: -26, w: 2, d: 2, lightHex: '#ffd166' },
+      // 双首领台
+      { id: 'cs_bear_cavern', kind: 'terrain_landmark', assetKey: 'cs_bear_cavern', x: -200, z: 163, w: 22, d: 14, label: '巨熊林洞' },
+      { id: 'cs_broken_pine_altar', kind: 'terrain_landmark', assetKey: 'cs_broken_pine_altar', x: 185, z: 185, w: 24, d: 16, label: '断松岗' },
+      { id: 'cs_boss_pine_se', kind: 'terrain_landmark', assetKey: 'cs_giant_pine', x: 204, z: 164, w: 13.5, d: 9.0 },
+    );
+    for (const br of riverSpec.bridges) {
+      props.push({
+        id: br.id,
+        kind: 'bridge',
+        assetKey: br.assetKey,
+        x: br.x,
+        z: br.z,
+        w: br.axis === 'ew' ? 18 : 10,
+        d: br.axis === 'ew' ? 10 : 18,
+      });
+    }
+
+    // 4) 古松林海植被（避开营地/主道/溪流/首领台/NPC）
+    const rand = makePrng(hashSeed('cuisong_forest_v2'));
+    for (let i = 0; i < 96; i++) {
+      const tx = Math.round((rand() * 2 - 1) * (halfExtent - 20));
+      const tz = Math.round((rand() * 2 - 1) * (halfExtent - 20));
+      if (Math.hypot(tx - sx, tz - sz) < 42) continue;
+      if (Math.hypot(tx + 185, tz - 185) < 34 || Math.hypot(tx - 185, tz - 185) < 34) continue;
+      if (Math.abs(tx) < 12 || Math.abs(tz) < 12) continue;
+      const nearRiver = getPolylineNearest(riverPoly, tx, tz, riverSpec.halfWidth + 8);
+      if (nearRiver.inWater) continue;
+      if (!isClearOfPoints(tx, tz, npcs, 8)) continue;
+      const useGiant = i % 9 === 0;
+      props.push({
+        id: `cs_pine_${i}`,
+        kind: useGiant ? 'terrain_landmark' : 'pine_tree',
+        assetKey: useGiant ? 'cs_giant_pine' : 'prop_pine_tree',
+        x: tx,
+        z: tz,
+        w: useGiant ? 11.5 : 4.8,
+        d: useGiant ? 7.5 : 4.8,
+        scale: useGiant ? 0.85 + rand() * 0.22 : 0.92 + rand() * 0.34,
+      });
+      stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, tx, tz, 1.0, 1.0, IsoCellFlag.BLOCKED);
+    }
+
+    // 5) 四周翠松远峰合围（零雪山零红枫）
+    const csHorizon: Array<[string, string, number, number, number, number]> = [
+      ['cs_h_n1', 'cs_pine_ridge_1', -145, -268, 1.3, 58],
+      ['cs_h_n2', 'cs_pine_ridge_2', 0, -272, 1.4, 52],
+      ['cs_h_n3', 'cs_pine_ridge_1', 148, -268, 1.3, 58],
+      ['cs_h_e1', 'cs_pine_ridge_2', 268, -110, 1.3, 52],
+      ['cs_h_e2', 'cs_pine_ridge_1', 270, 95, 1.35, 58],
+      ['cs_h_w1', 'cs_pine_ridge_1', -268, -105, 1.3, 58],
+      ['cs_h_w2', 'cs_pine_ridge_2', -270, 98, 1.35, 52],
+      ['cs_h_s1', 'cs_pine_ridge_2', -120, 268, 1.3, 52],
+      ['cs_h_s2', 'cs_pine_ridge_1', 120, 268, 1.3, 58],
+    ];
+    for (const [id, key, x, z, sc, w] of csHorizon) {
+      props.push({ id, kind: 'terrain_landmark', assetKey: key, x, z, w: w * sc, d: w * sc * 0.45, scale: sc });
+    }
+
+    for (const col of getMapStaticColliders(mapId)) {
+      stampStaticColliderBlocked(cellMap, gridDim, halfExtent, cellSize, col, IsoCellFlag.LOS_BLOCKED);
+    }
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 0, 4, 2.5);
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, -185, 185, 4.0);
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 185, 185, 4.0);
+    gameObjects.push({ id: 'cuisong_forest_waypoint', kind: 'waypoint', name: '翠松林海驿碑', x: 8, z: -14 });
   } else {
     // Generic data-driven outdoor / camp layout (including taoxi_road and 03-10 extended maps)
     const sx = cfg.safeZone.x;

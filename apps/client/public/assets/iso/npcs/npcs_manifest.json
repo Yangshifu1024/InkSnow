@@ -89,5 +89,40 @@
     "height": 200,
     "anchorX": 0.5,
     "anchorY": 0.94
+  },
+  "lin_shufeng": {
+    "image": "./assets/iso/npcs/lin_shufeng.png",
+    "width": 172,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "song_renbo": {
+    "image": "./assets/iso/npcs/song_renbo.png",
+    "width": 173,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "shi_gandang": {
+    "image": "./assets/iso/npcs/shi_gandang.png",
+    "width": 155,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "mu_wanqing": {
+    "image": "./assets/iso/npcs/mu_wanqing.png",
+    "width": 122,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "wei_changqing": {
+    "image": "./assets/iso/npcs/wei_changqing.png",
+    "width": 143,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
   }
 }

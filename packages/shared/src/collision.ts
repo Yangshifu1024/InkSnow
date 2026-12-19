@@ -293,9 +293,194 @@ export const TAOXI_ROAD_STATIC_COLLIDERS: readonly MapStaticCollider[] = [
 
 const EMPTY_COLLIDERS: readonly MapStaticCollider[] = [];
 
+export interface RiverBridgeSpec {
+  id: string;
+  x: number;
+  z: number;
+  axis: 'ew' | 'ns';
+  halfAlong: number;
+  deckHalfAcross: number;
+  railOuterAcross: number;
+  assetKey: string;
+}
+
+export interface RiverChannelSpec {
+  controlPoints: ReadonlyArray<Vec2>;
+  halfWidth: number;
+  bridges: readonly RiverBridgeSpec[];
+  colorHex?: string;
+}
+
+export function getPolylineNearest(
+  pts: ReadonlyArray<Vec2>,
+  x: number,
+  z: number,
+  halfWidth: number,
+): { cx: number; cz: number; nx: number; nz: number; dist: number; inWater: boolean } {
+  let bestDistSq = Infinity;
+  let bestCx = pts[0]?.x ?? x;
+  let bestCz = pts[0]?.z ?? z;
+  let bestNx = 1;
+  let bestNz = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i]!;
+    const b = pts[i + 1]!;
+    const vx = b.x - a.x;
+    const vz = b.z - a.z;
+    const lenSq = vx * vx + vz * vz;
+    if (lenSq < 1e-6) continue;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * vx + (z - a.z) * vz) / lenSq));
+    const cx = a.x + vx * t;
+    const cz = a.z + vz * t;
+    const dx = x - cx;
+    const dz = z - cz;
+    const dSq = dx * dx + dz * dz;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestCx = cx;
+      bestCz = cz;
+      const segLen = Math.sqrt(lenSq);
+      bestNx = -vz / segLen;
+      bestNz = vx / segLen;
+    }
+  }
+  const dist = Math.sqrt(bestDistSq);
+  return { cx: bestCx, cz: bestCz, nx: bestNx, nz: bestNz, dist, inWater: dist <= halfWidth };
+}
+
+function resolveRiverChannelMovement(
+  prevX: number,
+  prevZ: number,
+  x: number,
+  z: number,
+  polyline: ReadonlyArray<Vec2>,
+  halfWidth: number,
+  bridges: readonly RiverBridgeSpec[],
+  entityRadius: number,
+): { x: number; z: number } {
+  let onBridgeDeck = false;
+  for (const br of bridges) {
+    const isEW = br.axis === 'ew';
+    const along = isEW ? x - br.x : z - br.z;
+    const across = isEW ? z - br.z : x - br.x;
+    const prevAlong = isEW ? prevX - br.x : prevZ - br.z;
+    const prevAcross = isEW ? prevZ - br.z : prevX - br.x;
+    if (Math.abs(along) > br.halfAlong + 1.5 && Math.abs(prevAlong) > br.halfAlong + 1.5) {
+      continue;
+    }
+    if (Math.abs(across) > 10 && Math.abs(prevAcross) > 10) {
+      continue;
+    }
+    const deckLimit = br.deckHalfAcross - Math.min(0.4, entityRadius * 0.5);
+    const prevOnDeck =
+      Math.abs(prevAlong) < br.halfAlong &&
+      Math.abs(prevAcross) <= br.deckHalfAcross + 0.35;
+    const enteringDeck =
+      !prevOnDeck &&
+      Math.abs(prevAlong) >= br.halfAlong - 1.4 &&
+      Math.abs(across) <= deckLimit &&
+      Math.abs(along) <= br.halfAlong + 1.0;
+
+    if (prevOnDeck || enteringDeck) {
+      onBridgeDeck = true;
+      if (Math.abs(along) < br.halfAlong - 0.6) {
+        const clampedAcross = Math.max(-deckLimit, Math.min(deckLimit, across));
+        if (isEW) z = br.z + clampedAcross;
+        else x = br.x + clampedAcross;
+      }
+      break;
+    } else {
+      const railOuter = br.railOuterAcross + entityRadius;
+      if (Math.abs(along) < br.halfAlong - 0.8 && Math.abs(across) < railOuter) {
+        const pushedAcross = prevAcross < 0 ? -railOuter : railOuter;
+        if (isEW) z = br.z + pushedAcross;
+        else x = br.x + pushedAcross;
+      }
+    }
+  }
+  if (!onBridgeDeck) {
+    const cur = getPolylineNearest(polyline, x, z, halfWidth);
+    const prev = getPolylineNearest(polyline, prevX, prevZ, halfWidth);
+    const waterLimit = halfWidth + entityRadius + 0.35;
+    const prevDot = (prevX - prev.cx) * prev.nx + (prevZ - prev.cz) * prev.nz;
+    const curDot = (x - cur.cx) * cur.nx + (z - cur.cz) * cur.nz;
+    const sideSign = prevDot >= 0 ? 1 : -1;
+    const crossed =
+      prevDot * curDot < 0 &&
+      Math.hypot(x - prevX, z - prevZ) < 28 &&
+      prev.dist < 24 &&
+      cur.dist < 24;
+    if (cur.dist < waterLimit || crossed) {
+      x = cur.cx + cur.nx * sideSign * waterLimit;
+      z = cur.cz + cur.nz * sideSign * waterLimit;
+    }
+  }
+  return { x, z };
+}
+
+// ===== 03 翠松林海（A 类，中心松风营 (0,0) + 东南松溪两桥 + 双首领台）=====
+export const CUISONG_FOREST_RIVER: RiverChannelSpec = {
+  halfWidth: 4.5,
+  colorHex: '#5ca9b8',
+  controlPoints: [
+    { x: 242, z: 10 },
+    { x: 196, z: 22 },
+    { x: 152, z: 42 },
+    { x: 122, z: 66 },
+    { x: 108, z: 102 },
+    { x: 76, z: 132 },
+    { x: 38, z: 152 },
+    { x: 18, z: 192 },
+    { x: 10, z: 242 },
+  ],
+  bridges: [
+    { id: 'cs_bridge_e', x: 112, z: 86, axis: 'ew', halfAlong: 8.6, deckHalfAcross: 2.3, railOuterAcross: 4.1, assetKey: 'cs_log_bridge_ew' },
+    { id: 'cs_bridge_s', x: 26, z: 174, axis: 'ns', halfAlong: 8.6, deckHalfAcross: 2.3, railOuterAcross: 4.1, assetKey: 'cs_log_bridge_ns' },
+  ],
+};
+
+const cachedMapPolylines = new Map<string, Array<Vec2>>();
+export function getMapRiverPolyline(mapId: MapId): ReadonlyArray<Vec2> | null {
+  const spec = getMapRiverSpec(mapId);
+  if (!spec) return null;
+  let poly = cachedMapPolylines.get(mapId);
+  if (!poly) {
+    poly = sampleCatmullRomPolyline(spec.controlPoints, 6);
+    cachedMapPolylines.set(mapId, poly);
+  }
+  return poly;
+}
+
+export function getMapRiverSpec(mapId: MapId): RiverChannelSpec | null {
+  if (mapId === 'cuisong_forest') return CUISONG_FOREST_RIVER;
+  return null;
+}
+
+export const CUISONG_FOREST_STATIC_COLLIDERS: readonly MapStaticCollider[] = [
+  // 中心松风营 (0,0) 建筑（避开 5 位 NPC: (0,-16),(14,-4),(-14,-4),(-12,12),(12,12) 与出生点 (0,4)）
+  { kind: 'box', id: 'cs_post_pavilion', minX: -6.2, maxX: 6.2, minZ: -30.5, maxZ: -21.5 },
+  { kind: 'box', id: 'cs_herb_stall', minX: 18.0, maxX: 25.0, minZ: -8.5, maxZ: -2.0 },
+  { kind: 'box', id: 'cs_forge_furnace', minX: -24.5, maxX: -18.5, minZ: -8.5, maxZ: -2.5 },
+  { kind: 'box', id: 'cs_tea_pavilion', minX: -24.8, maxX: -14.8, minZ: 13.0, maxZ: 21.0 },
+  // 松木低栏四向围合（±28，四向留出 [-7.5, +7.5] 宽口）
+  { kind: 'box', id: 'cs_rail_nw', minX: -28.6, maxX: -7.5, minZ: -28.6, maxZ: -27.4 },
+  { kind: 'box', id: 'cs_rail_ne', minX: 7.5, maxX: 28.6, minZ: -28.6, maxZ: -27.4 },
+  { kind: 'box', id: 'cs_rail_sw', minX: -28.6, maxX: -7.5, minZ: 27.4, maxZ: 28.6 },
+  { kind: 'box', id: 'cs_rail_se', minX: 7.5, maxX: 28.6, minZ: 27.4, maxZ: 28.6 },
+  { kind: 'box', id: 'cs_rail_wn', minX: -28.6, maxX: -27.4, minZ: -28.6, maxZ: -7.5 },
+  { kind: 'box', id: 'cs_rail_ws', minX: -28.6, maxX: -27.4, minZ: 7.5, maxZ: 28.6 },
+  { kind: 'box', id: 'cs_rail_en', minX: 27.4, maxX: 28.6, minZ: -28.6, maxZ: -7.5 },
+  { kind: 'box', id: 'cs_rail_es', minX: 27.4, maxX: 28.6, minZ: 7.5, maxZ: 28.6 },
+  // 西南巨熊林洞洞壁 backdrop（留出 (-185,185) 首领活动石台）
+  { kind: 'box', id: 'cs_bear_cavern_back', minX: -214, maxX: -186, minZ: 155, maxZ: 171 },
+  // 东南断松岗边缘古松石根
+  { kind: 'circle', id: 'cs_broken_pine_trunk', x: 204, z: 164, radius: 3.5 },
+];
+
 export function getMapStaticColliders(mapId: MapId): readonly MapStaticCollider[] {
   if (mapId === 'starter_village') return STARTER_VILLAGE_BUILDING_COLLIDERS;
   if (mapId === 'taoxi_road') return TAOXI_ROAD_STATIC_COLLIDERS;
+  if (mapId === 'cuisong_forest') return CUISONG_FOREST_STATIC_COLLIDERS;
   return EMPTY_COLLIDERS;
 }
 
@@ -541,6 +726,23 @@ export function resolveMapMovement(
         x = cur.cx + cur.nx * sideSign * waterLimit;
         z = cur.cz + cur.nz * sideSign * waterLimit;
       }
+    }
+  } else {
+    const riverSpec = getMapRiverSpec(mapId);
+    const riverPoly = getMapRiverPolyline(mapId);
+    if (riverSpec && riverPoly && riverPoly.length >= 2) {
+      const resolved = resolveRiverChannelMovement(
+        prevX,
+        prevZ,
+        x,
+        z,
+        riverPoly,
+        riverSpec.halfWidth,
+        riverSpec.bridges,
+        entityRadius,
+      );
+      x = resolved.x;
+      z = resolved.z;
     }
   }
 
