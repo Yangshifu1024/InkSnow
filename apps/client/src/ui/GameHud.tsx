@@ -7,18 +7,15 @@ import {
 } from 'react';
 import {
   ALL_SKILLS,
-  FACTION_LABELS,
   HOTBAR_SKILL_KEYS,
   ITEM_TEMPLATES,
   QUEST_DEFS,
-  SECT_LABELS,
   WORLD_MAPS,
   formatPoolAmount,
   getQinggongSkillForSect,
   getUsableHpPotionIds,
   getUsableMpPotionIds,
   isSkillUnlocked,
-  resolveMonsterLevelThreat,
   type AnySkillId,
 } from '@inksnow/shared';
 import { zoneClient } from '../net/colyseusClient.js';
@@ -36,7 +33,14 @@ import {
 } from './chatBoxSize.js';
 import { formatCombatLogTime } from './combatLogFormatter.js';
 import { isOpenGmPanelCommand } from './gmCommands.js';
+import {
+  hasQuestObjectiveNavOnMap,
+  resolveQuestObjectiveNavTarget,
+  resolveQuestTurnInNavTarget,
+} from './questNavHelper.js';
 import { MinimapCompassCard } from './components/MinimapCompassCard.js';
+import { PlayerUnitFrame } from './components/PlayerUnitFrame.js';
+import { TargetUnitFrame } from './components/TargetUnitFrame.js';
 import {
   ActionTooltipCard,
   SkillTooltipCard,
@@ -46,8 +50,8 @@ import {
 import {
   CornerOrnaments,
   SealStamp,
-  SectEmblem,
 } from './components/WuxiaChrome.js';
+import { NavMedallionIcon, type NavIconKey } from './components/WuxiaHudIcons.js';
 import { BagWorkspaceOverlay } from './modals/BagWorkspaceOverlay.js';
 import { EndgameModal } from './modals/EndgameModal.js';
 import { ForgeModal } from './modals/ForgeModal.js';
@@ -283,339 +287,57 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
 
   if (!self) return null;
 
-  const hpPct = Math.max(0, Math.min(100, (self.hp / Math.max(1, self.maxHp)) * 100));
-  const mpPct = Math.max(0, Math.min(100, (self.mp / Math.max(1, self.maxMp)) * 100));
-  const ragePct = Math.max(0, Math.min(100, self.rage));
-  const expPct =
-    self.level >= 100
-      ? Math.min(100, (self.paragonExp / Math.max(1, self.paragonExpToNext)) * 100)
-      : Math.min(100, (self.exp / Math.max(1, self.expToNext)) * 100);
-
   const activeQuests = self.quests.filter((q) => q.status === 'active').slice(0, 3);
-  const pkRemainSec = Math.ceil(self.pkCooldownRemainingMs / 1000);
   const unclaimedMailCount = mails.filter((m) => !m.claimed).length;
-
-  const medallionRingCls =
-    self.faction === 'righteous'
-      ? 'border-[#5ec2dc] bg-[#16313d] text-[#9de1f5]'
-      : self.faction === 'evil'
-        ? 'border-[#e05a47] bg-[#361715] text-[#ffb4a9]'
-        : 'border-[#d9a74a] bg-[#2a2214] text-[#f6dfad]';
 
   const navButtons: Array<{
     key: Parameters<typeof toggleModal>[0];
+    icon: NavIconKey;
     label: string;
     hotkey?: string;
     accent?: 'gold' | 'azure' | 'jade';
     badge?: number;
   }> = [
-    { key: 'inventory', label: '背包', hotkey: 'B' },
-    { key: 'forge', label: '百炼', accent: 'gold' },
-    { key: 'skills', label: '武功', hotkey: 'J', accent: 'gold' },
-    { key: 'qigong', label: '气功', hotkey: 'K' },
-    { key: 'paragon', label: '巅峰', hotkey: 'P' },
-    { key: 'quests', label: '任务', hotkey: 'L' },
-    { key: 'party', label: '组队', hotkey: 'T' },
-    { key: 'social', label: '社交', accent: 'azure' },
-    { key: 'endgame', label: '风云', accent: 'gold', badge: unclaimedMailCount },
-    { key: 'map', label: '舆图', hotkey: 'M', accent: 'jade' },
-    { key: 'stall', label: '摆摊' },
+    { key: 'inventory', icon: 'inventory', label: '背包', hotkey: 'B' },
+    { key: 'forge', icon: 'forge', label: '百炼', accent: 'gold' },
+    { key: 'skills', icon: 'skills', label: '武功', hotkey: 'J', accent: 'gold' },
+    { key: 'qigong', icon: 'qigong', label: '气功', hotkey: 'K' },
+    { key: 'paragon', icon: 'paragon', label: '巅峰', hotkey: 'P' },
+    { key: 'quests', icon: 'quests', label: '任务', hotkey: 'L' },
+    { key: 'map', icon: 'map', label: '舆图', hotkey: 'M', accent: 'jade' },
+    { key: 'party', icon: 'party', label: '组队', hotkey: 'T' },
+    { key: 'social', icon: 'social', label: '社交', accent: 'azure' },
+    { key: 'endgame', icon: 'endgame', label: '风云', accent: 'gold', badge: unclaimedMailCount },
+    { key: 'stall', icon: 'stall', label: '摆摊' },
   ];
 
+  const topNavButtons = navButtons.slice(0, 7);
+  const bottomNavButtons = navButtons.slice(7);
+
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3.5 text-[#f4ede0]">
-      {/* 顶部栏：左侧角色铭牌 + 中央目标条/传音公告 + 右侧罗盘小地图与功能坊 */}
+    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 text-[#271f17]">
+      {/* 顶部栏：左侧角色铭牌 + 中央目标条/传音公告 + 右侧罗盘小地图与江湖任务 */}
       <div className="flex items-start justify-between gap-3">
-        {/* 左上角色漆器铭牌 */}
-        <div className="inksnow-lacquer-panel pointer-events-auto relative w-[340px] rounded-2xl p-3.5">
-          <CornerOrnaments tone="gold" />
-
-          <div className="flex items-center gap-3">
-            {/* 门派圆徽 + 等级角标 */}
-            <div className="relative shrink-0">
-              <div
-                className={`flex h-12 w-12 items-center justify-center rounded-full border-2 shadow-inner ${medallionRingCls}`}
-              >
-                <SectEmblem sect={self.sect} className="h-6 w-6" />
-              </div>
-              <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full border border-[#f2cf82]/60 bg-[#141a1d] px-1.5 py-px text-[10px] font-bold text-[#f6dfad]">
-                Lv.{self.level}
-              </span>
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <span className="font-serif-wuxia truncate text-base font-bold text-[#f6dfad]">
-                    {self.name}
-                  </span>
-                  <SealStamp text={self.activeTitle} tone="jade" size="sm" />
-                </div>
-                {self.paragonLevel > 0 && (
-                  <span className="shrink-0 text-[11px] font-semibold text-[#9de1f5]">
-                    巅{self.paragonLevel}
-                  </span>
-                )}
-              </div>
-
-              <div className="mt-1 flex items-center justify-between text-[11px] text-[#b6aa96]">
-                <span className="truncate">
-                  {SECT_LABELS[self.sect]} · {self.jobTier}转 · {FACTION_LABELS[self.faction]}
-                </span>
-                <span className="shrink-0 font-semibold text-[#f2cf82]">
-                  {self.gold.toLocaleString()} 两
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* 气血 / 内力 / 墨焰怒气 / 修为经验条 */}
-          <div className="mt-3 space-y-1.5 text-[11px]">
-            <div className="inksnow-gauge-track relative h-5 overflow-hidden rounded-full">
-              <div
-                className="inksnow-gauge-hp h-full transition-all duration-150"
-                style={{ width: `${hpPct}%` }}
-              />
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-end gap-1.5 px-2.5 text-[11px] leading-none text-[#fff5f2] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
-                {(self.shieldHp ?? 0) > 0 && (
-                  <span className="inksnow-seal inksnow-seal-azure px-1.5 py-px text-[9px]">
-                    护盾 +{self.shieldHp}
-                  </span>
-                )}
-                <span className="font-medium">气血</span>
-                <span className="tabular-nums font-semibold">
-                  {self.hp} / {self.maxHp}
-                </span>
-              </div>
-            </div>
-
-            <div className="inksnow-gauge-track relative h-5 overflow-hidden rounded-full">
-              <div
-                className="inksnow-gauge-mp h-full transition-all duration-150"
-                style={{ width: `${mpPct}%` }}
-              />
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-end gap-1.5 px-2.5 text-[11px] leading-none text-[#eefbff] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
-                <span className="font-medium">内力</span>
-                <span className="tabular-nums font-semibold">
-                  {self.mp} / {self.maxMp}
-                </span>
-              </div>
-            </div>
-
-            <div>
-              <div className="mb-0.5 flex items-center justify-between text-[#f7ce86]">
-                <span className="font-medium">
-                  墨焰怒气{self.isRageActive ? '（自动爆发中）' : '（满100%自动爆发）'}
-                </span>
-                <span className="tabular-nums">{ragePct}%</span>
-              </div>
-              <div className="inksnow-gauge-track h-1.5 overflow-hidden rounded-full">
-                <div
-                  className="inksnow-gauge-rage h-full transition-all duration-150"
-                  style={{ width: `${ragePct}%` }}
-                />
-              </div>
-            </div>
-
-            <div>
-              <div className="mb-0.5 flex items-center justify-between gap-2 text-[#f2cf82]">
-                <span className="truncate font-medium">
-                  {self.level >= 100
-                    ? `墨雪巅峰经验（${self.paragonExp.toLocaleString()}/${self.paragonExpToNext.toLocaleString()}）`
-                    : `修为经验（${self.exp.toLocaleString()}/${self.expToNext.toLocaleString()}）`}
-                </span>
-                <span className="shrink-0 tabular-nums">{expPct.toFixed(1)}%</span>
-              </div>
-              <div className="inksnow-gauge-track h-1.5 overflow-hidden rounded-full">
-                <div
-                  className="inksnow-gauge-exp h-full transition-all duration-150"
-                  style={{ width: `${expPct}%` }}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* PK 开关 / 自动吃药 / 一键挂机 */}
-          <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
-            <button
-              type="button"
-              onClick={() => zoneClient.sendTogglePk(!self.pkMode)}
-              className={`rounded-lg px-2.5 py-1 font-semibold transition ${
-                self.pkMode ? 'inksnow-btn-vermilion' : 'inksnow-btn-ink'
-              }`}
-              title="开启后经验+50% / 爆率+20%，仅限非安全区且已分宗侠客"
-            >
-              {self.pkMode
-                ? `PK中 (+50%经验)${pkRemainSec > 0 ? ` ${Math.floor(pkRemainSec / 60)}:${String(pkRemainSec % 60).padStart(2, '0')}` : ''}`
-                : '和平模式'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowAutoConfig((v) => !v)}
-              className={`rounded-lg px-2.5 py-1 font-semibold ${
-                showAutoConfig ? 'inksnow-btn-jade' : 'inksnow-btn-ink text-[#9ae3c8]'
-              }`}
-            >
-              吃药 ({self.autoSettings.autoPotionHpPct}%)
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                zoneClient.sendUpdateAutoSettings({
-                  autoHunt: !self.autoSettings.autoHunt,
-                })
-              }
-              className={`rounded-lg px-2.5 py-1 font-semibold transition ${
-                self.autoSettings.autoHunt
-                  ? 'inksnow-btn-gold'
-                  : 'inksnow-btn-ink text-[#f2cf82]'
-              }`}
-            >
-              {self.autoSettings.autoHunt ? '停止挂机' : '一键挂机'}
-            </button>
-          </div>
-
-          {showAutoConfig && (
-            <div className="inksnow-lacquer-subcard mt-2.5 rounded-xl p-3 text-[11px]">
-              <label className="block text-[#dcd1bf]">
-                气血低于 <span className="font-bold text-[#f8d0ca]">{self.autoSettings.autoPotionHpPct}%</span> 自动补血：
-                <input
-                  type="range"
-                  min={0}
-                  max={90}
-                  step={5}
-                  value={self.autoSettings.autoPotionHpPct}
-                  onChange={(e) =>
-                    zoneClient.sendUpdateAutoSettings({
-                      autoPotionHpPct: Number(e.target.value),
-                    })
-                  }
-                  className="mt-1 w-full accent-[#d9a74a]"
-                />
-              </label>
-              <label className="mt-2 block text-[#dcd1bf]">
-                内力低于 <span className="font-bold text-[#bce7f5]">{self.autoSettings.autoPotionMpPct}%</span> 自动回蓝：
-                <input
-                  type="range"
-                  min={0}
-                  max={90}
-                  step={5}
-                  value={self.autoSettings.autoPotionMpPct}
-                  onChange={(e) =>
-                    zoneClient.sendUpdateAutoSettings({
-                      autoPotionMpPct: Number(e.target.value),
-                    })
-                  }
-                  className="mt-1 w-full accent-[#5ec2dc]"
-                />
-              </label>
-            </div>
-          )}
-        </div>
+        <PlayerUnitFrame
+          self={self}
+          showAutoConfig={showAutoConfig}
+          onToggleAutoConfig={() => setShowAutoConfig((v) => !v)}
+        />
 
         {/* 中上目标条与系统飞鸽提示 */}
-        <div className="flex flex-1 flex-col items-center gap-2">
-          {selectedTarget &&
-            (() => {
-              const targetThreat =
-                selectedTarget.kind === 'monster'
-                  ? resolveMonsterLevelThreat(self.level, selectedTarget.level)
-                  : null;
-              const lvDelta = selectedTarget.level - self.level;
-              return (
-                <div className="inksnow-lacquer-panel inksnow-fade-up pointer-events-auto relative w-80 rounded-2xl px-4 py-2.5">
-                  <CornerOrnaments tone="gold" />
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      {targetThreat === 'dangerous' && (
-                        <SealStamp text="险" tone="vermilion" size="sm" />
-                      )}
-                      {selectedTarget.isBoss ? (
-                        <SealStamp text="首领" tone="gold" size="sm" />
-                      ) : selectedTarget.kind === 'monster' ? (
-                        <SealStamp
-                          text={selectedTarget.isAggressive ? '主动' : '被动'}
-                          tone={selectedTarget.isAggressive ? 'vermilion' : 'jade'}
-                          size="sm"
-                        />
-                      ) : selectedTarget.kind === 'npc' ? (
-                        <SealStamp text="江湖" tone="jade" size="sm" />
-                      ) : (
-                        <SealStamp text="侠客" tone="azure" size="sm" />
-                      )}
-                      <span
-                        className={`font-serif-wuxia truncate font-bold ${
-                          targetThreat === 'dangerous'
-                            ? 'text-[#f87171]'
-                            : targetThreat === 'elevated'
-                              ? 'text-[#fb923c]'
-                              : targetThreat === 'trivial'
-                                ? 'text-[#9ca3af]'
-                                : 'text-[#fff8ea]'
-                        }`}
-                      >
-                        {selectedTarget.name}
-                      </span>
-                    </div>
-                    <span
-                      className={`shrink-0 text-[11px] font-semibold ${
-                        targetThreat === 'dangerous'
-                          ? 'text-[#f87171]'
-                          : targetThreat === 'elevated'
-                            ? 'text-[#fb923c]'
-                            : targetThreat === 'trivial'
-                              ? 'text-[#9ca3af]'
-                              : 'text-[#d6cbb7]'
-                      }`}
-                    >
-                      Lv.{selectedTarget.level}
-                    </span>
-                  </div>
-
-                  <div className="inksnow-gauge-track relative mt-1.5 h-5 overflow-hidden rounded-full">
-                    <div
-                      className="inksnow-gauge-hp h-full transition-all duration-150"
-                      style={{
-                        width: `${Math.max(0, Math.min(100, (selectedTarget.hp / Math.max(1, selectedTarget.maxHp)) * 100))}%`,
-                      }}
-                    />
-                    <div className="pointer-events-none absolute inset-0 flex items-center justify-end gap-1.5 px-2.5 text-[11px] leading-none text-[#fff5f2] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
-                      <span className="font-medium">气血</span>
-                      <span className="tabular-nums font-semibold">
-                        {selectedTarget.hp} / {selectedTarget.maxHp}
-                      </span>
-                    </div>
-                  </div>
-
-                  {targetThreat === 'dangerous' && (
-                    <div className="mt-1.5 rounded-md border border-[#e05a47]/50 bg-[#4c1712]/70 px-2 py-0.5 text-center text-[10px] font-semibold text-[#ffb4a9]">
-                      境界压制（高出 {lvDelta} 级）· 命中/伤害骤降且无经验掉落
-                    </div>
-                  )}
-                  {targetThreat === 'elevated' && (
-                    <div className="mt-1.5 rounded-md border border-[#fb923c]/45 bg-[#3b2210]/65 px-2 py-0.5 text-center text-[10px] font-semibold text-[#fdba74]">
-                      境界略高（+{lvDelta} 级）· 攻防受轻度压制
-                    </div>
-                  )}
-                  {targetThreat === 'trivial' && (
-                    <div className="mt-1.5 rounded-md border border-[#6b7280]/40 bg-[#1f2428]/70 px-2 py-0.5 text-center text-[10px] text-[#9ca3af]">
-                      等级过低（低出 {Math.abs(lvDelta)} 级）· 击杀无经验与掉落
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
+        <div className="flex flex-1 flex-col items-center gap-2 pt-1">
+          {selectedTarget && (
+            <TargetUnitFrame target={selectedTarget} playerLevel={self.level} />
+          )}
 
           <div className="flex flex-col items-center gap-1.5">
             {toasts.map((t) => (
               <div
                 key={t.id}
-                className={`inksnow-fade-up rounded-xl border px-4 py-1.5 text-xs font-medium shadow-xl backdrop-blur-md ${
+                className={`inksnow-fade-up rounded-lg border px-4 py-1.5 text-xs font-bold shadow-lg backdrop-blur-md ${
                   t.level === 'error'
-                    ? 'border-[#e05a47]/65 bg-[#321512]/90 text-[#ffd6d0]'
-                    : 'border-[#d9a74a]/55 bg-[#192227]/90 text-[#f6dfad]'
+                    ? 'border-[#b83324]/75 bg-[#fbe4e0]/95 text-[#8f2217]'
+                    : 'border-[#6b5234]/65 bg-[#faf3e2]/95 text-[#2d2217]'
                 }`}
               >
                 {t.message}
@@ -624,8 +346,8 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
           </div>
         </div>
 
-        {/* 右上区域、罗盘小地图与江湖任务 */}
-        <div className="pointer-events-auto flex flex-col items-end gap-2.5">
+        {/* 右上区域、圆形罗盘小地图与轻宣纸任务便笺 */}
+        <div className="pointer-events-auto flex flex-col items-end gap-2">
           <MinimapCompassCard
             mapId={self.mapId}
             paragonTier={self.paragonTier}
@@ -633,45 +355,113 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
             onMinimapMove={onMinimapMove}
           />
 
-          {/* 右侧任务追踪竹简 */}
+          {/* 右侧轻透暖宣纸任务便笺 */}
           {activeQuests.length > 0 && (
-            <div className="inksnow-lacquer-panel w-68 rounded-2xl p-3 text-[11px]">
-              <div className="flex items-center justify-between border-b border-[rgba(216,178,108,0.18)] pb-1.5">
-                <span className="font-serif-wuxia font-bold text-[#f2cf82]">江湖任务追踪</span>
+            <div className="inksnow-paper-quest w-[228px] rounded-lg px-3 py-2 text-[11px]">
+              <div className="flex items-center justify-between border-b border-[rgba(107,82,52,0.22)] pb-1">
+                <span className="flex items-center gap-1.5">
+                  <SealStamp text="令" tone="vermilion" size="sm" />
+                  <span className="font-serif-wuxia text-[13px] font-bold text-[#241b12]">
+                    江湖任务
+                  </span>
+                </span>
                 <button
                   type="button"
                   onClick={() => toggleModal('quests')}
-                  className="text-[10px] text-[#b6aa96] hover:text-[#f6dfad]"
+                  className="text-[10px] font-semibold text-[#5b4b38] hover:text-[#1f634b]"
                 >
-                  详情 (L)
+                  详情(L)
                 </button>
               </div>
-              <div className="mt-1.5 space-y-2">
+              <div className="mt-1.5 space-y-1.5">
                 {activeQuests.map((q) => {
                   const def = QUEST_DEFS[q.questId];
                   if (!def) return null;
                   const ready = isQuestReadyForTurnIn(self, q.questId);
+                  const turnInTarget =
+                    ready && onMinimapMove
+                      ? resolveQuestTurnInNavTarget(def, self.mapId)
+                      : null;
                   return (
                     <div key={q.questId} className="space-y-0.5">
-                      <div className="flex items-center gap-1 font-semibold text-[#f4ede0]">
-                        {ready && (
+                      {turnInTarget ? (
+                        <button
+                          type="button"
+                          onClick={() => onMinimapMove?.(turnInTarget.x, turnInTarget.z)}
+                          title={`点击自动寻路至「${turnInTarget.label}」交付任务`}
+                          className="flex w-full items-center gap-1 rounded px-0.5 text-left font-bold text-[#261d14] transition hover:bg-[#3f7c66]/12 hover:text-[#175740]"
+                        >
                           <img
                             src="./assets/iso/effects/quest_done_icon.png"
                             alt="可交付"
                             className="h-3.5 w-3.5 shrink-0 object-contain"
                           />
-                        )}
-                        <span>
-                          <span className="text-[#d9a74a]">[{def.code}]</span> {def.title}
-                        </span>
-                      </div>
+                          <span className="min-w-0 flex-1 truncate underline decoration-[#3f7c66]/70 underline-offset-2">
+                            <span className="text-[#9e471a]">[{def.code}]</span> {def.title}
+                          </span>
+                          <span className="shrink-0 text-[9.5px] font-bold text-[#1e6a4f]">
+                            去交付
+                          </span>
+                        </button>
+                      ) : (
+                        <div className="flex items-center gap-1 font-bold text-[#261d14]">
+                          {ready && (
+                            <img
+                              src="./assets/iso/effects/quest_done_icon.png"
+                              alt="可交付"
+                              className="h-3.5 w-3.5 shrink-0 object-contain"
+                            />
+                          )}
+                          <span className="truncate">
+                            <span className="text-[#9e471a]">[{def.code}]</span> {def.title}
+                          </span>
+                        </div>
+                      )}
                       {def.objectives.map((o, i) => {
                         const cur = q.counts[i] ?? 0;
                         const done = cur >= o.required;
+                        const canNav =
+                          Boolean(onMinimapMove) && hasQuestObjectiveNavOnMap(o, self.mapId);
+                        if (canNav) {
+                          return (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => {
+                                const origin = useHudStore.getState().coords;
+                                const target = resolveQuestObjectiveNavTarget(
+                                  o,
+                                  self.mapId,
+                                  origin,
+                                );
+                                if (target) {
+                                  onMinimapMove?.(target.x, target.z);
+                                }
+                              }}
+                              title={`点击自动寻路前往：${o.label}`}
+                              className={`flex w-full items-center justify-between gap-1 rounded px-1 py-0.5 pl-2 text-left text-[10.5px] font-medium transition hover:bg-[#3f7c66]/12 ${
+                                done
+                                  ? 'text-[#1e6a4f] hover:text-[#144d38]'
+                                  : 'text-[#4c3e2d] hover:text-[#175740]'
+                              }`}
+                            >
+                              <span className="min-w-0 flex-1 truncate underline decoration-[#3f7c66]/70 underline-offset-2">
+                                · {o.label}：{cur}/{o.required}
+                              </span>
+                              {!done && (
+                                <span className="shrink-0 text-[9px] font-bold text-[#1f634b]">
+                                  寻路
+                                </span>
+                              )}
+                            </button>
+                          );
+                        }
                         return (
                           <div
                             key={i}
-                            className={`pl-2 ${done ? 'text-[#9ae3c8]' : 'text-[#b6aa96]'}`}
+                            className={`pl-2 text-[10.5px] font-medium ${
+                              done ? 'text-[#1e6a4f]' : 'text-[#5a4b38]'
+                            }`}
                           >
                             · {o.label}：{cur}/{o.required}
                           </div>
@@ -685,8 +475,8 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
           )}
 
           {pendingPartyInvite && (
-            <div className="inksnow-lacquer-panel inksnow-fade-up w-68 rounded-2xl border-[#5ec2dc]/60 p-3.5 text-xs">
-              <div className="flex items-center gap-2 font-semibold text-[#9de1f5]">
+            <div className="inksnow-paper-panel inksnow-fade-up w-[240px] rounded-xl p-3 text-xs">
+              <div className="flex items-center gap-2 font-bold text-[#1c5e78]">
                 <SealStamp text="邀约" tone="azure" size="sm" />
                 <span>「{pendingPartyInvite.inviterName}」邀你结伴同行</span>
               </div>
@@ -697,7 +487,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                     zoneClient.sendPartyAccept(pendingPartyInvite.partyId);
                     setPendingPartyInvite(null);
                   }}
-                  className="inksnow-btn-azure flex-1 rounded-lg py-1.5 font-semibold"
+                  className="inksnow-btn-azure flex-1 rounded-lg py-1.5 font-bold"
                 >
                   欣然入队
                 </button>
@@ -707,7 +497,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                     zoneClient.sendPartyDecline();
                     setPendingPartyInvite(null);
                   }}
-                  className="inksnow-btn-ink flex-1 rounded-lg py-1.5"
+                  className="inksnow-paper-btn flex-1 rounded-lg py-1.5 font-semibold"
                 >
                   婉拒
                 </button>
@@ -719,14 +509,14 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
 
       {/* 底部：左下传音卷轴 + 中央两行纯动作条与经验条 + 右下江湖功能菜单 */}
       <div className="flex items-end justify-between gap-4">
-        {/* 聊天与 GM 指令框（支持顶边/右边/右上角自由缩放） */}
+        {/* 聊天与 GM 指令框（方案 B 轻雾暖宣纸卷笺，支持顶边/右边/右上角自由缩放） */}
         <div
           style={{
             width: `${chatSize.width}px`,
             ...(chatCollapsed ? {} : { height: `${chatSize.height}px` }),
           }}
-          className={`inksnow-lacquer-panel pointer-events-auto relative flex shrink-0 flex-col rounded-2xl p-3 text-xs ${
-            resizingChat ? 'ring-1 ring-[#f2cf82]/60' : ''
+          className={`inksnow-paper-chat pointer-events-auto relative flex shrink-0 flex-col rounded-lg p-2.5 text-xs ${
+            resizingChat ? 'ring-1.5 ring-[#3f7c66]/70' : ''
           }`}
         >
           {/* 右边缘缩放抓手 */}
@@ -735,7 +525,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
             title="左右拖动调整聊天框宽度"
             className="group absolute inset-y-3 -right-1 z-10 flex w-2.5 cursor-ew-resize items-center justify-center"
           >
-            <span className="h-10 w-[2px] rounded-full bg-transparent transition group-hover:bg-[#f2cf82]/70" />
+            <span className="h-10 w-[2px] rounded-full bg-transparent transition group-hover:bg-[#3f7c66]/80" />
           </div>
 
           {!chatCollapsed && (
@@ -746,7 +536,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                 title="上下拖动调整聊天框高度"
                 className="group absolute inset-x-3 -top-1 z-10 flex h-2.5 cursor-ns-resize items-center justify-center"
               >
-                <span className="h-[2px] w-10 rounded-full bg-transparent transition group-hover:bg-[#f2cf82]/70" />
+                <span className="h-[2px] w-10 rounded-full bg-transparent transition group-hover:bg-[#3f7c66]/80" />
               </div>
 
               {/* 右上角双向缩放抓手（双击恢复默认） */}
@@ -761,13 +551,13 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                   saveChatBoxSize(reset);
                 }}
                 title="拖动调整聊天框宽高（双击恢复默认尺寸）"
-                className="absolute right-1 top-1 z-20 flex h-4 w-4 cursor-nesw-resize items-center justify-center text-[#d6cbb7]/55 transition hover:text-[#f2cf82]"
+                className="absolute right-1 top-1 z-20 flex h-4 w-4 cursor-nesw-resize items-center justify-center text-[#6b5234]/70 transition hover:text-[#2c5c4b]"
               >
                 <svg viewBox="0 0 12 12" className="h-2.5 w-2.5" fill="none" aria-hidden="true">
                   <path
                     d="M3 1L11 9M7 1L11 5"
                     stroke="currentColor"
-                    strokeWidth="1.4"
+                    strokeWidth="1.5"
                     strokeLinecap="round"
                   />
                 </svg>
@@ -790,8 +580,8 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                 title={fullLabel}
                 aria-label={fullLabel}
                 onClick={() => setChatTab(ch)}
-                className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 font-semibold transition ${
-                  chatTab === ch ? activeCls : 'inksnow-btn-ink text-[#b6aa96]'
+                className={`shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-bold transition ${
+                  chatTab === ch ? activeCls : 'inksnow-paper-btn text-[#4f4030]'
                 }`}
               >
                 {label}
@@ -800,7 +590,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
             <button
               type="button"
               onClick={() => setActiveModal('gm')}
-              className="ml-auto shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold text-[#f2cf82] transition hover:bg-white/10 hover:text-[#fff8ea]"
+              className="ml-auto shrink-0 whitespace-nowrap rounded border border-[#96774d]/45 bg-[#efe3c6]/80 px-1.5 py-0.5 text-[10px] font-bold text-[#6e4c0f] transition hover:border-[#3f7c66] hover:bg-[#f7efdc]"
               title="呼出可视化 GM 调试面板"
             >
               GM
@@ -810,7 +600,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
               onClick={() => setChatCollapsed((v) => !v)}
               aria-label={chatCollapsed ? '展开聊天框' : '收起聊天框'}
               title={chatCollapsed ? '展开聊天框' : '收起聊天框'}
-              className="inksnow-btn-ink inline-flex h-5 w-6 shrink-0 items-center justify-center rounded text-[#d6cbb7] transition hover:text-[#fff8ea]"
+              className="inksnow-paper-btn inline-flex h-5 w-6 shrink-0 items-center justify-center rounded text-[#4a3a28]"
             >
               <svg
                 width="12"
@@ -839,11 +629,11 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                   chatWasNearBottomRef.current =
                     el.scrollHeight - el.scrollTop - el.clientHeight < 28;
                 }}
-                className="inksnow-scroll mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto pr-1 text-[11px]"
+                className="inksnow-scroll mt-1.5 min-h-0 flex-1 space-y-1 overflow-y-auto pr-1 text-[11px]"
               >
                 {chatTab === 'combat' ? (
                   combatLogs.length === 0 ? (
-                    <div className="pt-8 text-center text-[10px] text-[#948977]">
+                    <div className="pt-8 text-center text-[10px] text-[#6d5d49]">
                       暂无战斗记录，攻击与受击信息将显示在此（最多保留 1000 条）
                     </div>
                   ) : (
@@ -860,21 +650,21 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                                 : '战';
                       const colorCls =
                         entry.tone === 'dealt'
-                          ? 'text-[#f6dfad]'
+                          ? 'text-[#7c4d0e]'
                           : entry.tone === 'taken'
-                            ? 'text-[#ffb4a9]'
+                            ? 'text-[#a62a1d]'
                             : entry.tone === 'heal'
-                              ? 'text-[#9ae3c8]'
+                              ? 'text-[#1c6a4f]'
                               : entry.tone === 'death'
-                                ? 'text-[#f87171]'
-                                : 'text-[#9de1f5]';
+                                ? 'text-[#921912]'
+                                : 'text-[#1c5f7a]';
                       return (
-                        <div key={entry.id} className="leading-snug text-[#eee5d4]">
-                          <span className="mr-1 text-[10px] text-[#7f7668] tabular-nums">
+                        <div key={entry.id} className="leading-snug text-[#271f17]">
+                          <span className="mr-1 text-[10px] text-[#786855] tabular-nums">
                             [{formatCombatLogTime(entry.timestamp)}]
                           </span>
-                          <span className={`mr-1 font-semibold ${colorCls}`}>[{tag}]</span>
-                          <span className={`break-words ${colorCls}`}>{entry.text}</span>
+                          <span className={`mr-1 font-bold ${colorCls}`}>[{tag}]</span>
+                          <span className={`break-words font-medium ${colorCls}`}>{entry.text}</span>
                         </div>
                       );
                     })
@@ -893,22 +683,24 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                               : '世';
                     const colorCls =
                       msg.channel === 'whisper'
-                        ? 'text-[#f6a5b8]'
+                        ? 'text-[#9e315c]'
                         : msg.channel === 'guild'
-                          ? 'text-[#9ae3c8]'
+                          ? 'text-[#1e6a4f]'
                           : msg.channel === 'party'
-                            ? 'text-[#9de1f5]'
-                            : 'text-[#f2cf82]';
+                            ? 'text-[#1c5e7a]'
+                            : 'text-[#87530f]';
                     return (
-                      <div key={msg.id} className="leading-snug text-[#eee5d4]">
-                        <span className={`font-semibold ${colorCls}`}>
+                      <div key={msg.id} className="leading-snug text-[#261e16]">
+                        <span className={`font-bold ${colorCls}`}>
                           [{tag}]{' '}
                           {msg.channel === 'whisper' && msg.recipientName
                             ? `${msg.senderName} → ${msg.recipientName}`
                             : msg.senderName}
                           ：
                         </span>
-                        <span className="whitespace-pre-wrap break-words">{msg.content}</span>
+                        <span className="whitespace-pre-wrap break-words font-medium">
+                          {msg.content}
+                        </span>
                       </div>
                     );
                   })
@@ -928,17 +720,17 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                   zoneClient.sendChat(chatTab === 'combat' ? 'world' : chatTab, trimmed);
                   setChatInput('');
                 }}
-                className="mt-2 flex gap-1.5"
+                className="mt-1.5 flex gap-1.5"
               >
                 <input
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                   placeholder="江湖传音或输入 /gm 呼出调试面板..."
-                  className="inksnow-input-ink flex-1 rounded-lg px-2.5 py-1.5 text-xs"
+                  className="inksnow-input-paper flex-1 rounded px-2.5 py-1 text-xs"
                 />
                 <button
                   type="submit"
-                  className="inksnow-btn-gold rounded-lg px-3 py-1.5 text-xs font-bold"
+                  className="inksnow-btn-vermilion rounded px-3 py-1 text-xs font-bold"
                 >
                   发送
                 </button>
@@ -947,10 +739,10 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
           )}
         </div>
 
-        {/* 中下招式技能栏 + 快捷丹药 + 经验刻度条 */}
-        <div className="flex min-w-0 flex-1 flex-col items-center gap-2">
+        {/* 中下招式技能栏（方案 B 竹木青绿云纹雕花底座） */}
+        <div className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
           {self.isLevelLocked && (
-            <div className="inksnow-lacquer-panel rounded-full border-[#d9a74a]/70 px-4 py-1 text-xs font-bold text-[#f6dfad]">
+            <div className="inksnow-paper-panel rounded-full border-[#b8842d] px-4 py-1 text-xs font-bold text-[#7c4d0e]">
               已达 Lv.{self.level} 转职瓶颈 · 请前往墨雪堂「沈青崖 / 顾清川 / 烈千山」完成转职试炼
             </div>
           )}
@@ -966,11 +758,11 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
             const isReturnCast = activeDisplayCast.label.includes('回城');
             return (
               <div
-                className={`inksnow-lacquer-panel w-68 rounded-full px-3.5 py-1.5 ${
-                  isReturnCast ? 'border-[#38bdf8]/65 shadow-[0_0_18px_rgba(56,189,248,0.28)]' : ''
+                className={`inksnow-paper-panel w-68 rounded-full px-3.5 py-1.5 ${
+                  isReturnCast ? 'border-[#2f7f9e] shadow-[0_0_14px_rgba(47,127,158,0.32)]' : ''
                 }`}
               >
-                <div className="mb-0.5 flex items-center justify-between gap-2 text-[10px] font-semibold text-[#f6dfad]">
+                <div className="mb-0.5 flex items-center justify-between gap-2 text-[10px] font-bold text-[#2b2016]">
                   <span className="flex items-center gap-1.5">
                     {isReturnCast && (
                       <img
@@ -979,7 +771,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                         className="h-3.5 w-5 object-contain"
                       />
                     )}
-                    <span className={isReturnCast ? 'text-[#9de1f5]' : ''}>
+                    <span className={isReturnCast ? 'text-[#1c627e]' : ''}>
                       {activeDisplayCast.label}
                     </span>
                   </span>
@@ -987,12 +779,12 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                     {((activeDisplayCast.endsAt - nowMs) / 1000).toFixed(1)}s
                   </span>
                 </div>
-                <div className="inksnow-gauge-track h-1.5 overflow-hidden rounded-full">
+                <div className="inksnow-bevel-bar-sym h-1.5 overflow-hidden rounded-full">
                   <div
                     className={`h-full ${
                       isReturnCast
-                        ? 'bg-gradient-to-r from-[#38bdf8] to-[#99f6e4]'
-                        : 'bg-gradient-to-r from-[#d9a74a] to-[#fef08a]'
+                        ? 'bg-gradient-to-r from-[#2d88aa] to-[#74dfc4]'
+                        : 'bg-gradient-to-r from-[#c88d2c] to-[#f4d478]'
                     }`}
                     style={{
                       width: `${Math.max(
@@ -1014,8 +806,8 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
             );
           })()}
 
-          {/* 两行纯动作条：第一行 1-5 自由武功，第二行 ZXCV 固定功能 + Q 轻功 / E 拾取 */}
-          <div className="inksnow-lacquer-panel pointer-events-auto flex flex-col items-center gap-1.5 rounded-2xl px-3 py-2">
+          {/* 两行纯动作条：竹木青绿底座，上排 1-5 自由武功，下排 ZXCV | Q E */}
+          <div className="inksnow-action-dock pointer-events-auto flex flex-col items-center gap-1.5 rounded-xl px-3.5 py-2">
             {/* 第一行：1-5 主动武功动作槽 */}
             <div className="flex items-center justify-center gap-1.5">
               {HOTBAR_SKILL_KEYS.map((keyLabel, idx) => {
@@ -1128,14 +920,18 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                       )}
 
                       {cdRemain > 0 && (
-                        <span className="absolute inset-0 z-20 flex items-center justify-center overflow-hidden rounded-xl bg-[#0c1114]/70 text-xs font-bold text-[#f6dfad]">
-                          <span
-                            className="absolute inset-x-0 bottom-0 bg-[#0a0e11]/85 transition-[height] duration-100"
-                            style={{
-                              height: `${Math.min(100, Math.max(0, (cdRemain / Math.max(100, sk.cooldownSec * 1000)) * 100))}%`,
-                            }}
-                          />
-                          <span className="relative z-10">{(cdRemain / 1000).toFixed(1)}</span>
+                        <span
+                          className="absolute inset-0 z-20 flex items-center justify-center overflow-hidden rounded-xl text-xs font-bold text-[#fff8e2] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]"
+                          style={{
+                            background: `conic-gradient(rgba(16, 18, 16, 0.78) ${Math.min(
+                              100,
+                              Math.max(0, (cdRemain / Math.max(100, sk.cooldownSec * 1000)) * 100),
+                            )}%, rgba(16, 18, 16, 0.14) 0%)`,
+                          }}
+                        >
+                          <span className="relative z-10 tabular-nums">
+                            {(cdRemain / 1000).toFixed(1)}
+                          </span>
                         </span>
                       )}
                     </button>
@@ -1415,9 +1211,9 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                       </button>
 
                       {potionPicker === 'mp' && (
-                        <div className="absolute bottom-full right-0 z-30 mb-2">
-                          <div className="inksnow-lacquer-panel w-56 rounded-xl p-1.5 text-xs shadow-2xl">
-                            <div className="px-2 py-1 text-[10px] font-bold text-[#9de1f5]">
+                        <div className="inksnow-theme-paper absolute bottom-full right-0 z-30 mb-2">
+                          <div className="inksnow-paper-panel w-56 rounded-xl p-1.5 text-xs shadow-2xl">
+                            <div className="px-2 py-1 text-[10px] font-bold text-[#1c627e]">
                               选择 [C] 绑定蓝药
                             </div>
                             {getUsableMpPotionIds(self.level).map((pid) => {
@@ -1550,9 +1346,9 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                       </button>
 
                       {potionPicker === 'hp' && (
-                        <div className="absolute bottom-full right-0 z-30 mb-2">
-                          <div className="inksnow-lacquer-panel w-56 rounded-xl p-1.5 text-xs shadow-2xl">
-                            <div className="px-2 py-1 text-[10px] font-bold text-[#f8b4aa]">
+                        <div className="inksnow-theme-paper absolute bottom-full right-0 z-30 mb-2">
+                          <div className="inksnow-paper-panel w-56 rounded-xl p-1.5 text-xs shadow-2xl">
+                            <div className="px-2 py-1 text-[10px] font-bold text-[#9e2d21]">
                               选择 [V] 绑定红药
                             </div>
                             {getUsableHpPotionIds(self.level).map((pid) => {
@@ -1728,17 +1524,17 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
           </div>
         </div>
 
-        {/* 右下角：江湖百阁功能菜单（背包、百炼、武功等） */}
-        <div className="flex w-[296px] shrink-0 flex-col items-end gap-1.5 xl:w-[316px]">
+        {/* 右下角：可收起键位提示条 + 13 枚竹玉圆形功能徽钮（方案 B） */}
+        <div className="flex shrink-0 flex-col items-end gap-2">
           {showKeyHints ? (
-            <div className="inksnow-lacquer-panel pointer-events-auto flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1 text-[10px] text-[#d6cbb7]">
-              <span className="truncate">
+            <div className="inksnow-paper-panel pointer-events-auto flex items-center gap-2 rounded-full px-3 py-1 text-[10px] font-semibold text-[#3f311f]">
+              <span className="whitespace-nowrap">
                 左键选中 · 右键移动/攻击 · Tab切怪 · 1-5招式 · 滚轮缩放
               </span>
               <button
                 type="button"
                 onClick={() => setShowKeyHints(false)}
-                className="shrink-0 text-[#948977] hover:text-[#f2cf82]"
+                className="shrink-0 text-[#7a6448] hover:text-[#b83324]"
                 title="收起键位提示"
               >
                 ✕
@@ -1748,69 +1544,94 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
             <button
               type="button"
               onClick={() => setShowKeyHints(true)}
-              className="inksnow-lacquer-panel pointer-events-auto rounded-lg px-2 py-0.5 text-[10px] text-[#f2cf82]"
+              className="inksnow-paper-panel pointer-events-auto rounded-full px-2.5 py-0.5 text-[10px] font-bold text-[#4a3925]"
             >
               键位提示
             </button>
           )}
-          <div className="inksnow-lacquer-panel pointer-events-auto relative w-full rounded-2xl p-3">
-          <CornerOrnaments tone="gold" />
-          <div className="mb-2 flex items-center justify-between border-b border-[rgba(216,178,108,0.18)] pb-1.5 text-[11px]">
-            <span className="font-serif-wuxia font-bold text-[#f2cf82]">江湖百阁</span>
-            <span className="text-[10px] text-[#948977]">功能总览</span>
-          </div>
 
-          <div className="grid grid-cols-4 gap-1.5 text-[11px]">
-            {navButtons.map((btn) => {
-              const isActive =
-                btn.key === 'inventory'
-                  ? characterPanelOpen || inventoryPanelOpen
-                  : activeModal === btn.key;
-              const isStallActive = btn.key === 'stall' && Boolean(self.stall);
-              const cls =
-                isActive || isStallActive
-                  ? 'inksnow-btn-gold font-bold'
-                  : btn.accent === 'gold'
-                    ? 'inksnow-btn-ink text-[#f2cf82]'
-                    : btn.accent === 'azure'
-                      ? 'inksnow-btn-ink text-[#9de1f5]'
-                      : btn.accent === 'jade'
-                        ? 'inksnow-btn-ink text-[#9ae3c8]'
-                        : 'inksnow-btn-ink';
-              return (
-                <button
-                  key={btn.key}
-                  type="button"
-                  onClick={() => toggleModal(btn.key)}
-                  className={`relative whitespace-nowrap rounded-lg px-1.5 py-1.5 ${cls}`}
-                >
-                  {btn.label}
-                  {btn.hotkey ? `(${btn.hotkey})` : ''}
-                  {btn.badge && btn.badge > 0 ? (
-                    <span className="ml-0.5 rounded-full bg-[#c84333] px-1 text-[9px] font-bold text-[#fff8ee]">
-                      {btn.badge}
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => zoneClient.sendToggleDance()}
-              className={`whitespace-nowrap rounded-lg px-1.5 py-1.5 ${
-                self.isDancing ? 'inksnow-btn-gold font-bold' : 'inksnow-btn-ink text-[#f2cf82]'
-              }`}
-            >
-              {self.isDancing ? '停舞(N)' : '起舞(N)'}
-            </button>
-            <button
-              type="button"
-              onClick={() => void onLeaveWorld()}
-              className="inksnow-btn-ink col-span-1 whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[#f0a599] hover:border-[#e05a47]/65"
-            >
-              返回选角
-            </button>
-          </div>
+          {/* 两排圆形竹玉系统入口（上排 7 枚，下排 6 枚） */}
+          <div className="pointer-events-auto flex flex-col items-end gap-1.5">
+            {[topNavButtons, bottomNavButtons].map((row, rowIdx) => (
+              <div key={rowIdx} className="flex items-center gap-1.5">
+                {row.map((btn) => {
+                  const isActive =
+                    btn.key === 'inventory'
+                      ? characterPanelOpen || inventoryPanelOpen
+                      : activeModal === btn.key;
+                  const isStallActive = btn.key === 'stall' && Boolean(self.stall);
+                  return (
+                    <button
+                      key={btn.key}
+                      type="button"
+                      onClick={() => toggleModal(btn.key)}
+                      title={btn.hotkey ? `${btn.label} (${btn.hotkey})` : btn.label}
+                      className="group relative flex flex-col items-center gap-0.5"
+                    >
+                      <span
+                        className={`relative flex h-10 w-10 items-center justify-center rounded-full ${
+                          isActive || isStallActive
+                            ? 'inksnow-hud-medallion-active'
+                            : 'inksnow-hud-medallion'
+                        }`}
+                      >
+                        <NavMedallionIcon icon={btn.icon} className="h-[19px] w-[19px]" />
+                        {btn.hotkey && (
+                          <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border border-[#6b5234] bg-[#faf2de] px-0.5 text-[8px] font-bold leading-none text-[#2c2013] shadow-sm">
+                            {btn.hotkey}
+                          </span>
+                        )}
+                        {btn.badge && btn.badge > 0 ? (
+                          <span className="absolute -left-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-[#f8e6c4] bg-[#c83929] px-1 text-[8.5px] font-bold leading-none text-[#fff9ee] shadow">
+                            {btn.badge}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="font-serif-wuxia rounded bg-[#faf2de]/82 px-1 text-[9.5px] font-bold leading-tight text-[#2b2013] shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition group-hover:bg-[#3f7c66] group-hover:text-[#fff8e8]">
+                        {btn.label}
+                      </span>
+                    </button>
+                  );
+                })}
+                {rowIdx === 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => zoneClient.sendToggleDance()}
+                      title={self.isDancing ? '停止起舞 (N)' : '起舞 (N)'}
+                      className="group relative flex flex-col items-center gap-0.5"
+                    >
+                      <span
+                        className={`relative flex h-10 w-10 items-center justify-center rounded-full ${
+                          self.isDancing ? 'inksnow-hud-medallion-active' : 'inksnow-hud-medallion'
+                        }`}
+                      >
+                        <NavMedallionIcon icon="dance" className="h-[19px] w-[19px]" />
+                        <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border border-[#6b5234] bg-[#faf2de] px-0.5 text-[8px] font-bold leading-none text-[#2c2013] shadow-sm">
+                          N
+                        </span>
+                      </span>
+                      <span className="font-serif-wuxia rounded bg-[#faf2de]/82 px-1 text-[9.5px] font-bold leading-tight text-[#2b2013] shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition group-hover:bg-[#3f7c66] group-hover:text-[#fff8e8]">
+                        {self.isDancing ? '停舞' : '起舞'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void onLeaveWorld()}
+                      title="返回选角界面"
+                      className="group relative flex flex-col items-center gap-0.5"
+                    >
+                      <span className="inksnow-hud-medallion-danger relative flex h-10 w-10 items-center justify-center rounded-full transition hover:brightness-110">
+                        <NavMedallionIcon icon="leave" className="h-[18px] w-[18px]" />
+                      </span>
+                      <span className="font-serif-wuxia rounded bg-[#faf2de]/82 px-1 text-[9.5px] font-bold leading-tight text-[#8b241a] shadow-[0_1px_2px_rgba(0,0,0,0.2)] transition group-hover:bg-[#b83324] group-hover:text-[#fff8e8]">
+                        选角
+                      </span>
+                    </button>
+                  </>
+                )}
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -1818,15 +1639,15 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
       {/* 重伤力竭 · 墨雪盟约回城复原弹窗 */}
       {self.hp <= 0 && (
         <div className="inksnow-modal-backdrop pointer-events-auto fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="inksnow-modal-shell inksnow-fade-up relative w-full max-w-sm rounded-2xl p-6 text-center">
-            <CornerOrnaments tone="gold" />
+          <div className="inksnow-scroll-modal inksnow-theme-paper inksnow-fade-up relative w-full max-w-sm rounded-xl p-6 text-center">
+            <CornerOrnaments tone="jade" />
             <div className="mb-3 flex justify-center">
               <SealStamp text="盟约" tone="vermilion" />
             </div>
-            <h3 className="font-serif-wuxia text-xl font-bold text-[#f8d0ca]">
+            <h3 className="font-serif-wuxia text-xl font-bold text-[#9e271c]">
               暂且退避 · 气血枯竭
             </h3>
-            <p className="mt-2.5 text-xs leading-relaxed text-[#d6cbb7]">
+            <p className="mt-2.5 text-xs leading-relaxed text-[#4f4030]">
               《墨雪盟约》护持：阵亡仅扣除当前升级经验槽 1%，绝不掉级、绝不掉落身上任何神兵装备。
             </p>
             <button

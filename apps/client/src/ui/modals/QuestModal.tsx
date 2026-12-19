@@ -58,7 +58,7 @@ export function QuestModal({ onMoveToWorld }: QuestModalProps) {
       closeLabel="关闭 (L)"
       onClose={() => setActiveModal(null)}
     >
-      <div className="flex flex-wrap gap-2 border-b border-[#b9935a]/25 bg-[#191510]/85 px-5 py-2.5 text-xs">
+      <div className="flex flex-wrap gap-2 border-b border-[rgba(107,82,52,0.24)] bg-[#eadbc0]/75 px-5 py-2.5 text-xs">
         {QUEST_FILTER_TABS.map((tab) => {
           const count = QUEST_ORDER.filter((qId) => matchesFilter(qId, tab.id)).length;
           const active = filter === tab.id;
@@ -132,11 +132,11 @@ export function QuestModal({ onMoveToWorld }: QuestModalProps) {
                   isReadyTurnIn
                     ? 'border-[#f2cf82]/75 bg-[#362912]/65'
                     : isActive
-                      ? 'border-[#d9a74a]/55 bg-[#2a2214]/55'
+                      ? 'border-[#b8842d]/60 bg-[#f6e8c5]'
                       : isCompleted && !def.repeatable
-                        ? 'border-[#6ec6a6]/35 bg-[#162822]/45 opacity-80'
+                        ? 'border-[#3f7c66]/45 bg-[#e4f1ea] opacity-85'
                         : lockReason
-                          ? 'border-[rgba(216,178,108,0.14)] bg-[#14181b]/55 opacity-75'
+                          ? 'border-[rgba(107,82,52,0.2)] bg-[#ebe2cd]/75 opacity-75'
                           : 'inksnow-lacquer-subcard'
                 }`}
               >

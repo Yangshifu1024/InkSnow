@@ -5,7 +5,6 @@ import {
   ITEM_TEMPLATES,
   MAX_BLESSING,
   MAX_ENHANCE_LEVEL,
-  RARITY_COLORS,
   SECT_LABELS,
   computeSalvageYield,
   getItemDisplayName,
@@ -16,6 +15,7 @@ import { zoneClient } from '../../net/colyseusClient.js';
 import { useHudStore } from '../../state/hudStore.js';
 import { ModalFrame, SealStamp } from '../components/WuxiaChrome.js';
 import { getItemIconUrl } from '../itemIcons.js';
+import { PAPER_RARITY_COLORS } from '../rarityColors.js';
 import { buildForgeStatPreview } from './forgeHelpers.js';
 
 type ForgeTab = 'enhance' | 'inherit' | 'salvage' | 'reroll';
@@ -100,7 +100,7 @@ export function ForgeModal() {
       heightClass="h-[min(680px,84vh)]"
       onClose={() => setActiveModal(null)}
     >
-      <div className="flex shrink-0 gap-2 border-b border-[rgba(216,178,108,0.18)] bg-[#10161a]/80 px-6 py-2.5 text-xs">
+      <div className="flex shrink-0 gap-2 border-b border-[rgba(107,82,52,0.22)] bg-[#eadbc0]/75 px-6 py-2.5 text-xs">
         {(
           [
             ['enhance', '+1~+15 淬锋强化'],
@@ -153,12 +153,12 @@ export function ForgeModal() {
                           <img
                             src={iconUrl}
                             alt=""
-                            className="h-6 w-6 shrink-0 rounded border border-[rgba(216,178,108,0.18)] bg-[#11171a] p-0.5 object-contain"
+                            className="h-6 w-6 shrink-0 rounded border border-[rgba(107,82,52,0.3)] bg-[#efe4cb] p-0.5 object-contain"
                           />
                         )}
                         <span
                           className="truncate font-semibold"
-                          style={{ color: RARITY_COLORS[it.rarity] }}
+                          style={{ color: PAPER_RARITY_COLORS[it.rarity] }}
                         >
                           {it.enhanceLevel > 0 ? `+${it.enhanceLevel} ` : ''}
                           {getItemDisplayName(tpl, self.faction)}
@@ -194,12 +194,12 @@ export function ForgeModal() {
                           <img
                             src={getItemIconUrl(targetItem.itemId, self.faction)!}
                             alt=""
-                            className="h-8 w-8 shrink-0 rounded-lg border border-[rgba(216,178,108,0.25)] bg-[#11171a] p-0.5 object-contain"
+                            className="h-8 w-8 shrink-0 rounded-lg border border-[rgba(107,82,52,0.35)] bg-[#efe4cb] p-0.5 object-contain"
                           />
                         )}
                         <span
                           className="truncate font-serif-wuxia text-base font-bold"
-                          style={{ color: RARITY_COLORS[targetItem.rarity] }}
+                          style={{ color: PAPER_RARITY_COLORS[targetItem.rarity] }}
                         >
                           +{targetItem.enhanceLevel} → +{nextStep.targetLevel}{' '}
                           {getItemDisplayName(targetTpl, self.faction)}
@@ -209,7 +209,7 @@ export function ForgeModal() {
                     </div>
 
                     {statPreview && (
-                      <div className="rounded-xl border border-[rgba(216,178,108,0.22)] bg-[#0f1519]/90 p-3">
+                      <div className="rounded-xl border border-[rgba(107,82,52,0.3)] bg-[#f4ebda]/90 p-3">
                         <div className="mb-1.5 grid grid-cols-[76px_1fr_auto_1fr] items-center gap-2 text-[10px] font-semibold text-[#948977]">
                           <span>属性项</span>
                           <span className="text-right">当前 (+{statPreview.currentLevel})</span>
@@ -222,7 +222,7 @@ export function ForgeModal() {
                               key={row.label}
                               className="grid grid-cols-[76px_1fr_auto_1fr] items-center gap-2"
                             >
-                              <span className="text-[#c9beab]">{row.label}</span>
+                              <span className="font-medium text-[#4f4130]">{row.label}</span>
                               <span className="text-right text-[#f4ede0]">
                                 {row.currentText}
                               </span>
@@ -232,7 +232,7 @@ export function ForgeModal() {
                               <span className="flex flex-wrap items-center gap-1.5 font-semibold text-[#9ae3c8]">
                                 <span>{row.nextText}</span>
                                 {row.deltaText && (
-                                  <span className="rounded bg-[#215e49]/45 px-1 py-0.5 text-[10px] leading-none text-[#7ef0c7]">
+                                  <span className="rounded bg-[#d6ece2] px-1 py-0.5 text-[10px] font-bold leading-none text-[#1c6247]">
                                     {row.deltaText}
                                   </span>
                                 )}
@@ -265,7 +265,7 @@ export function ForgeModal() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 rounded-xl border border-[rgba(216,178,108,0.18)] bg-[#11171a] p-3 text-[#f4ede0] tabular-nums">
+                    <div className="grid grid-cols-2 gap-2 rounded-xl border border-[rgba(107,82,52,0.28)] bg-[#f6eedc] p-3 text-[#2a2016] tabular-nums">
                       <div>
                         基础成功率：
                         <span className="font-bold text-[#9ae3c8]">
@@ -280,8 +280,8 @@ export function ForgeModal() {
                         <span
                           className={
                             self.gold < nextStep.silverCost
-                              ? 'ml-1 text-[#ff8f80]'
-                              : 'ml-1 text-[#b6aa96]'
+                              ? 'ml-1 font-semibold text-[#b52c1e]'
+                              : 'ml-1 text-[#655644]'
                           }
                         >
                           ({self.gold.toLocaleString()})
@@ -292,8 +292,8 @@ export function ForgeModal() {
                         <span
                           className={
                             enhanceStones < nextStep.stones
-                              ? 'ml-1 text-[#ff8f80]'
-                              : 'ml-1 text-[#b6aa96]'
+                              ? 'ml-1 font-semibold text-[#b52c1e]'
+                              : 'ml-1 text-[#655644]'
                           }
                         >
                           ({enhanceStones})
@@ -304,8 +304,8 @@ export function ForgeModal() {
                         <span
                           className={
                             refinedIron < nextStep.refinedIron
-                              ? 'ml-1 text-[#ff8f80]'
-                              : 'ml-1 text-[#b6aa96]'
+                              ? 'ml-1 font-semibold text-[#b52c1e]'
+                              : 'ml-1 text-[#655644]'
                           }
                         >
                           ({refinedIron})
@@ -315,8 +315,8 @@ export function ForgeModal() {
                         <span
                           className={
                             coldCrystal < nextStep.coldCrystal
-                              ? 'ml-1 text-[#ff8f80]'
-                              : 'ml-1 text-[#b6aa96]'
+                              ? 'ml-1 font-semibold text-[#b52c1e]'
+                              : 'ml-1 text-[#655644]'
                           }
                         >
                           ({coldCrystal})
@@ -325,7 +325,7 @@ export function ForgeModal() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-4">
-                      <label className="flex items-center gap-1.5 text-[#ece3d3]">
+                      <label className="flex items-center gap-1.5 font-medium text-[#2c2218]">
                         <input
                           type="checkbox"
                           checked={useProtectCharm}
@@ -363,7 +363,7 @@ export function ForgeModal() {
                       <div
                         className={`rounded-lg border px-3 py-2 font-medium ${
                           lastEnhanceResult.success
-                            ? 'border-[#6ec6a6]/45 bg-[#215e49]/40 text-[#9ae3c8]'
+                            ? 'border-[#3f7c66]/55 bg-[#deeee7] text-[#1c5e46]'
                             : 'border-[#e05a47]/45 bg-[#6b2019]/40 text-[#ffb4a9]'
                         }`}
                       >
@@ -391,7 +391,7 @@ export function ForgeModal() {
                       该神兵已达最高 +{MAX_ENHANCE_LEVEL} 满淬境界！
                     </div>
                     {statPreview && (
-                      <div className="rounded-xl border border-[rgba(216,178,108,0.22)] bg-[#0f1519]/90 p-3.5 text-[11px]">
+                      <div className="rounded-xl border border-[rgba(107,82,52,0.3)] bg-[#f4ebda]/90 p-3.5 text-[11px]">
                         <div className="mb-2 text-[10px] font-semibold text-[#f2cf82]">
                           当前满淬属性 (+{statPreview.currentLevel})
                         </div>
@@ -401,7 +401,7 @@ export function ForgeModal() {
                               key={row.label}
                               className="flex items-center justify-between gap-2"
                             >
-                              <span className="text-[#c9beab]">{row.label}</span>
+                              <span className="font-medium text-[#4f4130]">{row.label}</span>
                               <span className="font-semibold text-[#f4ede0]">
                                 {row.currentText}
                               </span>
@@ -515,7 +515,7 @@ export function ForgeModal() {
                     <div>
                       <div
                         className="flex flex-wrap items-center gap-1.5 font-semibold"
-                        style={{ color: RARITY_COLORS[it.rarity] }}
+                        style={{ color: PAPER_RARITY_COLORS[it.rarity] }}
                       >
                         <span>
                           {it.enhanceLevel > 0 ? `+${it.enhanceLevel} ` : ''}
@@ -571,7 +571,7 @@ export function ForgeModal() {
                       : 'inksnow-lacquer-subcard hover:border-[rgba(242,207,130,0.45)]'
                   }`}
                 >
-                  <span style={{ color: RARITY_COLORS[it.rarity] }}>
+                  <span style={{ color: PAPER_RARITY_COLORS[it.rarity] }}>
                     {getItemDisplayName(ITEM_TEMPLATES[it.itemId], self.faction)}
                   </span>
                   <span className="text-[11px] text-[#b6aa96]">
@@ -628,7 +628,7 @@ export function ForgeModal() {
                       return (
                         <div
                           key={idx}
-                          className="flex items-center justify-between rounded-lg border border-[rgba(216,178,108,0.2)] bg-[#11171a] p-3"
+                          className="flex items-center justify-between rounded-lg border border-[rgba(107,82,52,0.28)] bg-[#faf3e2] p-3"
                         >
                           <span className="text-[#9ae3c8]">
                             词条 {idx + 1}：{ax.type} +{ax.value}

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   BLADE_LEGENDARY_AFFIXES,
   ITEM_TEMPLATES,
-  RARITY_COLORS,
   RARITY_LABELS,
   STALL_MAX_PRICE,
   STALL_MAX_SLOTS,
@@ -18,6 +17,7 @@ import {
 import { zoneClient } from '../../net/colyseusClient.js';
 import { useHudStore } from '../../state/hudStore.js';
 import { ModalFrame } from '../components/WuxiaChrome.js';
+import { PAPER_RARITY_COLORS } from '../rarityColors.js';
 
 export function StallModal() {
   const { self, inspectedStall, stallList, setActiveModal } = useHudStore();
@@ -118,7 +118,7 @@ export function StallModal() {
       sealTone="gold"
       onClose={() => setActiveModal(null)}
     >
-      <div className="flex gap-2 border-b border-[rgba(216,178,108,0.18)] bg-[#10161a]/80 px-6 py-2.5 text-xs">
+      <div className="flex gap-2 border-b border-[rgba(107,82,52,0.22)] bg-[#eadbc0]/75 px-6 py-2.5 text-xs">
         <button
           type="button"
           onClick={() => setTab('mine')}
@@ -211,7 +211,7 @@ export function StallModal() {
                             <div className="flex items-center justify-between gap-2">
                               <span
                                 className="truncate font-bold"
-                                style={{ color: RARITY_COLORS[slot.item.rarity] }}
+                                style={{ color: PAPER_RARITY_COLORS[slot.item.rarity] }}
                               >
                                 {slot.item.enhanceLevel > 0
                                   ? `+${slot.item.enhanceLevel} `
@@ -272,7 +272,7 @@ export function StallModal() {
                       >
                         <div
                           className="truncate font-semibold"
-                          style={{ color: RARITY_COLORS[item.rarity] }}
+                          style={{ color: PAPER_RARITY_COLORS[item.rarity] }}
                         >
                           {item.enhanceLevel > 0 ? `+${item.enhanceLevel} ` : ''}
                           {tpl ? getItemDisplayName(tpl, self.faction) : item.itemId}
@@ -304,7 +304,7 @@ export function StallModal() {
                 <div className="inksnow-lacquer-subcard space-y-2.5 rounded-xl p-3.5 text-xs">
                   <div
                     className="font-bold"
-                    style={{ color: RARITY_COLORS[activeBagItem.rarity] }}
+                    style={{ color: PAPER_RARITY_COLORS[activeBagItem.rarity] }}
                   >
                     准备上架：{activeBagItem.enhanceLevel > 0 ? `+${activeBagItem.enhanceLevel} ` : ''}
                     {getItemDisplayName(activeBagTpl, self.faction)}
@@ -454,7 +454,7 @@ export function StallModal() {
                               <div className="flex items-center justify-between">
                                 <span
                                   className="font-bold"
-                                  style={{ color: RARITY_COLORS[slot.item.rarity] }}
+                                  style={{ color: PAPER_RARITY_COLORS[slot.item.rarity] }}
                                 >
                                   {slot.item.enhanceLevel > 0
                                     ? `+${slot.item.enhanceLevel} `

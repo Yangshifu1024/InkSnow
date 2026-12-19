@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ITEM_TEMPLATES,
   MAX_INVENTORY_SLOTS,
-  RARITY_COLORS,
   formatPoolAmount,
   getItemDisplayName,
 } from '@inksnow/shared';
@@ -10,6 +9,7 @@ import { zoneClient } from '../../net/colyseusClient.js';
 import { useHudStore } from '../../state/hudStore.js';
 import { CornerOrnaments, SealStamp } from '../components/WuxiaChrome.js';
 import { getItemIconUrl } from '../itemIcons.js';
+import { PAPER_RARITY_COLORS } from '../rarityColors.js';
 import {
   ItemDetailCard,
   getItemFallbackGlyph,
@@ -123,20 +123,20 @@ export function InventoryPanel() {
         ref={panelRef}
         role="dialog"
         aria-label="背包面板"
-        className="inksnow-modal-shell inksnow-fade-up pointer-events-auto relative flex h-auto max-h-[calc(100vh-168px)] w-[356px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl"
+        className="inksnow-scroll-modal inksnow-theme-paper inksnow-fade-up pointer-events-auto relative flex h-auto max-h-[calc(100vh-168px)] w-[356px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-xl border-x-[3px] border-[#6c5132]"
       >
-        <CornerOrnaments tone="gold" />
+        <CornerOrnaments tone="jade" />
 
-        <div className="relative flex shrink-0 items-center justify-between gap-2 border-b border-[rgba(216,178,108,0.22)] px-4 py-3">
+        <div className="relative flex shrink-0 items-center justify-between gap-2 border-b border-[rgba(107,82,52,0.26)] bg-gradient-to-b from-[#efe3c6]/90 to-[#e7d6b1]/60 px-4 py-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <SealStamp text="行囊" tone="gold" />
             <div className="min-w-0">
-              <h2 className="font-serif-wuxia truncate text-base font-bold tracking-wide text-[#f6dfad]">
+              <h2 className="font-serif-wuxia truncate text-base font-bold tracking-wide text-[#241b12]">
                 随身背包
               </h2>
-              <p className="mt-0.5 truncate text-[11px] text-[#b6aa96]">
+              <p className="mt-0.5 truncate text-[11px] text-[#665540]">
                 格位 {self.inventory.length} / {MAX_INVENTORY_SLOTS} · 碎银{' '}
-                <span className="font-semibold text-[#f2cf82]">
+                <span className="font-bold text-[#7c5211]">
                   {self.gold.toLocaleString()} 两
                 </span>
               </p>
@@ -145,9 +145,10 @@ export function InventoryPanel() {
           <button
             type="button"
             onClick={() => setInventoryPanelOpen(false)}
-            className="inksnow-btn-ink shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium"
+            aria-label="关闭背包面板"
+            className="inksnow-close-seal h-7 w-7 shrink-0 rounded-full text-xs font-bold leading-none"
           >
-            关闭
+            ✕
           </button>
         </div>
 
@@ -168,7 +169,7 @@ export function InventoryPanel() {
                     onMouseEnter={() => {
                       if (!pinnedUid) setHoveredUid(null);
                     }}
-                    className="h-[46px] rounded-lg border border-[rgba(216,178,108,0.12)] bg-[#0d1216]/65 transition hover:border-[rgba(216,178,108,0.26)]"
+                    className="h-[46px] rounded-lg border border-[rgba(107,82,52,0.22)] bg-[#e8dcc2]/72 shadow-[inset_0_1px_3px_rgba(64,48,26,0.12)] transition hover:border-[#3f7c66]/60"
                   />
                 );
               }
@@ -178,7 +179,7 @@ export function InventoryPanel() {
               const iconUrl = getItemIconUrl(item.itemId, self.faction);
               const isPinned = pinnedUid === item.uid;
               const isHovered = !pinnedUid && hoveredUid === item.uid;
-              const rarityHex = RARITY_COLORS[item.rarity];
+              const rarityHex = PAPER_RARITY_COLORS[item.rarity];
               const unusableReason = tpl
                 ? getItemUnusableReason(tpl, self.sect, self.level)
                 : null;
@@ -199,11 +200,11 @@ export function InventoryPanel() {
 
               const slotBgClass = isUnusable
                 ? isPinned
-                  ? 'bg-[#a62c22]/50 shadow-[0_0_10px_rgba(224,90,71,0.4)]'
-                  : 'bg-[#8f241c]/35 hover:bg-[#a62c22]/45'
+                  ? 'bg-[#d96152]/40 shadow-[0_0_8px_rgba(200,67,51,0.38)]'
+                  : 'bg-[#e37365]/26 hover:bg-[#d96152]/36'
                 : isPinned
-                  ? 'bg-[#d9a74a]/20 shadow-[0_0_10px_rgba(242,207,130,0.28)]'
-                  : 'bg-[#12181d]/90 hover:bg-[#1a2229]';
+                  ? 'bg-[#f4dfb0] shadow-[0_0_10px_rgba(184,132,45,0.35)]'
+                  : 'bg-[#faf3e2]/92 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] hover:bg-[#fffaf0]';
 
               return (
                 <button
@@ -330,7 +331,7 @@ export function InventoryPanel() {
             top: anchor.top,
             width: TOOLTIP_WIDTH,
           }}
-          className={`fixed z-[60] max-h-[calc(100vh-24px)] overflow-y-auto inksnow-scroll shadow-[0_16px_40px_rgba(0,0,0,0.65)] rounded-xl ${
+          className={`inksnow-theme-paper fixed z-[60] max-h-[calc(100vh-24px)] overflow-y-auto inksnow-scroll shadow-[0_14px_34px_rgba(24,20,14,0.38)] rounded-xl ${
             tooltipTarget.pinned ? 'pointer-events-auto' : 'pointer-events-none'
           }`}
         >

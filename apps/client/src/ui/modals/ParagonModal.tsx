@@ -18,7 +18,7 @@ const NODES: Array<{
     seal: '磐石',
     tone: 'jade',
     desc: '每点永久提供：+65 气血上限、+8 基础防御',
-    cardCls: 'border-[#6ec6a6]/38 bg-[#182c26]/55',
+    cardCls: 'border-[#3f7c66]/45 bg-[#e5f1eb]',
     titleCls: 'text-[#9ae3c8]',
   },
   {
@@ -36,7 +36,7 @@ const NODES: Array<{
     seal: '逢春',
     tone: 'gold',
     desc: '每点永久提供：+0.25% 移速（上限+60%）、+0.6% 碎银、+0.3% 掉落爆率',
-    cardCls: 'border-[#d9a74a]/42 bg-[#2b2314]/55',
+    cardCls: 'border-[#b8842d]/48 bg-[#f5e7c4]',
     titleCls: 'text-[#f6dfad]',
   },
 ];
@@ -74,7 +74,7 @@ export function ParagonModal() {
     >
       <div className="inksnow-scroll space-y-3 overflow-y-auto p-5">
         {!unlocked && (
-          <div className="rounded-xl border border-[#d9a74a]/45 bg-[#2a2214]/70 p-3.5 text-xs text-[#f6dfad]">
+          <div className="rounded-xl border border-[#b8842d]/50 bg-[#f6e8c5] p-3.5 text-xs font-medium text-[#5c3e0d]">
             尚未达到 Lv.100 满级（当前 Lv.{self.level}），满百级后所有溢出经验将自动转化为巅峰星盘潜能。
           </div>
         )}

@@ -679,19 +679,52 @@ export class IsoMapRenderer {
         container.addChild(sp);
 
         if (prop.label && prop.kind === 'building') {
-          const plaque = new Text({
-            text: prop.label,
-            style: {
-              fontFamily: '"Noto Serif SC", "Microsoft YaHei", serif',
-              fontSize: 15,
-              fontWeight: 'bold',
-              fill: 0xfff3d1,
-              stroke: { color: 0x261a0e, width: 4 },
-            },
-          });
-          plaque.anchor.set(0.5, 1);
-          plaque.position.set(0, -baked.meta.height * scale * baked.meta.anchorY - 6);
-          container.addChild(plaque);
+          const plaqueMeta = baked.meta.plaque;
+          if (plaqueMeta) {
+            const isDark = plaqueMeta.surface === 'dark';
+            const plaque = new Text({
+              text: prop.label,
+              resolution: 2,
+              style: {
+                fontFamily: '"Noto Serif SC", "Microsoft YaHei", serif',
+                fontSize: 32,
+                fontWeight: 'bold',
+                letterSpacing: prop.label.length <= 3 ? 4 : 2,
+                fill: isDark ? 0xf8df94 : 0x2b1c0e,
+                stroke: {
+                  color: isDark ? 0x2a1809 : 0xf3e8ce,
+                  width: isDark ? 2.2 : 1.4,
+                },
+              },
+            });
+            plaque.anchor.set(0.5, 0.5);
+            const px = (plaqueMeta.u - baked.meta.anchorX) * baked.meta.width * scale;
+            const py = (plaqueMeta.v - baked.meta.anchorY) * baked.meta.height * scale;
+            const availW = plaqueMeta.maxWidth * scale * 0.86;
+            const availH = plaqueMeta.maxHeight * scale * 0.78;
+            const fitScale = Math.min(
+              availW / Math.max(1, plaque.width * Math.cos(plaqueMeta.skewY)),
+              availH / Math.max(1, plaque.height),
+            );
+            plaque.position.set(px, py);
+            plaque.scale.set(fitScale, fitScale);
+            plaque.skew.set(0, plaqueMeta.skewY);
+            container.addChild(plaque);
+          } else {
+            const plaque = new Text({
+              text: prop.label,
+              style: {
+                fontFamily: '"Noto Serif SC", "Microsoft YaHei", serif',
+                fontSize: 15,
+                fontWeight: 'bold',
+                fill: 0xfff3d1,
+                stroke: { color: 0x261a0e, width: 4 },
+              },
+            });
+            plaque.anchor.set(0.5, 1);
+            plaque.position.set(0, -baked.meta.height * scale * baked.meta.anchorY - 6);
+            container.addChild(plaque);
+          }
         }
       } else {
         // Fallback crisp isometric pavilion box

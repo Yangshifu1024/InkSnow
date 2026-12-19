@@ -3,7 +3,6 @@ import {
   ITEM_TEMPLATES,
   MAX_INVENTORY_SLOTS,
   QUEST_DEFS,
-  RARITY_COLORS,
   RARITY_LABELS,
   SECT_LABELS,
   computeItemUnitSellPrice,
@@ -17,6 +16,7 @@ import {
 } from '@inksnow/shared';
 import { zoneClient } from '../../net/colyseusClient.js';
 import { getItemIconUrl } from '../itemIcons.js';
+import { PAPER_RARITY_COLORS } from '../rarityColors.js';
 
 type ShopModeTab = 'buy' | 'sell';
 type BuyCategoryKey = 'all' | 'consumable' | 'material' | 'weapon' | 'armor' | 'accessory';
@@ -48,15 +48,15 @@ const EQUIPMENT_CATEGORIES = new Set<ItemCategory>([
 ]);
 
 const CATEGORY_BADGE: Record<ItemCategory, { text: string; cls: string }> = {
-  consumable: { text: '药', cls: 'text-[#6ec6a6] border-[#6ec6a6]/35 bg-[#122620]/80' },
-  material: { text: '材', cls: 'text-[#f2cf82] border-[#d9a74a]/35 bg-[#241d11]/80' },
-  weapon: { text: '兵', cls: 'text-[#f59f90] border-[#e05a47]/35 bg-[#291513]/80' },
-  armor: { text: '甲', cls: 'text-[#9de1f5] border-[#3a8fb0]/35 bg-[#112229]/80' },
-  gloves: { text: '腕', cls: 'text-[#9de1f5] border-[#3a8fb0]/35 bg-[#112229]/80' },
-  boots: { text: '靴', cls: 'text-[#9de1f5] border-[#3a8fb0]/35 bg-[#112229]/80' },
-  accessory: { text: '玉', cls: 'text-[#c9b7f5] border-[#8b6fd6]/35 bg-[#1d172a]/80' },
-  cloak: { text: '披', cls: 'text-[#9ae3c8] border-[#4ca88a]/35 bg-[#132520]/80' },
-  quest: { text: '任', cls: 'text-[#f6dfad] border-[#d9a74a]/40 bg-[#251f12]/80' },
+  consumable: { text: '药', cls: 'text-[#1c6247] border-[#3f7c66]/45 bg-[#e2f0e8]' },
+  material: { text: '材', cls: 'text-[#7c5211] border-[#b8842d]/45 bg-[#f5e7c6]' },
+  weapon: { text: '兵', cls: 'text-[#9e2b1f] border-[#c84333]/45 bg-[#f8dfdc]' },
+  armor: { text: '甲', cls: 'text-[#1b5e7a] border-[#2f7f9e]/45 bg-[#e2f0f6]' },
+  gloves: { text: '腕', cls: 'text-[#1b5e7a] border-[#2f7f9e]/45 bg-[#e2f0f6]' },
+  boots: { text: '靴', cls: 'text-[#1b5e7a] border-[#2f7f9e]/45 bg-[#e2f0f6]' },
+  accessory: { text: '玉', cls: 'text-[#5b3d96] border-[#7f5ec2]/45 bg-[#eee8fa]' },
+  cloak: { text: '披', cls: 'text-[#1e6048] border-[#3f7c66]/45 bg-[#e2f0e8]' },
+  quest: { text: '任', cls: 'text-[#7c5211] border-[#b8842d]/48 bg-[#f5e8c8]' },
 };
 
 function mapBuyCategory(category: ItemCategory): BuyCategoryKey {
@@ -281,7 +281,7 @@ export function NpcShopPanel({ npcId, shopItems, self }: NpcShopPanelProps) {
         <img
           src={iconUrl}
           alt=""
-          className="h-9 w-9 shrink-0 rounded-lg border border-[rgba(216,178,108,0.28)] bg-[#101619] p-0.5 object-contain"
+          className="h-9 w-9 shrink-0 rounded-lg border border-[rgba(107,82,52,0.34)] bg-[#efe4cb] p-0.5 object-contain"
         />
       );
     }
@@ -360,7 +360,7 @@ export function NpcShopPanel({ npcId, shopItems, self }: NpcShopPanelProps) {
                     className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
                       active
                         ? 'border-[#f2cf82] bg-[#d9a74a]/22 text-[#fff8ea]'
-                        : 'border-[rgba(216,178,108,0.2)] bg-[#131a1e]/75 text-[#b6aa96] hover:border-[rgba(242,207,130,0.45)] hover:text-[#f4ede0]'
+                        : 'border-[rgba(107,82,52,0.32)] bg-[#efe4cc]/85 text-[#5c4c39] hover:border-[#3f7c66] hover:text-[#241b12]'
                     }`}
                   >
                     {t.label}
@@ -371,7 +371,7 @@ export function NpcShopPanel({ npcId, shopItems, self }: NpcShopPanelProps) {
             </div>
 
             {hasMultiSectEquip && (
-              <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[rgba(216,178,108,0.22)] bg-[#12191d]/80 px-2.5 py-1 text-[11px] text-[#dcd1bf]">
+              <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[rgba(107,82,52,0.32)] bg-[#f4ebda] px-2.5 py-1 text-[11px] text-[#3a2e20]">
                 <input
                   type="checkbox"
                   checked={onlyMySect}
@@ -401,7 +401,7 @@ export function NpcShopPanel({ npcId, shopItems, self }: NpcShopPanelProps) {
                     className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
                       active
                         ? 'border-[#f2cf82] bg-[#d9a74a]/22 text-[#fff8ea]'
-                        : 'border-[rgba(216,178,108,0.2)] bg-[#131a1e]/75 text-[#b6aa96] hover:border-[rgba(242,207,130,0.45)] hover:text-[#f4ede0]'
+                        : 'border-[rgba(107,82,52,0.32)] bg-[#efe4cc]/85 text-[#5c4c39] hover:border-[#3f7c66] hover:text-[#241b12]'
                     }`}
                   >
                     {t.label}
@@ -482,7 +482,7 @@ export function NpcShopPanel({ npcId, shopItems, self }: NpcShopPanelProps) {
                         <div className="flex items-center justify-between gap-1.5">
                           <span
                             className="truncate font-semibold"
-                            style={{ color: RARITY_COLORS[tpl.rarity] }}
+                            style={{ color: PAPER_RARITY_COLORS[tpl.rarity] }}
                           >
                             {getItemDisplayName(tpl, self.faction)}
                           </span>
@@ -582,7 +582,7 @@ export function NpcShopPanel({ npcId, shopItems, self }: NpcShopPanelProps) {
                         <div className="flex items-center justify-between gap-1.5">
                           <span
                             className="truncate font-semibold"
-                            style={{ color: RARITY_COLORS[item.rarity] }}
+                            style={{ color: PAPER_RARITY_COLORS[item.rarity] }}
                           >
                             {item.enhanceLevel > 0 ? `+${item.enhanceLevel} ` : ''}
                             {getItemDisplayName(tpl, self.faction)}
@@ -619,7 +619,7 @@ export function NpcShopPanel({ npcId, shopItems, self }: NpcShopPanelProps) {
                             </span>
                           )}
                           {isQuestCollect && (
-                            <span className="rounded border border-[#6ec6a6]/45 bg-[#122620]/90 px-1 text-[#9ae3c8]">
+                            <span className="rounded border border-[#3f7c66]/45 bg-[#e2f0e8] px-1 font-semibold text-[#1c6247]">
                               任务需用
                             </span>
                           )}

@@ -46,7 +46,7 @@ export function SocialModal() {
       sealTone="azure"
       onClose={() => setActiveModal(null)}
     >
-      <div className="flex gap-2 border-b border-[rgba(216,178,108,0.18)] bg-[#10161a]/80 px-6 py-2.5 text-xs">
+      <div className="flex gap-2 border-b border-[rgba(107,82,52,0.22)] bg-[#eadbc0]/75 px-6 py-2.5 text-xs">
         <button
           type="button"
           onClick={() => setTab('friends')}
@@ -110,7 +110,7 @@ export function SocialModal() {
                   friends.map((f) => (
                     <div
                       key={f.characterId}
-                      className="flex items-center justify-between rounded-lg border border-[rgba(216,178,108,0.18)] bg-[#11171a] px-3 py-2"
+                      className="flex items-center justify-between rounded-lg border border-[rgba(107,82,52,0.28)] bg-[#faf3e2] px-3 py-2"
                     >
                       <div>
                         <div className="flex items-center gap-1.5 font-semibold text-[#f6dfad]">
@@ -230,7 +230,7 @@ export function SocialModal() {
                   blacklist.map((b) => (
                     <div
                       key={b.characterId}
-                      className="flex items-center justify-between rounded-lg border border-[rgba(216,178,108,0.18)] bg-[#11171a] px-3 py-2"
+                      className="flex items-center justify-between rounded-lg border border-[rgba(107,82,52,0.28)] bg-[#faf3e2] px-3 py-2"
                     >
                       <span className="text-[#f4ede0]">{b.name}</span>
                       <button
@@ -248,7 +248,7 @@ export function SocialModal() {
           </div>
         ) : guild ? (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#6ec6a6]/38 bg-[#162822]/55 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#3f7c66]/45 bg-[#e4f1ea] p-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-serif-wuxia text-base font-bold text-[#9ae3c8]">
@@ -423,7 +423,7 @@ export function SocialModal() {
                   guildList.map((g) => (
                     <div
                       key={g.id}
-                      className="flex items-center justify-between rounded-lg border border-[rgba(216,178,108,0.18)] bg-[#11171a] px-3 py-2"
+                      className="flex items-center justify-between rounded-lg border border-[rgba(107,82,52,0.28)] bg-[#faf3e2] px-3 py-2"
                     >
                       <div>
                         <div className="font-bold text-[#9ae3c8]">

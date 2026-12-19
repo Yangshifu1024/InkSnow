@@ -1,7 +1,6 @@
 import {
   BLADE_LEGENDARY_AFFIXES,
   ITEM_TEMPLATES,
-  RARITY_COLORS,
   RARITY_LABELS,
   computeItemUnitSellPrice,
   getItemDisplayName,
@@ -14,6 +13,7 @@ import {
 import { zoneClient } from '../../net/colyseusClient.js';
 import { SealStamp } from '../components/WuxiaChrome.js';
 import { getItemIconUrl } from '../itemIcons.js';
+import { PAPER_RARITY_COLORS } from '../rarityColors.js';
 import {
   buildEquipmentComparison,
   getEquipmentSectLabel,
@@ -131,7 +131,7 @@ export function ItemDetailCard({
         compact
           ? 'text-[11px] leading-snug'
           : opaque
-            ? 'rounded-xl border border-[#d8b26c]/55 bg-[#12181c] p-3 text-xs shadow-[0_18px_44px_rgba(0,0,0,0.82)]'
+            ? 'inksnow-paper-panel inksnow-theme-paper rounded-xl border-[#6b5234] p-3 text-xs shadow-[0_14px_34px_rgba(24,20,14,0.38)]'
             : 'inksnow-lacquer-subcard rounded-xl p-3 text-xs'
       }
     >
@@ -141,12 +141,12 @@ export function ItemDetailCard({
             <img
               src={iconUrl}
               alt=""
-              className={`${compact ? 'h-8 w-8' : 'h-9 w-9'} shrink-0 rounded-lg border border-[rgba(216,178,108,0.25)] bg-[#11171a] object-contain p-0.5`}
+              className={`${compact ? 'h-8 w-8' : 'h-9 w-9'} shrink-0 rounded-lg border border-[rgba(107,82,52,0.35)] bg-[#efe4cb] object-contain p-0.5`}
             />
           ) : (
             <span
-              className={`${compact ? 'h-8 w-8 text-xs' : 'h-9 w-9 text-sm'} flex shrink-0 items-center justify-center rounded-lg border border-[rgba(216,178,108,0.25)] bg-[#11171a] font-serif-wuxia font-bold`}
-              style={{ color: RARITY_COLORS[item.rarity] }}
+              className={`${compact ? 'h-8 w-8 text-xs' : 'h-9 w-9 text-sm'} flex shrink-0 items-center justify-center rounded-lg border border-[rgba(107,82,52,0.35)] bg-[#efe4cb] font-serif-wuxia font-bold`}
+              style={{ color: PAPER_RARITY_COLORS[item.rarity] }}
             >
               {getItemFallbackGlyph(tpl.category)}
             </span>
@@ -154,7 +154,7 @@ export function ItemDetailCard({
           <div className="min-w-0">
             <div
               className={`${compact ? 'text-xs' : 'text-sm'} truncate font-serif-wuxia font-bold`}
-              style={{ color: RARITY_COLORS[item.rarity] }}
+              style={{ color: PAPER_RARITY_COLORS[item.rarity] }}
             >
               {item.enhanceLevel > 0 ? `+${item.enhanceLevel} ` : ''}
               {getItemDisplayName(tpl, faction)}
@@ -171,8 +171,8 @@ export function ItemDetailCard({
                 <span
                   className={`rounded border px-1.5 py-0.5 font-medium ${
                     sectMismatch
-                      ? 'border-[#e05a47]/50 bg-[#6b2019]/50 text-[#ffb4a9]'
-                      : 'border-[#6ec6a6]/35 bg-[#122922]/75 text-[#9ae3c8]'
+                      ? 'border-[#c84333]/55 bg-[#f7dad6] text-[#962519]'
+                      : 'border-[#3f7c66]/45 bg-[#e1efe8] text-[#1f5e46]'
                   }`}
                 >
                   {sectLabel}
@@ -194,7 +194,7 @@ export function ItemDetailCard({
             <button
               type="button"
               onClick={onDismiss}
-              className="rounded border border-[rgba(216,178,108,0.22)] bg-[#11171a] px-1.5 py-0.5 text-[10px] text-[#b6aa96] hover:border-[#f2cf82]/50 hover:text-[#f6dfad]"
+              className="inksnow-paper-btn rounded px-1.5 py-0.5 text-[10px] font-semibold"
             >
               收起
             </button>
@@ -203,7 +203,7 @@ export function ItemDetailCard({
       </div>
 
       {unusableReason && (
-        <div className="mt-1.5 rounded-lg border border-[#e05a47]/55 bg-[#6b2019]/55 px-2 py-1 text-[10px] font-semibold text-[#ffb4a9]">
+        <div className="mt-1.5 rounded-lg border border-[#c84333]/55 bg-[#f9deda] px-2 py-1 text-[10px] font-bold text-[#942216]">
           {unusableReason}
         </div>
       )}
@@ -216,8 +216,8 @@ export function ItemDetailCard({
         <div
           className={`mt-2 rounded-lg border px-2 py-1.5 text-[10px] ${
             tpl.consumableEffect === 'hp_pool'
-              ? 'border-[#e05a47]/40 bg-[#3a1714]/45 text-[#f8d0ca]'
-              : 'border-[#5ec2dc]/40 bg-[#132b36]/45 text-[#bce7f5]'
+              ? 'border-[#c84333]/40 bg-[#fae5e2] text-[#8f271b]'
+              : 'border-[#2f7f9e]/40 bg-[#e2f0f6] text-[#1a566e]'
           }`}
         >
           <div className="flex items-center justify-between gap-2 font-semibold tabular-nums">
@@ -226,7 +226,7 @@ export function ItemDetailCard({
               {poolRem.toLocaleString()} / {poolCap.toLocaleString()}
             </span>
           </div>
-          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#090e12]/80">
+          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#3b3024]/80">
             <div
               className={`h-full transition-all ${
                 tpl.consumableEffect === 'hp_pool'
@@ -294,19 +294,19 @@ export function ItemDetailCard({
               ? Math.round(absScore * 10) / 10
               : Math.max(1, Math.round(absScore));
           return (
-            <div className={`${compact ? 'mt-1.5 p-1.5' : 'mt-2 p-2'} rounded-lg border border-[#5ec2dc]/35 bg-[#16313d]/45 text-[10px]`}>
+            <div className={`${compact ? 'mt-1.5 p-1.5' : 'mt-2 p-2'} rounded-lg border border-[#2f7f9e]/38 bg-[#e5f1f6] text-[10px]`}>
               <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 truncate text-[#bce7f5]">
+                <div className="min-w-0 truncate font-semibold text-[#1a566e]">
                   对比已穿戴（原始属性）：{comparedEq.enhanceLevel > 0 ? `+${comparedEq.enhanceLevel} ` : ''}
                   {curTpl ? getItemDisplayName(curTpl, faction) : comparedEq.itemId}
                 </div>
                 <span
-                  className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                  className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
                     comparison.verdict === 'better'
-                      ? 'bg-[#215e49]/60 text-[#9ae3c8]'
+                      ? 'bg-[#d5ece1] text-[#1a6247]'
                       : comparison.verdict === 'worse'
-                        ? 'bg-[#6b2019]/60 text-[#ffb4a9]'
-                        : 'bg-[#1a2227] text-[#948977]'
+                        ? 'bg-[#f8dad6] text-[#9e261a]'
+                        : 'bg-[#e3dac4] text-[#5e5242]'
                   }`}
                 >
                   {comparison.verdict === 'better'
@@ -318,17 +318,17 @@ export function ItemDetailCard({
               </div>
               <div className="mt-1 flex flex-wrap gap-1">
                 {comparison.deltas.length === 0 ? (
-                  <span className="rounded bg-[#1a2227] px-1.5 py-0.5 text-[10px] font-semibold text-[#948977]">
+                  <span className="rounded bg-[#e3dac4] px-1.5 py-0.5 text-[10px] font-semibold text-[#5e5242]">
                     原始属性完全一致
                   </span>
                 ) : (
                   comparison.deltas.map((d) => (
                     <span
                       key={d.key}
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
                         d.delta > 0
-                          ? 'bg-[#215e49]/50 text-[#9ae3c8]'
-                          : 'bg-[#6b2019]/55 text-[#ffb4a9]'
+                          ? 'bg-[#d5ece1] text-[#1a6247]'
+                          : 'bg-[#f8dad6] text-[#9e261a]'
                       }`}
                     >
                       {d.label} {d.delta > 0 ? `+${d.delta}` : d.delta}
@@ -362,7 +362,7 @@ export function ItemDetailCard({
                   onClick={() => zoneClient.sendUseItem(item.itemId)}
                   className={`rounded-lg px-3 py-1 text-[11px] font-semibold ${
                     unusableReason
-                      ? 'cursor-not-allowed border border-[#e05a47]/35 bg-[#3a1f1d]/80 text-[#ffb4a9]'
+                      ? 'cursor-not-allowed border border-[#c84333]/40 bg-[#f6dad6] text-[#942216]'
                       : 'inksnow-btn-jade'
                   }`}
                 >
@@ -376,7 +376,7 @@ export function ItemDetailCard({
                   onClick={() => zoneClient.sendEquipItem(item.uid)}
                   className={`rounded-lg px-3 py-1 text-[11px] font-semibold ${
                     unusableReason
-                      ? 'cursor-not-allowed border border-[#e05a47]/35 bg-[#3a1f1d]/80 text-[#ffb4a9]'
+                      ? 'cursor-not-allowed border border-[#c84333]/40 bg-[#f6dad6] text-[#942216]'
                       : 'inksnow-btn-azure'
                   }`}
                 >

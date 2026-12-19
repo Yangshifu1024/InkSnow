@@ -35,7 +35,7 @@ export function EndgameModal() {
       sealTone="gold"
       onClose={() => setActiveModal(null)}
     >
-      <div className="flex flex-wrap gap-2 border-b border-[rgba(216,178,108,0.18)] bg-[#10161a]/80 px-6 py-2.5 text-xs">
+      <div className="flex flex-wrap gap-2 border-b border-[rgba(107,82,52,0.22)] bg-[#eadbc0]/75 px-6 py-2.5 text-xs">
         <button
           type="button"
           onClick={() => {
@@ -121,7 +121,7 @@ export function EndgameModal() {
                     key={`${row.characterId}_${row.rank}`}
                     className={`flex items-center justify-between rounded-xl border px-4 py-2.5 ${
                       row.characterId === self.id
-                        ? 'border-[#f2cf82]/75 bg-[#2a2214]/65'
+                        ? 'border-[#b8842d]/75 bg-[#f5e6c0]'
                         : 'inksnow-lacquer-subcard'
                     }`}
                   >
@@ -134,7 +134,7 @@ export function EndgameModal() {
                               ? 'bg-[#d4dce0] text-[#141a1d]'
                               : row.rank === 3
                                 ? 'bg-[#b5673e] text-[#fff8ee]'
-                                : 'bg-[#1d272c] text-[#b6aa96]'
+                                : 'bg-[#e6dac0] text-[#5e503d]'
                         }`}
                       >
                         {row.rank}
@@ -167,7 +167,7 @@ export function EndgameModal() {
                   key={item.id}
                   className={`flex items-center justify-between rounded-xl border p-4 ${
                     isActive
-                      ? 'border-[#6ec6a6] bg-[#162822]/55'
+                      ? 'border-[#3f7c66] bg-[#e3f0ea]'
                       : isUnlocked
                         ? 'inksnow-lacquer-subcard'
                         : 'inksnow-lacquer-subcard opacity-60'

@@ -114,13 +114,13 @@ export function WuxiaFloatingTooltip({
       style={{ left, bottom, width: cardWidth }}
       className="pointer-events-none fixed z-[95]"
     >
-      <div className="inksnow-lacquer-panel inksnow-tooltip-enter relative rounded-xl p-3.5 shadow-[0_16px_42px_rgba(0,0,0,0.78)]">
-        <CornerOrnaments tone="gold" />
+      <div className="inksnow-paper-panel inksnow-theme-paper inksnow-tooltip-enter relative rounded-xl p-3.5 shadow-[0_14px_34px_rgba(24,20,14,0.34)]">
+        <CornerOrnaments tone="jade" />
         {children}
         <span
           aria-hidden="true"
           style={{ left: arrowLeft - 5 }}
-          className="absolute -bottom-[5px] h-2.5 w-2.5 rotate-45 border-r border-b border-[rgba(216,178,108,0.45)] bg-[#11181c]"
+          className="absolute -bottom-[5px] h-2.5 w-2.5 rotate-45 border-r border-b border-[#6b5234] bg-[#ede2c8]"
         />
       </div>
     </div>,

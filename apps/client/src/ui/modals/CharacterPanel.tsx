@@ -3,7 +3,6 @@ import {
   FACTION_LABELS,
   GENDER_LABELS,
   ITEM_TEMPLATES,
-  RARITY_COLORS,
   SECT_CONFIGS,
   SECT_LABELS,
   getEnhanceVfxSpec,
@@ -13,6 +12,7 @@ import { zoneClient } from '../../net/colyseusClient.js';
 import { useHudStore } from '../../state/hudStore.js';
 import { CornerOrnaments, SealStamp } from '../components/WuxiaChrome.js';
 import { getItemIconUrl } from '../itemIcons.js';
+import { PAPER_RARITY_COLORS } from '../rarityColors.js';
 import {
   ItemDetailCard,
   SLOT_LABELS,
@@ -161,18 +161,18 @@ export function CharacterPanel() {
     <section
       role="dialog"
       aria-label="人物面板"
-      className="inksnow-modal-shell inksnow-fade-up pointer-events-auto relative flex h-[min(600px,calc(100vh-168px))] w-[356px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl"
+      className="inksnow-scroll-modal inksnow-theme-paper inksnow-fade-up pointer-events-auto relative flex h-[min(600px,calc(100vh-168px))] w-[356px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-xl border-x-[3px] border-[#6c5132]"
     >
-      <CornerOrnaments tone="gold" />
+      <CornerOrnaments tone="jade" />
 
-      <div className="relative flex shrink-0 items-center justify-between gap-2 border-b border-[rgba(216,178,108,0.22)] px-4 py-3">
+      <div className="relative flex shrink-0 items-center justify-between gap-2 border-b border-[rgba(107,82,52,0.26)] bg-gradient-to-b from-[#efe3c6]/90 to-[#e7d6b1]/60 px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <SealStamp text="人物" tone="azure" />
           <div className="min-w-0">
-            <h2 className="font-serif-wuxia truncate text-base font-bold tracking-wide text-[#f6dfad]">
+            <h2 className="font-serif-wuxia truncate text-base font-bold tracking-wide text-[#241b12]">
               {self.name}
             </h2>
-            <p className="mt-0.5 truncate text-[11px] text-[#b6aa96]">
+            <p className="mt-0.5 truncate text-[11px] text-[#665540]">
               Lv.{self.level}
               {self.paragonLevel > 0 ? ` · 巅${self.paragonLevel}` : ''} ·{' '}
               {SECT_CONFIGS[self.sect]?.name ?? self.sect} · {self.jobTier}转
@@ -183,9 +183,10 @@ export function CharacterPanel() {
         <button
           type="button"
           onClick={() => setCharacterPanelOpen(false)}
-          className="inksnow-btn-ink shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium"
+          aria-label="关闭人物面板"
+          className="inksnow-close-seal h-7 w-7 shrink-0 rounded-full text-xs font-bold leading-none"
         >
-          关闭
+          ✕
         </button>
       </div>
 
@@ -266,10 +267,10 @@ export function CharacterPanel() {
                   }
                   className={`rounded-xl border px-2.5 py-2 text-left transition ${
                     active
-                      ? 'border-[#f2cf82] bg-[#d9a74a]/16 shadow-[0_0_10px_rgba(217,167,74,0.2)]'
+                      ? 'border-[#b8842d] bg-[#f4e2b8]/95 shadow-[0_0_8px_rgba(184,132,45,0.28)]'
                       : eq
-                        ? 'inksnow-lacquer-subcard hover:border-[rgba(242,207,130,0.45)]'
-                        : 'border-[rgba(216,178,108,0.12)] bg-[#0e1317]/65'
+                        ? 'inksnow-lacquer-subcard hover:border-[#3f7c66]'
+                        : 'border-[rgba(107,82,52,0.22)] bg-[#eae0c9]/70'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1 text-[10px] text-[#9f9380]">
@@ -290,15 +291,15 @@ export function CharacterPanel() {
                         />
                       ) : (
                         <span
-                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[rgba(216,178,108,0.2)] bg-[#11171a] font-serif-wuxia text-[10px] font-bold"
-                          style={{ color: RARITY_COLORS[eq.rarity] }}
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[rgba(107,82,52,0.35)] bg-[#efe4cb] font-serif-wuxia text-[10px] font-bold"
+                          style={{ color: PAPER_RARITY_COLORS[eq.rarity] }}
                         >
                           {getItemFallbackGlyph(tpl.category)}
                         </span>
                       )}
                       <div
-                        className="min-w-0 truncate text-[11px] font-semibold"
-                        style={{ color: RARITY_COLORS[eq.rarity] }}
+                        className="min-w-0 truncate text-[11px] font-bold"
+                        style={{ color: PAPER_RARITY_COLORS[eq.rarity] }}
                       >
                         {eq.enhanceLevel > 0 ? `+${eq.enhanceLevel} ` : ''}
                         {getItemDisplayName(tpl, self.faction)}

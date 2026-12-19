@@ -48,6 +48,19 @@
   --ink-on-paper: #1f272b;
   --ink-on-paper-muted: #5b554b;
 
+  /* ===== 方案 B：明亮暖宣纸 + 青绿竹木 + 朱砂印章 Token ===== */
+  --ink-paper-bg: #f6eedc;
+  --ink-paper-mid: #efe3c8;
+  --ink-paper-deep: #e2d1ae;
+  --ink-bamboo: #6b5234;
+  --ink-bamboo-dark: #4c371f;
+  --ink-celadon: #3f7c66;
+  --ink-celadon-soft: #6fa992;
+  --ink-celadon-deep: #295947;
+  --ink-brass: #b8842d;
+  --ink-ink: #271f17;
+  --ink-ink-muted: #665846;
+
   /* ===== 武侠主题自定义鼠标指针（32×32 Low-Poly 切面 SVG） ===== */
   --cursor-default: url('./assets/cursors/cursor_default.svg') 4 2, default;
   --cursor-pointer: url('./assets/cursors/cursor_pointer.svg') 10 3, pointer;
@@ -733,6 +746,531 @@ textarea {
 
 .inksnow-tooltip-enter {
   animation: inksnowTooltipIn 120ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* =====================================================================
+ * 方案 B：明亮暖宣纸 + 青绿竹木 + 朱砂印章 游戏化 UI 体系
+ * ===================================================================== */
+
+.inksnow-theme-paper {
+  color: var(--ink-ink);
+}
+
+/* 双木轴宣纸古卷窗体 */
+.inksnow-scroll-modal {
+  position: relative;
+  background-color: var(--ink-paper-bg);
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(255, 252, 244, 0.72), transparent 56%),
+    radial-gradient(circle at 86% 88%, rgba(111, 169, 146, 0.14), transparent 48%),
+    linear-gradient(180deg, rgba(248, 241, 224, 0.94), rgba(235, 221, 191, 0.96));
+  background-size: auto, auto, auto;
+  color: var(--ink-ink);
+  border-top: 3px solid #6c5132;
+  border-bottom: 3px solid #594127;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 252, 244, 0.75),
+    inset 0 -2px 0 rgba(124, 92, 52, 0.25),
+    inset 0 0 0 1px rgba(63, 124, 102, 0.35),
+    0 24px 64px rgba(24, 22, 16, 0.48);
+}
+
+.inksnow-scroll-roller {
+  position: relative;
+  width: 18px;
+  flex-shrink: 0;
+  background: linear-gradient(
+    90deg,
+    #7e5d33 0%,
+    #d6b376 28%,
+    #f2dfb2 48%,
+    #b68c4d 72%,
+    #644725 100%
+  );
+  border-left: 1px solid #4c361d;
+  border-right: 1px solid #4c361d;
+  box-shadow:
+    0 16px 36px rgba(24, 20, 14, 0.45),
+    inset 0 0 0 1px rgba(255, 245, 214, 0.25);
+  border-radius: 6px;
+}
+.inksnow-scroll-roller::before,
+.inksnow-scroll-roller::after {
+  content: '';
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  height: 16px;
+  border-radius: 5px;
+  background: linear-gradient(
+    90deg,
+    #255041 0%,
+    #529880 35%,
+    #8bc8b2 52%,
+    #3d7c66 78%,
+    #1c3d32 100%
+  );
+  border: 1px solid #1e3b30;
+  box-shadow: 0 2px 5px rgba(15, 24, 20, 0.4);
+}
+.inksnow-scroll-roller::before {
+  top: -10px;
+}
+.inksnow-scroll-roller::after {
+  bottom: -10px;
+}
+
+/* 顶部青绿玉边匾额标题 */
+.inksnow-plaque-title {
+  background:
+    linear-gradient(180deg, rgba(252, 248, 237, 0.98), rgba(235, 226, 203, 0.98));
+  border: 2px solid #3f7c66;
+  outline: 1px solid rgba(214, 179, 118, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 4px 12px rgba(32, 42, 34, 0.28);
+}
+
+/* 圆形朱砂玉钮关闭按钮 */
+.inksnow-close-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 35% 28%, #e2624e, #b83324 72%, #8e2116 100%);
+  color: #fff7eb;
+  border: 2px solid #f2dfb2;
+  box-shadow:
+    0 0 0 1px #5c271c,
+    inset 0 1px 2px rgba(255, 232, 214, 0.55),
+    0 4px 10px rgba(48, 16, 12, 0.35);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.inksnow-close-seal:hover {
+  filter: brightness(1.1);
+  transform: scale(1.06);
+}
+.inksnow-close-seal:active {
+  transform: scale(0.95);
+}
+
+/* 宣纸与竹木 HUD 轻面板 */
+.inksnow-paper-panel {
+  position: relative;
+  background-color: rgba(248, 241, 224, 0.92);
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(255, 253, 247, 0.7), transparent 58%),
+    linear-gradient(180deg, rgba(249, 243, 228, 0.93), rgba(235, 223, 196, 0.94));
+  color: var(--ink-ink);
+  border: 1.5px solid #6b5234;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 251, 240, 0.75),
+    inset 0 0 0 2.5px rgba(63, 124, 102, 0.22),
+    0 10px 26px rgba(28, 25, 18, 0.28);
+  backdrop-filter: blur(8px);
+}
+
+.inksnow-paper-chat {
+  background:
+    linear-gradient(180deg, rgba(249, 244, 230, 0.68), rgba(239, 229, 206, 0.76));
+  color: var(--ink-ink);
+  border: 1px solid rgba(107, 82, 52, 0.45);
+  border-top: 3px solid #597c68;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 244, 0.62),
+    0 8px 20px rgba(24, 22, 16, 0.22);
+  backdrop-filter: blur(6px);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.inksnow-paper-chat:hover,
+.inksnow-paper-chat:focus-within {
+  background:
+    linear-gradient(180deg, rgba(250, 245, 232, 0.88), rgba(241, 231, 208, 0.92));
+  border-color: rgba(107, 82, 52, 0.72);
+}
+
+.inksnow-paper-quest {
+  background:
+    linear-gradient(180deg, rgba(249, 243, 228, 0.72), rgba(238, 227, 201, 0.76));
+  color: var(--ink-ink);
+  border-top: 3px solid #3f7c66;
+  border-bottom: 1px solid rgba(107, 82, 52, 0.36);
+  border-left: 1px solid rgba(107, 82, 52, 0.24);
+  border-right: 1px solid rgba(107, 82, 52, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 245, 0.65),
+    0 8px 18px rgba(28, 24, 18, 0.2);
+  backdrop-filter: blur(5px);
+}
+
+/* 斜切金属/竹木进度槽 */
+.inksnow-bevel-plate {
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 10px), calc(100% - 14px) 100%, 0 100%);
+  background:
+    linear-gradient(180deg, rgba(251, 246, 235, 0.94), rgba(234, 222, 194, 0.95));
+  border: 1.5px solid #6b5234;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 246, 0.8),
+    0 6px 18px rgba(28, 24, 16, 0.26);
+}
+
+.inksnow-bevel-bar {
+  clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+  background: #3b3024;
+  border: 1px solid #6c5132;
+  box-shadow:
+    inset 0 1.5px 3px rgba(0, 0, 0, 0.55),
+    0 1px 0 rgba(255, 250, 234, 0.65);
+}
+
+.inksnow-bevel-bar-sym {
+  background: #3b3024;
+  border: 1px solid #6c5132;
+  box-shadow:
+    inset 0 1.5px 3px rgba(0, 0, 0, 0.55),
+    0 1px 0 rgba(255, 250, 234, 0.65);
+}
+
+.inksnow-gauge-trail {
+  background: linear-gradient(90deg, rgba(255, 244, 214, 0.9), rgba(255, 255, 255, 0.95));
+  transition: width 460ms cubic-bezier(0.22, 1, 0.36, 1) 120ms;
+}
+
+/* 底部竹木青绿雕花动作底座 */
+.inksnow-action-dock {
+  position: relative;
+  background:
+    linear-gradient(180deg, #e7d8b5 0%, #c8b07f 18%, #a68c5c 100%);
+  border: 2px solid #5c4427;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 248, 224, 0.72),
+    inset 0 -2px 0 rgba(70, 50, 26, 0.35),
+    0 0 0 1.5px rgba(63, 124, 102, 0.55),
+    0 10px 26px rgba(24, 20, 14, 0.36);
+}
+.inksnow-action-dock::before,
+.inksnow-action-dock::after {
+  content: '';
+  position: absolute;
+  bottom: 6px;
+  width: 18px;
+  height: 36px;
+  pointer-events: none;
+  background: linear-gradient(180deg, #5da088 0%, #3a7560 58%, #255041 100%);
+  border: 1.5px solid #204235;
+  box-shadow:
+    inset 0 1px 0 rgba(224, 250, 238, 0.45),
+    0 4px 10px rgba(20, 28, 22, 0.35);
+}
+.inksnow-action-dock::before {
+  left: -14px;
+  border-radius: 12px 2px 4px 14px;
+}
+.inksnow-action-dock::after {
+  right: -14px;
+  border-radius: 2px 12px 14px 4px;
+}
+
+/* 宣纸竹玉功能圆钮（右下13枚 / 小地图外缘5枚 / 左上3枚） */
+.inksnow-hud-medallion {
+  background:
+    radial-gradient(circle at 32% 24%, #67aa92 0%, #3f7c66 62%, #295947 100%);
+  color: #fdf6e6;
+  border: 1.5px solid #e6cfa0;
+  box-shadow:
+    0 0 0 1px #4c371f,
+    inset 0 1px 1px rgba(255, 252, 235, 0.45),
+    inset 0 -2px 3px rgba(18, 42, 33, 0.42),
+    0 3px 8px rgba(24, 22, 16, 0.34);
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+.inksnow-hud-medallion:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-1.5px);
+  box-shadow:
+    0 0 0 1px #6a4c25,
+    inset 0 1px 2px rgba(255, 252, 235, 0.58),
+    0 5px 12px rgba(24, 22, 16, 0.38);
+}
+.inksnow-hud-medallion:active:not(:disabled) {
+  transform: translateY(0.5px) scale(0.95);
+}
+
+.inksnow-hud-medallion-active {
+  background:
+    radial-gradient(circle at 32% 24%, #f4d68c 0%, #c89438 66%, #8d611c 100%);
+  color: #261b0b;
+  border-color: #fff6dc;
+  box-shadow:
+    0 0 0 1px #5c3e12,
+    0 0 12px rgba(232, 184, 84, 0.55),
+    inset 0 1px 2px rgba(255, 250, 228, 0.72),
+    0 4px 10px rgba(32, 24, 12, 0.38);
+}
+
+.inksnow-hud-medallion-danger {
+  background:
+    radial-gradient(circle at 32% 24%, #e2634f 0%, #b83324 68%, #832015 100%);
+  color: #fff8ef;
+  border-color: #f6e0b8;
+  box-shadow:
+    0 0 0 1px #521d15,
+    0 0 10px rgba(218, 72, 56, 0.45),
+    0 3px 8px rgba(42, 16, 12, 0.38);
+}
+
+.inksnow-hud-medallion-paper {
+  background:
+    radial-gradient(circle at 32% 24%, #fdf8ec 0%, #efe2c4 68%, #d7c093 100%);
+  color: #3f311f;
+  border: 1.5px solid #6b5234;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.8),
+    0 3px 7px rgba(28, 22, 14, 0.28);
+}
+
+.inksnow-hud-medallion-paper:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  border-color: #3f7c66;
+}
+
+/* 圆形罗盘小地图木质飞檐牌匾 */
+.inksnow-compass-plaque {
+  background: linear-gradient(180deg, #987342 0%, #6f512c 52%, #50391d 100%);
+  color: #fff3d2;
+  border: 1.5px solid #ecd5a2;
+  box-shadow:
+    0 0 0 1px #362511,
+    inset 0 1px 0 rgba(255, 240, 198, 0.42),
+    0 4px 10px rgba(24, 18, 12, 0.38);
+  text-shadow: 0 1px 2px rgba(24, 14, 6, 0.72);
+}
+
+/* 宣纸系按钮 */
+.inksnow-paper-btn {
+  background: linear-gradient(180deg, #fcf7ea 0%, #eadbbf 100%);
+  color: #2f2419;
+  border: 1px solid #96774d;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 2px 4px rgba(48, 36, 20, 0.14);
+  transition: transform 0.12s ease, filter 0.12s ease, border-color 0.12s ease;
+}
+.inksnow-paper-btn:hover:not(:disabled) {
+  filter: brightness(1.03);
+  border-color: #3f7c66;
+}
+.inksnow-paper-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* ===== 方案 B 弹窗内部兼容层（将子组件沿用的旧暗色语义类平滑升级为宣纸竹木风格） ===== */
+.inksnow-theme-paper .inksnow-lacquer-panel,
+.inksnow-theme-paper .inksnow-lacquer-subcard {
+  background: linear-gradient(180deg, rgba(252, 247, 235, 0.88), rgba(240, 229, 204, 0.9));
+  color: var(--ink-ink);
+  border: 1px solid rgba(114, 88, 52, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 248, 0.75),
+    0 2px 6px rgba(56, 42, 24, 0.08);
+  backdrop-filter: none;
+}
+
+.inksnow-theme-paper .inksnow-btn-ink {
+  background: linear-gradient(180deg, #faf4e6 0%, #e8d9bb 100%);
+  color: #32261a;
+  border: 1px solid rgba(122, 92, 50, 0.48);
+  box-shadow: inset 0 1px 0 rgba(255, 253, 246, 0.78);
+}
+.inksnow-theme-paper .inksnow-btn-ink:hover:not(:disabled) {
+  background: linear-gradient(180deg, #fffaf0 0%, #efe2c6 100%);
+  border-color: #3f7c66;
+  color: #1f170f;
+}
+
+.inksnow-theme-paper .inksnow-input-ink {
+  background: rgba(255, 252, 245, 0.92);
+  color: #241c14;
+  border: 1px solid rgba(122, 92, 50, 0.46);
+}
+.inksnow-theme-paper .inksnow-input-ink::placeholder {
+  color: #8b7b66;
+}
+.inksnow-theme-paper .inksnow-input-ink:focus {
+  border-color: #3f7c66;
+  box-shadow: 0 0 0 2px rgba(63, 124, 102, 0.2);
+}
+
+.inksnow-theme-paper .inksnow-seal-azure {
+  background: linear-gradient(155deg, rgba(46, 124, 152, 0.16), rgba(34, 96, 122, 0.22));
+  color: #1e5f7a;
+  border-color: rgba(46, 124, 152, 0.48);
+}
+.inksnow-theme-paper .inksnow-seal-gold {
+  background: linear-gradient(155deg, rgba(202, 148, 44, 0.2), rgba(164, 114, 24, 0.26));
+  color: #6b470c;
+  border-color: rgba(168, 120, 32, 0.5);
+}
+.inksnow-theme-paper .inksnow-seal-jade {
+  background: linear-gradient(155deg, rgba(56, 128, 102, 0.16), rgba(38, 96, 76, 0.22));
+  color: #1f5c46;
+  border-color: rgba(56, 128, 102, 0.48);
+}
+
+.inksnow-theme-paper .inksnow-scroll::-webkit-scrollbar-track {
+  background: rgba(122, 92, 50, 0.12);
+}
+.inksnow-theme-paper .inksnow-scroll::-webkit-scrollbar-thumb {
+  background: rgba(107, 82, 52, 0.36);
+}
+.inksnow-theme-paper .inksnow-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(63, 124, 102, 0.58);
+}
+
+/* 方案 B 弹窗内高亮浅色文字自动回正为高对比深墨/古金/青玉/黛青色阶，避免“浅底白字” */
+.inksnow-theme-paper .text-\[\#f4ede0\],
+.inksnow-theme-paper .text-\[\#eee5d4\],
+.inksnow-theme-paper .text-\[\#ece3d3\],
+.inksnow-theme-paper .text-\[\#fff8ea\],
+.inksnow-theme-paper .text-\[\#fff8ee\],
+.inksnow-theme-paper .text-\[\#fff9ee\],
+.inksnow-theme-paper .text-\[\#fff5f2\],
+.inksnow-theme-paper .text-\[\#eefbff\],
+.inksnow-theme-paper .text-\[\#dcd1bf\],
+.inksnow-theme-paper .text-\[\#d6cbb7\],
+.inksnow-theme-paper .text-\[\#e5d5b3\],
+.inksnow-theme-paper .text-\[\#c9beab\],
+.inksnow-theme-paper .text-\[\#c7bca7\],
+.inksnow-theme-paper .text-\[\#cbd5e1\] {
+  color: #2c2218;
+}
+.inksnow-theme-paper .text-\[\#b6aa96\],
+.inksnow-theme-paper .text-\[\#a99e8c\],
+.inksnow-theme-paper .text-\[\#9f9380\],
+.inksnow-theme-paper .text-\[\#9e9482\],
+.inksnow-theme-paper .text-\[\#948977\],
+.inksnow-theme-paper .text-\[\#8e8577\],
+.inksnow-theme-paper .text-\[\#8e8474\],
+.inksnow-theme-paper .text-\[\#8c8273\],
+.inksnow-theme-paper .text-\[\#8a7d68\],
+.inksnow-theme-paper .text-\[\#847a6c\],
+.inksnow-theme-paper .text-\[\#7f7668\] {
+  color: #5b4d3b;
+}
+.inksnow-theme-paper .text-\[\#f6dfad\],
+.inksnow-theme-paper .text-\[\#f2cf82\],
+.inksnow-theme-paper .text-\[\#f7ce86\],
+.inksnow-theme-paper .text-\[\#d9a74a\],
+.inksnow-theme-paper .text-\[\#fef08a\],
+.inksnow-theme-paper .text-\[\#fde68a\],
+.inksnow-theme-paper .text-\[\#fbbf24\],
+.inksnow-theme-paper .text-amber-200 {
+  color: #7c5211;
+}
+.inksnow-theme-paper .text-\[\#fb923c\] {
+  color: #a84a0b;
+}
+.inksnow-theme-paper .text-\[\#9ae3c8\],
+.inksnow-theme-paper .text-\[\#6ee7b7\],
+.inksnow-theme-paper .text-\[\#ecfdf5\] {
+  color: #1f634b;
+}
+.inksnow-theme-paper .text-\[\#9de1f5\],
+.inksnow-theme-paper .text-\[\#bce7f5\],
+.inksnow-theme-paper .text-\[\#8ad0e8\],
+.inksnow-theme-paper .text-\[\#8adcf5\],
+.inksnow-theme-paper .text-\[\#5ec2dc\],
+.inksnow-theme-paper .text-\[\#c8e4ee\],
+.inksnow-theme-paper .text-\[\#7dd3fc\],
+.inksnow-theme-paper .text-\[\#e0f2fe\] {
+  color: #1c627e;
+}
+.inksnow-theme-paper .text-\[\#f8d0ca\],
+.inksnow-theme-paper .text-\[\#ffb4a9\],
+.inksnow-theme-paper .text-\[\#f0a599\],
+.inksnow-theme-paper .text-\[\#f8b4aa\],
+.inksnow-theme-paper .text-\[\#ff8f80\],
+.inksnow-theme-paper .text-\[\#ff9c90\],
+.inksnow-theme-paper .text-\[\#e08b7e\],
+.inksnow-theme-paper .text-\[\#f8c2ba\],
+.inksnow-theme-paper .text-\[\#ffd5ce\],
+.inksnow-theme-paper .text-\[\#ffe4e6\],
+.inksnow-theme-paper .text-\[\#fca5a5\],
+.inksnow-theme-paper .text-\[\#f87171\],
+.inksnow-theme-paper .text-\[\#fda4af\],
+.inksnow-theme-paper .text-\[\#f6a5b8\] {
+  color: #9e2b1f;
+}
+/* 保护实色深底按钮与朱砂/青玉/黛青徽章内的文字保持亮白高对比 */
+.inksnow-theme-paper .inksnow-btn-vermilion,
+.inksnow-theme-paper .inksnow-btn-vermilion *,
+.inksnow-theme-paper .inksnow-btn-jade,
+.inksnow-theme-paper .inksnow-btn-jade *,
+.inksnow-theme-paper .inksnow-btn-azure,
+.inksnow-theme-paper .inksnow-btn-azure *,
+.inksnow-theme-paper .inksnow-seal-vermilion,
+.inksnow-theme-paper .inksnow-seal-vermilion *,
+.inksnow-theme-paper .inksnow-close-seal,
+.inksnow-theme-paper .inksnow-close-seal *,
+.inksnow-theme-paper .inksnow-gauge-hp-text,
+.inksnow-theme-paper .inksnow-gauge-hp-text *,
+.inksnow-theme-paper .inksnow-keep-light,
+.inksnow-theme-paper .inksnow-keep-light * {
+  color: #fff9ee;
+}
+.inksnow-theme-paper .inksnow-btn-gold,
+.inksnow-theme-paper .inksnow-btn-gold * {
+  color: #241908;
+}
+.inksnow-theme-paper .bg-\[\#0f171a\]\/90,
+.inksnow-theme-paper .bg-\[\#0d1618\],
+.inksnow-theme-paper .bg-\[\#0e1719\],
+.inksnow-theme-paper .bg-\[\#0f1a1d\],
+.inksnow-theme-paper .bg-\[\#11181c\]\/70,
+.inksnow-theme-paper .bg-\[\#141a1d\],
+.inksnow-theme-paper .bg-\[\#12191d\],
+.inksnow-theme-paper .bg-\[\#0b1014\]\/75,
+.inksnow-theme-paper .bg-\[\#0b1014\]\/65,
+.inksnow-theme-paper .bg-\[\#192227\]\/90,
+.inksnow-theme-paper .bg-\[\#0c1416\]\/85 {
+  background-color: rgba(242, 232, 209, 0.85);
+}
+.inksnow-theme-paper .border-\[rgba\(216\,178\,108\,0\.22\)\],
+.inksnow-theme-paper .border-\[rgba\(216\,178\,108\,0\.18\)\],
+.inksnow-theme-paper .border-\[rgba\(216\,178\,108\,0\.28\)\],
+.inksnow-theme-paper .border-\[rgba\(216\,178\,108\,0\.34\)\],
+.inksnow-theme-paper .border-\[rgba\(216\,178\,108\,0\.35\)\],
+.inksnow-theme-paper .border-\[rgba\(216\,178\,108\,0\.42\)\] {
+  border-color: rgba(114, 88, 52, 0.34);
+}
+.inksnow-theme-paper .hover\:bg-white\/5:hover,
+.inksnow-theme-paper .hover\:bg-white\/10:hover {
+  background-color: rgba(114, 88, 52, 0.1);
+}
+.inksnow-theme-paper .bg-white\/5,
+.inksnow-theme-paper .bg-white\/10 {
+  background-color: rgba(114, 88, 52, 0.08);
+}
+
+/* 方案 B 宣纸系模态框内：保留深底场景与角色展示框内的原本亮色文字 */
+.inksnow-theme-paper .inksnow-dark-stage {
+  background: radial-gradient(circle at 50% 35%, #2a4740 0%, #172726 70%, #0e1818 100%);
+  border: 1.5px solid #6b5234;
+  color: #f4ede0;
+}
+.inksnow-theme-paper .inksnow-dark-stage .text-\[\#f6dfad\],
+.inksnow-theme-paper .inksnow-dark-stage .text-\[\#f2cf82\] {
+  color: #f2cf82;
+}
+.inksnow-theme-paper .inksnow-dark-stage .text-\[\#f4ede0\],
+.inksnow-theme-paper .inksnow-dark-stage .text-\[\#dcd1bf\] {
+  color: #f4ede0;
+}
+.inksnow-theme-paper .inksnow-dark-stage .text-\[\#b6aa96\] {
+  color: #cfc3ae;
+}
+.inksnow-theme-paper .inksnow-dark-stage .text-\[\#9ae3c8\] {
+  color: #9ae3c8;
 }
 
 @media (prefers-reduced-motion: reduce) {

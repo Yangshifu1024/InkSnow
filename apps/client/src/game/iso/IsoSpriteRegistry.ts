@@ -40,6 +40,15 @@ export function resolveCloakAssetInfo(
   };
 }
 
+export interface BuildingPlaqueSpec {
+  u: number;
+  v: number;
+  skewY: number;
+  maxWidth: number;
+  maxHeight: number;
+  surface?: 'light' | 'dark';
+}
+
 export interface BakedBuildingMeta {
   image: string;
   label: string;
@@ -49,6 +58,7 @@ export interface BakedBuildingMeta {
   anchorY: number;
   worldUnitsWidth: number;
   pixelArt?: boolean;
+  plaque?: BuildingPlaqueSpec;
 }
 
 export interface BakedAnimStateSpec {

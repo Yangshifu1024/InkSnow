@@ -365,7 +365,7 @@ export function SkillsModal() {
       </div>
 
       {/* 底部第一行动作条装配器 (1 2 3 4 5) */}
-      <div className="border-t border-[rgba(216,178,108,0.22)] bg-[#10161a]/90 px-5 py-4">
+      <div className="border-t border-[rgba(107,82,52,0.26)] bg-[#eadbc0]/82 px-5 py-4">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="font-serif-wuxia font-bold text-[#f6dfad]">
             第一行动作条装配（1 / 2 / 3 / 4 / 5）
@@ -429,11 +429,11 @@ export function SkillsModal() {
                     ? 'border-[#f2cf82] bg-[#d9a74a]/18 shadow-[0_0_16px_rgba(217,167,74,0.22)]'
                     : boundSkill
                       ? 'inksnow-skill-slot border-[rgba(216,178,108,0.42)]'
-                      : 'border-dashed border-[rgba(216,178,108,0.3)] bg-[#141c21]/75 hover:border-[rgba(242,207,130,0.55)]'
+                      : 'border-dashed border-[rgba(107,82,52,0.42)] bg-[#f4ebda]/80 hover:border-[#3f7c66]'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="rounded bg-[#0d1317]/80 px-1.5 py-0.5 text-[10px] font-bold text-[#f2cf82]">
+                  <span className="rounded bg-[#faf2de]/92 px-1.5 py-0.5 text-[10px] font-bold text-[#6e4c0f] shadow-sm">
                     {keyLabel}
                   </span>
                   {boundSkill && (

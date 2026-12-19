@@ -1,8 +1,13 @@
 import { useEffect, type ReactNode } from 'react';
 import type { SectId } from '@inksnow/shared';
 
-export function CornerOrnaments({ tone = 'gold' }: { tone?: 'gold' | 'bronze' }) {
-  const stroke = tone === 'gold' ? 'rgba(242, 207, 130, 0.72)' : 'rgba(154, 114, 54, 0.62)';
+export function CornerOrnaments({ tone = 'gold' }: { tone?: 'gold' | 'bronze' | 'jade' }) {
+  const stroke =
+    tone === 'jade'
+      ? 'rgba(63, 124, 102, 0.72)'
+      : tone === 'gold'
+        ? 'rgba(202, 150, 56, 0.72)'
+        : 'rgba(142, 102, 46, 0.62)';
   const corners = [
     'top-1.5 left-1.5',
     'top-1.5 right-1.5 -scale-x-100',
@@ -271,36 +276,59 @@ export function ModalFrame({
       <div
         role="dialog"
         aria-modal="true"
-        className={`inksnow-modal-shell inksnow-fade-up pointer-events-auto flex ${heightClass ?? (isRightDock ? 'max-h-[calc(100vh-15rem)]' : 'max-h-[88vh]')} w-full ${maxWidthClass} flex-col overflow-hidden rounded-2xl`}
+        className={`inksnow-theme-paper inksnow-fade-up pointer-events-auto relative flex w-full ${maxWidthClass} items-stretch ${heightClass ?? (isRightDock ? 'max-h-[calc(100vh-14.5rem)]' : 'max-h-[88vh]')}`}
       >
-        <CornerOrnaments tone="gold" />
+        {/* 左侧雕花木轴与青玉轴头 */}
+        <div aria-hidden="true" className="inksnow-scroll-roller my-1 hidden sm:block" />
 
-        <div className="relative flex items-center justify-between gap-4 border-b border-[rgba(216,178,108,0.22)] px-6 py-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <SealStamp text={sealText} tone={sealTone} />
-            <div className="min-w-0">
-              <h2 className="font-serif-wuxia truncate text-lg font-bold tracking-wide text-[#f6dfad]">
-                {title}
-              </h2>
-              {subtitle && (
-                <p className="mt-0.5 text-xs leading-snug text-[#b6aa96]">{subtitle}</p>
-              )}
+        {/* 中央暖宣纸古卷主体 */}
+        <div
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 18% 12%, rgba(255,252,244,0.72), transparent 56%), linear-gradient(180deg, rgba(248,241,224,0.92), rgba(235,221,191,0.94)), url('./assets/iso/ui/xuan_paper_map_bg.png')",
+            backgroundSize: 'auto, auto, 380px 380px',
+          }}
+          className="inksnow-scroll-modal relative flex min-w-0 flex-1 flex-col overflow-hidden"
+        >
+          <CornerOrnaments tone="jade" />
+
+          {/* 顶部青绿玉边匾额标题栏 */}
+          <div className="relative flex flex-nowrap items-center justify-between gap-3 border-b border-[rgba(107,82,52,0.28)] bg-gradient-to-b from-[#efe3c6]/90 to-[#e7d6b1]/60 px-5 py-3">
+            <div className="flex min-w-0 flex-1 items-center">
+              <div className="inksnow-plaque-title flex min-w-0 max-w-full items-center gap-2.5 rounded-xl px-3.5 py-1.5">
+                <SealStamp text={sealText} tone={sealTone} />
+                <div className="min-w-0">
+                  <h2 className="font-serif-wuxia truncate text-base font-bold tracking-wider text-[#261c12] sm:text-lg">
+                    {title}
+                  </h2>
+                  {subtitle && (
+                    <p className="mt-0.5 break-words text-[11px] leading-snug text-[#665540]">
+                      {subtitle}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              {headerActions}
+              <button
+                type="button"
+                onClick={onClose}
+                title={closeLabel}
+                aria-label={closeLabel}
+                className="inksnow-close-seal h-9 w-9 shrink-0 rounded-full text-sm font-bold leading-none"
+              >
+                ✕
+              </button>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            {headerActions}
-            <button
-              type="button"
-              onClick={onClose}
-              className="inksnow-btn-ink rounded-lg px-3 py-1.5 text-xs font-medium"
-            >
-              {closeLabel}
-            </button>
-          </div>
+          <div className="flex min-h-0 flex-1 flex-col">{children}</div>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+        {/* 右侧雕花木轴与青玉轴头 */}
+        <div aria-hidden="true" className="inksnow-scroll-roller my-1 hidden sm:block" />
       </div>
     </div>
   );

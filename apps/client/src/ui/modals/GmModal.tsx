@@ -5,7 +5,6 @@ import {
   ITEM_TEMPLATES,
   MAX_ENHANCE_LEVEL,
   MAX_LEVEL,
-  RARITY_COLORS,
   RARITY_LABELS,
   SECT_CONFIGS,
   getEnhanceVfxSpec,
@@ -17,6 +16,7 @@ import { zoneClient } from '../../net/colyseusClient.js';
 import { useHudStore } from '../../state/hudStore.js';
 import { ModalFrame, SealStamp } from '../components/WuxiaChrome.js';
 import { getItemIconUrl } from '../itemIcons.js';
+import { PAPER_RARITY_COLORS } from '../rarityColors.js';
 
 type GmTabKey = 'level' | 'transfer' | 'weapon' | 'cloak' | 'gold' | 'enhance';
 
@@ -105,7 +105,7 @@ export function GmModal() {
       onClose={() => setActiveModal(null)}
     >
       {/* 当前状态速览 */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(216,178,108,0.16)] bg-[#11171a]/80 px-5 py-2.5 text-[11px] text-[#dcd1bf]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(107,82,52,0.22)] bg-[#eadbc0]/75 px-5 py-2.5 text-[11px] text-[#3a2e20]">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="font-semibold text-[#f2cf82]">Lv.{self.level}</span>
           <span className="text-[#6f675a]">·</span>
@@ -302,7 +302,7 @@ export function GmModal() {
                     className={`rounded-md px-2 py-0.5 text-[11px] transition ${
                       weaponRarity === opt.value
                         ? 'bg-[#d9a74a] font-bold text-[#141a1d]'
-                        : 'bg-[#1a2227] text-[#dcd1bf] hover:bg-[#232f36]'
+                        : 'bg-[#ebe0c7] text-[#3b2f21] hover:bg-[#e1d2b2]'
                     }`}
                   >
                     {opt.label}
@@ -339,17 +339,17 @@ export function GmModal() {
                         <img
                           src={iconUrl}
                           alt=""
-                          className="h-8 w-8 shrink-0 rounded border border-[rgba(216,178,108,0.22)] bg-[#11171a] p-0.5 object-contain"
+                          className="h-8 w-8 shrink-0 rounded border border-[rgba(107,82,52,0.32)] bg-[#efe4cb] p-0.5 object-contain"
                         />
                       ) : (
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[rgba(216,178,108,0.18)] bg-[#11171a] text-[10px] text-[#948977]">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[rgba(107,82,52,0.28)] bg-[#efe4cb] text-[10px] text-[#6d5c46]">
                           兵
                         </div>
                       )}
                       <div className="min-w-0">
                         <div
                           className="truncate font-semibold"
-                          style={{ color: RARITY_COLORS[tpl.rarity] }}
+                          style={{ color: PAPER_RARITY_COLORS[tpl.rarity] }}
                         >
                           {getItemDisplayName(tpl, self.faction)}
                         </div>
@@ -458,17 +458,17 @@ export function GmModal() {
                         <img
                           src={iconUrl}
                           alt=""
-                          className="h-9 w-9 shrink-0 rounded border border-[rgba(216,178,108,0.22)] bg-[#11171a] p-0.5 object-contain"
+                          className="h-9 w-9 shrink-0 rounded border border-[rgba(107,82,52,0.32)] bg-[#efe4cb] p-0.5 object-contain"
                         />
                       ) : (
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-[rgba(216,178,108,0.18)] bg-[#11171a] text-[10px] text-[#948977]">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-[rgba(107,82,52,0.28)] bg-[#efe4cb] text-[10px] text-[#6d5c46]">
                           披
                         </div>
                       )}
                       <div className="min-w-0">
                         <div
                           className="truncate font-semibold"
-                          style={{ color: RARITY_COLORS[tpl.rarity] }}
+                          style={{ color: PAPER_RARITY_COLORS[tpl.rarity] }}
                         >
                           {getItemDisplayName(tpl, self.faction)}
                         </div>

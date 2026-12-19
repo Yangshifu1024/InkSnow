@@ -126,7 +126,7 @@ export function NpcModal() {
         {npc?.services.includes('transfer') &&
           self.level >= 10 &&
           self.faction === 'none' && (
-            <div className="rounded-xl border border-[#5ec2dc]/45 bg-[#14252e]/65 p-4">
+            <div className="rounded-xl border border-[#2f7f9e]/45 bg-[#e6f1f6] p-4">
               <div className="font-serif-wuxia text-sm font-bold text-[#9de1f5]">
                 Lv.10 一转分宗 · 择定正邪阵营（永久绑定战袍风格与技能光效）
               </div>
@@ -200,7 +200,7 @@ export function NpcModal() {
                       active
                         ? 'border-[#f2cf82] bg-[#d9a74a]/18 text-[#fff8ea]'
                         : locked
-                          ? 'border-[rgba(216,178,108,0.12)] bg-[#141a1d]/60 text-[#6e665a] opacity-55'
+                          ? 'border-[rgba(107,82,52,0.2)] bg-[#ebe2cd]/75 text-[#6d6150] opacity-65'
                           : 'inksnow-lacquer-subcard text-[#dcd1bf] hover:border-[rgba(242,207,130,0.45)]'
                     }`}
                   >
@@ -241,7 +241,7 @@ export function NpcModal() {
               return (
                 <div
                   key={q.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-[#d9a74a]/45 bg-[#2a2214]/55 p-3.5"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-[#b8842d]/50 bg-[#f6e8c5] p-3.5"
                 >
                   <div>
                     <div className="flex items-center gap-1.5 font-bold text-[#f6dfad]">
@@ -310,7 +310,7 @@ export function NpcModal() {
             {availableQuests.map((q) => (
               <div
                 key={q.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-[#6ec6a6]/40 bg-[#162822]/50 p-3.5"
+                className="flex items-center justify-between gap-3 rounded-xl border border-[#3f7c66]/45 bg-[#e4f1ea] p-3.5"
               >
                 <div>
                   <div className="flex items-center gap-1.5 font-bold text-[#9ae3c8]">
