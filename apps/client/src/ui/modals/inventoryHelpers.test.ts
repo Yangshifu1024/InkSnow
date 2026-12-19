@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ITEM_TEMPLATES, SECT_LABELS, type ItemInstance } from '@inksnow/shared';
 import {
+  buildEquipmentComparison,
   compareEquipmentToEquipped,
   getEquipmentSectLabel,
   getUnusableSectReason,
@@ -150,5 +151,69 @@ describe('inventoryHelpers', () => {
     expect(getEquipmentSectLabel(ITEM_TEMPLATES.heavy_gl_lv10!)).toBe('防具系：重甲系（刀/枪）');
     expect(getEquipmentSectLabel(ITEM_TEMPLATES.wind_boots!)).toBeNull();
     expect(getEquipmentSectLabel(ITEM_TEMPLATES.acc_lv20!)).toBeNull();
+  });
+
+  it('builds unified raw-stat comparison deltas including affixes and legendary affixes', () => {
+    // Same base template & same affix count (1 vs 1), different affix types
+    const equippedSameTpl = makeItem({
+      uid: 'eq_same',
+      itemId: 'iron_armor',
+      equippedSlot: 'armor',
+      affixes: [{ type: 'drop_bonus', value: 2 }],
+    });
+    const betterAffixCandidate = makeItem({
+      uid: 'bag_same',
+      itemId: 'iron_armor',
+      affixes: [{ type: 'crit_rate', value: 3 }],
+    });
+    const cmp1 = buildEquipmentComparison(betterAffixCandidate, equippedSameTpl);
+    expect(cmp1.verdict).toBe('better');
+    expect(compareEquipmentToEquipped(betterAffixCandidate, 'blade', { armor: equippedSameTpl })).toBe(
+      'better',
+    );
+    expect(cmp1.deltas).toEqual([
+      { key: 'critRate', label: '暴击率', delta: 3, suffix: '%' },
+      { key: 'dropBonusPct', label: '爆率', delta: -2, suffix: '%' },
+    ]);
+
+    // Same base template & same affix type/count, higher value
+    const eqHp = makeItem({
+      uid: 'eq_hp',
+      itemId: 'iron_armor',
+      equippedSlot: 'armor',
+      affixes: [{ type: 'hp', value: 15 }],
+    });
+    const bagHp = makeItem({
+      uid: 'bag_hp',
+      itemId: 'iron_armor',
+      affixes: [{ type: 'hp', value: 40 }],
+    });
+    const cmp2 = buildEquipmentComparison(bagHp, eqHp);
+    expect(cmp2.verdict).toBe('better');
+    expect(cmp2.deltas).toEqual([{ key: 'hp', label: '气血', delta: 25 }]);
+
+    // Identical raw stats with different enhance levels -> equal, no deltas
+    const enhEq = makeItem({
+      uid: 'eq_enh',
+      itemId: 'blade_wp_lv10',
+      equippedSlot: 'weapon',
+      enhanceLevel: 12,
+    });
+    const rawBag = makeItem({ uid: 'bag_raw', itemId: 'blade_wp_lv10', enhanceLevel: 0 });
+    expect(buildEquipmentComparison(rawBag, enhEq)).toEqual({
+      scoreDiff: 0,
+      verdict: 'equal',
+      deltas: [],
+    });
+
+    // Legendary affix delta
+    const legendaryBag = makeItem({
+      uid: 'bag_leg',
+      itemId: 'blade_wp_lv10',
+      legendaryAffixId: 'kuanglan_juanxue',
+    });
+    const cmpLeg = buildEquipmentComparison(legendaryBag, enhEq);
+    expect(cmpLeg.verdict).toBe('better');
+    expect(cmpLeg.deltas).toEqual([{ key: 'legendary', label: '绝世词缀', delta: 1 }]);
   });
 });

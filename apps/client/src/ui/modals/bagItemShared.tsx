@@ -15,6 +15,7 @@ import { zoneClient } from '../../net/colyseusClient.js';
 import { SealStamp } from '../components/WuxiaChrome.js';
 import { getItemIconUrl } from '../itemIcons.js';
 import {
+  buildEquipmentComparison,
   getEquipmentSectLabel,
   getUnusableSectReason,
 } from './inventoryHelpers.js';
@@ -267,36 +268,55 @@ export function ItemDetailCard({
       {comparedEq &&
         (() => {
           const curTpl = ITEM_TEMPLATES[comparedEq.itemId];
-          const newAtkAvg = ((tpl.atkMin ?? 0) + (tpl.atkMax ?? 0)) / 2;
-          const curAtkAvg = ((curTpl?.atkMin ?? 0) + (curTpl?.atkMax ?? 0)) / 2;
-          const dAtk = Math.round(newAtkAvg - curAtkAvg);
-          const dDef = (tpl.def ?? 0) - (curTpl?.def ?? 0);
-          const dHp = (tpl.hpBonus ?? 0) - (curTpl?.hpBonus ?? 0);
-          const fmtDelta = (val: number, label: string) => (
-            <span
-              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                val > 0
-                  ? 'bg-[#215e49]/50 text-[#9ae3c8]'
-                  : val < 0
-                    ? 'bg-[#6b2019]/55 text-[#ffb4a9]'
-                    : 'bg-[#1a2227] text-[#948977]'
-              }`}
-            >
-              {label} {val > 0 ? `+${val}` : val}
-            </span>
-          );
+          const comparison = buildEquipmentComparison(item, comparedEq);
+          const absScore = Math.abs(comparison.scoreDiff);
+          const scoreDisplay =
+            absScore < 1
+              ? Math.round(absScore * 10) / 10
+              : Math.max(1, Math.round(absScore));
           return (
             <div className={`${compact ? 'mt-1.5 p-1.5' : 'mt-2 p-2'} rounded-lg border border-[#5ec2dc]/35 bg-[#16313d]/45 text-[10px]`}>
-              <div className="truncate text-[#bce7f5]">
-                对比已穿戴：{comparedEq.enhanceLevel > 0 ? `+${comparedEq.enhanceLevel} ` : ''}
-                {curTpl ? getItemDisplayName(curTpl, faction) : comparedEq.itemId}
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 truncate text-[#bce7f5]">
+                  对比已穿戴（原始属性）：{comparedEq.enhanceLevel > 0 ? `+${comparedEq.enhanceLevel} ` : ''}
+                  {curTpl ? getItemDisplayName(curTpl, faction) : comparedEq.itemId}
+                </div>
+                <span
+                  className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                    comparison.verdict === 'better'
+                      ? 'bg-[#215e49]/60 text-[#9ae3c8]'
+                      : comparison.verdict === 'worse'
+                        ? 'bg-[#6b2019]/60 text-[#ffb4a9]'
+                        : 'bg-[#1a2227] text-[#948977]'
+                  }`}
+                >
+                  {comparison.verdict === 'better'
+                    ? `评分 +${scoreDisplay}`
+                    : comparison.verdict === 'worse'
+                      ? `评分 -${scoreDisplay}`
+                      : '评分持平'}
+                </span>
               </div>
               <div className="mt-1 flex flex-wrap gap-1">
-                {(newAtkAvg !== 0 || curAtkAvg !== 0) && fmtDelta(dAtk, '均攻')}
-                {((tpl.def ?? 0) !== 0 || (curTpl?.def ?? 0) !== 0) && fmtDelta(dDef, '防御')}
-                {((tpl.hpBonus ?? 0) !== 0 || (curTpl?.hpBonus ?? 0) !== 0) &&
-                  fmtDelta(dHp, '气血')}
-                {fmtDelta(item.affixes.length - comparedEq.affixes.length, '词条')}
+                {comparison.deltas.length === 0 ? (
+                  <span className="rounded bg-[#1a2227] px-1.5 py-0.5 text-[10px] font-semibold text-[#948977]">
+                    原始属性完全一致
+                  </span>
+                ) : (
+                  comparison.deltas.map((d) => (
+                    <span
+                      key={d.key}
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                        d.delta > 0
+                          ? 'bg-[#215e49]/50 text-[#9ae3c8]'
+                          : 'bg-[#6b2019]/55 text-[#ffb4a9]'
+                      }`}
+                    >
+                      {d.label} {d.delta > 0 ? `+${d.delta}` : d.delta}
+                      {d.suffix ?? ''}
+                    </span>
+                  ))
+                )}
               </div>
             </div>
           );
