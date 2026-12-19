@@ -11,6 +11,7 @@ import {
   computeUnderlevelSuppression,
   distance2D,
   isInsideSafeZone,
+  isSelfCenteredAoeSkill,
   scaleMonsterTemplateForParagonTier,
   scalePvpHealOrShield,
   type AnySkillId,
@@ -257,54 +258,94 @@ export function executePlayerAttack(params: {
     return { ok: false, message: '内力不足' };
   }
 
-  // 验证并定位主目标
+  // 验证并定位主目标（自身中心群攻允许无目标原地空放）
+  const selfCenteredAoe = isSelfCenteredAoeSkill(skill.id);
   let primaryX = attacker.x;
   let primaryZ = attacker.z;
   let primaryMonster: ServerMonsterRuntime | undefined;
   let primaryPlayer: ServerPlayerRuntime | undefined;
+  let distToPrimary = 0;
 
-  if (targetType === 'monster') {
-    primaryMonster = ctx.monsters.get(targetId);
-    if (!primaryMonster || primaryMonster.state === 'dead') {
-      return { ok: false, message: '目标已倒下或不存在' };
+  if (selfCenteredAoe) {
+    if (targetType === 'monster') {
+      const candidate = targetId ? ctx.monsters.get(targetId) : undefined;
+      if (candidate && candidate.state !== 'dead') {
+        primaryMonster = candidate;
+      }
+    } else if (targetId) {
+      const candidate = findPlayerByIdOrSession(ctx.players, targetId);
+      if (candidate && !candidate.isDead) {
+        const pkCheck = canPlayerAttackPlayer({
+          mapId: ctx.mapId,
+          attacker: {
+            id: attacker.characterId,
+            x: attacker.x,
+            z: attacker.z,
+            faction: attacker.faction,
+            pkMode: attacker.pkMode,
+            partyId: attacker.partyId,
+          },
+          target: {
+            id: candidate.characterId,
+            x: candidate.x,
+            z: candidate.z,
+            faction: candidate.faction,
+            pkMode: candidate.pkMode,
+            partyId: candidate.partyId,
+          },
+        });
+        if (pkCheck.allowed) {
+          primaryPlayer = candidate;
+        }
+      }
     }
-    primaryX = primaryMonster.x;
-    primaryZ = primaryMonster.z;
+    primaryX = attacker.x;
+    primaryZ = attacker.z;
+    distToPrimary = 0;
   } else {
-    primaryPlayer = findPlayerByIdOrSession(ctx.players, targetId);
-    if (!primaryPlayer || primaryPlayer.isDead) {
-      return { ok: false, message: '目标侠客不在附近或已重伤' };
+    if (targetType === 'monster') {
+      primaryMonster = ctx.monsters.get(targetId);
+      if (!primaryMonster || primaryMonster.state === 'dead') {
+        return { ok: false, message: '目标已倒下或不存在' };
+      }
+      primaryX = primaryMonster.x;
+      primaryZ = primaryMonster.z;
+    } else {
+      primaryPlayer = findPlayerByIdOrSession(ctx.players, targetId);
+      if (!primaryPlayer || primaryPlayer.isDead) {
+        return { ok: false, message: '目标侠客不在附近或已重伤' };
+      }
+      const pkCheck = canPlayerAttackPlayer({
+        mapId: ctx.mapId,
+        attacker: {
+          id: attacker.characterId,
+          x: attacker.x,
+          z: attacker.z,
+          faction: attacker.faction,
+          pkMode: attacker.pkMode,
+          partyId: attacker.partyId,
+        },
+        target: {
+          id: primaryPlayer.characterId,
+          x: primaryPlayer.x,
+          z: primaryPlayer.z,
+          faction: primaryPlayer.faction,
+          pkMode: primaryPlayer.pkMode,
+          partyId: primaryPlayer.partyId,
+        },
+      });
+      if (!pkCheck.allowed) {
+        return { ok: false, message: pkCheck.reason ?? '当前不可对该玩家发起切磋' };
+      }
+      primaryX = primaryPlayer.x;
+      primaryZ = primaryPlayer.z;
     }
-    const pkCheck = canPlayerAttackPlayer({
-      mapId: ctx.mapId,
-      attacker: {
-        id: attacker.characterId,
-        x: attacker.x,
-        z: attacker.z,
-        faction: attacker.faction,
-        pkMode: attacker.pkMode,
-        partyId: attacker.partyId,
-      },
-      target: {
-        id: primaryPlayer.characterId,
-        x: primaryPlayer.x,
-        z: primaryPlayer.z,
-        faction: primaryPlayer.faction,
-        pkMode: primaryPlayer.pkMode,
-        partyId: primaryPlayer.partyId,
-      },
-    });
-    if (!pkCheck.allowed) {
-      return { ok: false, message: pkCheck.reason ?? '当前不可对该玩家发起切磋' };
-    }
-    primaryX = primaryPlayer.x;
-    primaryZ = primaryPlayer.z;
-  }
 
-  const distToPrimary = distance2D(attacker, { x: primaryX, z: primaryZ });
-  const maxRange = getEffectiveSkillRange(attacker, skill);
-  if (distToPrimary > maxRange + 0.8) {
-    return { ok: false, message: '目标超出出招距离' };
+    distToPrimary = distance2D(attacker, { x: primaryX, z: primaryZ });
+    const maxRange = getEffectiveSkillRange(attacker, skill);
+    if (distToPrimary > maxRange + 0.8) {
+      return { ok: false, message: '目标超出出招距离' };
+    }
   }
   attacker.lastCombatAt = now;
   attacker.isMeditating = false;
@@ -349,7 +390,27 @@ export function executePlayerAttack(params: {
     attacker.z = nextPos.z;
   }
 
-  attacker.yaw = Math.atan2(primaryX - attacker.x, primaryZ - attacker.z);
+  if (selfCenteredAoe) {
+    const faceTarget =
+      primaryMonster && distance2D(attacker, primaryMonster) <= (skill.aoeRadius || 6) + 2.0
+        ? primaryMonster
+        : primaryPlayer && distance2D(attacker, primaryPlayer) <= (skill.aoeRadius || 6) + 2.0
+          ? primaryPlayer
+          : undefined;
+    if (faceTarget) {
+      const fdx = faceTarget.x - attacker.x;
+      const fdz = faceTarget.z - attacker.z;
+      if (Math.hypot(fdx, fdz) > 0.05) {
+        attacker.yaw = Math.atan2(fdx, fdz);
+      }
+    }
+  } else {
+    const ydx = primaryX - attacker.x;
+    const ydz = primaryZ - attacker.z;
+    if (Math.hypot(ydx, ydz) > 0.05) {
+      attacker.yaw = Math.atan2(ydx, ydz);
+    }
+  }
   attacker.isMeditating = false;
   attacker.isDancing = false;
   attacker.mp -= mpCost;
@@ -398,12 +459,24 @@ export function executePlayerAttack(params: {
   const aoeRadius =
     baseAoe > 0 ? baseAoe + attacker.stats.aoeRadiusBonus : 0;
 
+  let eventTargetId: string | undefined =
+    targetType === 'monster' ? primaryMonster?.id : primaryPlayer?.characterId;
+  if (selfCenteredAoe) {
+    const eventTargetPos = targetType === 'monster' ? primaryMonster : primaryPlayer;
+    if (
+      !eventTargetPos ||
+      distance2D(attacker, eventTargetPos) > aoeRadius + 0.5
+    ) {
+      eventTargetId = undefined;
+    }
+  }
+
   ctx.emitCombatEvent({
     id: crypto.randomUUID(),
     mapId: ctx.mapId,
     kind: 'skill',
     sourceId: attacker.characterId,
-    targetId: targetType === 'monster' ? primaryMonster?.id : primaryPlayer?.characterId,
+    targetId: eventTargetId,
     skillId: skill.id,
     sect: attacker.sect,
     faction: attacker.faction,
@@ -429,12 +502,7 @@ export function executePlayerAttack(params: {
   if (targetType === 'monster') {
     const hitMonsters: ServerMonsterRuntime[] = [];
     if (aoeRadius > 0) {
-      const isSelfCentered =
-        skill.id === 'blade_moxue_xuanfengzhan' ||
-        skill.id === 'blade_zhenyue_zhanhou' ||
-        skill.id === 'spear_hengsao' ||
-        skill.id === 'twinblade_renfeng' ||
-        skill.id === 'medic_lingdun';
+      const isSelfCentered = selfCenteredAoe;
       const originX = isSelfCentered ? attacker.x : primaryX;
       const originZ = isSelfCentered ? attacker.z : primaryZ;
       for (const m of ctx.monsters.values()) {
@@ -469,7 +537,43 @@ export function executePlayerAttack(params: {
         attacker,
         monster: m,
         skill,
-        distToPrimary,
+        distToPrimary: selfCenteredAoe ? distance2D(attacker, m) : distToPrimary,
+        hooks,
+        now,
+        rng,
+      });
+    }
+  } else if (aoeRadius > 0 && selfCenteredAoe) {
+    for (const target of ctx.players.values()) {
+      if (target.characterId === attacker.characterId || target.isDead) continue;
+      const d = distance2D(attacker, target);
+      if (d > aoeRadius + 0.5) continue;
+      const pkCheck = canPlayerAttackPlayer({
+        mapId: ctx.mapId,
+        attacker: {
+          id: attacker.characterId,
+          x: attacker.x,
+          z: attacker.z,
+          faction: attacker.faction,
+          pkMode: attacker.pkMode,
+          partyId: attacker.partyId,
+        },
+        target: {
+          id: target.characterId,
+          x: target.x,
+          z: target.z,
+          faction: target.faction,
+          pkMode: target.pkMode,
+          partyId: target.partyId,
+        },
+      });
+      if (!pkCheck.allowed) continue;
+      applySkillHitsToPlayer({
+        ctx,
+        attacker,
+        target,
+        skill,
+        distToPrimary: d,
         hooks,
         now,
         rng,

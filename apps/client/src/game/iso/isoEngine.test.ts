@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { Container } from 'pixi.js';
-import { BLADE_SKILL_ORDER, worldToIsoScreen } from '@inksnow/shared';
+import { Container, Texture } from 'pixi.js';
+import { BLADE_SKILL_ORDER, isSelfCenteredAoeSkill, worldToIsoScreen } from '@inksnow/shared';
 import {
   MONSTER_DEATH_FADE_MS,
   MONSTER_DEATH_HOLD_MS,
   MONSTER_RESPAWN_FADE_MS,
   computeBridgeArchLiftPx,
   computeHillMoundLiftPx,
+  computeLeapSlamPose,
   computeMonsterLifecycleVisual,
   computeOverheadBarWidths,
   computePlayerSpriteScale,
@@ -738,20 +739,20 @@ describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
     expect(groundContainer.children.length).toBe(1);
     expect(airContainer.children.length).toBe(1);
 
-    // Beat 1 gather (0.05s) -> still 1 ground + 1 air
-    vfx.update(0.05);
+    // Beat 1 airborne leap & apex blade gleam (0.20s) -> still 1 ground + 1 air
+    vfx.update(0.20);
     expect(groundContainer.children.length).toBe(1);
     expect(airContainer.children.length).toBe(1);
 
-    // Beat 2 stage-1 slam (at 0.16s) spawns hit sparks on airContainer
-    vfx.update(0.11);
+    // Beat 2 stage-1 slam (at 0.44s) spawns hit sparks on airContainer
+    vfx.update(0.24);
     expect(airContainer.children.length).toBeGreaterThan(1);
 
-    // Beat 3 stage-2 eruption (at 0.45s) spawns additional sparks & pillars
-    vfx.update(0.29);
+    // Beat 3 stage-2 eruption (at 0.68s) spawns additional sparks & pillars
+    vfx.update(0.24);
     expect(groundContainer.children.length).toBe(1);
 
-    // Advance past 1.2s total so all bursts & sparks finish cleanly
+    // Advance past 1.32s total so all bursts & sparks finish cleanly
     for (let i = 0; i < 20; i++) {
       vfx.update(0.06);
     }
@@ -819,8 +820,8 @@ describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
     expect(groundContainer.children.length).toBeGreaterThanOrEqual(6);
     expect(airContainer.children.length).toBeGreaterThanOrEqual(8);
 
-    // Step through mid-animation frames then clean finish (>1.3s)
-    for (let i = 0; i < 24; i++) {
+    // Step through mid-animation frames then clean finish (>1.4s)
+    for (let i = 0; i < 30; i++) {
       vfx.update(0.06);
     }
     expect(groundContainer.children.length).toBe(0);
@@ -1309,6 +1310,54 @@ describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
     layer.update(0.5);
     expect(vfxContainer.children.length).toBe(0);
     expect(groundContainer.children.length).toBe(0);
+    layer.dispose();
+  });
+
+  it('classifies Blade self-centered AoE skills, leap-slam kinematics, and safe action afterimages', () => {
+    expect(isSelfCenteredAoeSkill('blade_zhenyue_zhanhou')).toBe(true);
+    expect(isSelfCenteredAoeSkill('blade_moxue_xuanfengzhan')).toBe(true);
+    expect(isSelfCenteredAoeSkill('blade_duanxue_liedizhan')).toBe(true);
+    expect(isSelfCenteredAoeSkill('blade_putong_zhanji')).toBe(false);
+    expect(isSelfCenteredAoeSkill('blade_duanshan_zhongpi')).toBe(false);
+    expect(isSelfCenteredAoeSkill('blade_jifeng_sanlianzhan')).toBe(false);
+    expect(isSelfCenteredAoeSkill('blade_jingxue_tucizhan')).toBe(false);
+
+    // High leap-and-slam (blade_duanxue_liedizhan, 66px peak, apex hold)
+    const apex = computeLeapSlamPose(0.34, 66, true);
+    expect(apex.liftY).toBeCloseTo(66, 2);
+    expect(apex.shadowScale).toBeLessThan(0.6);
+    expect(apex.isPlunging).toBe(false);
+
+    const plunge = computeLeapSlamPose(0.50, 66, true);
+    expect(plunge.isPlunging).toBe(true);
+    expect(plunge.liftY).toBeGreaterThan(0);
+    expect(plunge.liftY).toBeLessThan(66);
+
+    const settled = computeLeapSlamPose(1.0, 66, true);
+    expect(settled.liftY).toBe(0);
+    expect(settled.scaleX).toBeCloseTo(1, 5);
+    expect(settled.scaleY).toBeCloseTo(1, 5);
+    expect(settled.shadowScale).toBeCloseTo(1, 5);
+
+    // Safe action afterimage preserves shared textures
+    const vfxContainer = new Container();
+    const groundContainer = new Container();
+    const layer = new IsoVfxLayer(vfxContainer, undefined, groundContainer);
+    const sharedTex = Texture.WHITE;
+    layer.spawnActionAfterimage({
+      x: 1,
+      z: 2,
+      faction: 'righteous',
+      texture: sharedTex,
+      weaponTexture: sharedTex,
+      liftY: 20,
+      alpha: 0.4,
+      maxLife: 0.25,
+    });
+    expect(groundContainer.children.length).toBe(2);
+    layer.update(0.3);
+    expect(groundContainer.children.length).toBe(0);
+    expect(sharedTex.destroyed).toBe(false);
     layer.dispose();
   });
 });

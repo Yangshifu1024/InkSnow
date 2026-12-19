@@ -6,6 +6,7 @@ import {
   SKILL_ORDER_BY_SECT,
   clampToMap,
   getBurstSkillForSect,
+  isSelfCenteredAoeSkill,
   isoScreenToWorld,
   worldToIsoScreen,
   type ActiveCastDTO,
@@ -577,6 +578,9 @@ export class IsoWorldEngine implements WorldCanvasHandle {
     };
     entityLayer.onPlayerQinggongTrail = (params) => {
       vfxLayer.spawnQinggongStepTrail(params);
+    };
+    entityLayer.onPlayerActionAfterimage = (params) => {
+      vfxLayer.spawnActionAfterimage(params);
     };
 
     this.mapRenderer = mapRenderer;
@@ -1208,51 +1212,63 @@ export class IsoWorldEngine implements WorldCanvasHandle {
           const targetZ = targetMonster?.z ?? targetPlayer?.z;
 
           if (ev.skillId === 'blade_duanshan_zhongpi') {
-            this.entityLayer.triggerPlayerHeavyStrike(player.sessionId, targetX, targetZ, 560);
+            this.entityLayer.triggerPlayerLeapSlam(
+              player.sessionId,
+              34,
+              580,
+              false,
+              targetX,
+              targetZ,
+            );
             if (targetMonster) {
-              this.entityLayer.triggerMonsterHeavyHit(targetMonster.id, 240);
+              this.entityLayer.triggerMonsterHeavyHit(targetMonster.id, 260);
             }
           } else if (ev.skillId === 'blade_duanxue_liedizhan') {
-            this.entityLayer.triggerPlayerHeavyStrike(player.sessionId, targetX, targetZ, 780);
-            const impactX = targetX ?? player.x + Math.sin(player.yaw) * 2.6;
-            const impactZ = targetZ ?? player.z + Math.cos(player.yaw) * 2.6;
+            this.entityLayer.triggerPlayerLeapSlam(player.sessionId, 66, 860, true);
             const hitR = (ev.radius ?? 7.5) + 0.5;
             for (const m of this.entityLayer.monsters.values()) {
               if (m.state === 'dead') continue;
-              if (Math.hypot(m.x - impactX, m.z - impactZ) <= hitR) {
-                this.entityLayer.triggerMonsterHeavyHit(m.id, 320);
+              if (Math.hypot(m.x - player.x, m.z - player.z) <= hitR) {
+                this.entityLayer.triggerMonsterHeavyHit(m.id, 360);
               }
             }
           } else if (ev.skillId === 'blade_jifeng_sanlianzhan') {
-            this.entityLayer.triggerPlayerSlash(player.sessionId, 560);
+            this.entityLayer.triggerPlayerSlash(player.sessionId, 580);
             if (targetMonster) {
-              this.entityLayer.triggerMonsterHeavyHit(targetMonster.id, 240);
+              this.entityLayer.triggerMonsterHeavyHit(targetMonster.id, 260);
             }
           } else if (ev.skillId === 'blade_jingxue_tucizhan') {
-            this.entityLayer.triggerPlayerHeavyStrike(player.sessionId, targetX, targetZ, 520);
+            this.entityLayer.triggerPlayerHeavyStrike(player.sessionId, targetX, targetZ, 540);
+            if (ev.originX !== undefined && ev.originZ !== undefined) {
+              this.entityLayer.triggerPlayerDashAfterimages(
+                player.sessionId,
+                ev.originX,
+                ev.originZ,
+              );
+            }
             if (targetMonster) {
-              this.entityLayer.triggerMonsterHeavyHit(targetMonster.id, 280);
+              this.entityLayer.triggerMonsterHeavyHit(targetMonster.id, 300);
             }
           } else if (ev.skillId === 'blade_zhenyue_zhanhou') {
-            this.entityLayer.triggerPlayerHeavyStrike(player.sessionId, player.x, player.z, 520);
+            this.entityLayer.triggerPlayerRoar(player.sessionId, 580);
             const hitR = (ev.radius ?? 6.0) + 0.5;
             for (const m of this.entityLayer.monsters.values()) {
               if (m.state === 'dead') continue;
               if (Math.hypot(m.x - player.x, m.z - player.z) <= hitR) {
-                this.entityLayer.triggerMonsterHeavyHit(m.id, 260);
+                this.entityLayer.triggerMonsterHeavyHit(m.id, 280);
               }
             }
           } else if (ev.skillId === 'blade_moxue_xuanfengzhan') {
-            this.entityLayer.triggerPlayerSlash(player.sessionId, 680);
+            this.entityLayer.triggerPlayerWhirlwind(player.sessionId, 760);
             const hitR = (ev.radius ?? 5.5) + 0.5;
             for (const m of this.entityLayer.monsters.values()) {
               if (m.state === 'dead') continue;
               if (Math.hypot(m.x - player.x, m.z - player.z) <= hitR) {
-                this.entityLayer.triggerMonsterHeavyHit(m.id, 260);
+                this.entityLayer.triggerMonsterHeavyHit(m.id, 280);
               }
             }
           } else if (ev.skillId === 'blade_moyan_feixue') {
-            this.entityLayer.triggerPlayerHeavyStrike(player.sessionId, player.x, player.z, 600);
+            this.entityLayer.triggerPlayerRoar(player.sessionId, 640);
           } else {
             this.entityLayer.triggerPlayerSlash(player.sessionId, 500);
           }
@@ -1262,8 +1278,8 @@ export class IsoWorldEngine implements WorldCanvasHandle {
             z: player.z,
             yaw: player.yaw,
             faction: player.faction,
-            targetX,
-            targetZ,
+            targetX: ev.skillId === 'blade_duanxue_liedizhan' ? undefined : targetX,
+            targetZ: ev.skillId === 'blade_duanxue_liedizhan' ? undefined : targetZ,
           });
         } else {
           const m = this.entityLayer.monsters.get(ev.sourceId);
@@ -1381,6 +1397,48 @@ export class IsoWorldEngine implements WorldCanvasHandle {
         label: skill.name,
         startedAt: Date.now(),
         endsAt: Date.now() + 450,
+      };
+      return;
+    }
+
+    if (isSelfCenteredAoeSkill(skillId)) {
+      const aoeR = (skill.aoeRadius || 6) + 1.0;
+      const local = this.entityLayer?.players.get(this.localSessionId);
+      let targetType: 'monster' | 'player' = 'monster';
+      let targetId = '';
+      if (this.selectedTarget?.kind === 'player' && local && this.entityLayer) {
+        const p = this.findPlayerByAnyId(this.selectedTarget.id);
+        if (p && !p.isDead && Math.hypot(p.x - local.x, p.z - local.z) <= aoeR) {
+          targetType = 'player';
+          targetId = p.charId;
+        }
+      } else if (this.selectedTarget?.kind === 'monster' && local && this.entityLayer) {
+        const m = this.entityLayer.monsters.get(this.selectedTarget.id);
+        if (
+          m &&
+          m.state !== 'dead' &&
+          m.hp > 0 &&
+          Math.hypot(m.x - local.x, m.z - local.z) <= aoeR
+        ) {
+          targetType = 'monster';
+          targetId = m.id;
+        }
+      }
+      this.waypoints = [];
+      this.pursueRequest = null;
+      this.pendingLootId = null;
+      this.onArriveAction = null;
+      const nowDate = Date.now();
+      this.recordLocalSkillCast(skillId, nowDate);
+      this.callbacks.onAttackRequest?.({
+        targetType,
+        targetId,
+        skillId,
+      });
+      this.activeCastBar = {
+        label: skill.name,
+        startedAt: nowDate,
+        endsAt: nowDate + 420,
       };
       return;
     }

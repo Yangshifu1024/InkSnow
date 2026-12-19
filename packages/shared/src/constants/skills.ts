@@ -96,7 +96,7 @@ export const BLADE_SKILLS: Record<BladeSkillId, SkillDef> = {
     id: 'blade_duanxue_liedizhan',
     hotkey: '5',
     name: '断雪裂地斩',
-    description: '五转宗师群攻：7.5m 二段震地刀气爆发，必定附带 1 次破甲无视防御。',
+    description: '五转宗师群攻：高跃蓄势凌空斩落，以自身为中心震裂 7.5m 二段刀气爆发，必定附带 1 次破甲无视防御。',
     unlockLevel: 80,
     requiredJobTier: 5,
     mpCost: 45,
@@ -150,6 +150,19 @@ export const BLADE_SKILL_ORDER: BladeSkillId[] = [
   'blade_taxue_qinggong',
   'blade_moyan_feixue',
 ];
+
+export const SELF_CENTERED_AOE_SKILL_IDS = new Set<string>([
+  'blade_zhenyue_zhanhou',
+  'blade_moxue_xuanfengzhan',
+  'blade_duanxue_liedizhan',
+  'spear_hengsao',
+  'twinblade_renfeng',
+  'medic_lingdun',
+]);
+
+export function isSelfCenteredAoeSkill(skillId: string): boolean {
+  return SELF_CENTERED_AOE_SKILL_IDS.has(skillId);
+}
 
 export const BLADE_QIGONGS: Record<BladeQigongId, QigongDef> = {
   bl_liba_qianjun: {

@@ -118,6 +118,151 @@ export function computeHillMoundLiftPx(
   return maxLift;
 }
 
+export interface LeapSlamPose {
+  liftY: number;
+  scaleX: number;
+  scaleY: number;
+  shadowScale: number;
+  shadowAlpha: number;
+  isPlunging: boolean;
+}
+
+/**
+ * Computes stylized vertical leap-and-slam kinematics (lift height, squash/stretch,
+ * ground shadow shrink/fade, and plunge window for mid-air afterimages).
+ */
+export function computeLeapSlamPose(
+  progress: number,
+  peakHeightPx: number,
+  apexHold = false,
+): LeapSlamPose {
+  const p = Math.max(0, Math.min(1, progress));
+  if (apexHold) {
+    if (p < 0.12) {
+      const e = p / 0.12;
+      return {
+        liftY: 0,
+        scaleX: 1 + 0.12 * e,
+        scaleY: 1 - 0.14 * e,
+        shadowScale: 1 + 0.06 * e,
+        shadowAlpha: 1,
+        isPlunging: false,
+      };
+    }
+    if (p < 0.34) {
+      const e = (p - 0.12) / 0.22;
+      const easeOut = 1 - (1 - e) * (1 - e);
+      const liftY = peakHeightPx * easeOut;
+      const airFrac = easeOut;
+      return {
+        liftY,
+        scaleX: 1.12 - 0.22 * easeOut,
+        scaleY: 0.86 + 0.28 * easeOut,
+        shadowScale: 1.06 - 0.58 * airFrac,
+        shadowAlpha: 1 - 0.58 * airFrac,
+        isPlunging: false,
+      };
+    }
+    if (p < 0.44) {
+      const e = (p - 0.34) / 0.10;
+      const liftY = peakHeightPx - 2 * e;
+      const airFrac = Math.max(0, Math.min(1, liftY / Math.max(1, peakHeightPx)));
+      return {
+        liftY,
+        scaleX: 0.90 + 0.14 * e,
+        scaleY: 1.14 - 0.10 * e,
+        shadowScale: 1.06 - 0.58 * airFrac,
+        shadowAlpha: 1 - 0.58 * airFrac,
+        isPlunging: false,
+      };
+    }
+    if (p < 0.56) {
+      const e = (p - 0.44) / 0.12;
+      const easeIn = e * e;
+      const liftY = Math.max(0, (peakHeightPx - 2) * (1 - easeIn));
+      const airFrac = Math.max(0, Math.min(1, liftY / Math.max(1, peakHeightPx)));
+      return {
+        liftY,
+        scaleX: 1.04 - 0.16 * Math.sin(e * Math.PI * 0.8),
+        scaleY: 1.04 + 0.12 * Math.sin(e * Math.PI * 0.8),
+        shadowScale: 1.0 - 0.52 * airFrac,
+        shadowAlpha: 1 - 0.58 * airFrac,
+        isPlunging: true,
+      };
+    }
+    if (p < 0.72) {
+      const e = (p - 0.56) / 0.16;
+      return {
+        liftY: 0,
+        scaleX: 1.20 - 0.16 * e,
+        scaleY: 0.80 + 0.16 * e,
+        shadowScale: 1.24 - 0.20 * e,
+        shadowAlpha: 1,
+        isPlunging: false,
+      };
+    }
+    const e = (p - 0.72) / 0.28;
+    const settle = 1 - e;
+    return {
+      liftY: 0,
+      scaleX: 1 + 0.04 * settle,
+      scaleY: 1 - 0.04 * settle,
+      shadowScale: 1 + 0.04 * settle,
+      shadowAlpha: 1,
+      isPlunging: false,
+    };
+  }
+
+  // Short cleave leap (e.g. 断山重劈 34px)
+  if (p < 0.15) {
+    const e = p / 0.15;
+    return {
+      liftY: 0,
+      scaleX: 1 + 0.08 * e,
+      scaleY: 1 - 0.10 * e,
+      shadowScale: 1 + 0.04 * e,
+      shadowAlpha: 1,
+      isPlunging: false,
+    };
+  }
+  if (p < 0.42) {
+    const e = (p - 0.15) / 0.27;
+    const easeOut = 1 - (1 - e) * (1 - e);
+    return {
+      liftY: peakHeightPx * easeOut,
+      scaleX: 1.08 - 0.16 * easeOut,
+      scaleY: 0.90 + 0.22 * easeOut,
+      shadowScale: 1.04 - 0.36 * easeOut,
+      shadowAlpha: 1 - 0.34 * easeOut,
+      isPlunging: false,
+    };
+  }
+  if (p < 0.58) {
+    const e = (p - 0.42) / 0.16;
+    const easeIn = e * e;
+    const liftY = peakHeightPx * (1 - easeIn);
+    const airFrac = 1 - easeIn;
+    return {
+      liftY,
+      scaleX: 0.92 + 0.04 * e,
+      scaleY: 1.12 - 0.02 * e,
+      shadowScale: 1 - 0.32 * airFrac,
+      shadowAlpha: 1 - 0.34 * airFrac,
+      isPlunging: true,
+    };
+  }
+  const e = (p - 0.58) / 0.42;
+  const settle = 1 - e;
+  return {
+    liftY: 0,
+    scaleX: 1 + 0.14 * settle * settle,
+    scaleY: 1 - 0.14 * settle * settle,
+    shadowScale: 1 + 0.12 * settle * settle,
+    shadowAlpha: 1,
+    isPlunging: false,
+  };
+}
+
 export interface IsoPlayerEntity {
   sessionId: string;
   charId: string;
@@ -156,10 +301,17 @@ export interface IsoPlayerEntity {
   heavyStrikeUntil: number;
   heavyStrikeDirX: number;
   heavyStrikeDirY: number;
+  actionKind: 'none' | 'heavy' | 'leap_slam' | 'whirlwind' | 'roar';
+  actionStartedAt: number;
+  actionUntil: number;
+  actionPeakHeightPx: number;
+  actionApexHold: boolean;
+  lastActionAfterimageAt: number;
   lastQinggongTrailAt: number;
   animTime: number;
   sheetKey: string;
   root: Container;
+  shadow: Graphics;
   sprite: Sprite;
   weaponSprite: Sprite;
   cloakContainer: Container;
@@ -810,6 +962,26 @@ export class IsoEntityLayer {
     anchorY: number;
     liftY: number;
   }) => void;
+  onPlayerActionAfterimage?: (params: {
+    x: number;
+    z: number;
+    faction: Faction;
+    terrainLiftPx: number;
+    texture: Texture | null;
+    weaponTexture: Texture | null;
+    scaleX: number;
+    scaleY: number;
+    wpScaleX: number;
+    wpScaleY: number;
+    anchorX: number;
+    anchorY: number;
+    wpAnchorX: number;
+    wpAnchorY: number;
+    liftY: number;
+    alpha?: number;
+    maxLife?: number;
+    tint?: number;
+  }) => void;
 
   constructor(
     private readonly sortableLayer: Container,
@@ -1270,10 +1442,17 @@ export class IsoEntityLayer {
       heavyStrikeUntil: 0,
       heavyStrikeDirX: 0,
       heavyStrikeDirY: 0,
+      actionKind: 'none',
+      actionStartedAt: 0,
+      actionUntil: 0,
+      actionPeakHeightPx: 0,
+      actionApexHold: false,
+      lastActionAfterimageAt: 0,
       lastQinggongTrailAt: 0,
       animTime: 0,
       sheetKey: '',
       root,
+      shadow,
       sprite,
       weaponSprite,
       cloakContainer,
@@ -1710,6 +1889,153 @@ export class IsoEntityLayer {
     vis.heavyStrikeDirY = fwd.sy / flen;
   }
 
+  triggerPlayerLeapSlam(
+    sessionId: string,
+    peakHeightPx: number,
+    durationMs: number,
+    apexHold = false,
+    targetX?: number,
+    targetZ?: number,
+  ): void {
+    const vis = this.players.get(sessionId);
+    if (!vis) return;
+    const now = performance.now();
+    vis.slashUntil = now + durationMs;
+    vis.animTime = 0;
+    vis.actionKind = 'leap_slam';
+    vis.actionStartedAt = now;
+    vis.actionUntil = now + durationMs;
+    vis.actionPeakHeightPx = peakHeightPx;
+    vis.actionApexHold = apexHold;
+    vis.lastActionAfterimageAt = 0;
+
+    if (targetX !== undefined && targetZ !== undefined) {
+      const dx = targetX - vis.x;
+      const dz = targetZ - vis.z;
+      if (Math.hypot(dx, dz) > 0.05) {
+        vis.yaw = Math.atan2(dx, dz);
+      }
+      const fromScr = worldToIsoScreen(vis.x, vis.z);
+      const toScr = worldToIsoScreen(targetX, targetZ);
+      const sdx = toScr.sx - fromScr.sx;
+      const sdy = toScr.sy - fromScr.sy;
+      const slen = Math.hypot(sdx, sdy);
+      if (slen > 1) {
+        vis.heavyStrikeDirX = sdx / slen;
+        vis.heavyStrikeDirY = sdy / slen;
+        return;
+      }
+    }
+
+    const fwd = worldToIsoScreen(Math.sin(vis.yaw), Math.cos(vis.yaw));
+    const flen = Math.hypot(fwd.sx, fwd.sy) || 1;
+    vis.heavyStrikeDirX = fwd.sx / flen;
+    vis.heavyStrikeDirY = fwd.sy / flen;
+  }
+
+  triggerPlayerWhirlwind(sessionId: string, durationMs = 740): void {
+    const vis = this.players.get(sessionId);
+    if (!vis) return;
+    const now = performance.now();
+    vis.slashUntil = now + durationMs;
+    vis.animTime = 0;
+    vis.actionKind = 'whirlwind';
+    vis.actionStartedAt = now;
+    vis.actionUntil = now + durationMs;
+    vis.lastActionAfterimageAt = 0;
+  }
+
+  triggerPlayerRoar(sessionId: string, durationMs = 580): void {
+    const vis = this.players.get(sessionId);
+    if (!vis) return;
+    const now = performance.now();
+    vis.slashUntil = now + durationMs;
+    vis.animTime = 0;
+    vis.actionKind = 'roar';
+    vis.actionStartedAt = now;
+    vis.actionUntil = now + durationMs;
+    vis.lastActionAfterimageAt = 0;
+  }
+
+  triggerPlayerDashAfterimages(
+    sessionId: string,
+    originX: number,
+    originZ: number,
+  ): void {
+    const vis = this.players.get(sessionId);
+    if (!vis || !this.onPlayerActionAfterimage) return;
+    const bodyTex = vis.sprite.texture ?? null;
+    if (!bodyTex || bodyTex === Texture.EMPTY) return;
+    const wpTex =
+      vis.weaponSprite.visible && vis.weaponSprite.texture !== Texture.EMPTY
+        ? vis.weaponSprite.texture
+        : null;
+    const steps = 4;
+    for (let i = 0; i < steps; i++) {
+      const f = i / steps;
+      const gx = originX + (vis.x - originX) * f;
+      const gz = originZ + (vis.z - originZ) * f;
+      const terrainLift = Math.max(
+        computeBridgeArchLiftPx(gx, gz, this.bridges),
+        computeHillMoundLiftPx(gx, gz, this.hills),
+      );
+      this.onPlayerActionAfterimage({
+        x: gx,
+        z: gz,
+        faction: vis.faction,
+        terrainLiftPx: terrainLift,
+        texture: bodyTex,
+        weaponTexture: wpTex,
+        scaleX: vis.sprite.scale.x,
+        scaleY: vis.sprite.scale.y,
+        wpScaleX: vis.weaponSprite.scale.x,
+        wpScaleY: vis.weaponSprite.scale.y,
+        anchorX: vis.sprite.anchor.x,
+        anchorY: vis.sprite.anchor.y,
+        wpAnchorX: vis.weaponSprite.anchor.x,
+        wpAnchorY: vis.weaponSprite.anchor.y,
+        liftY: 4,
+        alpha: 0.22 + f * 0.24,
+        maxLife: 0.34,
+      });
+    }
+  }
+
+  private emitPlayerActionAfterimage(
+    vis: IsoPlayerEntity,
+    terrainLiftPx: number,
+    liftY: number,
+    alpha: number,
+    maxLife: number,
+  ): void {
+    if (!this.onPlayerActionAfterimage) return;
+    const bodyTex = vis.sprite.texture ?? null;
+    if (!bodyTex || bodyTex === Texture.EMPTY) return;
+    const wpTex =
+      vis.weaponSprite.visible && vis.weaponSprite.texture !== Texture.EMPTY
+        ? vis.weaponSprite.texture
+        : null;
+    this.onPlayerActionAfterimage({
+      x: vis.x,
+      z: vis.z,
+      faction: vis.faction,
+      terrainLiftPx,
+      texture: bodyTex,
+      weaponTexture: wpTex,
+      scaleX: vis.sprite.scale.x,
+      scaleY: vis.sprite.scale.y,
+      wpScaleX: vis.weaponSprite.scale.x,
+      wpScaleY: vis.weaponSprite.scale.y,
+      anchorX: vis.sprite.anchor.x,
+      anchorY: vis.sprite.anchor.y,
+      wpAnchorX: vis.weaponSprite.anchor.x,
+      wpAnchorY: vis.weaponSprite.anchor.y,
+      liftY,
+      alpha,
+      maxLife,
+    });
+  }
+
   triggerMonsterHitFlash(monsterId: string): void {
     const m = this.monsters.get(monsterId);
     if (m) m.hitFlashUntil = performance.now() + 140;
@@ -1772,12 +2098,31 @@ export class IsoEntityLayer {
         vis.jobTier,
         vis.faction,
       );
-      const dir = worldYawToIsoDir(vis.yaw);
+      const baseDir = worldYawToIsoDir(vis.yaw);
+      let dir = baseDir;
       let stateKey: IsoCharacterStateKey = 'idle';
       if (vis.isDead) stateKey = 'fall';
       else if (nowMs < vis.slashUntil) stateKey = 'slash';
       else if (moving) stateKey = 'run';
       else if (vis.isMeditating) stateKey = 'sit';
+
+      if (vis.actionKind !== 'none' && nowMs >= vis.actionUntil) {
+        vis.actionKind = 'none';
+      }
+      const actionActive =
+        !vis.isDead &&
+        vis.actionKind !== 'none' &&
+        nowMs < vis.actionUntil &&
+        vis.actionUntil > vis.actionStartedAt;
+      const actionProgress = actionActive
+        ? Math.max(0, Math.min(1, (nowMs - vis.actionStartedAt) / (vis.actionUntil - vis.actionStartedAt)))
+        : 0;
+      if (actionActive && vis.actionKind === 'whirlwind') {
+        dir = (baseDir + Math.floor(actionProgress * 16)) % 8;
+      }
+
+      vis.shadow.scale.set(1, 1);
+      vis.shadow.alpha = 1;
 
       const isAirborneQinggong = vis.isQinggong && !vis.isDead && !vis.isMeditating;
       const qinggongLiftY = isAirborneQinggong
@@ -1801,7 +2146,57 @@ export class IsoEntityLayer {
           vis.sprite.anchor.set(sheet.meta.anchorX, sheet.meta.anchorY);
         }
         const baseScale = computePlayerSpriteScale(sheet.meta);
-        if (nowMs < vis.heavyStrikeUntil && vis.heavyStrikeUntil > vis.heavyStrikeStartedAt) {
+        if (actionActive && vis.actionKind === 'leap_slam') {
+          const pose = computeLeapSlamPose(
+            actionProgress,
+            vis.actionPeakHeightPx,
+            vis.actionApexHold,
+          );
+          const lungeAmt = vis.actionApexHold
+            ? 0
+            : Math.sin(actionProgress * Math.PI) * 9;
+          const ox = vis.heavyStrikeDirX * lungeAmt;
+          const oy = vis.heavyStrikeDirY * lungeAmt - pose.liftY - qinggongLiftY;
+          vis.sprite.scale.set(baseScale * pose.scaleX, baseScale * pose.scaleY);
+          vis.sprite.position.set(ox, oy);
+          vis.shadow.scale.set(pose.shadowScale, pose.shadowScale);
+          vis.shadow.alpha = pose.shadowAlpha;
+          if (
+            (pose.isPlunging || pose.liftY > 28) &&
+            nowMs - vis.lastActionAfterimageAt >= 45
+          ) {
+            vis.lastActionAfterimageAt = nowMs;
+            this.emitPlayerActionAfterimage(vis, terrainLift, pose.liftY + qinggongLiftY, 0.36, 0.24);
+          }
+        } else if (actionActive && vis.actionKind === 'whirlwind') {
+          const hover = 10 * Math.sin(actionProgress * Math.PI);
+          vis.sprite.scale.set(baseScale * 1.05, baseScale * 0.96);
+          vis.sprite.position.set(0, -hover - qinggongLiftY);
+          vis.shadow.scale.set(0.84, 0.84);
+          if (nowMs - vis.lastActionAfterimageAt >= 75) {
+            vis.lastActionAfterimageAt = nowMs;
+            this.emitPlayerActionAfterimage(vis, terrainLift, hover + qinggongLiftY, 0.32, 0.22);
+          }
+        } else if (actionActive && vis.actionKind === 'roar') {
+          if (actionProgress < 0.20) {
+            const e = actionProgress / 0.20;
+            vis.sprite.scale.set(baseScale * (1 + 0.14 * e), baseScale * (1 - 0.16 * e));
+            vis.sprite.position.set(0, -qinggongLiftY);
+          } else if (actionProgress < 0.52) {
+            const e = (actionProgress - 0.20) / 0.32;
+            const arc = Math.sin(e * Math.PI);
+            vis.sprite.scale.set(baseScale * (1 - 0.08 * arc), baseScale * (1 + 0.16 * arc));
+            vis.sprite.position.set(0, -8 * arc - qinggongLiftY);
+          } else {
+            const e = (actionProgress - 0.52) / 0.48;
+            const settle = 1 - e;
+            vis.sprite.scale.set(
+              baseScale * (1 + 0.04 * settle),
+              baseScale * (1 - 0.04 * settle),
+            );
+            vis.sprite.position.set(0, -qinggongLiftY);
+          }
+        } else if (nowMs < vis.heavyStrikeUntil && vis.heavyStrikeUntil > vis.heavyStrikeStartedAt) {
           const p = Math.max(
             0,
             Math.min(1, (nowMs - vis.heavyStrikeStartedAt) / (vis.heavyStrikeUntil - vis.heavyStrikeStartedAt)),

@@ -185,6 +185,7 @@ interface BasicBladeSlashEffect {
   ctrlY: number;
   x1: number;
   y1: number;
+  step: number;
   palette: FactionSkillPalette;
 }
 
@@ -249,6 +250,7 @@ interface MoxueXuanfengEffect {
   palette: FactionSkillPalette;
   tick1: boolean;
   tick2: boolean;
+  tick3: boolean;
   petals: Array<{ angle: number; speedFrac: number; size: number }>;
 }
 
@@ -515,6 +517,66 @@ export class IsoVfxLayer {
     }
   }
 
+  spawnActionAfterimage(params: {
+    x: number;
+    z: number;
+    faction: Faction;
+    terrainLiftPx?: number;
+    texture?: Texture | null;
+    weaponTexture?: Texture | null;
+    scaleX?: number;
+    scaleY?: number;
+    wpScaleX?: number;
+    wpScaleY?: number;
+    anchorX?: number;
+    anchorY?: number;
+    wpAnchorX?: number;
+    wpAnchorY?: number;
+    liftY?: number;
+    alpha?: number;
+    maxLife?: number;
+    tint?: number;
+  }): void {
+    const scr = worldToIsoScreen(params.x, params.z);
+    const lift = params.terrainLiftPx ?? 0;
+    const palette = resolveFactionSkillPalette(params.faction);
+    const tint = params.tint ?? palette.primary;
+    const startAlpha = params.alpha ?? 0.36;
+    const maxLife = params.maxLife ?? 0.28;
+    const yPos = scr.sy - lift - (params.liftY ?? 0);
+
+    if (params.texture && params.texture !== Texture.EMPTY) {
+      const ghost = new Sprite(params.texture);
+      ghost.anchor.set(params.anchorX ?? 0.5, params.anchorY ?? 0.84);
+      ghost.scale.set(params.scaleX ?? 1, params.scaleY ?? 1);
+      ghost.position.set(scr.sx, yPos);
+      ghost.tint = tint;
+      ghost.alpha = startAlpha;
+      this.groundVfxLayer.addChild(ghost);
+      this.afterimages.push({
+        sprite: ghost,
+        life: 0,
+        maxLife,
+        startAlpha,
+      });
+    }
+    if (params.weaponTexture && params.weaponTexture !== Texture.EMPTY) {
+      const wpGhost = new Sprite(params.weaponTexture);
+      wpGhost.anchor.set(params.wpAnchorX ?? 0.5, params.wpAnchorY ?? 0.84);
+      wpGhost.scale.set(params.wpScaleX ?? params.scaleX ?? 1, params.wpScaleY ?? params.scaleY ?? 1);
+      wpGhost.position.set(scr.sx, yPos);
+      wpGhost.tint = palette.highlight;
+      wpGhost.alpha = startAlpha * 0.9;
+      this.groundVfxLayer.addChild(wpGhost);
+      this.afterimages.push({
+        sprite: wpGhost,
+        life: 0,
+        maxLife,
+        startAlpha: startAlpha * 0.9,
+      });
+    }
+  }
+
   spawnQinggongStepTrail(params: {
     x: number;
     z: number;
@@ -725,18 +787,18 @@ export class IsoVfxLayer {
     this.spawnPixelSlashAnim(
       cleaveKey,
       impactScr.sx,
-      impactScr.sy - 10,
-      cleaveFacingLeft ? -1.75 : 1.75,
-      1.75,
+      impactScr.sy - 12,
+      cleaveFacingLeft ? -1.95 : 1.95,
+      1.95,
       0,
       cleaveTint,
     );
 
     const fissures: FissureBranch[] = [];
-    for (let i = 0; i < 5; i++) {
-      const angle = (i / 5) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
-      const len = 26 + Math.random() * 18;
-      const jitter = (Math.random() - 0.5) * 0.4;
+    for (let i = 0; i < 7; i++) {
+      const angle = (i / 7) * Math.PI * 2 + (Math.random() - 0.5) * 0.36;
+      const len = 34 + Math.random() * 24;
+      const jitter = (Math.random() - 0.5) * 0.38;
       fissures.push({
         midX: Math.cos(angle + jitter) * (len * 0.52),
         midY: Math.sin(angle + jitter) * (len * 0.52) * 0.5,
@@ -750,7 +812,7 @@ export class IsoVfxLayer {
     this.heavyCleaves.push({
       g,
       life: 0,
-      maxLife: 0.56,
+      maxLife: 0.62,
       startSx: startScr.sx,
       startSy: startScr.sy,
       impactX,
@@ -766,28 +828,29 @@ export class IsoVfxLayer {
   spawnDuanxueLiediAoe(
     x: number,
     z: number,
-    yaw: number,
+    _yaw: number,
     faction: Faction = 'none',
-    targetX?: number,
-    targetZ?: number,
+    _targetX?: number,
+    _targetZ?: number,
     radiusMeters = 7.5,
   ): void {
+    // Strictly self-centered around the leaping caster
     const startScr = worldToIsoScreen(x, z);
-    const impactX = targetX !== undefined ? targetX : x + Math.sin(yaw) * 2.6;
-    const impactZ = targetZ !== undefined ? targetZ : z + Math.cos(yaw) * 2.6;
-    const impactScr = worldToIsoScreen(impactX, impactZ);
+    const impactX = x;
+    const impactZ = z;
+    const impactScr = startScr;
     const { rx, ry } = computeIsoAoeEllipseRadii(radiusMeters);
     const palette = resolveFactionSkillPalette(faction);
 
     const fissures: DuanxueFissureBranch[] = [];
-    const fissureCount = 10;
+    const fissureCount = 12;
     for (let i = 0; i < fissureCount; i++) {
-      const angle = (i / fissureCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.28;
-      const reach = 0.6 + Math.random() * 0.36;
-      const midFrac = 0.44 + Math.random() * 0.14;
-      const jitter = (Math.random() - 0.5) * 0.32;
+      const angle = (i / fissureCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.24;
+      const reach = 0.68 + Math.random() * 0.32;
+      const midFrac = 0.42 + Math.random() * 0.14;
+      const jitter = (Math.random() - 0.5) * 0.30;
       const forkAngle = angle + (i % 2 === 0 ? 0.38 : -0.38) + (Math.random() - 0.5) * 0.18;
-      const forkReach = reach * (0.78 + Math.random() * 0.16);
+      const forkReach = reach * (0.80 + Math.random() * 0.16);
       const forkStartX = Math.cos(angle + jitter) * rx * midFrac;
       const forkStartY = Math.sin(angle + jitter) * ry * midFrac;
       fissures.push({
@@ -803,29 +866,29 @@ export class IsoVfxLayer {
     }
 
     const pillars: DuanxuePillar[] = [];
-    const pillarCount = 12;
+    const pillarCount = 16;
     for (let i = 0; i < pillarCount; i++) {
-      const angle = (i / pillarCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.24;
-      const radialFrac = 0.26 + ((i % 3) * 0.22 + Math.random() * 0.18);
+      const angle = (i / pillarCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.22;
+      const radialFrac = 0.22 + ((i % 3) * 0.24 + Math.random() * 0.16);
       pillars.push({
         ox: Math.cos(angle) * rx * radialFrac,
         oy: Math.sin(angle) * ry * radialFrac,
-        height: 36 + Math.random() * 32,
-        halfW: 6 + Math.random() * 5.5,
+        height: 46 + Math.random() * 36,
+        halfW: 7 + Math.random() * 6.5,
         delay: (i % 4) * 0.015,
       });
     }
 
     const motes: DuanxueMote[] = [];
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 28; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const distFrac = 0.18 + Math.random() * 0.72;
+      const distFrac = 0.15 + Math.random() * 0.78;
       motes.push({
         ox: Math.cos(angle) * rx * distFrac,
-        oy: Math.sin(angle) * ry * distFrac - Math.random() * 14,
-        vx: (Math.random() - 0.5) * 28,
-        vy: -(28 + Math.random() * 44),
-        size: 2.2 + Math.random() * 2.4,
+        oy: Math.sin(angle) * ry * distFrac - Math.random() * 18,
+        vx: (Math.random() - 0.5) * 38,
+        vy: -(38 + Math.random() * 58),
+        size: 2.5 + Math.random() * 2.8,
       });
     }
 
@@ -838,7 +901,7 @@ export class IsoVfxLayer {
       groundG,
       airG,
       life: 0,
-      maxLife: 1.12,
+      maxLife: 1.32,
       startSx: startScr.sx,
       startSy: startScr.sy,
       impactX,
@@ -884,26 +947,26 @@ export class IsoVfxLayer {
     let x1: number;
     let y1: number;
     if (step === 0) {
-      x0 = cx - 26 * dirSign;
-      y0 = cy - 30;
-      ctrlX = cx + 22 * dirSign;
-      ctrlY = cy - 12;
-      x1 = cx + 28 * dirSign;
-      y1 = cy + 20;
-    } else if (step === 1) {
-      x0 = cx - 24 * dirSign;
-      y0 = cy + 22;
-      ctrlX = cx + 24 * dirSign;
-      ctrlY = cy + 6;
-      x1 = cx + 26 * dirSign;
-      y1 = cy - 28;
-    } else {
       x0 = cx - 34 * dirSign;
-      y0 = cy - 4;
-      ctrlX = cx + 6 * dirSign;
-      ctrlY = cy - 24;
+      y0 = cy - 36;
+      ctrlX = cx + 28 * dirSign;
+      ctrlY = cy - 14;
       x1 = cx + 36 * dirSign;
-      y1 = cy + 8;
+      y1 = cy + 26;
+    } else if (step === 1) {
+      x0 = cx - 32 * dirSign;
+      y0 = cy + 28;
+      ctrlX = cx + 30 * dirSign;
+      ctrlY = cy + 8;
+      x1 = cx + 34 * dirSign;
+      y1 = cy - 36;
+    } else {
+      x0 = cx - 44 * dirSign;
+      y0 = cy - 6;
+      ctrlX = cx + 8 * dirSign;
+      ctrlY = cy - 32;
+      x1 = cx + 46 * dirSign;
+      y1 = cy + 10;
     }
 
     const g = new Graphics();
@@ -911,7 +974,7 @@ export class IsoVfxLayer {
     this.basicSlashes.push({
       g,
       life: 0,
-      maxLife: 0.26,
+      maxLife: 0.30,
       cx,
       cy,
       x0,
@@ -920,8 +983,12 @@ export class IsoVfxLayer {
       ctrlY,
       x1,
       y1,
+      step,
       palette,
     });
+    if (step === 2) {
+      this.spawnHitSparks(hitX, hitZ, palette.highlight, 3);
+    }
   }
 
   spawnJifengSanlian(
@@ -1023,7 +1090,7 @@ export class IsoVfxLayer {
       groundG,
       airG,
       life: 0,
-      maxLife: 0.84,
+      maxLife: 0.96,
       cx: scr.sx,
       cy: scr.sy,
       rx,
@@ -1031,7 +1098,8 @@ export class IsoVfxLayer {
       palette,
       roared: false,
     });
-    this.spawnHitSparks(x, z, palette.primary, 10);
+    this.spawnHitSparks(x, z, palette.primary, 12);
+    this.spawnHitSparks(x, z, palette.highlight, 6);
   }
 
   spawnMoxueXuanfeng(
@@ -1045,11 +1113,11 @@ export class IsoVfxLayer {
     const palette = resolveFactionSkillPalette(faction);
 
     const petals: Array<{ angle: number; speedFrac: number; size: number }> = [];
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 28; i++) {
       petals.push({
-        angle: (i / 20) * Math.PI * 2 + (Math.random() - 0.5) * 0.25,
-        speedFrac: 0.55 + Math.random() * 0.5,
-        size: 2.2 + Math.random() * 2.2,
+        angle: (i / 28) * Math.PI * 2 + (Math.random() - 0.5) * 0.24,
+        speedFrac: 0.52 + Math.random() * 0.58,
+        size: 2.4 + Math.random() * 2.4,
       });
     }
 
@@ -1062,7 +1130,7 @@ export class IsoVfxLayer {
       groundG,
       airG,
       life: 0,
-      maxLife: 0.74,
+      maxLife: 0.82,
       worldX: x,
       worldZ: z,
       cx: scr.sx,
@@ -1072,6 +1140,7 @@ export class IsoVfxLayer {
       palette,
       tick1: false,
       tick2: false,
+      tick3: false,
       petals,
     });
   }
@@ -1093,13 +1162,14 @@ export class IsoVfxLayer {
       groundG,
       airG,
       life: 0,
-      maxLife: 0.88,
+      maxLife: 1.05,
       cx: scr.sx,
       cy: scr.sy,
       palette,
       ignited: false,
     });
-    this.spawnHitSparks(x, z, palette.highlight, 18);
+    this.spawnHitSparks(x, z, palette.highlight, 20);
+    this.spawnHitSparks(x, z, palette.primary, 12);
   }
 
   spawnHitSparks(x: number, z: number, color: number, count = 8): void {
@@ -1393,107 +1463,94 @@ export class IsoVfxLayer {
       g.clear();
       const { palette } = hc;
 
-      // Phase 1 (0 - 0.10s): Anticipation glint & contracting gather ring
-      if (hc.life < 0.11) {
-        const p1 = hc.life / 0.11;
-        const ringR = 30 - 16 * p1;
+      // Phase 1 (0 - 0.16s): Leap anticipation glint & contracting gather ring
+      if (hc.life < 0.16) {
+        const p1 = hc.life / 0.16;
+        const ringR = 40 - 22 * p1;
         g.ellipse(hc.startSx, hc.startSy, ringR, ringR * 0.48).stroke({
           color: palette.primary,
-          width: 2.2,
-          alpha: 0.9 * (1 - p1 * 0.35),
+          width: 2.8,
+          alpha: 0.92 * (1 - p1 * 0.25),
         });
         const glintX = hc.startSx;
-        const glintY = hc.startSy - 68;
-        const starR = 11 * Math.sin(p1 * Math.PI);
+        const glintY = hc.startSy - 76 - 24 * p1;
+        const starR = 16 * Math.sin(p1 * Math.PI);
         if (starR > 0.5) {
-          g.poly([
-            glintX,
-            glintY - starR,
-            glintX + starR * 0.25,
-            glintY - starR * 0.25,
-            glintX + starR,
-            glintY,
-            glintX + starR * 0.25,
-            glintY + starR * 0.25,
-            glintX,
-            glintY + starR,
-            glintX - starR * 0.25,
-            glintY + starR * 0.25,
-            glintX - starR,
-            glintY,
-            glintX - starR * 0.25,
-            glintY - starR * 0.25,
-          ]).fill({ color: palette.highlight, alpha: 0.95 });
+          drawFourPointStar(g, glintX, glintY, starR, palette.highlight, 0.96);
         }
       }
 
-      // Phase 2 (0.09 - 0.26s): Overhead vertical cleave arc + wind slash streak
-      if (hc.life >= 0.09 && hc.life <= 0.28) {
-        const p2 = (hc.life - 0.09) / 0.19;
-        const alpha = p2 < 0.65 ? 0.96 : 0.96 * (1 - (p2 - 0.65) / 0.35);
+      // Phase 2 (0.12 - 0.34s): Tall leap-cleave vertical blade arc
+      if (hc.life >= 0.12 && hc.life <= 0.34) {
+        const p2 = (hc.life - 0.12) / 0.22;
+        const alpha = p2 < 0.65 ? 0.98 : 0.98 * (1 - (p2 - 0.65) / 0.35);
         const topX = hc.startSx;
-        const topY = hc.startSy - 86;
-        const ctrlX = (topX + hc.impactSx) * 0.5 + (hc.impactSx >= topX ? 30 : -30);
-        const ctrlY = Math.min(topY, hc.impactSy) - 24;
+        const topY = hc.startSy - 108;
+        const ctrlX = (topX + hc.impactSx) * 0.5 + (hc.impactSx >= topX ? 40 : -40);
+        const ctrlY = Math.min(topY, hc.impactSy) - 28;
 
         // Ground-skimming wind streak
         g.moveTo(hc.startSx, hc.startSy - 10)
           .lineTo(hc.impactSx, hc.impactSy - 2)
-          .stroke({ color: palette.primary, width: 6 * (1 - p2 * 0.4), alpha: alpha * 0.55 });
+          .stroke({ color: palette.primary, width: 8 * (1 - p2 * 0.4), alpha: alpha * 0.6 });
 
-        // Ink wash outer trail
-        g.moveTo(topX, topY)
-          .quadraticCurveTo(ctrlX + 4, ctrlY - 4, hc.impactSx, hc.impactSy)
-          .stroke({ color: palette.ink, width: 15 * (1 - p2 * 0.25), alpha: alpha * 0.72 });
-
-        // Primary faction blade arc
-        g.moveTo(topX, topY)
-          .quadraticCurveTo(ctrlX, ctrlY, hc.impactSx, hc.impactSy)
-          .stroke({ color: palette.primary, width: 10 * (1 - p2 * 0.25), alpha });
-
-        // White-gold razor core
-        g.moveTo(topX, topY)
-          .quadraticCurveTo(ctrlX - 2, ctrlY + 2, hc.impactSx, hc.impactSy)
-          .stroke({ color: palette.highlight, width: 3.6, alpha });
+        drawLayeredQuadArc(
+          g,
+          topX,
+          topY,
+          ctrlX,
+          ctrlY,
+          hc.impactSx,
+          hc.impactSy,
+          palette,
+          14 * (1 - p2 * 0.25),
+          alpha,
+        );
       }
 
-      // Phase 3 (0.18 - 0.56s): Ground impact fissure, shockwave & stone chips
-      if (hc.life >= 0.18) {
+      // Phase 3 (0.24 - 0.62s): Ground impact fissure, dual shockwaves & stone chips
+      if (hc.life >= 0.24) {
         if (!hc.impactTriggered) {
           hc.impactTriggered = true;
-          this.shakeStrength = Math.max(this.shakeStrength, 4.8);
+          this.shakeStrength = Math.max(this.shakeStrength, 6.2);
           this.spawnHitSparks(hc.impactX, hc.impactZ, palette.primary, 7);
+          this.spawnHitSparks(hc.impactX, hc.impactZ, palette.highlight, 4);
           this.spawnHitSparks(hc.impactX, hc.impactZ, palette.rock, 5);
         }
 
-        const p3 = (hc.life - 0.18) / (hc.maxLife - 0.18);
-        const fissureAlpha = p3 < 0.45 ? 0.95 : 0.95 * (1 - (p3 - 0.45) / 0.55);
+        const p3 = (hc.life - 0.24) / (hc.maxLife - 0.24);
+        const fissureAlpha = p3 < 0.45 ? 0.96 : 0.96 * (1 - (p3 - 0.45) / 0.55);
 
-        // Isometric ground shockwave ellipse
-        if (p3 < 0.6) {
-          const sw = p3 / 0.6;
-          const rx = 14 + 44 * sw;
+        // Dual isometric ground shockwave ellipses
+        if (p3 < 0.68) {
+          const sw = p3 / 0.68;
+          const rx = 18 + 60 * sw;
           g.ellipse(hc.impactSx, hc.impactSy, rx, rx * 0.48).stroke({
             color: palette.primary,
-            width: 3.5 * (1 - sw),
+            width: 4.2 * (1 - sw * 0.7),
+            alpha: 0.9 * (1 - sw),
+          });
+          g.ellipse(hc.impactSx, hc.impactSy, rx * 0.68, rx * 0.68 * 0.48).stroke({
+            color: palette.highlight,
+            width: 2.2 * (1 - sw * 0.6),
             alpha: 0.85 * (1 - sw),
           });
         }
 
-        // Isometric 2:1 ground fissure web
-        g.circle(hc.impactSx, hc.impactSy, 7 * (1 - p3 * 0.35)).fill({
+        // Isometric 2:1 ground fissure web & crater core
+        g.ellipse(hc.impactSx, hc.impactSy, 16 * (1 - p3 * 0.35), 8 * (1 - p3 * 0.35)).fill({
           color: palette.primary,
-          alpha: fissureAlpha * 0.45,
+          alpha: fissureAlpha * 0.48,
         });
         for (const f of hc.fissures) {
           g.moveTo(hc.impactSx, hc.impactSy)
             .lineTo(hc.impactSx + f.midX, hc.impactSy + f.midY)
             .lineTo(hc.impactSx + f.endX, hc.impactSy + f.endY)
-            .stroke({ color: palette.ink, width: 3.6, alpha: fissureAlpha });
+            .stroke({ color: palette.ink, width: 4.2, alpha: fissureAlpha });
           g.moveTo(hc.impactSx, hc.impactSy)
             .lineTo(hc.impactSx + f.midX, hc.impactSy + f.midY)
-            .lineTo(hc.impactSx + f.endX * 0.82, hc.impactSy + f.endY * 0.82)
-            .stroke({ color: palette.primary, width: 1.5, alpha: fissureAlpha * 0.9 });
+            .lineTo(hc.impactSx + f.endX * 0.86, hc.impactSy + f.endY * 0.86)
+            .stroke({ color: palette.primary, width: 1.9, alpha: fissureAlpha * 0.94 });
         }
       }
     }
@@ -1516,105 +1573,103 @@ export class IsoVfxLayer {
       ag.clear();
       const { palette } = dx;
 
-      // Beat 1 (0.00 - 0.14s): Contracting gather ring + AoE boundary telegraph + blade glint
-      if (dx.life < 0.14) {
-        const p1 = dx.life / 0.14;
-        const gatherRx = dx.rx * (0.48 - 0.34 * p1);
-        const gatherRy = dx.ry * (0.48 - 0.34 * p1);
-        gg.ellipse(dx.impactSx, dx.impactSy, dx.rx * 0.92, dx.ry * 0.92).stroke({
+      // Beat 1 (0.00 - 0.36s): Self-centered AoE telegraph + soaring leap light-rings + apex blade soul gleam
+      if (dx.life < 0.36) {
+        const p1 = dx.life / 0.36;
+        const gatherRx = dx.rx * (0.98 - 0.56 * p1);
+        const gatherRy = dx.ry * (0.98 - 0.56 * p1);
+        gg.ellipse(dx.impactSx, dx.impactSy, dx.rx * 0.98, dx.ry * 0.98).stroke({
           color: palette.primary,
-          width: 1.8,
-          alpha: 0.24 * p1,
+          width: 2.6,
+          alpha: 0.36 + 0.38 * p1,
         });
-        gg.ellipse(dx.startSx, dx.startSy, gatherRx, gatherRy).stroke({
-          color: palette.primary,
-          width: 3.0,
-          alpha: 0.9 * (1 - p1 * 0.25),
-        });
-
-        const starR = 16 * Math.sin(p1 * Math.PI);
-        if (starR > 0.5) {
-          const gy = dx.startSy - 76;
-          ag.poly([
-            dx.startSx,
-            gy - starR,
-            dx.startSx + starR * 0.26,
-            gy - starR * 0.26,
-            dx.startSx + starR,
-            gy,
-            dx.startSx + starR * 0.26,
-            gy + starR * 0.26,
-            dx.startSx,
-            gy + starR,
-            dx.startSx - starR * 0.26,
-            gy + starR * 0.26,
-            dx.startSx - starR,
-            gy,
-            dx.startSx - starR * 0.26,
-            gy - starR * 0.26,
-          ]).fill({ color: palette.highlight, alpha: 0.96 });
-        }
-      }
-
-      // Colossal overhead blade arc spanning Beat 1 tail into Beat 2 (0.10 - 0.36s)
-      if (dx.life >= 0.10 && dx.life <= 0.36) {
-        const pArc = (dx.life - 0.10) / 0.26;
-        const arcAlpha = pArc < 0.6 ? 0.98 : 0.98 * (1 - (pArc - 0.6) / 0.4);
-        const topX = dx.startSx;
-        const topY = dx.startSy - 102;
-        const ctrlX = (topX + dx.impactSx) * 0.5 + (dx.impactSx >= topX ? 46 : -46);
-        const ctrlY = Math.min(topY, dx.impactSy) - 34;
-
-        ag.moveTo(topX, topY)
-          .quadraticCurveTo(ctrlX + 6, ctrlY - 6, dx.impactSx, dx.impactSy)
-          .stroke({ color: palette.ink, width: 22 * (1 - pArc * 0.28), alpha: arcAlpha * 0.72 });
-        ag.moveTo(topX, topY)
-          .quadraticCurveTo(ctrlX, ctrlY, dx.impactSx, dx.impactSy)
-          .stroke({ color: palette.primary, width: 14 * (1 - pArc * 0.28), alpha: arcAlpha });
-        ag.moveTo(topX, topY)
-          .quadraticCurveTo(ctrlX - 3, ctrlY + 3, dx.impactSx, dx.impactSy)
-          .stroke({ color: palette.highlight, width: 5, alpha: arcAlpha });
-      }
-
-      // Beat 2..4 Ground Fissure Lifecycle (0.14 - 1.12s)
-      if (dx.life >= 0.14) {
-        if (!dx.stage1Triggered) {
-          dx.stage1Triggered = true;
-          this.shakeStrength = Math.max(this.shakeStrength, 5.5);
-          this.spawnHitSparks(dx.impactX, dx.impactZ, palette.primary, 10);
-          this.spawnHitSparks(dx.impactX, dx.impactZ, palette.rock, 8);
-        }
-
-        const pCrackExpand = Math.min(1, (dx.life - 0.14) / 0.16);
-        const postFade =
-          dx.life <= 0.78 ? 1 : Math.max(0, 1 - (dx.life - 0.78) / (dx.maxLife - 0.78));
-        const isStage2Flash = dx.life >= 0.40 && dx.life <= 0.62;
-        const flareBoost = isStage2Flash
-          ? 0.4 + 0.6 * Math.sin(((dx.life - 0.40) / 0.22) * Math.PI)
-          : 0.35;
-
-        // Crater wash & inner shockwave (Beat 2)
-        gg.ellipse(dx.impactSx, dx.impactSy, dx.rx * 0.36 * pCrackExpand, dx.ry * 0.36 * pCrackExpand).fill({
-          color: palette.ink,
-          alpha: 0.32 * postFade,
-        });
-        gg.ellipse(dx.impactSx, dx.impactSy, dx.rx * 0.22 * pCrackExpand, dx.ry * 0.22 * pCrackExpand).fill({
-          color: palette.primary,
-          alpha: (0.28 + flareBoost * 0.25) * postFade,
+        gg.ellipse(dx.impactSx, dx.impactSy, gatherRx, gatherRy).stroke({
+          color: palette.highlight,
+          width: 3.2,
+          alpha: 0.88,
         });
 
-        if (dx.life < 0.44) {
-          const sw1 = (dx.life - 0.14) / 0.30;
-          const r1x = dx.rx * (0.14 + 0.44 * sw1);
-          const r1y = dx.ry * (0.14 + 0.44 * sw1);
-          gg.ellipse(dx.impactSx, dx.impactSy, r1x, r1y).stroke({
-            color: palette.primary,
-            width: 3.8 * (1 - sw1 * 0.7),
-            alpha: 0.85 * (1 - sw1),
+        // Rising vertical light rings trailing beneath the high-leaping hero
+        for (let lr = 0; lr < 2; lr++) {
+          const ringT = Math.max(0, Math.min(1, p1 * 1.25 - lr * 0.25));
+          const ringY = dx.startSy - ringT * 62;
+          ag.ellipse(dx.startSx, ringY, 26 - ringT * 10, (12 - ringT * 5)).stroke({
+            color: lr === 0 ? palette.primary : palette.highlight,
+            width: 2.4 * (1 - ringT * 0.4),
+            alpha: 0.72 * (1 - ringT * 0.55),
           });
         }
 
-        // Radial jagged fissures spanning exact isometric AoE footprint
+        // Dramatic apex gathering starburst & halo matching 66px jump
+        if (dx.life >= 0.16) {
+          const pApex = (dx.life - 0.16) / 0.20;
+          const gy = dx.startSy - 122;
+          const starR = 28 * Math.sin(pApex * Math.PI);
+          ag.circle(dx.startSx, gy, 18 * Math.sin(pApex * Math.PI)).stroke({
+            color: palette.primary,
+            width: 3.0,
+            alpha: 0.88,
+          });
+          drawFourPointStar(ag, dx.startSx, gy, starR, palette.highlight, 0.98);
+          drawFourPointStar(ag, dx.startSx, gy, starR * 0.65, palette.primary, 0.9);
+        }
+      }
+
+      // Beat 2 (0.36 - 0.56s): Sky-splitting vertical blade-qi plunge beam slashing down into caster ground
+      if (dx.life >= 0.36 && dx.life <= 0.58) {
+        const pArc = (dx.life - 0.36) / 0.22;
+        const arcAlpha = pArc < 0.55 ? 0.98 : 0.98 * (1 - (pArc - 0.55) / 0.45);
+        const topY = dx.startSy - 155;
+        ag.moveTo(dx.startSx, topY)
+          .lineTo(dx.impactSx, dx.impactSy)
+          .stroke({ color: palette.ink, width: 32 * (1 - pArc * 0.3), alpha: arcAlpha * 0.72 });
+        ag.moveTo(dx.startSx, topY)
+          .lineTo(dx.impactSx, dx.impactSy)
+          .stroke({ color: palette.primary, width: 20 * (1 - pArc * 0.3), alpha: arcAlpha });
+        ag.moveTo(dx.startSx, topY)
+          .lineTo(dx.impactSx, dx.impactSy)
+          .stroke({ color: palette.highlight, width: 8 * (1 - pArc * 0.2), alpha: arcAlpha });
+      }
+
+      // Beat 2..4 Ground Fissure Lifecycle (0.42 - 1.32s)
+      if (dx.life >= 0.42) {
+        if (!dx.stage1Triggered) {
+          dx.stage1Triggered = true;
+          this.shakeStrength = Math.max(this.shakeStrength, 9.0);
+          this.spawnHitSparks(dx.impactX, dx.impactZ, palette.primary, 14);
+          this.spawnHitSparks(dx.impactX, dx.impactZ, palette.rock, 12);
+        }
+
+        const pCrackExpand = Math.min(1, (dx.life - 0.42) / 0.16);
+        const postFade =
+          dx.life <= 0.96 ? 1 : Math.max(0, 1 - (dx.life - 0.96) / (dx.maxLife - 0.96));
+        const isStage2Flash = dx.life >= 0.62 && dx.life <= 0.86;
+        const flareBoost = isStage2Flash
+          ? 0.45 + 0.55 * Math.sin(((dx.life - 0.62) / 0.24) * Math.PI)
+          : 0.38;
+
+        // Crater wash & inner shockwave
+        gg.ellipse(dx.impactSx, dx.impactSy, dx.rx * 0.42 * pCrackExpand, dx.ry * 0.42 * pCrackExpand).fill({
+          color: palette.ink,
+          alpha: 0.36 * postFade,
+        });
+        gg.ellipse(dx.impactSx, dx.impactSy, dx.rx * 0.28 * pCrackExpand, dx.ry * 0.28 * pCrackExpand).fill({
+          color: palette.primary,
+          alpha: (0.34 + flareBoost * 0.28) * postFade,
+        });
+
+        if (dx.life < 0.72) {
+          const sw1 = (dx.life - 0.42) / 0.30;
+          const r1x = dx.rx * (0.16 + 0.56 * sw1);
+          const r1y = dx.ry * (0.16 + 0.56 * sw1);
+          gg.ellipse(dx.impactSx, dx.impactSy, r1x, r1y).stroke({
+            color: palette.primary,
+            width: 4.8 * (1 - sw1 * 0.65),
+            alpha: 0.9 * (1 - sw1),
+          });
+        }
+
+        // 12 radial jagged forked fissures spanning exact 7.5m isometric AoE footprint
         for (const f of dx.fissures) {
           const mx = dx.impactSx + f.midX * pCrackExpand;
           const my = dx.impactSy + f.midY * pCrackExpand;
@@ -1628,80 +1683,94 @@ export class IsoVfxLayer {
           gg.moveTo(dx.impactSx, dx.impactSy)
             .lineTo(mx, my)
             .lineTo(ex, ey)
-            .stroke({ color: palette.ink, width: 5.5, alpha: 0.92 * postFade });
+            .stroke({ color: palette.ink, width: 6.2, alpha: 0.94 * postFade });
           gg.moveTo(fx0, fy0)
             .lineTo(fx1, fy1)
-            .stroke({ color: palette.ink, width: 3.6, alpha: 0.84 * postFade });
+            .stroke({ color: palette.ink, width: 4.0, alpha: 0.86 * postFade });
 
           gg.moveTo(dx.impactSx, dx.impactSy)
             .lineTo(mx, my)
-            .lineTo(ex * 0.94 + dx.impactSx * 0.06, ey * 0.94 + dx.impactSy * 0.06)
+            .lineTo(ex * 0.95 + dx.impactSx * 0.05, ey * 0.95 + dx.impactSy * 0.05)
             .stroke({
               color: isStage2Flash ? palette.highlight : palette.primary,
-              width: 2.0 + flareBoost * 1.4,
-              alpha: (0.72 + flareBoost * 0.25) * postFade,
+              width: 2.3 + flareBoost * 1.6,
+              alpha: (0.76 + flareBoost * 0.24) * postFade,
             });
           gg.moveTo(fx0, fy0)
             .lineTo(fx1, fy1)
             .stroke({
               color: palette.primary,
-              width: 1.5,
-              alpha: (0.58 + flareBoost * 0.3) * postFade,
+              width: 1.7,
+              alpha: (0.62 + flareBoost * 0.3) * postFade,
             });
         }
       }
 
-      // Beat 3 (0.42 - 1.12s): Second shockwave ring across full AoE + Low-Poly pillars + motes
-      if (dx.life >= 0.42) {
+      // Beat 3 (0.64 - 1.32s): 2nd-hit aftershock wave across full 7.5m + twin sky pillars + 16 faceted pillars
+      if (dx.life >= 0.64) {
         if (!dx.stage2Triggered) {
           dx.stage2Triggered = true;
-          this.shakeStrength = Math.max(this.shakeStrength, 9.5);
-          this.spawnHitSparks(dx.impactX, dx.impactZ, palette.highlight, 14);
-          this.spawnHitSparks(dx.impactX, dx.impactZ, palette.primary, 12);
+          this.shakeStrength = Math.max(this.shakeStrength, 11.5);
+          this.spawnHitSparks(dx.impactX, dx.impactZ, palette.highlight, 16);
+          this.spawnHitSparks(dx.impactX, dx.impactZ, palette.primary, 14);
         }
 
-        const pBurst = (dx.life - 0.42) / (dx.maxLife - 0.42);
-        if (dx.life <= 0.84) {
-          const sw2 = (dx.life - 0.42) / 0.42;
-          const outerFrac = 0.24 + 0.78 * sw2;
+        const pBurst = (dx.life - 0.64) / (dx.maxLife - 0.64);
+        if (dx.life <= 1.06) {
+          const sw2 = (dx.life - 0.64) / 0.42;
+          const outerFrac = 0.22 + 0.82 * sw2;
           const innerFrac = Math.max(0.12, outerFrac - 0.14);
           gg.ellipse(dx.impactSx, dx.impactSy, dx.rx * outerFrac, dx.ry * outerFrac).stroke({
             color: palette.primary,
-            width: 5.5 * (1 - sw2 * 0.65),
-            alpha: 0.92 * (1 - sw2),
+            width: 6.4 * (1 - sw2 * 0.62),
+            alpha: 0.94 * (1 - sw2),
           });
           gg.ellipse(dx.impactSx, dx.impactSy, dx.rx * innerFrac, dx.ry * innerFrac).stroke({
             color: palette.highlight,
-            width: 2.4 * (1 - sw2 * 0.5),
-            alpha: 0.85 * (1 - sw2),
+            width: 3.0 * (1 - sw2 * 0.5),
+            alpha: 0.88 * (1 - sw2),
           });
         }
 
-        // Erupting faceted frost / ember pillars along the fissures
+        // Twin rising flanking blade-qi pillars
+        const twinFade = Math.max(0, 1 - pBurst * 1.15);
+        if (twinFade > 0.05) {
+          const hTwin = 128 * Math.min(1, pBurst * 3.2);
+          for (const side of [-1, 1]) {
+            const px = dx.impactSx + side * 38;
+            ag.rect(px - 8, dx.impactSy - hTwin, 16, hTwin).fill({
+              color: palette.primary,
+              alpha: 0.34 * twinFade,
+            });
+            ag.rect(px - 3, dx.impactSy - hTwin, 6, hTwin).fill({
+              color: palette.highlight,
+              alpha: 0.58 * twinFade,
+            });
+          }
+        }
+
+        // 16 erupting faceted frost / ember crystal pillars along the fissures
         const pillarFade =
-          dx.life <= 0.78 ? 1 : Math.max(0, 1 - (dx.life - 0.78) / (dx.maxLife - 0.78));
+          dx.life <= 0.96 ? 1 : Math.max(0, 1 - (dx.life - 0.96) / (dx.maxLife - 0.96));
         for (const pil of dx.pillars) {
-          const localAge = dx.life - 0.42 - pil.delay;
+          const localAge = dx.life - 0.64 - pil.delay;
           if (localAge <= 0) continue;
           const riseT = Math.min(1, localAge / 0.11);
-          const settleScale = dx.life <= 0.78 ? 1 : pillarFade;
+          const settleScale = dx.life <= 0.96 ? 1 : pillarFade;
           const h = pil.height * Math.sin(riseT * (Math.PI / 2)) * settleScale;
           const hw = pil.halfW * (0.85 + 0.15 * riseT);
           if (h < 1.5) continue;
 
           const bx = dx.impactSx + pil.ox;
           const by = dx.impactSy + pil.oy;
-          // Left lit facet
           ag.poly([bx, by - h, bx - hw, by - 2, bx, by + 3]).fill({
             color: palette.highlight,
             alpha: 0.92 * pillarFade,
           });
-          // Right shaded faction facet
           ag.poly([bx, by - h, bx + hw, by - 2, bx, by + 3]).fill({
             color: palette.primary,
             alpha: 0.9 * pillarFade,
           });
-          // Crisp ink outline around shard
           ag.poly([bx, by - h, bx + hw, by - 2, bx, by + 3, bx - hw, by - 2]).stroke({
             color: palette.ink,
             width: 1.4,
@@ -1709,15 +1778,15 @@ export class IsoVfxLayer {
           });
         }
 
-        // Rising snow crystals / golden embers
-        const moteTime = dx.life - 0.42;
+        // 28 rising snow crystals / golden embers
+        const moteTime = dx.life - 0.64;
         const moteAlpha = pBurst < 0.25 ? pBurst / 0.25 : Math.max(0, 1 - (pBurst - 0.25) / 0.75);
         for (const m of dx.motes) {
           const mx = dx.impactSx + m.ox + m.vx * moteTime;
           const my = dx.impactSy + m.oy + m.vy * moteTime;
           ag.circle(mx, my, m.size).fill({
             color: palette.highlight,
-            alpha: 0.85 * moteAlpha,
+            alpha: 0.88 * moteAlpha,
           });
         }
       }
@@ -1734,15 +1803,18 @@ export class IsoVfxLayer {
         continue;
       }
       bs.g.clear();
-      const alpha = t < 0.35 ? 0.95 : 0.95 * (1 - (t - 0.35) / 0.65);
-      const reach = 0.72 + 0.38 * t;
+      const alpha = t < 0.35 ? 0.96 : 0.96 * (1 - (t - 0.35) / 0.65);
+      const reach = 0.74 + 0.42 * t;
       const sx0 = bs.cx + (bs.x0 - bs.cx) * reach;
       const sy0 = bs.cy + (bs.y0 - bs.cy) * reach;
       const scx = bs.cx + (bs.ctrlX - bs.cx) * reach;
       const scy = bs.cy + (bs.ctrlY - bs.cy) * reach;
       const sx1 = bs.cx + (bs.x1 - bs.cx) * reach;
       const sy1 = bs.cy + (bs.y1 - bs.cy) * reach;
-      drawLayeredQuadArc(bs.g, sx0, sy0, scx, scy, sx1, sy1, bs.palette, 7.2 * (1 - t * 0.35), alpha);
+      drawLayeredQuadArc(bs.g, sx0, sy0, scx, scy, sx1, sy1, bs.palette, 9.0 * (1 - t * 0.32), alpha);
+      if (bs.step === 2) {
+        drawFourPointStar(bs.g, sx1, sy1, 10 * Math.sin(t * Math.PI), bs.palette.highlight, alpha);
+      }
     }
 
     for (let i = this.jifengFlurries.length - 1; i >= 0; i--) {
@@ -1768,52 +1840,59 @@ export class IsoVfxLayer {
 
       gg.moveTo(jf.startSx, jf.startSy - 4)
         .lineTo(jf.targetSx, jf.targetSy - 2)
-        .stroke({ color: palette.primary, width: 6 * (1 - t * 0.6), alpha: 0.48 * (1 - t) });
+        .stroke({ color: palette.primary, width: 7.5 * (1 - t * 0.55), alpha: 0.52 * (1 - t) });
 
-      if (jf.life <= 0.21) {
+      if (jf.life <= 0.22) {
         if (!jf.hit1) {
           jf.hit1 = true;
-          this.shakeStrength = Math.max(this.shakeStrength, 2.6);
-          this.spawnHitSparks(jf.targetX, jf.targetZ, palette.primary, 5);
+          this.shakeStrength = Math.max(this.shakeStrength, 3.0);
+          this.spawnHitSparks(jf.targetX, jf.targetZ, palette.primary, 6);
         }
-        const p = jf.life / 0.21;
-        const a = p < 0.5 ? 0.96 : 0.96 * (1 - (p - 0.5) / 0.5);
-        drawLayeredQuadArc(ag, tx - 34 * dirSign, ty - 28, tx + 10 * dirSign, ty - 10, tx + 34 * dirSign, ty + 26, palette, 7, a);
+        const p = jf.life / 0.22;
+        const a = p < 0.5 ? 0.98 : 0.98 * (1 - (p - 0.5) / 0.5);
+        drawLayeredQuadArc(ag, tx - 46 * dirSign, ty - 38, tx + 14 * dirSign, ty - 12, tx + 46 * dirSign, ty + 34, palette, 9.2, a);
       }
 
       if (jf.life >= 0.14 && jf.life <= 0.36) {
         if (!jf.hit2) {
           jf.hit2 = true;
-          this.shakeStrength = Math.max(this.shakeStrength, 3.2);
-          this.spawnHitSparks(jf.targetX, jf.targetZ, palette.highlight, 6);
+          this.shakeStrength = Math.max(this.shakeStrength, 3.8);
+          this.spawnHitSparks(jf.targetX, jf.targetZ, palette.highlight, 8);
         }
         const p = (jf.life - 0.14) / 0.22;
-        const a = p < 0.5 ? 0.96 : 0.96 * (1 - (p - 0.5) / 0.5);
-        drawLayeredQuadArc(ag, tx - 34 * dirSign, ty + 26, tx + 8 * dirSign, ty + 8, tx + 34 * dirSign, ty - 28, palette, 7.5, a);
+        const a = p < 0.5 ? 0.98 : 0.98 * (1 - (p - 0.5) / 0.5);
+        drawLayeredQuadArc(ag, tx - 46 * dirSign, ty + 34, tx + 12 * dirSign, ty + 10, tx + 46 * dirSign, ty - 38, palette, 9.8, a);
       }
 
       if (jf.life >= 0.28) {
         if (!jf.hit3) {
           jf.hit3 = true;
-          this.shakeStrength = Math.max(this.shakeStrength, 4.8);
-          this.spawnHitSparks(jf.targetX, jf.targetZ, palette.primary, 8);
+          this.shakeStrength = Math.max(this.shakeStrength, 5.6);
+          this.spawnHitSparks(jf.targetX, jf.targetZ, palette.primary, 10);
         }
         const p = (jf.life - 0.28) / (jf.maxLife - 0.28);
         const a = p < 0.4 ? 0.98 : 0.98 * (1 - (p - 0.4) / 0.6);
-        const spread = 0.85 + 0.35 * p;
+        const spread = 0.88 + 0.38 * p;
+        gg.ellipse(jf.targetSx, jf.targetSy, 20 + 38 * p, 10 + 18 * p).stroke({
+          color: palette.primary,
+          width: 3.2 * (1 - p),
+          alpha: 0.78 * (1 - p),
+        });
         drawLayeredQuadArc(
           ag,
-          tx - 44 * spread * dirSign,
-          ty - 4,
-          tx + 10 * dirSign,
-          ty - 32 * spread,
-          tx + 46 * spread * dirSign,
-          ty + 10,
+          tx - 58 * spread * dirSign,
+          ty - 6,
+          tx + 12 * dirSign,
+          ty - 42 * spread,
+          tx + 60 * spread * dirSign,
+          ty + 14,
           palette,
-          9.2 * (1 - p * 0.25),
+          12.0 * (1 - p * 0.25),
           a,
         );
-        drawFourPointStar(ag, tx, ty, 15 * Math.sin(p * Math.PI), palette.highlight, a);
+        const sr = 24 * Math.sin(p * Math.PI);
+        drawFourPointStar(ag, tx, ty, sr, palette.highlight, a);
+        drawFourPointStar(ag, tx, ty, sr * 0.7, palette.primary, a * 0.9);
       }
     }
 
@@ -1838,12 +1917,12 @@ export class IsoVfxLayer {
 
       if (!jx.impacted && jx.life >= 0.08) {
         jx.impacted = true;
-        this.shakeStrength = Math.max(this.shakeStrength, 6.2);
-        this.spawnHitSparks(jx.impactX, jx.impactZ, palette.highlight, 12);
-        this.spawnHitSparks(jx.impactX, jx.impactZ, palette.primary, 8);
+        this.shakeStrength = Math.max(this.shakeStrength, 7.2);
+        this.spawnHitSparks(jx.impactX, jx.impactZ, palette.highlight, 14);
+        this.spawnHitSparks(jx.impactX, jx.impactZ, palette.primary, 10);
       }
 
-      // Ground dash corridor + 3 staggered velocity chevrons
+      // Ground dash corridor + origin sonic boom ring + 5 velocity chevrons
       const dx = jx.toSx - jx.fromSx;
       const dy = jx.toSy - jx.fromSy;
       const len = Math.hypot(dx, dy) || 1;
@@ -1852,50 +1931,56 @@ export class IsoVfxLayer {
       const px = -uy;
       const py = ux;
 
-      gg.moveTo(jx.fromSx, jx.fromSy)
-        .lineTo(jx.impactSx, jx.impactSy)
-        .stroke({ color: palette.ink, width: 12 * fade, alpha: 0.42 * fade });
-      gg.moveTo(jx.fromSx, jx.fromSy)
-        .lineTo(jx.impactSx, jx.impactSy)
-        .stroke({ color: palette.primary, width: 6 * fade, alpha: 0.85 * fade });
+      gg.ellipse(jx.fromSx, jx.fromSy, 16 + 34 * t, 8 + 16 * t).stroke({
+        color: palette.highlight,
+        width: 2.8 * fade,
+        alpha: 0.72 * fade,
+      });
 
-      for (let c = 0; c < 3; c++) {
-        const frac = 0.25 + c * 0.26;
+      gg.moveTo(jx.fromSx, jx.fromSy)
+        .lineTo(jx.impactSx, jx.impactSy)
+        .stroke({ color: palette.ink, width: 15 * fade, alpha: 0.45 * fade });
+      gg.moveTo(jx.fromSx, jx.fromSy)
+        .lineTo(jx.impactSx, jx.impactSy)
+        .stroke({ color: palette.primary, width: 8 * fade, alpha: 0.9 * fade });
+
+      for (let c = 0; c < 5; c++) {
+        const frac = 0.14 + c * 0.18;
         const cx = jx.fromSx + dx * frac;
         const cy = jx.fromSy + dy * frac;
-        const back = 14;
-        const span = 12;
+        const back = 15;
+        const span = 14;
         gg.moveTo(cx - ux * back + px * span, cy - uy * back + py * span)
           .lineTo(cx, cy)
           .lineTo(cx - ux * back - px * span, cy - uy * back - py * span)
-          .stroke({ color: palette.highlight, width: 2.5, alpha: 0.9 * fade });
+          .stroke({ color: palette.highlight, width: 2.8, alpha: 0.92 * fade });
       }
 
-      gg.ellipse(jx.impactSx, jx.impactSy, 26 * (0.6 + 0.5 * t), 13 * (0.6 + 0.5 * t)).stroke({
+      gg.ellipse(jx.impactSx, jx.impactSy, 32 * (0.6 + 0.55 * t), 16 * (0.6 + 0.55 * t)).stroke({
         color: palette.primary,
-        width: 3 * fade,
-        alpha: 0.8 * fade,
+        width: 3.4 * fade,
+        alpha: 0.85 * fade,
       });
 
-      // Piercing air lance beam + crit starburst (+18% crit signature)
-      const tipX = jx.impactSx + ux * (28 + 22 * Math.min(1, t * 2));
-      const tipY = jx.impactSy - 28 + uy * (28 + 22 * Math.min(1, t * 2));
-      const tailX = jx.toSx - ux * 16;
-      const tailY = jx.toSy - 32 - uy * 16;
+      // Piercing air lance beam + enlarged twin crit starbursts (+18% crit signature)
+      const tipX = jx.impactSx + ux * (36 + 26 * Math.min(1, t * 2));
+      const tipY = jx.impactSy - 28 + uy * (36 + 26 * Math.min(1, t * 2));
+      const tailX = jx.toSx - ux * 22;
+      const tailY = jx.toSy - 32 - uy * 22;
 
       ag.moveTo(tailX, tailY)
         .lineTo(tipX, tipY)
-        .stroke({ color: palette.ink, width: 16 * fade, alpha: 0.65 * fade });
+        .stroke({ color: palette.ink, width: 20 * fade, alpha: 0.68 * fade });
       ag.moveTo(tailX, tailY)
         .lineTo(tipX, tipY)
-        .stroke({ color: palette.primary, width: 9.5 * fade, alpha: 0.95 * fade });
+        .stroke({ color: palette.primary, width: 12.5 * fade, alpha: 0.96 * fade });
       ag.moveTo(tailX, tailY)
         .lineTo(tipX, tipY)
-        .stroke({ color: palette.highlight, width: 3.6 * fade, alpha: fade });
+        .stroke({ color: palette.highlight, width: 4.8 * fade, alpha: fade });
 
-      const starR = 24 * Math.sin(Math.min(1, t * 1.4) * Math.PI);
+      const starR = 32 * Math.sin(Math.min(1, t * 1.4) * Math.PI);
       drawFourPointStar(ag, jx.impactSx, jx.impactSy - 30, starR, palette.highlight, fade);
-      drawFourPointStar(ag, jx.impactSx, jx.impactSy - 30, starR * 0.65, palette.primary, fade * 0.9);
+      drawFourPointStar(ag, jx.impactSx, jx.impactSy - 30, starR * 0.68, palette.primary, fade * 0.92);
     }
 
     for (let i = this.zhenyueRoars.length - 1; i >= 0; i--) {
@@ -1917,53 +2002,55 @@ export class IsoVfxLayer {
 
       if (!zr.roared) {
         zr.roared = true;
-        this.shakeStrength = Math.max(this.shakeStrength, 6.0);
+        this.shakeStrength = Math.max(this.shakeStrength, 7.5);
       }
 
-      // 3 staggered 2:1 isometric acoustic shockwave rings out to exact 6.0m AoE radius
+      // 3 bold staggered 2:1 isometric acoustic shockwave rings out to exact 6.0m AoE radius
       for (let wave = 0; wave < 3; wave++) {
-        const localT = (zr.life - wave * 0.12) / 0.56;
+        const localT = (zr.life - wave * 0.12) / 0.62;
         if (localT <= 0 || localT >= 1) continue;
-        const frac = 0.16 + 0.84 * Math.sin(localT * (Math.PI / 2));
-        const a = (1 - localT) * (wave === 0 ? 0.95 : 0.78);
+        const frac = 0.14 + 0.86 * Math.sin(localT * (Math.PI / 2));
+        const a = (1 - localT) * (wave === 0 ? 0.96 : 0.82);
         gg.ellipse(zr.cx, zr.cy, zr.rx * frac, zr.ry * frac).stroke({
           color: wave === 1 ? palette.highlight : palette.primary,
-          width: (5.2 - wave * 0.9) * (1 - localT * 0.4),
+          width: (6.4 - wave * 1.1) * (1 - localT * 0.4),
           alpha: a,
         });
       }
 
-      // Radial acoustic pressure ticks visualizing enemy -15% DEF zone
-      const zoneT = Math.min(1, zr.life / 0.45);
-      const zoneFade = zr.life <= 0.48 ? 1 : Math.max(0, 1 - (zr.life - 0.48) / (zr.maxLife - 0.48));
-      for (let k = 0; k < 16; k++) {
-        const ang = (k / 16) * Math.PI * 2;
-        const rIn = 0.76 * zoneT;
-        const rOut = 0.96 * zoneT;
-        gg.moveTo(zr.cx + Math.cos(ang) * zr.rx * rIn, zr.cy + Math.sin(ang) * zr.ry * rIn)
-          .lineTo(zr.cx + Math.cos(ang) * zr.rx * rOut, zr.cy + Math.sin(ang) * zr.ry * rOut)
-          .stroke({ color: palette.ink, width: 2.8, alpha: 0.72 * zoneFade });
+      // 12 radial ground crack lines + pressure ticks visualizing enemy -15% DEF zone
+      const zoneT = Math.min(1, zr.life / 0.40);
+      const zoneFade = zr.life <= 0.56 ? 1 : Math.max(0, 1 - (zr.life - 0.56) / (zr.maxLife - 0.56));
+      for (let k = 0; k < 12; k++) {
+        const ang = (k / 12) * Math.PI * 2;
+        gg.moveTo(zr.cx + Math.cos(ang) * 18, zr.cy + Math.sin(ang) * 9)
+          .lineTo(zr.cx + Math.cos(ang) * zr.rx * 0.94 * zoneT, zr.cy + Math.sin(ang) * zr.ry * 0.94 * zoneT)
+          .stroke({ color: palette.ink, width: 3.0, alpha: 0.72 * zoneFade });
+        gg.moveTo(zr.cx + Math.cos(ang) * 20, zr.cy + Math.sin(ang) * 10)
+          .lineTo(zr.cx + Math.cos(ang) * zr.rx * 0.86 * zoneT, zr.cy + Math.sin(ang) * zr.ry * 0.86 * zoneT)
+          .stroke({ color: palette.primary, width: 1.5, alpha: 0.68 * zoneFade });
       }
 
-      // Rising guardian qi shield hoops around caster (-20% DMG taken cue)
+      // Towering skyward aura pillar (-130px) + 3 rising guardian qi shield hoops
       const airT = zr.life / zr.maxLife;
-      const airFade = airT < 0.2 ? airT / 0.2 : Math.max(0, 1 - (airT - 0.2) / 0.8);
-      for (let ring = 0; ring < 2; ring++) {
-        const yOff = 18 + ring * 16 + airT * 36;
-        const rScale = 24 - ring * 4 + airT * 6;
+      const airFade = airT < 0.18 ? airT / 0.18 : Math.max(0, 1 - (airT - 0.18) / 0.82);
+      const pillarH = 130 * Math.min(1, airT * 2.8);
+      ag.rect(zr.cx - 22, zr.cy - pillarH, 44, pillarH).fill({
+        color: palette.primary,
+        alpha: 0.22 * airFade,
+      });
+      ag.rect(zr.cx - 9, zr.cy - pillarH, 18, pillarH).fill({
+        color: palette.highlight,
+        alpha: 0.42 * airFade,
+      });
+      for (let ring = 0; ring < 3; ring++) {
+        const yOff = 14 + ring * 18 + airT * 42;
+        const rScale = 28 - ring * 4 + airT * 8;
         ag.ellipse(zr.cx, zr.cy - yOff, rScale, rScale * 0.46).stroke({
-          color: ring === 0 ? palette.highlight : palette.primary,
-          width: 2.8,
-          alpha: 0.88 * airFade,
+          color: ring === 1 ? palette.highlight : palette.primary,
+          width: 3.2,
+          alpha: 0.9 * airFade,
         });
-      }
-      for (let s = 0; s < 8; s++) {
-        const ang = (s / 8) * Math.PI * 2;
-        const ox = Math.cos(ang) * 26;
-        const oy = Math.sin(ang) * 12;
-        ag.moveTo(zr.cx + ox, zr.cy - 10 + oy)
-          .lineTo(zr.cx + ox * 1.15, zr.cy - (42 + 24 * airT) + oy)
-          .stroke({ color: palette.highlight, width: 2.0, alpha: 0.7 * airFade });
       }
     }
 
@@ -1984,74 +2071,89 @@ export class IsoVfxLayer {
       ag.clear();
       const { palette } = mc;
       const t = mc.life / mc.maxLife;
-      const alpha = t < 0.15 ? t / 0.15 : t > 0.72 ? Math.max(0, (1 - t) / 0.28) : 1;
+      const alpha = t < 0.12 ? t / 0.12 : t > 0.74 ? Math.max(0, (1 - t) / 0.26) : 1;
 
       if (!mc.tick1) {
         mc.tick1 = true;
-        this.shakeStrength = Math.max(this.shakeStrength, 4.6);
+        this.shakeStrength = Math.max(this.shakeStrength, 5.2);
         this.spawnHitSparks(mc.worldX, mc.worldZ, palette.primary, 8);
       }
-      if (!mc.tick2 && t >= 0.42) {
+      if (!mc.tick2 && mc.life >= 0.28) {
         mc.tick2 = true;
-        this.shakeStrength = Math.max(this.shakeStrength, 5.2);
+        this.shakeStrength = Math.max(this.shakeStrength, 6.0);
         this.spawnHitSparks(mc.worldX, mc.worldZ, palette.highlight, 8);
       }
+      if (!mc.tick3 && mc.life >= 0.56) {
+        mc.tick3 = true;
+        this.shakeStrength = Math.max(this.shakeStrength, 6.0);
+        this.spawnHitSparks(mc.worldX, mc.worldZ, palette.primary, 10);
+      }
 
-      // Ground vortex spirals across exact 5.5m/7.0m ellipse
-      const spin = t * Math.PI * 5;
-      gg.ellipse(mc.cx, mc.cy, mc.rx * 0.96, mc.ry * 0.96).stroke({
+      // Ground vortex spirals across exact 5.5m ellipse
+      const spin = t * Math.PI * 6.5;
+      gg.ellipse(mc.cx, mc.cy, mc.rx * 0.98, mc.ry * 0.98).stroke({
         color: palette.primary,
-        width: 3.2,
-        alpha: 0.45 * alpha,
+        width: 3.8,
+        alpha: 0.5 * alpha,
       });
       for (let arm = 0; arm < 3; arm++) {
         const baseA = spin + (arm * Math.PI * 2) / 3;
-        const xStart = mc.cx + Math.cos(baseA) * mc.rx * 0.2;
-        const yStart = mc.cy + Math.sin(baseA) * mc.ry * 0.2;
-        const xCtrl = mc.cx + Math.cos(baseA + 0.85) * mc.rx * 0.72;
-        const yCtrl = mc.cy + Math.sin(baseA + 0.85) * mc.ry * 0.72;
-        const xEnd = mc.cx + Math.cos(baseA + 1.55) * mc.rx * 0.95;
-        const yEnd = mc.cy + Math.sin(baseA + 1.55) * mc.ry * 0.95;
-        gg.moveTo(xStart, yStart)
-          .quadraticCurveTo(xCtrl, yCtrl, xEnd, yEnd)
-          .stroke({ color: palette.ink, width: 10, alpha: 0.45 * alpha });
-        gg.moveTo(xStart, yStart)
-          .quadraticCurveTo(xCtrl, yCtrl, xEnd, yEnd)
-          .stroke({ color: palette.primary, width: 5, alpha: 0.75 * alpha });
+        const xStart = mc.cx + Math.cos(baseA) * mc.rx * 0.18;
+        const yStart = mc.cy + Math.sin(baseA) * mc.ry * 0.18;
+        const xCtrl = mc.cx + Math.cos(baseA + 0.85) * mc.rx * 0.74;
+        const yCtrl = mc.cy + Math.sin(baseA + 0.85) * mc.ry * 0.74;
+        const xEnd = mc.cx + Math.cos(baseA + 1.6) * mc.rx * 0.98;
+        const yEnd = mc.cy + Math.sin(baseA + 1.6) * mc.ry * 0.98;
+        drawLayeredQuadArc(gg, xStart, yStart, xCtrl, yCtrl, xEnd, yEnd, palette, 6.2, alpha * 0.82);
       }
 
-      // Dual counter-phased high-speed 360° spinning crescent blades around waist/chest
+      // Inner fast 3-blade waist vortex
+      for (let blade = 0; blade < 3; blade++) {
+        const bSpin = spin * 1.15 + (blade * Math.PI * 2) / 3;
+        const yLift = mc.cy - 28;
+        const spanA = 1.15;
+        for (let s = 0; s < 8; s++) {
+          const a0 = bSpin + (s / 8) * spanA;
+          const a1 = bSpin + ((s + 1) / 8) * spanA;
+          ag.moveTo(mc.cx + Math.cos(a0) * mc.rx * 0.48, yLift + Math.sin(a0) * mc.ry * 0.48)
+            .lineTo(mc.cx + Math.cos(a1) * mc.rx * 0.48, yLift + Math.sin(a1) * mc.ry * 0.48)
+            .stroke({ color: palette.highlight, width: 4.5, alpha: 0.9 * alpha });
+        }
+      }
+
+      // Outer counter-rotating 2-blade grand crescent sweep spanning full 5.5m ellipse
       for (let blade = 0; blade < 2; blade++) {
-        const bSpin = spin + blade * Math.PI;
-        const yLift = mc.cy - (28 + blade * 8);
-        const spanA = 1.45;
-        const pts: number[] = [];
-        for (let s = 0; s <= 10; s++) {
-          const a = bSpin + (s / 10) * spanA;
-          pts.push(mc.cx + Math.cos(a) * mc.rx * 0.72, yLift + Math.sin(a) * mc.ry * 0.72);
-        }
-        for (let s = 0; s < pts.length - 2; s += 2) {
-          ag.moveTo(pts[s]!, pts[s + 1]!)
-            .lineTo(pts[s + 2]!, pts[s + 3]!)
-            .stroke({ color: palette.ink, width: 14, alpha: 0.68 * alpha });
-          ag.moveTo(pts[s]!, pts[s + 1]!)
-            .lineTo(pts[s + 2]!, pts[s + 3]!)
-            .stroke({ color: palette.primary, width: 8.5, alpha: 0.94 * alpha });
-          ag.moveTo(pts[s]!, pts[s + 1]!)
-            .lineTo(pts[s + 2]!, pts[s + 3]!)
-            .stroke({ color: palette.highlight, width: 3.2, alpha });
+        const bSpin = -spin * 0.9 + blade * Math.PI;
+        const yLift = mc.cy - (34 + blade * 10);
+        const spanA = 1.65;
+        for (let s = 0; s < 10; s++) {
+          const a0 = bSpin + (s / 10) * spanA;
+          const a1 = bSpin + ((s + 1) / 10) * spanA;
+          const x0 = mc.cx + Math.cos(a0) * mc.rx * 0.88;
+          const y0 = yLift + Math.sin(a0) * mc.ry * 0.88;
+          const x1 = mc.cx + Math.cos(a1) * mc.rx * 0.88;
+          const y1 = yLift + Math.sin(a1) * mc.ry * 0.88;
+          ag.moveTo(x0, y0)
+            .lineTo(x1, y1)
+            .stroke({ color: palette.ink, width: 15, alpha: 0.68 * alpha });
+          ag.moveTo(x0, y0)
+            .lineTo(x1, y1)
+            .stroke({ color: palette.primary, width: 9.2, alpha: 0.95 * alpha });
+          ag.moveTo(x0, y0)
+            .lineTo(x1, y1)
+            .stroke({ color: palette.highlight, width: 3.6, alpha });
         }
       }
 
-      // Centrifugally flung snow petals / embers
+      // 28 centrifugally flung snow petals / embers with wind streaks
       for (const pt of mc.petals) {
-        const a = pt.angle + spin * 0.45;
-        const rFrac = Math.min(1.05, 0.22 + t * pt.speedFrac);
+        const a = pt.angle + spin * 0.5;
+        const rFrac = Math.min(1.06, 0.22 + t * pt.speedFrac);
         const px = mc.cx + Math.cos(a) * mc.rx * rFrac;
-        const py = mc.cy - 24 - t * 18 + Math.sin(a) * mc.ry * rFrac;
+        const py = mc.cy - 24 - t * 22 + Math.sin(a) * mc.ry * rFrac;
         ag.circle(px, py, pt.size).fill({
           color: palette.highlight,
-          alpha: 0.85 * alpha,
+          alpha: 0.88 * alpha,
         });
       }
     }
@@ -2073,59 +2175,76 @@ export class IsoVfxLayer {
       ag.clear();
       const { palette } = mb;
       const t = mb.life / mb.maxLife;
-      const fade = t < 0.2 ? t / 0.2 : Math.max(0, 1 - (t - 0.2) / 0.8);
+      const fade = t < 0.18 ? t / 0.18 : Math.max(0, 1 - (t - 0.18) / 0.82);
 
       if (!mb.ignited) {
         mb.ignited = true;
-        this.shakeStrength = Math.max(this.shakeStrength, 7.5);
+        this.shakeStrength = Math.max(this.shakeStrength, 9.0);
       }
 
-      // Double boiling isometric ground rings + radiating rune spikes
-      const r1 = 22 + 88 * Math.sin(Math.min(1, t * 1.4) * (Math.PI / 2));
-      const r2 = Math.max(8, r1 * 0.66);
+      // Triple concentric isometric ground rune rings + 12 radiating rune spikes
+      const r1 = 26 + 104 * Math.sin(Math.min(1, t * 1.45) * (Math.PI / 2));
+      const r2 = Math.max(10, r1 * 0.70);
+      const r3 = Math.max(6, r1 * 0.44);
       gg.ellipse(mb.cx, mb.cy, r1, r1 * 0.48).stroke({
         color: palette.primary,
-        width: 4.5 * fade,
-        alpha: 0.9 * fade,
+        width: 5.2 * fade,
+        alpha: 0.92 * fade,
       });
       gg.ellipse(mb.cx, mb.cy, r2, r2 * 0.48).stroke({
         color: palette.highlight,
-        width: 2.6 * fade,
-        alpha: 0.88 * fade,
+        width: 3.0 * fade,
+        alpha: 0.9 * fade,
       });
-      for (let sp = 0; sp < 8; sp++) {
-        const ang = (sp / 8) * Math.PI * 2 + t * 1.5;
+      gg.ellipse(mb.cx, mb.cy, r3, r3 * 0.48).stroke({
+        color: palette.primary,
+        width: 2.2 * fade,
+        alpha: 0.78 * fade,
+      });
+      for (let sp = 0; sp < 12; sp++) {
+        const ang = (sp / 12) * Math.PI * 2 + t * 1.8;
         gg.moveTo(mb.cx + Math.cos(ang) * 18, mb.cy + Math.sin(ang) * 9)
-          .lineTo(mb.cx + Math.cos(ang) * r1 * 0.92, mb.cy + Math.sin(ang) * r1 * 0.44)
-          .stroke({ color: palette.primary, width: 2.2 * fade, alpha: 0.78 * fade });
+          .lineTo(mb.cx + Math.cos(ang) * r1 * 0.95, mb.cy + Math.sin(ang) * r1 * 0.45)
+          .stroke({ color: sp % 2 === 0 ? palette.primary : palette.highlight, width: 2.4 * fade, alpha: 0.82 * fade });
       }
 
-      // Towering twin helical rising qi ribbons around caster (-110px)
-      const maxH = 112 * Math.min(1, t * 1.8);
-      for (let helix = 0; helix < 2; helix++) {
-        const phase = t * 9 + helix * Math.PI;
-        let prevX = mb.cx + Math.cos(phase) * 20;
+      // 3-layer towering skyward flame/snow pillar (-150px)
+      const pillarH = 150 * Math.min(1, t * 2.2);
+      ag.rect(mb.cx - 28, mb.cy - pillarH, 56, pillarH).fill({
+        color: palette.ink,
+        alpha: 0.16 * fade,
+      });
+      ag.rect(mb.cx - 20, mb.cy - pillarH, 40, pillarH).fill({
+        color: palette.primary,
+        alpha: 0.28 * fade,
+      });
+      ag.rect(mb.cx - 8, mb.cy - pillarH, 16, pillarH).fill({
+        color: palette.highlight,
+        alpha: 0.48 * fade,
+      });
+
+      // Triple helical rising qi ribbons around caster (-140px)
+      const maxH = 140 * Math.min(1, t * 1.9);
+      for (let helix = 0; helix < 3; helix++) {
+        const phase = t * 10 + (helix * Math.PI * 2) / 3;
+        let prevX = mb.cx + Math.cos(phase) * 24;
         let prevY = mb.cy - 8;
         for (let seg = 1; seg <= 10; seg++) {
           const f = seg / 10;
-          const a = phase + f * Math.PI * 2.2;
-          const rad = 22 * (1 - f * 0.45);
+          const a = phase + f * Math.PI * 2.4;
+          const rad = 26 * (1 - f * 0.42);
           const nx = mb.cx + Math.cos(a) * rad;
           const ny = mb.cy - 8 - f * maxH;
           ag.moveTo(prevX, prevY)
             .lineTo(nx, ny)
-            .stroke({ color: palette.primary, width: 6 * (1 - f * 0.5), alpha: 0.88 * fade });
+            .stroke({ color: palette.primary, width: 6.5 * (1 - f * 0.5), alpha: 0.9 * fade });
           ag.moveTo(prevX, prevY)
             .lineTo(nx, ny)
-            .stroke({ color: palette.highlight, width: 2.2, alpha: fade });
+            .stroke({ color: palette.highlight, width: 2.6, alpha: fade });
           prevX = nx;
           prevY = ny;
         }
       }
-      ag.ellipse(mb.cx, mb.cy - 36, 18 * (1 + t * 0.35), 42 * (1 + t * 0.25)).fill({
-        color: palette.primary,
-        alpha: 0.26 * fade,
-      });
     }
   }
 
