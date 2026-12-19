@@ -177,11 +177,22 @@ describe('@inksnow/shared isoMap projection & A* navigation', () => {
       (p) => p.id.startsWith('wild_tree_') && inBamboo(p.x, p.z) && p.kind !== 'bamboo',
     );
     expect(wrongTrees).toHaveLength(0);
+
+    // Biome decals, winding dirt paths, terrain landmarks & outer cliff colliders
+    expect(data.decals.filter((d) => d.kind === 'biome_autumn')).toHaveLength(2);
+    expect(data.decals.filter((d) => d.kind === 'biome_barren')).toHaveLength(2);
+    expect(data.decals.filter((d) => d.kind === 'dirt_path').length).toBeGreaterThanOrEqual(6);
+    expect(data.props.filter((p) => p.kind === 'terrain_landmark').length).toBeGreaterThanOrEqual(21);
+    expect(isPointInsideStaticCollider('starter_village', -296, -296)).toBe(true);
+    expect(isPointInsideStaticCollider('starter_village', 298, -288)).toBe(true);
+    expect(isPointInsideStaticCollider('starter_village', -300, -135)).toBe(true);
+    expect(isPointInsideStaticCollider('starter_village', -26, 152)).toBe(false);
+    expect(isPointInsideStaticCollider('starter_village', -252, -76)).toBe(false);
     const bambooInZones = data.props.filter((p) => p.kind === 'bamboo' && inBamboo(p.x, p.z));
     expect(bambooInZones.length).toBeGreaterThanOrEqual(50);
 
-    // West pine forest contains 5 scenic hill mounds
-    const hills = data.decals.filter((d) => d.kind === 'hill_mound');
-    expect(hills).toHaveLength(5);
+    // West pine forest & sunlit meadows use upgraded Low-Poly sv_low_hill landmarks
+    const hills = data.props.filter((p) => p.assetKey === 'sv_low_hill');
+    expect(hills.length).toBeGreaterThanOrEqual(5);
   });
 });

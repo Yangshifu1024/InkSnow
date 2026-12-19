@@ -108,5 +108,55 @@
     "anchorY": 0.88,
     "worldUnitsWidth": 4,
     "pixelArt": false
+  },
+  "sv_cliff_mesa_nw": {
+    "image": "./assets/iso/landmarks/sv_cliff_mesa_nw.png",
+    "label": "西北荒坡岩台",
+    "width": 640,
+    "height": 555,
+    "anchorX": 0.5,
+    "anchorY": 0.78,
+    "worldUnitsWidth": 42,
+    "pixelArt": false
+  },
+  "sv_rock_plateau_ne": {
+    "image": "./assets/iso/landmarks/sv_rock_plateau_ne.png",
+    "label": "东北乱石坪台",
+    "width": 640,
+    "height": 415,
+    "anchorX": 0.5,
+    "anchorY": 0.76,
+    "worldUnitsWidth": 34,
+    "pixelArt": false
+  },
+  "sv_pine_peak_w": {
+    "image": "./assets/iso/landmarks/sv_pine_peak_w.png",
+    "label": "西苍松峰",
+    "width": 563,
+    "height": 640,
+    "anchorX": 0.5,
+    "anchorY": 0.8,
+    "worldUnitsWidth": 32,
+    "pixelArt": false
+  },
+  "sv_low_hill": {
+    "image": "./assets/iso/landmarks/sv_low_hill.png",
+    "label": "青野缓丘",
+    "width": 520,
+    "height": 280,
+    "anchorX": 0.5,
+    "anchorY": 0.56,
+    "worldUnitsWidth": 26,
+    "pixelArt": false
+  },
+  "sv_wetland_pond": {
+    "image": "./assets/iso/landmarks/sv_wetland_pond.png",
+    "label": "清莲湿地荷塘",
+    "width": 520,
+    "height": 270,
+    "anchorX": 0.5,
+    "anchorY": 0.5,
+    "worldUnitsWidth": 28,
+    "pixelArt": false
   }
 }

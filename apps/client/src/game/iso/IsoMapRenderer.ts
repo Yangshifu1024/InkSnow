@@ -202,9 +202,12 @@ export class IsoMapRenderer {
       }
     }
 
-    // 2. Decals (roads, circular plaza, wetlands, creek, wooden bridges)
+    // 2. Decals (roads, circular plaza, biomes, wetlands, creek, wooden bridges)
     const stoneTile = this.registry.getTilePattern('stone');
     const earthTile = this.registry.getTilePattern('earth');
+    const autumnTile = this.registry.getTilePattern('autumn_leaf');
+    const barrenTile = this.registry.getTilePattern('barren_rock');
+    const bambooTile = this.registry.getTilePattern('bamboo_moss');
     const buildTiledRect = (
       pts: Array<{ sx: number; sy: number }>,
       tile: NonNullable<typeof stoneTile>,
@@ -500,27 +503,115 @@ export class IsoMapRenderer {
         continue;
       }
 
-      if (d.kind === 'bamboo_grove') {
+      if (d.kind === 'dirt_path' && d.points && d.points.length >= 2) {
+        const pathPts = d.points;
+        const makePathRibbon = (extraHalfW: number) => {
+          const left: Array<{ x: number; y: number }> = [];
+          const right: Array<{ x: number; y: number }> = [];
+          for (let i = 0; i < pathPts.length; i++) {
+            const cur = pathPts[i]!;
+            const prev = pathPts[Math.max(0, i - 1)]!;
+            const next = pathPts[Math.min(pathPts.length - 1, i + 1)]!;
+            let tx = next.x - prev.x;
+            let tz = next.z - prev.z;
+            const len = Math.hypot(tx, tz) || 1;
+            tx /= len;
+            tz /= len;
+            const nx = -tz;
+            const nz = tx;
+            const hw = d.w * 0.5 + extraHalfW;
+            const pl = worldToIsoScreen(cur.x + nx * hw, cur.z + nz * hw);
+            const pr = worldToIsoScreen(cur.x - nx * hw, cur.z - nz * hw);
+            left.push({ x: pl.sx, y: pl.sy });
+            right.push({ x: pr.sx, y: pr.sy });
+          }
+          return [...left, ...right.reverse()];
+        };
+        const softEdge = makePathRibbon(2.2);
+        underRoadG.poly(softEdge).fill({ color: 0xc2ab7d, alpha: 0.34 });
+        const innerPoly = makePathRibbon(0);
+        if (earthTile) {
+          buildTiledRect(
+            innerPoly.map((p) => ({ sx: p.x, sy: p.y })),
+            earthTile,
+            d.alpha ?? 0.88,
+            0.9,
+          );
+        } else {
+          underRoadG.poly(innerPoly).fill({ color: d.colorHex, alpha: d.alpha ?? 0.85 });
+        }
+        continue;
+      }
+
+      if (d.kind === 'biome_autumn' || d.kind === 'biome_barren' || d.kind === 'bamboo_grove') {
         const hw = d.w * 0.5;
         const hd = d.d * 0.5;
-        const makeGroovePoly = (scale: number) => {
-          const sx = hw * scale;
-          const sz = hd * scale;
+        const seedOffset = Math.round(d.x * 0.13 + d.z * 0.17);
+        const makeOrganicPoly = (scale: number) => {
+          const pts: Array<{ sx: number; sy: number }> = [];
+          for (let i = 0; i < 20; i++) {
+            const a = (i / 20) * Math.PI * 2;
+            const wob =
+              1.0 +
+              0.08 * Math.sin(a * 3 + seedOffset) +
+              0.06 * Math.cos(a * 5 - seedOffset * 0.5);
+            pts.push(
+              worldToIsoScreen(
+                d.x + Math.cos(a) * hw * scale * wob,
+                d.z + Math.sin(a) * hd * scale * wob,
+              ),
+            );
+          }
+          return pts;
+        };
+        const outerPoly = makeOrganicPoly(1.1);
+        const midPoly = makeOrganicPoly(1.0);
+        const tile =
+          d.kind === 'biome_autumn'
+            ? autumnTile
+            : d.kind === 'biome_barren'
+              ? barrenTile
+              : bambooTile;
+        const skirtColor =
+          d.kind === 'biome_autumn'
+            ? 0xbe8e52
+            : d.kind === 'biome_barren'
+              ? 0xbba274
+              : 0x4e8549;
+        underRoadG
+          .poly(outerPoly.map((p) => ({ x: p.sx, y: p.sy })))
+          .fill({ color: skirtColor, alpha: 0.28 });
+        if (tile) {
+          buildTiledRect(midPoly, tile, d.alpha ?? 0.9, 0.9);
+        } else {
+          underRoadG
+            .poly(midPoly.map((p) => ({ x: p.sx, y: p.sy })))
+            .fill({ color: d.colorHex, alpha: 0.42 });
+        }
+        continue;
+      }
+
+      if (d.kind === 'wetland') {
+        const hw = d.w * 0.5;
+        const hd = d.d * 0.5;
+        const makeWetPoly = (scale: number) => {
           const pts: Array<{ x: number; y: number }> = [];
-          for (let i = 0; i < 16; i++) {
-            const a = (i / 16) * Math.PI * 2;
-            const px = Math.cos(a) * sx;
-            const pz = Math.sin(a) * sz;
-            const scr = worldToIsoScreen(d.x + px, d.z + pz);
+          for (let i = 0; i < 20; i++) {
+            const a = (i / 20) * Math.PI * 2;
+            const wob = 1.0 + 0.1 * Math.sin(a * 2 + 0.8) + 0.06 * Math.cos(a * 4);
+            const scr = worldToIsoScreen(
+              d.x + Math.cos(a) * hw * scale * wob,
+              d.z + Math.sin(a) * hd * scale * wob,
+            );
             pts.push({ x: scr.sx, y: scr.sy });
           }
           return pts;
         };
         underRoadG
-          .poly(makeGroovePoly(1.06))
-          .fill({ color: 0x4e8a4a, alpha: 0.24 })
-          .poly(makeGroovePoly(0.86))
-          .fill({ color: 0x63a656, alpha: d.alpha ?? 0.34 });
+          .poly(makeWetPoly(1.08))
+          .fill({ color: 0x5c8b57, alpha: 0.2 })
+          .poly(makeWetPoly(0.9))
+          .fill({ color: d.colorHex, alpha: d.alpha ?? 0.32 });
         continue;
       }
 
@@ -785,6 +876,31 @@ export class IsoMapRenderer {
         this.decalLayer.addChild(container);
         return;
       }
+    } else if (prop.kind === 'terrain_landmark') {
+      const landmark = this.registry.getLandmark(prop.assetKey);
+      if (landmark) {
+        const isGroundOverlay =
+          prop.assetKey === 'sv_wetland_pond' || prop.assetKey === 'sv_low_hill';
+        if (!isGroundOverlay) {
+          const shadow = new Graphics();
+          shadow
+            .ellipse(0, 8, prop.w * 12, prop.d * 6.5)
+            .fill({ color: 0x16201a, alpha: 0.18 });
+          container.addChild(shadow);
+        }
+        const sp = new Sprite(landmark.texture);
+        sp.anchor.set(landmark.meta.anchorX, landmark.meta.anchorY);
+        const targetPxW = landmark.meta.worldUnitsWidth * PX_PER_WORLD_METER;
+        sp.scale.set((targetPxW / Math.max(1, landmark.meta.width)) * (prop.scale ?? 1.0));
+        container.addChild(sp);
+
+        if (isGroundOverlay) {
+          this.cullables.push({ node: container, sx: scr.sx, sy: scr.sy, pad: 460 });
+          this.decalLayer.addChild(container);
+          return;
+        }
+      }
+      this.cullables.push({ node: container, sx: scr.sx, sy: scr.sy, pad: 640 });
     } else if (prop.kind === 'waypoint') {
       // Hero carved stone glowing teleport array (fallback vector dais if texture absent)
       const heroTeleport = this.registry.getLandmark('sv_teleport_circle');

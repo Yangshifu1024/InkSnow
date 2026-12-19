@@ -756,7 +756,9 @@ export class IsoSpriteRegistry {
     return this.propAssets.get(key) ?? null;
   }
 
-  getTilePattern(key: 'grass' | 'stone' | 'earth'): LoadedTilePattern | null {
+  getTilePattern(
+    key: 'grass' | 'stone' | 'earth' | 'autumn_leaf' | 'barren_rock' | 'bamboo_moss',
+  ): LoadedTilePattern | null {
     return this.tilePatterns.get(key) ?? null;
   }
 

@@ -61,6 +61,15 @@ export const STARTER_VILLAGE_BUILDING_COLLIDERS: readonly MapStaticCollider[] = 
   // 南大道跨街月亮门左右实墙（中央拱门洞通透可通行）
   { kind: 'box', id: 'moon_gate_l', minX: -6.1, maxX: -1.5, minZ: 58.3, maxZ: 59.7 },
   { kind: 'box', id: 'moon_gate_r', minX: 1.5, maxX: 6.1, minZ: 58.3, maxZ: 59.7 },
+  // 城外边脊大型岩崖/石台/苍松峰（严格避开全部 17 片刷怪区、官道、桥梁与 NPC）
+  { kind: 'circle', id: 'cliff_nw_summit', x: -296, z: -296, radius: 13 },
+  { kind: 'circle', id: 'cliff_nw_west', x: -300, z: -210, radius: 10 },
+  { kind: 'circle', id: 'cliff_nw_north', x: -195, z: -300, radius: 10 },
+  { kind: 'circle', id: 'plateau_ne_main', x: 298, z: -288, radius: 13 },
+  { kind: 'circle', id: 'plateau_ne_east', x: 300, z: -188, radius: 9 },
+  { kind: 'circle', id: 'peak_west_north', x: -300, z: -135, radius: 11 },
+  { kind: 'circle', id: 'peak_west_mid', x: -300, z: 18, radius: 10 },
+  { kind: 'circle', id: 'peak_west_inner', x: -232, z: -132, radius: 9 },
 ];
 
 const EMPTY_COLLIDERS: readonly MapStaticCollider[] = [];

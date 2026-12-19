@@ -19,5 +19,26 @@
                   "height":  256,
                   "tileScale":  0.9,
                   "pixelArt":  false
+              },
+    "autumn_leaf": {
+                  "image": "./assets/iso/tiles/autumn_leaf_pattern.png",
+                  "width": 256,
+                  "height": 256,
+                  "tileScale": 0.9,
+                  "pixelArt": false
+              },
+    "barren_rock": {
+                  "image": "./assets/iso/tiles/barren_rock_pattern.png",
+                  "width": 256,
+                  "height": 256,
+                  "tileScale": 0.9,
+                  "pixelArt": false
+              },
+    "bamboo_moss": {
+                  "image": "./assets/iso/tiles/bamboo_moss_pattern.png",
+                  "width": 256,
+                  "height": 256,
+                  "tileScale": 0.9,
+                  "pixelArt": false
               }
 }
