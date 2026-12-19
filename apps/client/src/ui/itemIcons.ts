@@ -15,8 +15,10 @@ const DUAL_FACTION_BLADE_ICON_IDS = new Set([
 
 const EXT_STARTER_WEAPON_RE = /^(sword|spear|medic|bow|twinblade)_wp_lv(?:1|3|5|7|9)$/;
 const EXT_TIERED_WEAPON_RE = /^(sword|spear|medic|bow|twinblade)_wp_lv(\d+)$/;
+const TIERED_ARMOR_RE = /^(blade|sword|spear|medic|bow|twinblade)_ar_lv(\d+)$/;
+const TIERED_GLOVES_OR_BOOTS_RE = /^(heavy|light|robe)_(gl|bt)_lv(\d+)$/;
 
-const WEAPON_LEVEL_TO_TIER: Record<number, number> = {
+const GEAR_LEVEL_TO_TIER: Record<number, number> = {
   10: 1,
   20: 2,
   30: 2,
@@ -140,6 +142,20 @@ export function getItemIconUrl(
   if (ARMOR_ICON_IDS.has(itemId)) {
     return `/assets/iso/icons/armors/${itemId}.png`;
   }
+  const tieredArmorMatch = TIERED_ARMOR_RE.exec(itemId);
+  if (tieredArmorMatch) {
+    const tier = GEAR_LEVEL_TO_TIER[Number(tieredArmorMatch[2])];
+    if (tier) {
+      return `/assets/iso/icons/armors/${tieredArmorMatch[1]}_ar_t${tier}.png`;
+    }
+  }
+  const tieredGbMatch = TIERED_GLOVES_OR_BOOTS_RE.exec(itemId);
+  if (tieredGbMatch) {
+    const tier = GEAR_LEVEL_TO_TIER[Number(tieredGbMatch[3])];
+    if (tier) {
+      return `/assets/iso/icons/equipment/${tieredGbMatch[1]}_${tieredGbMatch[2]}_t${tier}.png`;
+    }
+  }
   const suffix = faction === 'evil' ? 'evil' : 'righteous';
   if (DUAL_FACTION_BLADE_ICON_IDS.has(itemId)) {
     return `/assets/iso/icons/weapons/${itemId}_${suffix}.png`;
@@ -151,7 +167,7 @@ export function getItemIconUrl(
   const tieredMatch = EXT_TIERED_WEAPON_RE.exec(itemId);
   if (tieredMatch) {
     const lv = Number(tieredMatch[2]);
-    const tier = WEAPON_LEVEL_TO_TIER[lv];
+    const tier = GEAR_LEVEL_TO_TIER[lv];
     if (tier) {
       return `/assets/iso/icons/weapons/${tieredMatch[1]}_wp_t${tier}_${suffix}.png`;
     }

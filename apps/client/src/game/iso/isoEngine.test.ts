@@ -526,7 +526,10 @@ describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
     });
 
     expect(getItemIconUrl('cloth_robe')).toBe('/assets/iso/icons/armors/cloth_robe.png');
-    expect(getItemIconUrl('blade_ar_lv100')).toBeNull();
+    expect(getItemIconUrl('blade_ar_lv100')).toBe('/assets/iso/icons/armors/blade_ar_t5.png');
+    expect(getItemIconUrl('heavy_gl_lv40')).toBe('/assets/iso/icons/equipment/heavy_gl_t3.png');
+    expect(getItemIconUrl('robe_bt_lv90')).toBe('/assets/iso/icons/equipment/robe_bt_t5.png');
+    expect(getItemIconUrl('nonexistent_item_id')).toBeNull();
     expect(getItemIconUrl(null)).toBeNull();
   });
 

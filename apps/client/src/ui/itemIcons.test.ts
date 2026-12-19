@@ -96,4 +96,16 @@ describe('Qingmo Town drop item icons & action skill icons coverage', () => {
       }
     }
   });
+
+  it('provides existing PNG icons for 100% of ALL ITEM_TEMPLATES (279/279) across both factions', () => {
+    const allItems = Object.values(ITEM_TEMPLATES);
+    expect(allItems.length).toBeGreaterThanOrEqual(279);
+    for (const tpl of allItems) {
+      for (const faction of ['righteous', 'evil'] as const) {
+        const url = getItemIconUrl(tpl.id, faction);
+        expect(url, `missing icon mapping for ${tpl.id} (${tpl.category}, ${faction})`).not.toBeNull();
+        expect(assetExists(url!), `missing icon file ${url} for ${tpl.id}`).toBe(true);
+      }
+    }
+  });
 });
