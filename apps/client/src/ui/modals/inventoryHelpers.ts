@@ -68,6 +68,27 @@ export function getUnusableSectReason(
   return null;
 }
 
+/**
+ * 统一校验物品是否因门派/防具系或等级不足而无法穿戴/使用。
+ */
+export function getItemUnusableReason(
+  tpl: ItemTemplate,
+  sect: SectId,
+  level?: number,
+): string | null {
+  const sectReason = getUnusableSectReason(tpl, sect);
+  if (sectReason) return sectReason;
+  if (
+    level !== undefined &&
+    tpl.levelReq > 1 &&
+    level < tpl.levelReq &&
+    (isEquipCategory(tpl.category) || tpl.category === 'consumable')
+  ) {
+    return `需要达到 Lv.${tpl.levelReq}`;
+  }
+  return null;
+}
+
 export interface RawEquipmentStats {
   atkMin: number;
   atkMax: number;

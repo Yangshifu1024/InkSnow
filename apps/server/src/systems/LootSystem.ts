@@ -147,6 +147,16 @@ export function distributeMonsterKillRewards(params: {
           label: isParagon ? `巅峰 Lv.${lv}` : `Lv.${lv}!`,
         });
       });
+      ctx.emitCombatEvent({
+        id: crypto.randomUUID(),
+        mapId: ctx.mapId,
+        kind: 'death',
+        sourceId: member.characterId,
+        targetId: monster.id,
+        x: monster.x,
+        z: monster.z,
+        label: `+${memberExp} 经验`,
+      });
     } else {
       notifyZeroReward(member);
     }
@@ -172,14 +182,10 @@ export function distributeMonsterKillRewards(params: {
       tpl.goldMin +
       Math.floor(rng() * Math.max(1, tpl.goldMax - tpl.goldMin + 1));
     const goldGain = Math.round(goldRoll * (1 + maxGoldBonus));
-    spawnLootDrop({
-      x: monster.x + (rng() - 0.5) * 1.5,
-      z: monster.z + (rng() - 0.5) * 1.5,
-      gold: goldGain,
-      itemInstance: null,
-      ownerIds,
-    });
 
+    const queuedDrops: Array<{ gold: number; itemInstance: ItemInstance | null }> = [
+      { gold: goldGain, itemInstance: null },
+    ];
     const dropMult = (anyPk ? 1.2 : 1.0) * (1 + maxDropBonus);
     for (const d of tpl.drops) {
       if (rng() <= d.chance * dropMult) {
@@ -203,15 +209,24 @@ export function distributeMonsterKillRewards(params: {
           sect: killer.sect,
           rng,
         });
-        spawnLootDrop({
-          x: monster.x + (rng() - 0.5) * 2.2,
-          z: monster.z + (rng() - 0.5) * 2.2,
-          gold: 0,
-          itemInstance: inst,
-          ownerIds,
-        });
+        queuedDrops.push({ gold: 0, itemInstance: inst });
       }
     }
+
+    // 多掉落环状散开，避免地面图标与文字标签重叠
+    const totalDrops = queuedDrops.length;
+    const baseAngle = rng() * Math.PI * 2;
+    queuedDrops.forEach((drop, idx) => {
+      const radius = totalDrops === 1 ? 0 : 1.2 + (idx % 2) * 0.35;
+      const angle = baseAngle + (idx / Math.max(1, totalDrops)) * Math.PI * 2;
+      spawnLootDrop({
+        x: monster.x + Math.cos(angle) * radius,
+        z: monster.z + Math.sin(angle) * radius,
+        gold: drop.gold,
+        itemInstance: drop.itemInstance,
+        ownerIds,
+      });
+    });
   }
 
   // 4. 首领个人宝箱奖励：所有伤害 >= 3% 且 Δ<=5 的参战者均可获独立宝箱

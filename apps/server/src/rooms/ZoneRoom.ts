@@ -104,6 +104,7 @@ import {
   dyeCloak,
   equipInventoryItem,
   healAtNpc,
+  isPlayerInCombat,
   sellInventoryItem,
   sellJunkInventoryItems,
   setHideCloak,
@@ -558,6 +559,10 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       }
       if (player.activeCast) {
         this.cancelActiveCast(player, ctx);
+      }
+      if (!player.isMeditating && isPlayerInCombat(player, Date.now(), this.monsters.values())) {
+        ctx.sendError(player, '战斗中无法打坐调息，请先脱离战斗');
+        return;
       }
       player.isMeditating = !player.isMeditating;
       if (player.isMeditating) {

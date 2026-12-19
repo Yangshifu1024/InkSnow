@@ -1,6 +1,11 @@
 import { useState } from 'react';
-import { QUEST_DEFS, QUEST_ORDER, WORLD_MAPS, WORLD_NPCS } from '@inksnow/shared';
-import { zoneClient } from '../../net/colyseusClient.js';
+import {
+  ITEM_TEMPLATES,
+  QUEST_DEFS,
+  QUEST_ORDER,
+  WORLD_MAPS,
+  WORLD_NPCS,
+} from '@inksnow/shared';
 import { isQuestReadyForTurnIn } from '../../game/iso/npcQuestIndicator.js';
 import { useHudStore } from '../../state/hudStore.js';
 import { ModalFrame, SealStamp } from '../components/WuxiaChrome.js';
@@ -15,10 +20,19 @@ const QUEST_FILTER_TABS: Array<{ id: QuestFilterTab; label: string }> = [
   { id: 'bounty', label: '悬赏' },
 ];
 
-export function QuestModal() {
+interface QuestModalProps {
+  onMoveToWorld?: (x: number, z: number) => void;
+}
+
+export function QuestModal({ onMoveToWorld }: QuestModalProps) {
   const { self, setActiveModal } = useHudStore();
   const [filter, setFilter] = useState<QuestFilterTab>('current_map');
   if (!self) return null;
+
+  const navigateToNpc = (x: number, z: number) => {
+    onMoveToWorld?.(x, z);
+    setActiveModal(null);
+  };
 
   const matchesFilter = (qId: string, tab: QuestFilterTab): boolean => {
     const def = QUEST_DEFS[qId];
@@ -29,21 +43,16 @@ export function QuestModal() {
     }
     const prog = self.quests.find((p) => p.questId === qId);
     const giver = WORLD_NPCS[def.giverNpcId];
-    const turnIn = WORLD_NPCS[def.turnInNpcId];
-    return (
-      giver?.mapId === self.mapId ||
-      turnIn?.mapId === self.mapId ||
-      prog?.status === 'active'
-    );
+    return giver?.mapId === self.mapId || prog?.status === 'active';
   };
 
   const filteredIds = QUEST_ORDER.filter((qId) => matchesFilter(qId, filter));
 
   return (
     <ModalFrame
-      title="江湖历程 · 全域任务志（Q1–Q26 / T1–T5 / B1–B10）"
-      subtitle="按类别筛选历练主线、五段转职或域内循环悬赏；点击本地图 NPC 可快速寻访交付"
-      sealText="悬赏"
+      title="江湖历程 · 全域任务志（Q1–Q26 / T1–T5 / B0–B10）"
+      subtitle="按类别筛选历练主线、五段转职或域内循环悬赏；点击「寻路」可自动前往对应人物"
+      sealText="历程"
       sealTone="jade"
       maxWidthClass="max-w-3xl"
       closeLabel="关闭 (L)"
@@ -87,25 +96,53 @@ export function QuestModal() {
             const isActive = prog?.status === 'active';
             const isCompleted = prog?.status === 'completed';
             const isReadyTurnIn = isActive && isQuestReadyForTurnIn(self, qId);
-            const canAcceptLocally =
-              giver &&
-              giver.mapId === self.mapId &&
-              (!prog || (isCompleted && Boolean(def.repeatable)));
+
+            let lockReason: string | null = null;
+            if (!isActive && (!isCompleted || def.repeatable)) {
+              if (self.level < def.minLevel) {
+                lockReason = `需 Lv.${def.minLevel}`;
+              } else if (def.requiredJobTier !== undefined) {
+                if (def.category === 'transfer' && self.jobTier !== def.requiredJobTier) {
+                  lockReason = `需 ${def.requiredJobTier} 转`;
+                } else if (def.category !== 'transfer' && self.jobTier < def.requiredJobTier) {
+                  lockReason = `需 ${def.requiredJobTier} 转`;
+                }
+              }
+              if (!lockReason && def.prereqQuestId) {
+                const pre = self.quests.find((p) => p.questId === def.prereqQuestId);
+                if (!pre || (pre.status !== 'completed' && pre.completedCount <= 0)) {
+                  lockReason = `先完成「${QUEST_DEFS[def.prereqQuestId]?.title ?? def.prereqQuestId}」`;
+                }
+              }
+            }
+
+            const canAccept = Boolean(
+              !isActive && (!isCompleted || def.repeatable) && !lockReason,
+            );
+            const canNavigateGiver = Boolean(canAccept && giver && giver.mapId === self.mapId);
+            const canNavigateTurnIn = Boolean(isActive && turnIn && turnIn.mapId === self.mapId);
+            const rewardItemsText = (def.rewardItems ?? [])
+              .map((r) => `${ITEM_TEMPLATES[r.itemId]?.name ?? r.itemId}×${r.count}`)
+              .join('、');
 
             return (
               <div
                 key={qId}
                 className={`rounded-xl border p-4 transition ${
-                  isActive
-                    ? 'border-[#d9a74a]/55 bg-[#2a2214]/55'
-                    : isCompleted
-                      ? 'border-[#6ec6a6]/35 bg-[#162822]/45 opacity-80'
-                      : 'inksnow-lacquer-subcard'
+                  isReadyTurnIn
+                    ? 'border-[#f2cf82]/75 bg-[#362912]/65'
+                    : isActive
+                      ? 'border-[#d9a74a]/55 bg-[#2a2214]/55'
+                      : isCompleted && !def.repeatable
+                        ? 'border-[#6ec6a6]/35 bg-[#162822]/45 opacity-80'
+                        : lockReason
+                          ? 'border-[rgba(216,178,108,0.14)] bg-[#14181b]/55 opacity-75'
+                          : 'inksnow-lacquer-subcard'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 font-serif-wuxia text-sm font-bold text-[#f6dfad]">
-                    {(isReadyTurnIn || (!prog || (isCompleted && Boolean(def.repeatable)))) && (
+                    {(isReadyTurnIn || canAccept) && (
                       <img
                         src={
                           isReadyTurnIn
@@ -128,13 +165,29 @@ export function QuestModal() {
                   </div>
                   <SealStamp
                     text={
-                      isActive
-                        ? '进行中'
-                        : isCompleted
-                          ? `已完成 (${prog.completedCount})`
-                          : '未接取'
+                      isReadyTurnIn
+                        ? '可交付'
+                        : isActive
+                          ? '进行中'
+                          : isCompleted
+                            ? def.repeatable
+                              ? `已完成 (${prog.completedCount})`
+                              : '已完成'
+                            : lockReason
+                              ? '未解锁'
+                              : '可接取'
                     }
-                    tone={isActive ? 'gold' : isCompleted ? 'jade' : 'azure'}
+                    tone={
+                      isReadyTurnIn
+                        ? 'gold'
+                        : isActive
+                          ? 'azure'
+                          : isCompleted
+                            ? 'jade'
+                            : lockReason
+                              ? 'vermilion'
+                              : 'jade'
+                    }
                     size="sm"
                   />
                 </div>
@@ -142,37 +195,56 @@ export function QuestModal() {
                 <p className="mt-1.5 text-[#dcd1bf]">{def.description}</p>
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <div className="text-[#b6aa96]">
-                    {def.objectives.map((o, idx) => (
-                      <span key={idx} className="mr-3">
-                        · {o.label}
-                        {prog ? ` (${prog.counts[idx] ?? 0}/${o.required})` : ''}
-                      </span>
-                    ))}
+                    {def.objectives.map((o, idx) => {
+                      const liveCount =
+                        o.type === 'collect'
+                          ? Math.min(
+                              o.required,
+                              self.inventory
+                                .filter((i) => i.itemId === o.targetId)
+                                .reduce((s, i) => s + i.quantity, 0),
+                            )
+                          : o.type === 'faction'
+                            ? self.faction !== 'none'
+                              ? 1
+                              : 0
+                            : prog?.counts[idx] ?? 0;
+                      return (
+                        <span key={idx} className="mr-3">
+                          · {o.label}
+                          {prog ? ` (${liveCount}/${o.required})` : ''}
+                        </span>
+                      );
+                    })}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-[#f2cf82]">
                       {def.rewardExp.toLocaleString()} 经验 / {def.rewardGold.toLocaleString()} 两
+                      {rewardItemsText ? ` · ${rewardItemsText}` : ''}
                     </span>
-                    {canAcceptLocally && (
+                    {lockReason && (
+                      <span className="rounded border border-[#e05a47]/35 bg-[#3a1f1d]/70 px-2 py-0.5 text-[10px] text-[#ffb4a9]">
+                        {lockReason}
+                      </span>
+                    )}
+                    {canNavigateGiver && giver && (
                       <button
                         type="button"
-                        onClick={() => zoneClient.sendNpcInteract(giver.id)}
+                        onClick={() => navigateToNpc(giver.x, giver.z)}
                         className="inksnow-btn-jade rounded-lg px-2.5 py-1 font-semibold"
                       >
-                        传唤 {giver.name}
+                        寻路 {giver.name}
                       </button>
                     )}
-                    {turnIn &&
-                      turnIn.mapId === self.mapId &&
-                      prog?.status === 'active' && (
-                        <button
-                          type="button"
-                          onClick={() => zoneClient.sendNpcInteract(turnIn.id)}
-                          className="inksnow-btn-gold rounded-lg px-2.5 py-1 font-bold"
-                        >
-                          对话 {turnIn.name}
-                        </button>
-                      )}
+                    {canNavigateTurnIn && turnIn && (
+                      <button
+                        type="button"
+                        onClick={() => navigateToNpc(turnIn.x, turnIn.z)}
+                        className="inksnow-btn-gold rounded-lg px-2.5 py-1 font-bold"
+                      >
+                        寻路 {turnIn.name}
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

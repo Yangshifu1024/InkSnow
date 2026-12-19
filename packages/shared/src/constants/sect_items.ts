@@ -102,19 +102,19 @@ type StarterArmorSpec = [
 
 const STARTER_ARMORS: StarterArmorSpec[] = [
   ['sword', 1, 'sword_ar_lv1', '素布剑衫', 'common', 60, 20, 4, 16, 1],
-  ['sword', 4, 'sword_ar_lv4', '青云短衫', 'uncommon', 320, 120, 10, 45, 2],
+  ['sword', 2, 'sword_ar_lv4', '青云短衫', 'uncommon', 320, 120, 10, 45, 2],
   ['sword', 7, 'sword_ar_lv7', '精丝剑袍', 'rare', 980, 380, 19, 100, 4],
   ['spear', 1, 'spear_ar_lv1', '劲装战衣', 'common', 60, 20, 5, 18],
-  ['spear', 4, 'spear_ar_lv4', '虎皮战甲', 'uncommon', 320, 120, 12, 50],
+  ['spear', 2, 'spear_ar_lv4', '虎皮战甲', 'uncommon', 320, 120, 12, 50],
   ['spear', 7, 'spear_ar_lv7', '铁鳞重甲', 'rare', 980, 380, 23, 110],
   ['medic', 1, 'medic_ar_lv1', '粗布道衣', 'common', 60, 20, 3, 15, 0, 20],
-  ['medic', 4, 'medic_ar_lv4', '青莲道袍', 'uncommon', 320, 120, 9, 42, 0, 45],
+  ['medic', 2, 'medic_ar_lv4', '青莲道袍', 'uncommon', 320, 120, 9, 42, 0, 45],
   ['medic', 7, 'medic_ar_lv7', '云纹法袍', 'rare', 980, 380, 17, 95, 0, 80],
   ['bow', 1, 'bow_ar_lv1', '猎户皮衣', 'common', 60, 20, 4, 16, 1],
-  ['bow', 4, 'bow_ar_lv4', '劲风轻甲', 'uncommon', 320, 120, 10, 45, 2],
+  ['bow', 2, 'bow_ar_lv4', '劲风轻甲', 'uncommon', 320, 120, 10, 45, 2],
   ['bow', 7, 'bow_ar_lv7', '山林猎装', 'rare', 980, 380, 19, 100, 4],
   ['twinblade', 1, 'twinblade_ar_lv1', '粗布夜行衣', 'common', 60, 20, 4, 16, 1],
-  ['twinblade', 4, 'twinblade_ar_lv4', '青影紧身衣', 'uncommon', 320, 120, 10, 45, 3],
+  ['twinblade', 2, 'twinblade_ar_lv4', '青影紧身衣', 'uncommon', 320, 120, 10, 45, 3],
   ['twinblade', 7, 'twinblade_ar_lv7', '精丝影甲', 'rare', 980, 380, 19, 100, 5],
 ];
 

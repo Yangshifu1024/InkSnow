@@ -204,17 +204,17 @@ describe('6-sect starter_village loot pools & boss_chest_10 adaptation', () => {
         return 0;
       };
 
-      // Queue exact sequence: gold roll (3), then for each drop chance roll + pool pick + drop coords + rarity.
-      const calls: number[] = [0.5, 0.5, 0.5];
+      // Queue exact sequence: gold roll (1), then for each drop chance roll + pool pick + rarity + baseAngle.
+      const calls: number[] = [0.5];
       for (const d of tpl.drops) {
         calls.push(d === poolDrop ? 0.01 : 0.99);
         if (d === poolDrop) {
           calls.push(pickRng); // resolveDropItemId
           if (d.minQty && d.maxQty) calls.push(0.5);
           calls.push(0.5); // rarity roll
-          calls.push(0.5, 0.5); // x, z offset
         }
       }
+      calls.push(0.5); // ring drop baseAngle
       let cursor = 0;
       const scriptedRng = () => {
         const val = calls[cursor++];

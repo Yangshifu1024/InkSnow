@@ -3,6 +3,7 @@ import { ALL_SECT_IDS } from './constants.js';
 import { ALL_SKILLS } from './constants/sect_skills.js';
 import {
   assignSkillToHotbarSlot,
+  autoFillUnlockedHotbarSkills,
   createDefaultHotbar,
   getActiveMartialSkillsForSect,
   getBurstSkillForSect,
@@ -139,7 +140,13 @@ describe('hotbar configuration & validation', () => {
 
   it('filters HP/MP potion lists strictly by player levelReq', () => {
     expect(getUsableHpPotionIds(1)).toEqual(['hp_potion_small', 'hp_pool_1m', 'hp_pool_10m']);
-    expect(getUsableHpPotionIds(14)).toEqual(['hp_potion_small', 'hp_pool_1m', 'hp_pool_10m']);
+    expect(getUsableHpPotionIds(5)).toEqual(['hp_potion_small', 'hp_pool_1m', 'hp_pool_10m']);
+    expect(getUsableHpPotionIds(6)).toEqual([
+      'hp_potion_small',
+      'hp_potion_mid',
+      'hp_pool_1m',
+      'hp_pool_10m',
+    ]);
     expect(getUsableHpPotionIds(15)).toEqual([
       'hp_potion_small',
       'hp_potion_mid',
@@ -197,5 +204,25 @@ describe('hotbar configuration & validation', () => {
       expect(cfg.mpPotionId).toBe(mpId);
       expect(cfg.hpPotionId).toBe('hp_pool_1m');
     }
+  });
+
+  it('auto-fills newly unlocked active skills into empty hotbar slots without overwriting existing slots', () => {
+    const hotbar = createDefaultHotbar('blade', 1, 0);
+    expect(hotbar.skills).toEqual(['blade_duanshan_zhongpi', null, null, null, null]);
+
+    // Lv.10 T1 unlocks jifeng_sanlianzhan and jingxue_tucizhan (never puts basic/toggle/burst on bar)
+    const changed = autoFillUnlockedHotbarSkills(hotbar, 'blade', 10, 1);
+    expect(changed).toBe(true);
+    expect(hotbar.skills).toEqual([
+      'blade_duanshan_zhongpi',
+      'blade_jifeng_sanlianzhan',
+      'blade_jingxue_tucizhan',
+      null,
+      null,
+    ]);
+
+    // Calling again is a no-op and never overwrites player-assigned slot 0
+    expect(autoFillUnlockedHotbarSkills(hotbar, 'blade', 10, 1)).toBe(false);
+    expect(hotbar.skills[0]).toBe('blade_duanshan_zhongpi');
   });
 });

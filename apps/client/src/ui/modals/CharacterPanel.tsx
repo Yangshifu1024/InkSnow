@@ -161,7 +161,7 @@ export function CharacterPanel() {
     <section
       role="dialog"
       aria-label="人物面板"
-      className="inksnow-modal-shell inksnow-fade-up pointer-events-auto relative flex h-[min(730px,calc(100vh-5.5rem))] w-[368px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl"
+      className="inksnow-modal-shell inksnow-fade-up pointer-events-auto relative flex h-[min(600px,calc(100vh-168px))] w-[356px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl"
     >
       <CornerOrnaments tone="gold" />
 

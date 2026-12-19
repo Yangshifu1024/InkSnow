@@ -17,7 +17,7 @@ import {
 } from './bagItemShared.js';
 import {
   compareEquipmentToEquipped,
-  isEquipmentUsableBySect,
+  getItemUnusableReason,
   resolveInventoryTooltipTarget,
 } from './inventoryHelpers.js';
 
@@ -38,9 +38,15 @@ function computeTooltipPosition(
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
 
-  let left = panelRect
-    ? panelRect.left - TOOLTIP_WIDTH - TOOLTIP_GAP
-    : slotRect.left - TOOLTIP_WIDTH - TOOLTIP_GAP;
+  // 若同时打开人物面板，则锚定在最左侧面板外沿，避免遮挡人物属性文字
+  const charEl =
+    typeof document !== 'undefined'
+      ? document.querySelector('[aria-label="人物面板"]')
+      : null;
+  const charRect = charEl?.getBoundingClientRect();
+  const leftEdge = charRect ? Math.min(panelRect?.left ?? slotRect.left, charRect.left) : (panelRect?.left ?? slotRect.left);
+
+  let left = leftEdge - TOOLTIP_WIDTH - TOOLTIP_GAP;
   if (left < TOOLTIP_VIEWPORT_MARGIN) {
     const rightSide = (panelRect ? panelRect.right : slotRect.right) + TOOLTIP_GAP;
     if (rightSide + TOOLTIP_WIDTH <= vw - TOOLTIP_VIEWPORT_MARGIN) {
@@ -117,7 +123,7 @@ export function InventoryPanel() {
         ref={panelRef}
         role="dialog"
         aria-label="背包面板"
-        className="inksnow-modal-shell inksnow-fade-up pointer-events-auto relative flex h-auto max-h-[calc(100vh-5.5rem)] w-[368px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl"
+        className="inksnow-modal-shell inksnow-fade-up pointer-events-auto relative flex h-auto max-h-[calc(100vh-168px)] w-[356px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl"
       >
         <CornerOrnaments tone="gold" />
 
@@ -173,17 +179,15 @@ export function InventoryPanel() {
               const isPinned = pinnedUid === item.uid;
               const isHovered = !pinnedUid && hoveredUid === item.uid;
               const rarityHex = RARITY_COLORS[item.rarity];
-              const isEquip = Boolean(tpl && isEquippableCategory(tpl.category));
-              const sectUnusable = Boolean(
-                tpl && isEquip && !isEquipmentUsableBySect(tpl, self.sect),
-              );
-              const compare = compareEquipmentToEquipped(
-                item,
-                self.sect,
-                self.equipped,
-              );
+              const unusableReason = tpl
+                ? getItemUnusableReason(tpl, self.sect, self.level)
+                : null;
+              const isUnusable = Boolean(unusableReason);
+              const compare = isUnusable
+                ? 'none'
+                : compareEquipmentToEquipped(item, self.sect, self.equipped);
 
-              const borderColor = sectUnusable
+              const borderColor = isUnusable
                 ? isPinned
                   ? '#ff7b6b'
                   : '#e05a47'
@@ -193,7 +197,7 @@ export function InventoryPanel() {
                     ? '#f2cf82aa'
                     : `${rarityHex}66`;
 
-              const slotBgClass = sectUnusable
+              const slotBgClass = isUnusable
                 ? isPinned
                   ? 'bg-[#a62c22]/50 shadow-[0_0_10px_rgba(224,90,71,0.4)]'
                   : 'bg-[#8f241c]/35 hover:bg-[#a62c22]/45'
@@ -205,7 +209,7 @@ export function InventoryPanel() {
                 <button
                   key={item.uid}
                   type="button"
-                  aria-label={`${item.enhanceLevel > 0 ? `+${item.enhanceLevel} ` : ''}${displayName}${sectUnusable ? '（当前门派无法穿戴）' : ''}`}
+                  aria-label={`${item.enhanceLevel > 0 ? `+${item.enhanceLevel} ` : ''}${displayName}${unusableReason ? `（${unusableReason}）` : ''}`}
                   onMouseEnter={(e) => {
                     if (!pinnedUid) {
                       setHoveredUid(item.uid);
@@ -335,6 +339,8 @@ export function InventoryPanel() {
             faction={self.faction}
             equipped={self.equipped}
             sect={self.sect}
+            playerLevel={self.level}
+            opaque
             pinned={tooltipTarget.pinned}
             interactive={tooltipTarget.pinned}
             onDismiss={tooltipTarget.pinned ? () => setPinnedUid(null) : undefined}

@@ -1390,17 +1390,16 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                             {isMpPool ? formatPoolAmount(mpPoolTotal) : `×${mpCount}`}
                           </span>
                         </div>
-                        <div className="flex w-full items-center justify-center gap-0.5 pr-2.5 pb-0.5">
-                          {mpIconUrl && (
+                        <div className="flex w-full items-center justify-center pr-2 pb-0.5">
+                          {mpIconUrl ? (
                             <img
                               src={mpIconUrl}
-                              alt=""
-                              className="h-4 w-4 shrink-0 object-contain"
+                              alt={MP_POTION_SHORT_LABELS[mpPotionId] ?? '蓝药'}
+                              className="h-5 w-5 shrink-0 object-contain"
                             />
+                          ) : (
+                            <span className="font-serif-wuxia text-[10px] font-semibold">蓝</span>
                           )}
-                          <span className="font-serif-wuxia truncate text-[9.5px] font-semibold">
-                            {MP_POTION_SHORT_LABELS[mpPotionId] ?? '蓝药'}
-                          </span>
                         </div>
                       </button>
                       <button
@@ -1416,7 +1415,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                       </button>
 
                       {potionPicker === 'mp' && (
-                        <div className="absolute bottom-full left-0 z-30 mb-2">
+                        <div className="absolute bottom-full right-0 z-30 mb-2">
                           <div className="inksnow-lacquer-panel w-56 rounded-xl p-1.5 text-xs shadow-2xl">
                             <div className="px-2 py-1 text-[10px] font-bold text-[#9de1f5]">
                               选择 [C] 绑定蓝药
@@ -1526,17 +1525,16 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                             {isHpPool ? formatPoolAmount(hpPoolTotal) : `×${hpCount}`}
                           </span>
                         </div>
-                        <div className="flex w-full items-center justify-center gap-0.5 pr-2.5 pb-0.5">
-                          {hpIconUrl && (
+                        <div className="flex w-full items-center justify-center pr-2 pb-0.5">
+                          {hpIconUrl ? (
                             <img
                               src={hpIconUrl}
-                              alt=""
-                              className="h-4 w-4 shrink-0 object-contain"
+                              alt={HP_POTION_SHORT_LABELS[hpPotionId] ?? '红药'}
+                              className="h-5 w-5 shrink-0 object-contain"
                             />
+                          ) : (
+                            <span className="font-serif-wuxia text-[10px] font-semibold">红</span>
                           )}
-                          <span className="font-serif-wuxia truncate text-[9.5px] font-semibold">
-                            {HP_POTION_SHORT_LABELS[hpPotionId] ?? '红药'}
-                          </span>
                         </div>
                       </button>
                       <button
@@ -1552,7 +1550,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                       </button>
 
                       {potionPicker === 'hp' && (
-                        <div className="absolute bottom-full left-0 z-30 mb-2">
+                        <div className="absolute bottom-full right-0 z-30 mb-2">
                           <div className="inksnow-lacquer-panel w-56 rounded-xl p-1.5 text-xs shadow-2xl">
                             <div className="px-2 py-1 text-[10px] font-bold text-[#f8b4aa]">
                               选择 [V] 绑定红药
@@ -1735,7 +1733,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
           {showKeyHints ? (
             <div className="inksnow-lacquer-panel pointer-events-auto flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1 text-[10px] text-[#d6cbb7]">
               <span className="truncate">
-                左键选中 · 右键移动/交互/攻击 · Tab切怪 · 1-5招式 · R爆发 · 滚轮缩放
+                左键选中 · 右键移动/攻击 · Tab切怪 · 1-5招式 · 滚轮缩放
               </span>
               <button
                 type="button"
@@ -1847,7 +1845,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
       {activeModal === 'skills' && <SkillsModal />}
       {activeModal === 'qigong' && <QigongModal />}
       {activeModal === 'paragon' && <ParagonModal />}
-      {activeModal === 'quests' && <QuestModal />}
+      {activeModal === 'quests' && <QuestModal onMoveToWorld={onMinimapMove} />}
       {activeModal === 'party' && <PartyModal />}
       {activeModal === 'social' && <SocialModal />}
       {activeModal === 'endgame' && <EndgameModal />}

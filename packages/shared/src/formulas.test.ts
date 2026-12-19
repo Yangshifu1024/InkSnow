@@ -58,8 +58,8 @@ describe('@inksnow/shared formulas & tables', () => {
       return s;
     };
 
-    expect(sumRange(1, 9)).toBeGreaterThan(15000);
-    expect(sumRange(1, 9)).toBeLessThan(22000);
+    expect(sumRange(1, 9)).toBeGreaterThan(18000);
+    expect(sumRange(1, 9)).toBeLessThan(26000);
     expect(sumRange(10, 19)).toBeGreaterThan(140000);
     expect(sumRange(10, 19)).toBeLessThan(180000);
     expect(sumRange(80, 99)).toBeGreaterThan(55000000);

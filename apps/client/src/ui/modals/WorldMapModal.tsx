@@ -32,6 +32,24 @@ const PARADIGM_LABELS: Record<string, string> = {
   paragon: '公共无限秘境 · 同层共战',
 };
 
+const ZONE_LABEL_OFFSETS: Record<string, { dx: number; dy: number }> = {
+  sv_wolf_west_1: { dx: -24, dy: 8 },
+  sv_wolf_west_2: { dx: -20, dy: -14 },
+  sv_wolf_west_3: { dx: 26, dy: 2 },
+  sv_wolf_west_4: { dx: -16, dy: 18 },
+};
+
+const NPC_LABEL_OFFSETS: Record<string, { dx: number; dy: number }> = {
+  shen_qingya: { dx: 0, dy: -18 },
+  gu_qingchuan: { dx: -22, dy: -6 },
+  lie_qianshan: { dx: 22, dy: -6 },
+  qian_manguan: { dx: 20, dy: 12 },
+  tie_qianchui: { dx: -22, dy: 12 },
+  liu_ruyan: { dx: -18, dy: 14 },
+  su_jinniang: { dx: -24, dy: -14 },
+  shen_xingyuan: { dx: 24, dy: -14 },
+};
+
 interface WorldMapModalProps {
   onMoveToWorld?: (x: number, z: number) => void;
 }
@@ -342,6 +360,7 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                   const polyPts = worldRectToIsoPolygonPoints(cx, cz, zw, zd, project);
                   const tpl = MONSTER_TEMPLATES[zone.monsterId];
                   const isAggr = Boolean(tpl && tpl.aggroRange > 0);
+                  const offset = ZONE_LABEL_OFFSETS[zone.id] ?? { dx: 0, dy: 0 };
                   return (
                     <g key={zone.id} className="pointer-events-none">
                       <polygon
@@ -356,22 +375,28 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                         strokeWidth={0.8}
                       />
                       <text
-                        x={center.mx}
-                        y={center.my - 2}
+                        x={center.mx + offset.dx}
+                        y={center.my - 2 + offset.dy}
                         textAnchor="middle"
-                        fontSize={8.2}
+                        fontSize={8.0}
                         fontWeight={600}
-                        fill={isAggr ? 'rgba(255, 196, 186, 0.85)' : 'rgba(176, 238, 214, 0.85)'}
+                        fill={isAggr ? 'rgba(255, 196, 186, 0.9)' : 'rgba(176, 238, 214, 0.9)'}
+                        stroke="#0c1416"
+                        strokeWidth={2}
+                        paintOrder="stroke"
                       >
                         {zone.name}
                       </text>
                       {tpl && (
                         <text
-                          x={center.mx}
-                          y={center.my + 8}
+                          x={center.mx + offset.dx}
+                          y={center.my + 8 + offset.dy}
                           textAnchor="middle"
                           fontSize={7.2}
-                          fill="rgba(220, 209, 191, 0.68)"
+                          fill="rgba(220, 209, 191, 0.78)"
+                          stroke="#0c1416"
+                          strokeWidth={1.6}
+                          paintOrder="stroke"
                         >
                           {tpl.name} Lv.{tpl.level}
                         </text>
@@ -434,6 +459,7 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                 {/* 固定 NPC 坐标与姓名 */}
                 {zoneNpcs.map((npc) => {
                   const pt = project(npc.x, npc.z);
+                  const noff = NPC_LABEL_OFFSETS[npc.id] ?? { dx: 0, dy: -8 };
                   return (
                     <g
                       key={npc.id}
@@ -452,10 +478,10 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                         strokeWidth={1.3}
                       />
                       <text
-                        x={pt.mx}
-                        y={pt.my - 8}
+                        x={pt.mx + noff.dx}
+                        y={pt.my + noff.dy}
                         textAnchor="middle"
-                        fontSize={9.2}
+                        fontSize={8.4}
                         fontWeight={700}
                         fill="#fff1cc"
                         stroke="#0c1416"
@@ -618,7 +644,7 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
 
             <div className="inksnow-lacquer-subcard rounded-xl p-3 text-[11px] text-[#b6aa96]">
               <div className="mb-1.5 font-semibold text-[#dcd1bf]">图例说明</div>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="flex flex-wrap gap-x-3 gap-y-1.5">
                 <span className="flex items-center gap-1.5">
                   <span className="inline-block h-2.5 w-2.5 rotate-45 border border-[#c84333] bg-[#fffbf2]" />
                   自身位置与朝向

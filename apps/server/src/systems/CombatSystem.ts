@@ -1,5 +1,6 @@
 import {
   ALL_SKILLS,
+  ITEM_TEMPLATES,
   MONSTER_TEMPLATES,
   SECT_CONFIGS,
   SKILL_ORDER_BY_SECT,
@@ -967,6 +968,7 @@ function applySingleHitToPlayer(params: {
 
   const netDamage = absorbDamageWithShield(target, res.damage, now);
   target.hp = Math.max(0, target.hp - netDamage);
+  target.isMeditating = false;
   target.dirty = true;
 
   let pvpRawHeal = 0;
@@ -1124,6 +1126,7 @@ export function handleMonsterHitPlayer(params: {
 
   const netDamage = absorbDamageWithShield(target, res.damage, now);
   target.hp = Math.max(0, target.hp - netDamage);
+  target.isMeditating = false;
   target.dirty = true;
 
   // 借力打力：受击概率反弹 35% 伤害（同样受越级压制系数约束）
@@ -1340,10 +1343,24 @@ export function tickPlayerBuffsAndAuto(params: {
         ),
       );
       for (const potId of hpCandidates) {
+        const hpBefore = player.hp;
         const res = useConsumableItem({ repo, player, itemId: potId });
         if (res.ok) {
           player.lastAutoPotionAt = now;
           drankAutoPotion = true;
+          const healed = Math.max(0, player.hp - hpBefore);
+          const potName = ITEM_TEMPLATES[potId]?.name ?? potId;
+          ctx.emitCombatEvent({
+            id: crypto.randomUUID(),
+            mapId: ctx.mapId,
+            kind: 'heal',
+            sourceId: player.characterId,
+            targetId: player.characterId,
+            amount: healed,
+            x: player.x,
+            z: player.z,
+            label: `自动·${potName}`,
+          });
           break;
         }
       }
@@ -1365,10 +1382,24 @@ export function tickPlayerBuffsAndAuto(params: {
         ),
       );
       for (const potId of mpCandidates) {
+        const mpBefore = player.mp;
         const res = useConsumableItem({ repo, player, itemId: potId });
         if (res.ok) {
           player.lastAutoPotionAt = now;
           drankAutoPotion = true;
+          const restored = Math.max(0, player.mp - mpBefore);
+          const potName = ITEM_TEMPLATES[potId]?.name ?? potId;
+          ctx.emitCombatEvent({
+            id: crypto.randomUUID(),
+            mapId: ctx.mapId,
+            kind: 'heal',
+            sourceId: player.characterId,
+            targetId: player.characterId,
+            amount: restored,
+            x: player.x,
+            z: player.z,
+            label: `自动内力·${potName}`,
+          });
           break;
         }
       }

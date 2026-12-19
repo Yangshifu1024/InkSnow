@@ -36,7 +36,7 @@ export function classifySkillTag(skill: TooltipSkillDef): SkillTagMeta {
     return {
       label: '门派普攻',
       tone: 'jade',
-      subtitle: '左键自动连续挥击',
+      subtitle: '右键自动连续挥击',
     };
   }
   if (skill.aoeRadius > 0 && skill.requiredJobTier >= 5) {

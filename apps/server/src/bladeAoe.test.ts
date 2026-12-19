@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { CombatEvent } from '@inksnow/shared';
+import { totalQigongPointsForLevel, type CombatEvent } from '@inksnow/shared';
+import { createDatabase } from './db/client.js';
+import { GameRepository } from './db/repository.js';
 import { MonsterSchema } from './schema/ZoneState.js';
 import { executePlayerAttack } from './systems/CombatSystem.js';
+import { addInventoryById } from './systems/InventoryHelper.js';
+import { resetQigong } from './systems/ProgressionSystem.js';
+import { acceptQuest, advanceKillQuest, completeQuest } from './systems/QuestSystem.js';
 import type {
   RoomActionContext,
   ServerMonsterRuntime,
@@ -254,5 +259,67 @@ describe('Blade self-centered AoE empty-cast & targeting', () => {
     expect(skillEv?.targetId).toBeUndefined();
     expect(skillEv?.x).toBe(player.x);
     expect(skillEv?.z).toBe(player.z);
+  });
+
+  it('does not grant extra qigong points on T1, auto-fills unlocked hotbar skills, and tracks B0 starter_any kills', () => {
+    const repo = new GameRepository(createDatabase(':memory:'));
+    const acc = repo.createAccount('t1_audit', 'h', 's');
+    const summary = repo.createCharacter(acc.id, '一转测试', 'blade', 'male');
+    const player = makeBladePlayer({
+      accountId: acc.id,
+      characterId: summary.id,
+      level: 10,
+      jobTier: 0,
+      qigongPoints: 0,
+      qigong: { bl_liba_qianjun: 10 },
+      faction: 'righteous',
+      hotbar: {
+        skills: ['blade_duanshan_zhongpi', null, null, null, null],
+        mpPotionId: 'mp_potion_small',
+        hpPotionId: 'hp_potion_small',
+      },
+      quests: [
+        {
+          questId: 'T1',
+          status: 'active',
+          counts: [1, 1, 1],
+          completedCount: 0,
+        },
+      ],
+    });
+    addInventoryById(player, 'bull_horn', 1);
+
+    const t1Res = completeQuest({
+      repo,
+      player,
+      questId: 'T1',
+      npcId: 'gu_qingchuan',
+    });
+    expect(t1Res.ok).toBe(true);
+    expect(player.jobTier).toBe(1);
+    expect(player.qigongPoints).toBe(0);
+    expect(player.hotbar.skills).toEqual([
+      'blade_duanshan_zhongpi',
+      'blade_jifeng_sanlianzhan',
+      'blade_jingxue_tucizhan',
+      null,
+      null,
+    ]);
+    const resetRes = resetQigong(player);
+    expect(resetRes.ok).toBe(true);
+    expect(player.qigongPoints).toBe(totalQigongPointsForLevel(10, 1));
+
+    // Verify B0 starter_any wildcard counts Qingmo Town monsters
+    player.quests.push({
+      questId: 'Q5',
+      status: 'completed',
+      counts: [10, 8],
+      completedCount: 1,
+    });
+    expect(acceptQuest(repo, player, 'B0').ok).toBe(true);
+    expect(advanceKillQuest(player, 'toad')).toBe(true);
+    expect(advanceKillQuest(player, 'boar')).toBe(true);
+    expect(advanceKillQuest(player, 'mad_bull')).toBe(true);
+    expect(player.quests.find((q) => q.questId === 'B0')?.counts[0]).toBe(3);
   });
 });

@@ -2,6 +2,7 @@ import {
   ALL_QIGONGS,
   MAX_LEVEL,
   WORLD_MAPS,
+  autoFillUnlockedHotbarSkills,
   computeDeathExpPenalty,
   computeDerivedStats,
   createDefaultParagon,
@@ -79,6 +80,12 @@ export function grantPlayerExp(
     player.exp -= req;
     player.level += 1;
     player.qigongPoints += qigongPointsPerLevel(player.jobTier);
+    autoFillUnlockedHotbarSkills(
+      player.hotbar,
+      player.sect,
+      player.level,
+      player.jobTier,
+    );
     leveledUp = true;
     recalculatePlayerStats(player);
     player.hp = player.stats.maxHp;

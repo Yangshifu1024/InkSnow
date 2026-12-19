@@ -1,6 +1,7 @@
 import {
   ALL_CLOAK_DYES,
   CLOAK_DYE_PALETTE,
+  ITEM_TEMPLATES,
   NPC_SHOPS,
   QUEST_DEFS,
   QUEST_ORDER,
@@ -254,11 +255,32 @@ export function NpcModal() {
                       </span>
                     </div>
                     <div className="mt-1 text-[#dcd1bf]">
-                      {q.objectives.map((o, idx) => (
-                        <span key={idx} className="mr-3">
-                          {o.label} ({p?.counts[idx] ?? 0}/{o.required})
-                        </span>
-                      ))}
+                      {q.objectives.map((o, idx) => {
+                        const liveCount =
+                          o.type === 'collect'
+                            ? Math.min(
+                                o.required,
+                                self.inventory
+                                  .filter((i) => i.itemId === o.targetId)
+                                  .reduce((s, i) => s + i.quantity, 0),
+                              )
+                            : o.type === 'faction'
+                              ? self.faction !== 'none'
+                                ? 1
+                                : 0
+                              : p?.counts[idx] ?? 0;
+                        return (
+                          <span key={idx} className="mr-3">
+                            {o.label} ({liveCount}/{o.required})
+                          </span>
+                        );
+                      })}
+                    </div>
+                    <div className="mt-1 text-[11px] text-[#f2cf82]">
+                      奖励：{q.rewardExp} 经验 · {q.rewardGold} 碎银
+                      {q.rewardItems && q.rewardItems.length > 0
+                        ? ` · ${q.rewardItems.map((r) => `${ITEM_TEMPLATES[r.itemId]?.name ?? r.itemId}×${r.count}`).join('、')}`
+                        : ''}
                     </div>
                   </div>
                   <button
@@ -308,6 +330,9 @@ export function NpcModal() {
                   <div className="mt-0.5 text-[#b6aa96]">{q.description}</div>
                   <div className="mt-1 text-[11px] text-[#f2cf82]">
                     奖励：{q.rewardExp} 经验 · {q.rewardGold} 碎银
+                    {q.rewardItems && q.rewardItems.length > 0
+                      ? ` · ${q.rewardItems.map((r) => `${ITEM_TEMPLATES[r.itemId]?.name ?? r.itemId}×${r.count}`).join('、')}`
+                      : ''}
                   </div>
                 </div>
                 <button

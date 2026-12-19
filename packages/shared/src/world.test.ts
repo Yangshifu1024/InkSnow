@@ -113,9 +113,9 @@ describe('P3 full world roster, spawns & terrain height', () => {
     expect(getTerrainHeight('snow_summit', -150, -195)).toBeGreaterThan(8);
   });
 
-  it('defines all 41 quests across 01-10 domains and paragon_realm with valid refs', () => {
-    expect(QUEST_ORDER.length).toBe(41);
-    expect(Object.keys(QUEST_DEFS).length).toBe(41);
+  it('defines all 44 quests across 01-10 domains and paragon_realm with valid refs', () => {
+    expect(QUEST_ORDER.length).toBe(44);
+    expect(Object.keys(QUEST_DEFS).length).toBe(44);
     expect(WORLD_NPCS.wuji_jieyinshi.services).toContain('quests');
 
     const monsterIds = Object.keys(MONSTER_TEMPLATES);
@@ -133,7 +133,9 @@ describe('P3 full world roster, spawns & terrain height', () => {
       }
       for (const obj of q.objectives) {
         if (obj.type === 'kill') {
-          if (obj.targetId.endsWith('_any')) {
+          if (obj.targetId === 'starter_any') {
+            expect(MONSTER_TEMPLATES.toad).toBeDefined();
+          } else if (obj.targetId.endsWith('_any')) {
             const prefix = obj.targetId.slice(0, -3);
             expect(
               monsterIds.some((id) => id.startsWith(prefix)),

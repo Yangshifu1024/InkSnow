@@ -109,6 +109,29 @@ export function createDefaultHotbar(
   };
 }
 
+/**
+ * 将新解锁且尚未放在快捷栏上的主动武学自动填入首个空槽位，不覆盖玩家已配置技能。
+ */
+export function autoFillUnlockedHotbarSkills(
+  hotbar: HotbarConfig,
+  sect: SectId,
+  level: number,
+  jobTier: number,
+): boolean {
+  const unlocked = getActiveMartialSkillsForSect(sect).filter((id) =>
+    isSkillUnlocked(id, level, jobTier),
+  );
+  let changed = false;
+  for (const skillId of unlocked) {
+    if (hotbar.skills.includes(skillId)) continue;
+    const emptyIdx = hotbar.skills.findIndex((s) => s === null);
+    if (emptyIdx === -1) break;
+    hotbar.skills[emptyIdx] = skillId;
+    changed = true;
+  }
+  return changed;
+}
+
 export function sanitizeHotbarConfig(
   raw: unknown,
   sect: SectId,

@@ -24,7 +24,7 @@ export function BagWorkspaceOverlay() {
   if (!anyOpen) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-end gap-3 px-3 pb-4 pt-12 sm:px-5">
+    <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center gap-3 px-4 pb-[92px] pt-[68px] xl:justify-end xl:pr-[216px]">
       {characterPanelOpen && <CharacterPanel />}
       {inventoryPanelOpen && <InventoryPanel />}
     </div>

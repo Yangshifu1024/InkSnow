@@ -1080,7 +1080,7 @@ export class IsoEntityLayer {
                 : '';
       if (badgeLabel) {
         const badgeBg = new Graphics();
-        badgeBg.circle(0, -104, 10).fill({ color: 0x1f2937, alpha: 0.9 }).stroke({ color: 0xf2cf82, width: 1.5 });
+        badgeBg.circle(0, -118, 10).fill({ color: 0x1f2937, alpha: 0.9 }).stroke({ color: 0xf2cf82, width: 1.5 });
         const badgeText = new Text({
           text: badgeLabel,
           style: {
@@ -1091,7 +1091,7 @@ export class IsoEntityLayer {
           },
         });
         badgeText.anchor.set(0.5, 0.5);
-        badgeText.position.set(0, -104);
+        badgeText.position.set(0, -118);
         serviceBadge.addChild(badgeBg, badgeText);
       } else {
         serviceBadge.visible = false;
@@ -1100,7 +1100,7 @@ export class IsoEntityLayer {
 
       const questSprite = new Sprite(Texture.EMPTY);
       questSprite.anchor.set(0.5, 0.9);
-      questSprite.position.set(0, -96);
+      questSprite.position.set(0, -110);
       questSprite.scale.set(0.46);
       questSprite.visible = false;
       root.addChild(questSprite);

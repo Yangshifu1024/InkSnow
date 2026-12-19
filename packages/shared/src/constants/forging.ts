@@ -14,10 +14,10 @@ export interface EnhanceStepSpec {
 
 export const ENHANCE_STEPS: EnhanceStepSpec[] = [
   { targetLevel: 1, tier: '初淬', baseChance: 1.0, silverCost: 60, stones: 1, refinedIron: 0, coldCrystal: 0, downgradeOnFail: false, blessingOnFail: 0 },
-  { targetLevel: 2, tier: '初淬', baseChance: 0.9, silverCost: 120, stones: 1, refinedIron: 0, coldCrystal: 0, downgradeOnFail: false, blessingOnFail: 0 },
-  { targetLevel: 3, tier: '初淬', baseChance: 0.8, silverCost: 180, stones: 1, refinedIron: 0, coldCrystal: 0, downgradeOnFail: false, blessingOnFail: 0 },
-  { targetLevel: 4, tier: '初淬', baseChance: 0.65, silverCost: 240, stones: 1, refinedIron: 0, coldCrystal: 0, downgradeOnFail: false, blessingOnFail: 0 },
-  { targetLevel: 5, tier: '初淬', baseChance: 0.55, silverCost: 300, stones: 1, refinedIron: 0, coldCrystal: 0, downgradeOnFail: false, blessingOnFail: 0 },
+  { targetLevel: 2, tier: '初淬', baseChance: 0.9, silverCost: 120, stones: 1, refinedIron: 0, coldCrystal: 0, downgradeOnFail: false, blessingOnFail: 10 },
+  { targetLevel: 3, tier: '初淬', baseChance: 0.8, silverCost: 180, stones: 1, refinedIron: 0, coldCrystal: 0, downgradeOnFail: false, blessingOnFail: 15 },
+  { targetLevel: 4, tier: '初淬', baseChance: 0.65, silverCost: 240, stones: 1, refinedIron: 0, coldCrystal: 0, downgradeOnFail: false, blessingOnFail: 20 },
+  { targetLevel: 5, tier: '初淬', baseChance: 0.55, silverCost: 300, stones: 1, refinedIron: 0, coldCrystal: 0, downgradeOnFail: false, blessingOnFail: 25 },
   { targetLevel: 6, tier: '精炼', baseChance: 0.45, silverCost: 360, stones: 2, refinedIron: 0, coldCrystal: 0, downgradeOnFail: true, blessingOnFail: 12 },
   { targetLevel: 7, tier: '精炼', baseChance: 0.35, silverCost: 420, stones: 2, refinedIron: 0, coldCrystal: 0, downgradeOnFail: true, blessingOnFail: 15 },
   { targetLevel: 8, tier: '精炼', baseChance: 0.28, silverCost: 480, stones: 1, refinedIron: 1, coldCrystal: 0, downgradeOnFail: true, blessingOnFail: 18 },

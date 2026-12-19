@@ -17,6 +17,7 @@ import { getItemIconUrl } from '../itemIcons.js';
 import {
   buildEquipmentComparison,
   getEquipmentSectLabel,
+  getItemUnusableReason,
   getUnusableSectReason,
 } from './inventoryHelpers.js';
 
@@ -79,9 +80,11 @@ interface ItemDetailCardProps {
   faction: Faction;
   equipped: Partial<Record<EquipmentSlot, ItemInstance>>;
   sect?: SectId;
+  playerLevel?: number;
   pinned?: boolean;
   interactive?: boolean;
   compact?: boolean;
+  opaque?: boolean;
   onDismiss?: () => void;
 }
 
@@ -90,9 +93,11 @@ export function ItemDetailCard({
   faction,
   equipped,
   sect,
+  playerLevel,
   pinned = false,
   interactive = true,
   compact = false,
+  opaque = false,
   onDismiss,
 }: ItemDetailCardProps) {
   const tpl = ITEM_TEMPLATES[item.itemId];
@@ -101,12 +106,20 @@ export function ItemDetailCard({
   const isEquipped = Boolean(item.equippedSlot);
   const iconUrl = getItemIconUrl(item.itemId, faction);
   const canEquip = !isEquipped && isEquippableCategory(tpl.category);
-  const unusableReason = canEquip && sect ? getUnusableSectReason(tpl, sect) : null;
+  const sectUnusableReason = canEquip && sect ? getUnusableSectReason(tpl, sect) : null;
+  const unusableReason =
+    !isEquipped && sect ? getItemUnusableReason(tpl, sect, playerLevel) : null;
   const comparedEq =
-    canEquip && !unusableReason ? equipped[tpl.category as EquipmentSlot] : undefined;
+    canEquip && !sectUnusableReason ? equipped[tpl.category as EquipmentSlot] : undefined;
   const unitSellPrice = computeItemUnitSellPrice(item, tpl);
   const sectLabel = getEquipmentSectLabel(tpl);
-  const sectMismatch = Boolean(unusableReason);
+  const sectMismatch = Boolean(sectUnusableReason);
+  const levelMismatch = Boolean(
+    playerLevel !== undefined &&
+      tpl.levelReq > 1 &&
+      playerLevel < tpl.levelReq &&
+      (canEquip || tpl.category === 'consumable'),
+  );
   const poolCap = tpl.poolCapacity ?? 0;
   const isPoolItem = poolCap > 0 && (tpl.consumableEffect === 'hp_pool' || tpl.consumableEffect === 'mp_pool');
   const poolRem = isPoolItem ? Math.max(0, Math.min(poolCap, item.poolRemaining ?? poolCap)) : 0;
@@ -117,7 +130,9 @@ export function ItemDetailCard({
       className={
         compact
           ? 'text-[11px] leading-snug'
-          : 'inksnow-lacquer-subcard rounded-xl p-3 text-xs'
+          : opaque
+            ? 'rounded-xl border border-[#d8b26c]/55 bg-[#12181c] p-3 text-xs shadow-[0_18px_44px_rgba(0,0,0,0.82)]'
+            : 'inksnow-lacquer-subcard rounded-xl p-3 text-xs'
       }
     >
       <div className="flex items-start justify-between gap-2">
@@ -146,7 +161,11 @@ export function ItemDetailCard({
             </div>
             <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-[#b6aa96]">
               <span>{RARITY_LABELS[item.rarity]}</span>
-              {tpl.levelReq > 1 && <span>· Lv.{tpl.levelReq}</span>}
+              {tpl.levelReq > 1 && (
+                <span className={levelMismatch ? 'font-semibold text-[#ff9c90]' : undefined}>
+                  · Lv.{tpl.levelReq}
+                </span>
+              )}
               {item.quantity > 1 && <span>· 数量 {item.quantity}</span>}
               {sectLabel && (
                 <span
@@ -339,10 +358,15 @@ export function ItemDetailCard({
               {tpl.category === 'consumable' && (
                 <button
                   type="button"
+                  disabled={Boolean(unusableReason)}
                   onClick={() => zoneClient.sendUseItem(item.itemId)}
-                  className="inksnow-btn-jade rounded-lg px-3 py-1 text-[11px] font-semibold"
+                  className={`rounded-lg px-3 py-1 text-[11px] font-semibold ${
+                    unusableReason
+                      ? 'cursor-not-allowed border border-[#e05a47]/35 bg-[#3a1f1d]/80 text-[#ffb4a9]'
+                      : 'inksnow-btn-jade'
+                  }`}
                 >
-                  使用
+                  {unusableReason ? `需 Lv.${tpl.levelReq}` : '使用'}
                 </button>
               )}
               {canEquip && (
@@ -352,11 +376,15 @@ export function ItemDetailCard({
                   onClick={() => zoneClient.sendEquipItem(item.uid)}
                   className={`rounded-lg px-3 py-1 text-[11px] font-semibold ${
                     unusableReason
-                      ? 'cursor-not-allowed border border-[#e05a47]/35 bg-[#3a1f1d]/70 text-[#a87b74]'
+                      ? 'cursor-not-allowed border border-[#e05a47]/35 bg-[#3a1f1d]/80 text-[#ffb4a9]'
                       : 'inksnow-btn-azure'
                   }`}
                 >
-                  {unusableReason ? '无法穿戴' : '穿戴'}
+                  {sectUnusableReason
+                    ? '无法穿戴'
+                    : levelMismatch
+                      ? `需 Lv.${tpl.levelReq}`
+                      : '穿戴'}
                 </button>
               )}
               {unitSellPrice > 0 && (

@@ -76,7 +76,7 @@ export function createDefaultParagon(): ParagonAllocation {
 export function expToNextLevel(level: number): number {
   if (level >= MAX_LEVEL) return 0;
   if (level <= 9) {
-    return Math.round(460 * Math.pow(level, 0.92));
+    return Math.round(540 * Math.pow(level, 0.95));
   }
   if (level <= 19) {
     const t = level - 10;

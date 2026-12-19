@@ -348,7 +348,7 @@ export function SkillsModal() {
                     <span className="font-serif-wuxia font-bold text-[#f4ede0]">
                       {basicAttackDef?.name ?? '门派普攻'}
                     </span>
-                    <SealStamp text="左键自动" tone="jade" size="sm" />
+                    <SealStamp text="右键自动" tone="jade" size="sm" />
                   </div>
                   <div className="mt-1 text-[10px] text-[#b6aa96]">
                     不占用动作条 · 左键点怪自动持续挥击

@@ -134,15 +134,15 @@ function makeRuntime(
 describe('Redesigned potion system & pool vessels', () => {
   it('enforces level requirements on standard potions and heals exact fixed amounts', () => {
     const { repo, char } = createTestRepo();
-    const lowPlayer = makeRuntime(repo, char.id, { level: 10, hp: 500, mp: 100 });
+    const lowPlayer = makeRuntime(repo, char.id, { level: 5, hp: 500, mp: 100 });
     addInventoryItem(lowPlayer, createItemInstance({ itemId: 'hp_potion_mid', quantity: 2 }));
     addInventoryItem(lowPlayer, createItemInstance({ itemId: 'hp_potion_small', quantity: 2 }));
     addInventoryItem(lowPlayer, createItemInstance({ itemId: 'mp_potion_small', quantity: 2 }));
 
-    // Lv.10 cannot drink Lv.15 mid potion
+    // Lv.5 cannot drink Lv.6 mid potion
     const blocked = useConsumableItem({ repo, player: lowPlayer, itemId: 'hp_potion_mid' });
     expect(blocked.ok).toBe(false);
-    expect(blocked.message).toContain('Lv.15');
+    expect(blocked.message).toContain('Lv.6');
 
     // Lv.10 can drink Lv.1 small potions with updated fixed amounts (+150 HP / +100 MP)
     expect(useConsumableItem({ repo, player: lowPlayer, itemId: 'hp_potion_small' }).ok).toBe(true);
@@ -254,10 +254,10 @@ describe('Redesigned potion system & pool vessels', () => {
     expect(syncPlayerState).toHaveBeenCalledWith(player);
   });
 
-  it('auto-drinks mp_potion_mid at Lv.15 and skips it below Lv.15', () => {
+  it('auto-drinks mp_potion_mid at Lv.6 and skips it below Lv.6', () => {
     const { repo, char } = createTestRepo();
     const lowPlayer = makeRuntime(repo, char.id, {
-      level: 10,
+      level: 5,
       hp: 10_000,
       mp: 100,
       hotbar: {

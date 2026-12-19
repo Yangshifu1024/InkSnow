@@ -1,7 +1,7 @@
 import {
   ITEM_TEMPLATES,
   QUEST_DEFS,
-  qigongPointsPerLevel,
+  autoFillUnlockedHotbarSkills,
   type Faction,
   type QuestProgressDTO,
 } from '@inksnow/shared';
@@ -157,6 +157,15 @@ export function advanceTalkQuest(
   return updated;
 }
 
+const STARTER_VILLAGE_MONSTER_IDS = new Set([
+  'toad',
+  'wild_cat',
+  'fox',
+  'boar',
+  'grey_wolf',
+  'mad_bull',
+]);
+
 export function advanceKillQuest(
   player: ServerPlayerRuntime,
   monsterTemplateId: string,
@@ -170,6 +179,8 @@ export function advanceKillQuest(
       if (obj.type !== 'kill') return;
       const matched =
         obj.targetId === monsterTemplateId ||
+        (obj.targetId === 'starter_any' &&
+          STARTER_VILLAGE_MONSTER_IDS.has(monsterTemplateId)) ||
         (obj.targetId.endsWith('_any') &&
           monsterTemplateId.startsWith(obj.targetId.slice(0, -3)));
       if (matched && q.counts[idx] < obj.required) {
@@ -261,10 +272,15 @@ export function completeQuest(params: {
     player.gold -= def.silverCost;
   }
 
-  // 突破转职阶位（必须在发经验前解除卡级！）
+  // 突破转职阶位（必须在发经验前解除卡级！气功点严格遵循百级 390 点公式，不再额外赠送）
   if (def.grantsJobTier && player.jobTier < def.grantsJobTier) {
     player.jobTier = def.grantsJobTier;
-    player.qigongPoints += qigongPointsPerLevel(player.jobTier);
+    autoFillUnlockedHotbarSkills(
+      player.hotbar,
+      player.sect,
+      player.level,
+      player.jobTier,
+    );
     recalculatePlayerStats(player);
   }
 
@@ -273,15 +289,19 @@ export function completeQuest(params: {
 
   player.gold += def.rewardGold;
 
+  const rewardItemLabels: string[] = [];
   if (def.rewardItems) {
     for (const reward of def.rewardItems) {
       addInventoryById(player, reward.itemId, reward.count, reward.rarity);
+      const itemName = ITEM_TEMPLATES[reward.itemId]?.name ?? reward.itemId;
+      rewardItemLabels.push(`${itemName}×${reward.count}`);
     }
   }
 
-  // 循环悬赏 B1–B10 均享有 25% 额外产出洗练石奖励
+  // 循环悬赏 B0–B10 均享有 25% 额外产出洗练石奖励
   if (def.category === 'bounty' && Math.random() < 0.25) {
     addInventoryById(player, 'reroll_stone', 1);
+    rewardItemLabels.push('洗练石×1');
   }
 
   if (def.rewardTitle) {
@@ -292,10 +312,12 @@ export function completeQuest(params: {
   recalculatePlayerStats(player);
   persistFullPlayer(repo, player);
 
+  const itemsSuffix =
+    rewardItemLabels.length > 0 ? `、${rewardItemLabels.join('、')}` : '';
   return {
     ok: true,
     message: def.grantsJobTier
-      ? `恭喜完成「${def.title}」！成功突破 ${def.grantsJobTier} 转境界！`
-      : `任务「${def.title}」完成！获得经验 ${def.rewardExp}、碎银 ${def.rewardGold}`,
+      ? `恭喜完成「${def.title}」！成功突破 ${def.grantsJobTier} 转境界！获得经验 ${def.rewardExp}、碎银 ${def.rewardGold}${itemsSuffix}`
+      : `任务「${def.title}」完成！获得经验 ${def.rewardExp}、碎银 ${def.rewardGold}${itemsSuffix}`,
   };
 }

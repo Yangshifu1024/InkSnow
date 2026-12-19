@@ -173,13 +173,13 @@ describe('P1-1 starter_village personal stall trading & atomic concurrency', () 
         seller.latest().stall?.slots.length === STALL_MAX_SLOTS - 1,
     );
 
-    expect(buyer.latest().gold).toBe(1000);
+    expect(buyer.latest().gold).toBe(1050); // starter 50 + gm 2000 - price 1000
     expect(seller.latest().gold).toBe(sellerGoldBefore + 970);
 
     // 校验 SQLite 持久化 & 审计日志
     const buyerDb = server.repo.loadFullCharacter(buyerAuth.charId)!;
     const sellerDb = server.repo.loadFullCharacter(sellerAuth.charId)!;
-    expect(buyerDb.row.gold).toBe(1000);
+    expect(buyerDb.row.gold).toBe(1050);
     expect(sellerDb.row.gold).toBe(sellerGoldBefore + 970);
     expect(buyerDb.items.some((x) => x.uid === firstBladeUid)).toBe(true);
     expect(sellerDb.items.some((x) => x.uid === firstBladeUid)).toBe(false);
@@ -257,8 +257,8 @@ describe('P1-1 starter_village personal stall trading & atomic concurrency', () 
     const b1Has = buyer1.latest().inventory.some((x) => x.uid === targetItem.uid);
     const b2Has = buyer2.latest().inventory.some((x) => x.uid === targetItem.uid);
     expect(Number(b1Has) + Number(b2Has)).toBe(1);
-    expect(buyer1.latest().gold + buyer2.latest().gold).toBe(1500);
-    expect(seller.latest().gold).toBe(485); // 500 - floor(500 * 0.03)
+    expect(buyer1.latest().gold + buyer2.latest().gold).toBe(1600); // 2 * (starter 50 + gm 1000) - 500
+    expect(seller.latest().gold).toBe(535); // starter 50 + 500 - floor(500 * 0.03)
 
     await seller.room.leave(true);
     await buyer1.room.leave(true);

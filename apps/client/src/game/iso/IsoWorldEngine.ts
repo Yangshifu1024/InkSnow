@@ -1881,6 +1881,14 @@ export class IsoWorldEngine implements WorldCanvasHandle {
       }
       local.localMoving = isMovingVisual;
 
+      // 跑离镇内 NPC 超过 25m 时自动清空残留的 NPC 目标框
+      if (this.selectedTarget?.kind === 'npc' && this.entityLayer) {
+        const npc = this.entityLayer.npcs.get(this.selectedTarget.id);
+        if (!npc || Math.hypot(npc.x - local.x, npc.z - local.z) > 25) {
+          this.selectedTarget = resolveStickyTarget(this.selectedTarget, { type: 'clear' });
+        }
+      }
+
       // 20Hz move packet sync + immediate start/turn packets (respecting 50/s server rate limit)
       if (isMovingLocal) {
         const dirDot = moveDx * this.lastSentMoveDx + moveDz * this.lastSentMoveDz;

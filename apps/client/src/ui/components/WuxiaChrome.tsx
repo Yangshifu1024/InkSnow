@@ -283,7 +283,7 @@ export function ModalFrame({
                 {title}
               </h2>
               {subtitle && (
-                <p className="mt-0.5 truncate text-xs text-[#b6aa96]">{subtitle}</p>
+                <p className="mt-0.5 text-xs leading-snug text-[#b6aa96]">{subtitle}</p>
               )}
             </div>
           </div>

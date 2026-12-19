@@ -95,6 +95,22 @@ export function formatCombatEventToLog(
         };
       }
       if (ev.targetId === ctx.myId) {
+        if (ev.label?.startsWith('自动内力·')) {
+          return {
+            id,
+            timestamp,
+            tone: 'heal',
+            text: `自动服用「${ev.label.slice(5)}」，恢复 ${ev.amount ?? 0} 点内力`,
+          };
+        }
+        if (ev.label?.startsWith('自动·')) {
+          return {
+            id,
+            timestamp,
+            tone: 'heal',
+            text: `自动服用「${ev.label.slice(3)}」，恢复 ${ev.amount ?? 0} 点气血`,
+          };
+        }
         return {
           id,
           timestamp,

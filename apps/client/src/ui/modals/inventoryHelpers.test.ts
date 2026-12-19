@@ -4,6 +4,7 @@ import {
   buildEquipmentComparison,
   compareEquipmentToEquipped,
   getEquipmentSectLabel,
+  getItemUnusableReason,
   getUnusableSectReason,
   isEquipmentUsableBySect,
   resolveInventoryTooltipTarget,
@@ -215,5 +216,17 @@ describe('inventoryHelpers', () => {
     const cmpLeg = buildEquipmentComparison(legendaryBag, enhEq);
     expect(cmpLeg.verdict).toBe('better');
     expect(cmpLeg.deltas).toEqual([{ key: 'legendary', label: '绝世词缀', delta: 1 }]);
+  });
+
+  it('flags both under-leveled equipment and consumables alongside sect mismatch', () => {
+    expect(getItemUnusableReason(ITEM_TEMPLATES.blue_armor!, 'blade', 1)).toBe('需要达到 Lv.2');
+    expect(getItemUnusableReason(ITEM_TEMPLATES.blue_armor!, 'blade', 2)).toBeNull();
+    expect(getItemUnusableReason(ITEM_TEMPLATES.iron_armor!, 'blade', 5)).toBe('需要达到 Lv.7');
+    expect(getItemUnusableReason(ITEM_TEMPLATES.iron_armor!, 'blade', 7)).toBeNull();
+    expect(getItemUnusableReason(ITEM_TEMPLATES.hp_potion_mid!, 'blade', 5)).toBe('需要达到 Lv.6');
+    expect(getItemUnusableReason(ITEM_TEMPLATES.hp_potion_mid!, 'blade', 6)).toBeNull();
+    expect(getItemUnusableReason(ITEM_TEMPLATES.sword_ar_lv4!, 'blade', 10)).toBe(
+      `仅限「${SECT_LABELS.sword}」穿戴`,
+    );
   });
 });

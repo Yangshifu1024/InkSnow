@@ -241,9 +241,9 @@ describe('M3 party, voluntary PK, loot ownership, boss chests, and AOI culling',
       },
     });
 
-    // Pool for 2 party members: 420 * 1.1 = 462 -> 231 exp each
-    expect(p0.exp).toBe(231);
-    expect(p1.exp).toBe(231);
+    // Pool for 2 party members: 520 * 1.1 = 572 -> 286 exp each
+    expect(p0.exp).toBe(286);
+    expect(p1.exp).toBe(286);
     // p2 has Δ=15 > 5 -> zero chest & zero exp!
     expect(p2.exp).toBe(0);
     expect(p0.inventory.some((i) => i.itemId === 'boss_chest_10')).toBe(true);
