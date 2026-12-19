@@ -90,6 +90,19 @@ export const MinimapCompassCard = memo(function MinimapCompassCard({
   const safeZonePt = project(mapCfg.safeZone.x, mapCfg.safeZone.z);
   const mapDiamondPoints = worldBoundsToIsoDiamondPoints(mapCfg.halfExtent, project);
   const projectedNavPath = buildProjectedNavPath(coords, navPath, project);
+  const isStarterPainted = mapId === 'starter_village';
+  const paintedBounds = (() => {
+    const ext = mapCfg.halfExtent;
+    const pTop = project(-ext, -ext);
+    const pRight = project(ext, -ext);
+    const pBottom = project(ext, ext);
+    const pLeft = project(-ext, ext);
+    const minX = Math.min(pTop.mx, pRight.mx, pBottom.mx, pLeft.mx);
+    const maxX = Math.max(pTop.mx, pRight.mx, pBottom.mx, pLeft.mx);
+    const minY = Math.min(pTop.my, pRight.my, pBottom.my, pLeft.my);
+    const maxY = Math.max(pTop.my, pRight.my, pBottom.my, pLeft.my);
+    return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+  })();
 
   return (
     <div className="relative flex flex-col items-center pt-3">
@@ -173,157 +186,171 @@ export const MinimapCompassCard = memo(function MinimapCompassCard({
                 preserveAspectRatio="xMidYMid slice"
               />
 
-              {/* 2.5D 地图边界菱形（青绿山水暖草底色） */}
-              <polygon
-                points={mapDiamondPoints}
-                fill="rgba(182, 206, 154, 0.58)"
-                stroke="rgba(79, 114, 78, 0.58)"
-                strokeWidth={1.2}
-              />
-
-              {/* 生态刷怪区淡彩印记（竹林 / 松坡 / 湿地） */}
-              {spawnZones.map((sz) => {
-                const cx = (sz.xMin + sz.xMax) * 0.5;
-                const cz = (sz.zMin + sz.zMax) * 0.5;
-                const w = Math.max(8, sz.xMax - sz.xMin);
-                const d = Math.max(8, sz.zMax - sz.zMin);
-                const polyPts = worldRectToIsoPolygonPoints(cx, cz, w, d, project);
-                const isBamboo =
-                  sz.id === 'sv_boar_se' ||
-                  sz.id === 'sv_boar_sw' ||
-                  sz.name.includes('竹');
-                const isPine = sz.name.includes('松');
-                return (
+              {isStarterPainted ? (
+                /* 1:1 真实坐标对齐的青绿山水手绘宣纸舆图底图 */
+                <image
+                  href="./assets/iso/ui/starter_village_map.png"
+                  x={paintedBounds.x}
+                  y={paintedBounds.y}
+                  width={paintedBounds.w}
+                  height={paintedBounds.h}
+                  preserveAspectRatio="none"
+                />
+              ) : (
+                <>
+                  {/* 2.5D 地图边界菱形（青绿山水暖草底色） */}
                   <polygon
-                    key={`mini_sz_${sz.id}`}
-                    points={polyPts}
-                    fill={
-                      isBamboo
-                        ? 'rgba(102, 162, 112, 0.34)'
-                        : isPine
-                          ? 'rgba(84, 132, 102, 0.28)'
-                          : 'rgba(176, 188, 132, 0.2)'
-                    }
+                    points={mapDiamondPoints}
+                    fill="rgba(182, 206, 154, 0.58)"
+                    stroke="rgba(79, 114, 78, 0.58)"
+                    strokeWidth={1.2}
                   />
-                );
-              })}
 
-              {/* 2.5D 地貌层：湿地、广场、道路、溪流、木桥 */}
-              {isoMapData.decals.map((d, idx) => {
-                if (d.kind === 'creek' && d.points && d.points.length >= 2) {
-                  const pts = d.points
-                    .map((p) => {
-                      const mp = project(p.x, p.z);
-                      return `${mp.mx.toFixed(1)},${mp.my.toFixed(1)}`;
-                    })
-                    .join(' ');
-                  const strokeW = Math.max(2.6, d.w * pxPerMeter);
-                  return (
-                    <g key={`decal_${idx}`}>
-                      <polyline
-                        points={pts}
-                        fill="none"
-                        stroke="#4f8b92"
-                        strokeWidth={strokeW + 1.4}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        opacity={0.7}
+                  {/* 生态刷怪区淡彩印记（竹林 / 松坡 / 湿地） */}
+                  {spawnZones.map((sz) => {
+                    const cx = (sz.xMin + sz.xMax) * 0.5;
+                    const cz = (sz.zMin + sz.zMax) * 0.5;
+                    const w = Math.max(8, sz.xMax - sz.xMin);
+                    const d = Math.max(8, sz.zMax - sz.zMin);
+                    const polyPts = worldRectToIsoPolygonPoints(cx, cz, w, d, project);
+                    const isBamboo =
+                      sz.id === 'sv_boar_se' ||
+                      sz.id === 'sv_boar_sw' ||
+                      sz.name.includes('竹');
+                    const isPine = sz.name.includes('松');
+                    return (
+                      <polygon
+                        key={`mini_sz_${sz.id}`}
+                        points={polyPts}
+                        fill={
+                          isBamboo
+                            ? 'rgba(102, 162, 112, 0.34)'
+                            : isPine
+                              ? 'rgba(84, 132, 102, 0.28)'
+                              : 'rgba(176, 188, 132, 0.2)'
+                        }
                       />
-                      <polyline
-                        points={pts}
-                        fill="none"
-                        stroke="#7ec4cc"
-                        strokeWidth={strokeW}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </g>
-                  );
-                }
+                    );
+                  })}
 
-                const polyPts = worldRectToIsoPolygonPoints(d.x, d.z, d.w, d.d, project);
-                if (d.kind === 'wetland') {
-                  return (
-                    <polygon
-                      key={`decal_${idx}`}
-                      points={polyPts}
-                      fill="rgba(116, 168, 118, 0.38)"
-                    />
-                  );
-                }
-                if (d.kind === 'plaza' || d.kind === 'camp_pad') {
-                  return (
-                    <polygon
-                      key={`decal_${idx}`}
-                      points={polyPts}
-                      fill="rgba(229, 212, 174, 0.82)"
-                      stroke="rgba(146, 120, 82, 0.42)"
-                      strokeWidth={0.7}
-                    />
-                  );
-                }
-                if (d.kind === 'road') {
-                  return (
-                    <polygon
-                      key={`decal_${idx}`}
-                      points={polyPts}
-                      fill="rgba(224, 206, 168, 0.78)"
-                    />
-                  );
-                }
-                if (d.kind === 'creek') {
-                  return (
-                    <polygon
-                      key={`decal_${idx}`}
-                      points={polyPts}
-                      fill="#7ec4cc"
-                    />
-                  );
-                }
-                if (d.kind === 'bridge') {
-                  return (
-                    <polygon
-                      key={`decal_${idx}`}
-                      points={polyPts}
-                      fill="#b85d3d"
-                      stroke="#592817"
-                      strokeWidth={0.65}
-                    />
-                  );
-                }
-                return null;
-              })}
+                  {/* 2.5D 地貌层：湿地、广场、道路、溪流、木桥 */}
+                  {isoMapData.decals.map((d, idx) => {
+                    if (d.kind === 'creek' && d.points && d.points.length >= 2) {
+                      const pts = d.points
+                        .map((p) => {
+                          const mp = project(p.x, p.z);
+                          return `${mp.mx.toFixed(1)},${mp.my.toFixed(1)}`;
+                        })
+                        .join(' ');
+                      const strokeW = Math.max(2.6, d.w * pxPerMeter);
+                      return (
+                        <g key={`decal_${idx}`}>
+                          <polyline
+                            points={pts}
+                            fill="none"
+                            stroke="#4f8b92"
+                            strokeWidth={strokeW + 1.4}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            opacity={0.7}
+                          />
+                          <polyline
+                            points={pts}
+                            fill="none"
+                            stroke="#7ec4cc"
+                            strokeWidth={strokeW}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </g>
+                      );
+                    }
+
+                    const polyPts = worldRectToIsoPolygonPoints(d.x, d.z, d.w, d.d, project);
+                    if (d.kind === 'wetland') {
+                      return (
+                        <polygon
+                          key={`decal_${idx}`}
+                          points={polyPts}
+                          fill="rgba(116, 168, 118, 0.38)"
+                        />
+                      );
+                    }
+                    if (d.kind === 'plaza' || d.kind === 'camp_pad') {
+                      return (
+                        <polygon
+                          key={`decal_${idx}`}
+                          points={polyPts}
+                          fill="rgba(229, 212, 174, 0.82)"
+                          stroke="rgba(146, 120, 82, 0.42)"
+                          strokeWidth={0.7}
+                        />
+                      );
+                    }
+                    if (d.kind === 'road') {
+                      return (
+                        <polygon
+                          key={`decal_${idx}`}
+                          points={polyPts}
+                          fill="rgba(224, 206, 168, 0.78)"
+                        />
+                      );
+                    }
+                    if (d.kind === 'creek') {
+                      return (
+                        <polygon
+                          key={`decal_${idx}`}
+                          points={polyPts}
+                          fill="#7ec4cc"
+                        />
+                      );
+                    }
+                    if (d.kind === 'bridge') {
+                      return (
+                        <polygon
+                          key={`decal_${idx}`}
+                          points={polyPts}
+                          fill="#b85d3d"
+                          stroke="#592817"
+                          strokeWidth={0.65}
+                        />
+                      );
+                    }
+                    return null;
+                  })}
+
+                  {/* 青瓦古风建筑与城门轮廓 */}
+                  {isoMapData.props
+                    .filter((p) => p.kind === 'building' || p.kind === 'gate')
+                    .map((p) => (
+                      <polygon
+                        key={p.id}
+                        points={worldRectToIsoPolygonPoints(
+                          p.x,
+                          p.z,
+                          p.w,
+                          p.d,
+                          project,
+                          p.rotationYaw ?? 0,
+                        )}
+                        fill="#4f6b73"
+                        stroke="#28393e"
+                        strokeWidth={0.7}
+                      />
+                    ))}
+                </>
+              )}
 
               {/* 安全区淡青云虚线环 */}
               <circle
                 cx={safeZonePt.mx}
                 cy={safeZonePt.my}
                 r={mapCfg.safeZone.radius * pxPerMeter}
-                fill="rgba(90, 176, 176, 0.1)"
-                stroke="rgba(54, 130, 146, 0.62)"
+                fill="rgba(90, 176, 176, 0.06)"
+                stroke="rgba(54, 130, 146, 0.56)"
                 strokeDasharray="3 2.5"
                 strokeWidth={0.95}
               />
-
-              {/* 青瓦古风建筑与城门轮廓 */}
-              {isoMapData.props
-                .filter((p) => p.kind === 'building' || p.kind === 'gate')
-                .map((p) => (
-                  <polygon
-                    key={p.id}
-                    points={worldRectToIsoPolygonPoints(
-                      p.x,
-                      p.z,
-                      p.w,
-                      p.d,
-                      project,
-                      p.rotationYaw ?? 0,
-                    )}
-                    fill="#4f6b73"
-                    stroke="#28393e"
-                    strokeWidth={0.7}
-                  />
-                ))}
 
               {/* 驿碑 / 传送点 */}
               {isoMapData.gameObjects

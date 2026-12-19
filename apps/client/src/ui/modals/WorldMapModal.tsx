@@ -6,6 +6,7 @@ import {
   buildIsoMapData,
   getNpcsForMap,
   getSpawnZonesForMap,
+  type MapId,
 } from '@inksnow/shared';
 import { zoneClient } from '../../net/colyseusClient.js';
 import { useHudStore } from '../../state/hudStore.js';
@@ -25,6 +26,10 @@ import {
 const LARGE_MAP_SIZE = 500;
 const LARGE_MAP_HALF = LARGE_MAP_SIZE / 2;
 
+const HAND_PAINTED_MAPS: Partial<Record<MapId, string>> = {
+  starter_village: './assets/iso/ui/starter_village_map.png',
+};
+
 const PARADIGM_LABELS: Record<string, string> = {
   city: '主城枢纽',
   A: '中心营地 · 四向环带',
@@ -33,22 +38,35 @@ const PARADIGM_LABELS: Record<string, string> = {
   paragon: '公共无限秘境 · 同层共战',
 };
 
-const ZONE_LABEL_OFFSETS: Record<string, { dx: number; dy: number }> = {
-  sv_wolf_west_1: { dx: -24, dy: 8 },
-  sv_wolf_west_2: { dx: -20, dy: -14 },
-  sv_wolf_west_3: { dx: 26, dy: 2 },
-  sv_wolf_west_4: { dx: -16, dy: 18 },
-};
+interface RegionPlaqueDef {
+  id: string;
+  label: string;
+  levelText: string;
+  x: number;
+  z: number;
+  tone: 'jade' | 'vermilion' | 'gold';
+}
 
-const NPC_LABEL_OFFSETS: Record<string, { dx: number; dy: number }> = {
-  shen_qingya: { dx: 0, dy: -18 },
-  gu_qingchuan: { dx: -22, dy: -6 },
-  lie_qianshan: { dx: 22, dy: -6 },
-  qian_manguan: { dx: 20, dy: 12 },
-  tie_qianchui: { dx: -22, dy: 12 },
-  liu_ruyan: { dx: -18, dy: 14 },
-  su_jinniang: { dx: -24, dy: -14 },
-  shen_xingyuan: { dx: 24, dy: -14 },
+const STARTER_VILLAGE_PLAQUES: RegionPlaqueDef[] = [
+  { id: 'pl_bull_nw', label: '西北荒坡', levelText: 'Lv.10', x: -222, z: -222, tone: 'vermilion' },
+  { id: 'pl_wolf_w', label: '西苍松林', levelText: 'Lv.8', x: -242, z: -48, tone: 'vermilion' },
+  { id: 'pl_fox_n', label: '北郊枫林', levelText: 'Lv.4', x: 14, z: -194, tone: 'gold' },
+  { id: 'pl_bull_ne', label: '东北石坪', levelText: 'Lv.10', x: 230, z: -235, tone: 'vermilion' },
+  { id: 'pl_boar_sw', label: '西南竹林', levelText: 'Lv.6', x: -228, z: 205, tone: 'jade' },
+  { id: 'pl_toad_s', label: '南门湿地', levelText: 'Lv.1', x: -6, z: 162, tone: 'jade' },
+  { id: 'pl_boar_se', label: '东桥竹林', levelText: 'Lv.6', x: 230, z: 196, tone: 'jade' },
+];
+
+// 将 8 位镇内 NPC 姓名错落排布在安全区内外缘（带细引线），彻底杜绝相互遮挡
+const NPC_LABEL_POSITIONS: Record<string, { dx: number; dy: number; anchor?: 'start' | 'middle' | 'end' }> = {
+  shen_qingya: { dx: 0, dy: -52, anchor: 'middle' },
+  gu_qingchuan: { dx: -52, dy: -40, anchor: 'end' },
+  su_jinniang: { dx: -58, dy: -16, anchor: 'end' },
+  tie_qianchui: { dx: -56, dy: 8, anchor: 'end' },
+  liu_ruyan: { dx: -44, dy: 34, anchor: 'end' },
+  lie_qianshan: { dx: 52, dy: -40, anchor: 'start' },
+  shen_xingyuan: { dx: 56, dy: -14, anchor: 'start' },
+  qian_manguan: { dx: 54, dy: 14, anchor: 'start' },
 };
 
 interface WorldMapModalProps {
@@ -57,7 +75,7 @@ interface WorldMapModalProps {
 
 /**
  * 方案 B 双轴宣纸古卷大地图：
- * - 当前区域：2.5D 菱形青绿山水手绘宣纸舆图 + 实时晴玉寻路虚线 + 无缝竹纹宣纸边栏
+ * - 青墨镇：1:1 真实坐标对齐的青绿山水手绘宣纸舆图 + 竖排地名签 + 圆形主角头像标 + 无缝竹纹边栏
  * - 九州十域：《九州十域山河舆图》水墨底衬 + 城池传送卷卡 + 无极雪境层数选择
  */
 export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
@@ -82,6 +100,7 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
 
   if (!self) return null;
 
+  const paintedMapUrl = HAND_PAINTED_MAPS[mapId];
   const isoScale = getIsoMapPixelsPerMeter(mapCfg.halfExtent, LARGE_MAP_SIZE);
   const project = (x: number, z: number) =>
     worldToIsoMapPoint(x, z, mapCfg.halfExtent, LARGE_MAP_SIZE);
@@ -97,6 +116,13 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
   const gridSteps = [-200, -100, 0, 100, 200].filter(
     (v) => Math.abs(v) < mapCfg.halfExtent,
   );
+
+  const heroPortraitUrl =
+    self.sect === 'blade'
+      ? self.gender === 'female'
+        ? './assets/iso/ui/portrait_blade_female.png'
+        : './assets/iso/ui/portrait_blade_male.png'
+      : null;
 
   const navigateTo = (x: number, z: number) => {
     onMoveToWorld?.(x, z);
@@ -125,7 +151,8 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
       }
       sealText="舆图"
       sealTone="vermilion"
-      maxWidthClass="max-w-5xl"
+      maxWidthClass="max-w-6xl"
+      heightClass="h-[min(860px,92vh)]"
       closeLabel="关闭 (M)"
       headerActions={
         <div className="flex items-center gap-1.5">
@@ -156,26 +183,26 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
       onClose={() => setActiveModal(null)}
     >
       {activeTab === 'zone' ? (
-        <div className="inksnow-scroll flex flex-1 flex-col overflow-y-auto lg:flex-row">
-          {/* 左侧 70%：青绿山水宣纸古卷大地图画布 */}
-          <div className="flex flex-1 flex-col justify-between p-4 lg:p-5">
-            <div className="relative overflow-hidden rounded-xl border border-[rgba(107,82,52,0.36)] bg-[#f2e8d0]/80 p-2.5 shadow-[inset_0_2px_10px_rgba(92,70,40,0.14)]">
-              {/* 四角书法方位标 */}
-              <span className="pointer-events-none absolute right-3 top-2 z-10 text-center leading-tight">
-                <span className="font-serif-wuxia block text-sm font-bold text-[#9e2a1f]">北</span>
-                <span className="text-[9px] font-semibold text-[#6f5d47]">(-Z)</span>
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+          {/* 左侧：青绿山水手绘宣纸古卷大地图画布（最大化展示） */}
+          <div className="flex min-h-0 flex-1 items-center justify-center p-2">
+            <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-xl border border-[rgba(107,82,52,0.34)] bg-[#f3ead6] p-1 shadow-[inset_0_2px_10px_rgba(92,70,40,0.12)]">
+              {/* 四角书法方位标（收紧贴合四角） */}
+              <span className="pointer-events-none absolute right-2.5 top-2 z-10 text-center leading-tight">
+                <span className="font-serif-wuxia block text-base font-bold text-[#9e2a1f]">北</span>
+                <span className="text-[9.5px] font-semibold text-[#6f5d47]">(-Z)</span>
               </span>
-              <span className="pointer-events-none absolute bottom-2 right-3 z-10 text-center leading-tight">
-                <span className="font-serif-wuxia block text-sm font-bold text-[#4a3c2b]">东</span>
-                <span className="text-[9px] font-semibold text-[#6f5d47]">(+X)</span>
+              <span className="pointer-events-none absolute bottom-2 right-2.5 z-10 text-center leading-tight">
+                <span className="font-serif-wuxia block text-base font-bold text-[#4a3c2b]">东</span>
+                <span className="text-[9.5px] font-semibold text-[#6f5d47]">(+X)</span>
               </span>
-              <span className="pointer-events-none absolute bottom-2 left-3 z-10 text-center leading-tight">
-                <span className="font-serif-wuxia block text-sm font-bold text-[#4a3c2b]">南</span>
-                <span className="text-[9px] font-semibold text-[#6f5d47]">(+Z)</span>
+              <span className="pointer-events-none absolute bottom-2 left-2.5 z-10 text-center leading-tight">
+                <span className="font-serif-wuxia block text-base font-bold text-[#4a3c2b]">南</span>
+                <span className="text-[9.5px] font-semibold text-[#6f5d47]">(+Z)</span>
               </span>
-              <span className="pointer-events-none absolute left-3 top-2 z-10 text-center leading-tight">
-                <span className="font-serif-wuxia block text-sm font-bold text-[#4a3c2b]">西</span>
-                <span className="text-[9px] font-semibold text-[#6f5d47]">(-X)</span>
+              <span className="pointer-events-none absolute left-2.5 top-2 z-10 text-center leading-tight">
+                <span className="font-serif-wuxia block text-base font-bold text-[#4a3c2b]">西</span>
+                <span className="text-[9.5px] font-semibold text-[#6f5d47]">(-X)</span>
               </span>
 
               <svg
@@ -192,122 +219,72 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                   });
                 }}
                 onPointerLeave={() => setHoverWorld(null)}
-                className="mx-auto aspect-square w-full max-w-[530px] cursor-crosshair"
+                className="aspect-square h-full w-full max-h-full max-w-full cursor-crosshair"
               >
                 <defs>
                   <linearGradient id="worldMapFacingCone" x1="0" y1="0" x2="0" y2="-1">
-                    <stop offset="0%" stopColor="rgba(214, 152, 46, 0.56)" />
-                    <stop offset="100%" stopColor="rgba(214, 152, 46, 0)" />
+                    <stop offset="0%" stopColor="rgba(226, 166, 52, 0.62)" />
+                    <stop offset="100%" stopColor="rgba(226, 166, 52, 0)" />
                   </linearGradient>
                   <linearGradient id="wmLandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stopColor="rgba(168, 198, 148, 0.72)" />
                     <stop offset="50%" stopColor="rgba(196, 214, 166, 0.78)" />
                     <stop offset="100%" stopColor="rgba(154, 188, 138, 0.72)" />
                   </linearGradient>
+                  <clipPath id="wmHeroAvatarClip">
+                    <circle cx={0} cy={0} r={10.5} />
+                  </clipPath>
                 </defs>
 
-                {/* 2.5D 菱形宣纸青绿舆图底板 */}
-                <polygon
-                  points={mapDiamondPoints}
-                  fill="url(#wmLandGrad)"
-                  stroke="#6b5234"
-                  strokeWidth={2}
-                />
-
-                {/* 极淡古风经纬虚线 */}
-                {gridSteps.map((v) => {
-                  const xA = project(v, -mapCfg.halfExtent);
-                  const xB = project(v, mapCfg.halfExtent);
-                  const zA = project(-mapCfg.halfExtent, v);
-                  const zB = project(mapCfg.halfExtent, v);
-                  return (
-                    <g
-                      key={v}
-                      stroke="rgba(96, 78, 52, 0.14)"
-                      strokeDasharray={v === 0 ? undefined : '4 5'}
-                      strokeWidth={v === 0 ? 1.1 : 0.75}
-                      className="pointer-events-none"
-                    >
-                      <line x1={xA.mx} y1={xA.my} x2={xB.mx} y2={xB.my} />
-                      <line x1={zA.mx} y1={zA.my} x2={zB.mx} y2={zB.my} />
-                    </g>
-                  );
-                })}
-
-                {/* 刷怪生态区柔和青绿晕染（竹林 / 松林 / 山坡） */}
-                <g className="pointer-events-none">
-                  {spawnZones.map((zone) => {
-                    const cx = (zone.xMin + zone.xMax) * 0.5;
-                    const cz = (zone.zMin + zone.zMax) * 0.5;
-                    const zw = Math.max(8, Math.abs(zone.xMax - zone.xMin));
-                    const zd = Math.max(8, Math.abs(zone.zMax - zone.zMin));
-                    const center = project(cx, cz);
-                    const polyPts = worldRectToIsoPolygonPoints(cx, cz, zw, zd, project);
-                    const tpl = MONSTER_TEMPLATES[zone.monsterId];
-                    const isAggr = Boolean(tpl && tpl.aggroRange > 0);
-                    const isBamboo =
-                      zone.id === 'sv_boar_se' ||
-                      zone.id === 'sv_boar_sw' ||
-                      zone.name.includes('竹');
-                    const isPine = zone.name.includes('松');
-                    return (
-                      <g key={`eco_${zone.id}`}>
-                        <polygon
-                          points={polyPts}
-                          fill={
-                            isBamboo
-                              ? 'rgba(92, 152, 102, 0.34)'
-                              : isPine
-                                ? 'rgba(72, 122, 92, 0.28)'
-                                : isAggr
-                                  ? 'rgba(196, 118, 86, 0.16)'
-                                  : 'rgba(116, 168, 122, 0.18)'
-                          }
-                          stroke={
-                            isAggr ? 'rgba(176, 72, 52, 0.38)' : 'rgba(66, 118, 84, 0.36)'
-                          }
-                          strokeDasharray="3.5 3"
-                          strokeWidth={0.9}
-                        />
-                        {isBamboo && (
-                          <g transform={`translate(${center.mx - 12}, ${center.my - 10})`} opacity={0.45}>
-                            <path d="M0 14V0M6 14V2M12 14V1" stroke="#2d5f41" strokeWidth="1.3" strokeLinecap="round" />
-                            <path d="M-2 5l4-2M4 7l4-2M10 4l4-2" stroke="#2d5f41" strokeWidth="1.1" strokeLinecap="round" />
-                          </g>
-                        )}
-                        {isPine && (
-                          <g transform={`translate(${center.mx + 14}, ${center.my - 12})`} opacity={0.4}>
-                            <path d="M0 12L4 2L8 12ZM-6 14L-2 6L2 14Z" fill="#2d5742" />
-                          </g>
-                        )}
-                      </g>
-                    );
-                  })}
-                </g>
-
-                {/* 全域 2.5D 地貌与路网（湿地、广场、营地、道路、溪流、朱栏拱桥） */}
-                <g className="pointer-events-none">
-                  {isoMapData.decals.map((d, idx) => {
-                    if (d.kind === 'creek' && d.points && d.points.length >= 2) {
-                      const pts = d.points
-                        .map((p) => {
-                          const mp = project(p.x, p.z);
-                          return `${mp.mx.toFixed(1)},${mp.my.toFixed(1)}`;
-                        })
-                        .join(' ');
-                      const strokeW = Math.max(5.5, d.w * isoScale);
+                {paintedMapUrl ? (
+                  /* 1:1 真实坐标对齐的青绿山水手绘宣纸舆图底图 */
+                  <image
+                    href={paintedMapUrl}
+                    x={-LARGE_MAP_HALF}
+                    y={-LARGE_MAP_HALF}
+                    width={LARGE_MAP_SIZE}
+                    height={LARGE_MAP_SIZE}
+                    preserveAspectRatio="none"
+                    className="pointer-events-none"
+                  />
+                ) : (
+                  /* 其余未绘制手绘底图区域的矢量回退 */
+                  <g className="pointer-events-none">
+                    <polygon
+                      points={mapDiamondPoints}
+                      fill="url(#wmLandGrad)"
+                      stroke="#6b5234"
+                      strokeWidth={1.6}
+                    />
+                    {gridSteps.map((v) => {
+                      const xA = project(v, -mapCfg.halfExtent);
+                      const xB = project(v, mapCfg.halfExtent);
+                      const zA = project(-mapCfg.halfExtent, v);
+                      const zB = project(mapCfg.halfExtent, v);
                       return (
-                        <g key={`wm_decal_${idx}`}>
+                        <g
+                          key={v}
+                          stroke="rgba(96, 78, 52, 0.14)"
+                          strokeDasharray={v === 0 ? undefined : '4 5'}
+                          strokeWidth={v === 0 ? 1.1 : 0.75}
+                        >
+                          <line x1={xA.mx} y1={xA.my} x2={xB.mx} y2={xB.my} />
+                          <line x1={zA.mx} y1={zA.my} x2={zB.mx} y2={zB.my} />
+                        </g>
+                      );
+                    })}
+                    {isoMapData.decals.map((d, idx) => {
+                      if (d.kind === 'creek' && d.points && d.points.length >= 2) {
+                        const pts = d.points
+                          .map((p) => {
+                            const mp = project(p.x, p.z);
+                            return `${mp.mx.toFixed(1)},${mp.my.toFixed(1)}`;
+                          })
+                          .join(' ');
+                        const strokeW = Math.max(5.5, d.w * isoScale);
+                        return (
                           <polyline
-                            points={pts}
-                            fill="none"
-                            stroke="#4d868c"
-                            strokeWidth={strokeW + 2.2}
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            opacity={0.75}
-                          />
-                          <polyline
+                            key={`wm_decal_${idx}`}
                             points={pts}
                             fill="none"
                             stroke="#80c7ce"
@@ -315,210 +292,192 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                             strokeLinecap="round"
                             strokeLinejoin="round"
                           />
-                          <polyline
-                            points={pts}
-                            fill="none"
-                            stroke="rgba(232, 250, 252, 0.55)"
-                            strokeWidth={Math.max(1.2, strokeW * 0.25)}
-                            strokeDasharray="10 14"
-                            strokeLinecap="round"
-                          />
-                        </g>
-                      );
-                    }
-                    const polyPts = worldRectToIsoPolygonPoints(d.x, d.z, d.w, d.d, project);
-                    if (d.kind === 'wetland') {
-                      return (
-                        <polygon
-                          key={`wm_decal_${idx}`}
-                          points={polyPts}
-                          fill="rgba(116, 168, 118, 0.36)"
-                        />
-                      );
-                    }
-                    if (d.kind === 'plaza' || d.kind === 'camp_pad') {
-                      return (
-                        <polygon
-                          key={`wm_decal_${idx}`}
-                          points={polyPts}
-                          fill="rgba(232, 214, 178, 0.88)"
-                          stroke="rgba(136, 108, 68, 0.45)"
-                          strokeWidth={0.95}
-                        />
-                      );
-                    }
-                    if (d.kind === 'road') {
-                      return (
-                        <polygon
-                          key={`wm_decal_${idx}`}
-                          points={polyPts}
-                          fill="rgba(226, 208, 170, 0.82)"
-                        />
-                      );
-                    }
-                    if (d.kind === 'creek') {
-                      return (
-                        <polygon
-                          key={`wm_decal_${idx}`}
-                          points={polyPts}
-                          fill="#80c7ce"
-                        />
-                      );
-                    }
-                    if (d.kind === 'bridge') {
-                      return (
-                        <polygon
-                          key={`wm_decal_${idx}`}
-                          points={polyPts}
-                          fill="#b85b3a"
-                          stroke="#592817"
-                          strokeWidth={1}
-                        />
-                      );
-                    }
-                    return null;
-                  })}
-
-                  {/* 青瓦建筑与城门 */}
-                  {isoMapData.props
-                    .filter((p) => p.kind === 'building' || p.kind === 'gate')
-                    .map((p) => {
-                      const center = project(p.x, p.z);
-                      return (
-                        <g key={p.id}>
+                        );
+                      }
+                      const polyPts = worldRectToIsoPolygonPoints(d.x, d.z, d.w, d.d, project);
+                      if (d.kind === 'plaza' || d.kind === 'camp_pad' || d.kind === 'road') {
+                        return (
                           <polygon
-                            points={worldRectToIsoPolygonPoints(
-                              p.x,
-                              p.z,
-                              p.w,
-                              p.d,
-                              project,
-                              p.rotationYaw ?? 0,
-                            )}
-                            fill="#4d6870"
-                            stroke="#27393e"
-                            strokeWidth={1.1}
+                            key={`wm_decal_${idx}`}
+                            points={polyPts}
+                            fill="rgba(232, 214, 178, 0.85)"
                           />
-                          {p.kind === 'building' && p.label && (
-                            <text
-                              x={center.mx}
-                              y={center.my + 3}
-                              textAnchor="middle"
-                              fontSize={8.2}
-                              fontWeight={700}
-                              fill="#241b12"
-                              stroke="rgba(250, 243, 226, 0.92)"
-                              strokeWidth={2.6}
-                              paintOrder="stroke"
-                            >
-                              {p.label}
-                            </text>
-                          )}
-                        </g>
-                      );
-                    })}
-
-                  {/* 驿碑 / 传送点 */}
-                  {isoMapData.gameObjects
-                    .filter((g) => g.kind === 'waypoint' || g.kind === 'portal')
-                    .map((g) => {
-                      const gp = project(g.x, g.z);
-                      return (
-                        <g key={g.id}>
+                        );
+                      }
+                      if (d.kind === 'bridge') {
+                        return (
                           <polygon
-                            points={`${gp.mx},${gp.my - 5.5} ${gp.mx + 5.5},${gp.my} ${gp.mx},${gp.my + 5.5} ${gp.mx - 5.5},${gp.my}`}
-                            fill="#2e9d81"
-                            stroke="#fff7e2"
-                            strokeWidth={1.2}
+                            key={`wm_decal_${idx}`}
+                            points={polyPts}
+                            fill="#b85b3a"
+                            stroke="#592817"
+                            strokeWidth={1}
                           />
-                          <text
-                            x={gp.mx}
-                            y={gp.my + 13}
-                            textAnchor="middle"
-                            fontSize={8}
-                            fontWeight={700}
-                            fill="#1d5f49"
-                            stroke="rgba(250, 243, 226, 0.92)"
-                            strokeWidth={2.2}
-                            paintOrder="stroke"
-                          >
-                            {g.name}
-                          </text>
-                        </g>
-                      );
+                        );
+                      }
+                      return null;
                     })}
-                </g>
+                  </g>
+                )}
 
-                {/* 刷怪分区书法印签名称 */}
-                {spawnZones.map((zone) => {
-                  const cx = (zone.xMin + zone.xMax) * 0.5;
-                  const cz = (zone.zMin + zone.zMax) * 0.5;
-                  const center = project(cx, cz);
-                  const tpl = MONSTER_TEMPLATES[zone.monsterId];
-                  const isAggr = Boolean(tpl && tpl.aggroRange > 0);
-                  const offset = ZONE_LABEL_OFFSETS[zone.id] ?? { dx: 0, dy: 0 };
-                  return (
-                    <g key={`lbl_${zone.id}`} className="pointer-events-none">
-                      <text
-                        x={center.mx + offset.dx}
-                        y={center.my - 2 + offset.dy}
-                        textAnchor="middle"
-                        fontSize={8.2}
-                        fontWeight={700}
-                        fill={isAggr ? '#8e281d' : '#1f543d'}
-                        stroke="rgba(251, 245, 230, 0.92)"
-                        strokeWidth={2.6}
-                        paintOrder="stroke"
-                      >
-                        {zone.name}
-                      </text>
-                      {tpl && (
-                        <text
-                          x={center.mx + offset.dx}
-                          y={center.my + 8 + offset.dy}
-                          textAnchor="middle"
-                          fontSize={7.2}
-                          fontWeight={600}
-                          fill="#4d3d2c"
-                          stroke="rgba(251, 245, 230, 0.9)"
-                          strokeWidth={2.2}
-                          paintOrder="stroke"
-                        >
-                          {tpl.name} Lv.{tpl.level}
-                        </text>
-                      )}
-                    </g>
-                  );
-                })}
-
-                {/* 安全区青云虚线环 */}
+                {/* 安全区淡青云虚线环 */}
                 <g className="pointer-events-none">
                   <circle
                     cx={safeZonePt.mx}
                     cy={safeZonePt.my}
                     r={mapCfg.safeZone.radius * isoScale}
-                    fill="rgba(88, 178, 186, 0.08)"
+                    fill="rgba(88, 178, 186, 0.05)"
                     stroke="#2d7f91"
-                    strokeDasharray="6 4"
-                    strokeWidth={1.5}
+                    strokeDasharray="6 4.5"
+                    strokeWidth={1.6}
                     opacity={0.78}
                   />
                   <text
-                    x={safeZonePt.mx}
-                    y={safeZonePt.my - mapCfg.safeZone.radius * isoScale + 12}
+                    x={safeZonePt.mx + mapCfg.safeZone.radius * isoScale * 0.62}
+                    y={safeZonePt.my + mapCfg.safeZone.radius * isoScale * 0.88}
                     textAnchor="middle"
                     fontSize={9}
                     fontWeight={700}
                     fill="#1b5e70"
-                    stroke="rgba(251, 245, 230, 0.94)"
-                    strokeWidth={2.6}
+                    stroke="rgba(251, 245, 230, 0.96)"
+                    strokeWidth={3}
                     paintOrder="stroke"
                   >
                     安全区 R={mapCfg.safeZone.radius}m
                   </text>
                 </g>
 
-                {/* 实时怪物、首领与其他侠客 */}
+                {/* 驿碑 / 传送点 */}
+                {isoMapData.gameObjects
+                  .filter((g) => g.kind === 'waypoint' || g.kind === 'portal')
+                  .map((g) => {
+                    const gp = project(g.x, g.z);
+                    return (
+                      <g key={g.id} className="pointer-events-none">
+                        <polygon
+                          points={`${gp.mx},${gp.my - 5.5} ${gp.mx + 5.5},${gp.my} ${gp.mx},${gp.my + 5.5} ${gp.mx - 5.5},${gp.my}`}
+                          fill="#2e9d81"
+                          stroke="#fff7e2"
+                          strokeWidth={1.3}
+                        />
+                        <text
+                          x={gp.mx}
+                          y={gp.my + 14}
+                          textAnchor="middle"
+                          fontSize={7.8}
+                          fontWeight={700}
+                          fill="#1a5945"
+                          stroke="rgba(250, 243, 226, 0.95)"
+                          strokeWidth={2.5}
+                          paintOrder="stroke"
+                        >
+                          {g.name}
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                {/* 古风竖排刷怪地名印签（青墨镇聚合去重，清晰通透不重叠） */}
+                {mapId === 'starter_village'
+                  ? STARTER_VILLAGE_PLAQUES.map((pl) => {
+                      const pt = project(pl.x, pl.z);
+                      const bgHex =
+                        pl.tone === 'vermilion'
+                          ? '#9b3528'
+                          : pl.tone === 'gold'
+                            ? '#9a6320'
+                            : '#326b4a';
+                      return (
+                        <g
+                          key={pl.id}
+                          transform={`translate(${pt.mx}, ${pt.my})`}
+                          className="cursor-pointer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigateTo(pl.x, pl.z);
+                          }}
+                        >
+                          <rect
+                            x={-8.5}
+                            y={-27}
+                            width={17}
+                            height={48}
+                            rx={3}
+                            fill={bgHex}
+                            fillOpacity={0.9}
+                            stroke="#f6e7c6"
+                            strokeWidth={1.1}
+                          />
+                          {pl.label.split('').map((ch, idx) => (
+                            <text
+                              key={idx}
+                              x={0}
+                              y={-15.5 + idx * 10.6}
+                              textAnchor="middle"
+                              fontSize={8.8}
+                              fontWeight={700}
+                              fill="#fff8e8"
+                            >
+                              {ch}
+                            </text>
+                          ))}
+                          <text
+                            x={0}
+                            y={30}
+                            textAnchor="middle"
+                            fontSize={7.4}
+                            fontWeight={700}
+                            fill="#2d2217"
+                            stroke="rgba(251, 245, 230, 0.95)"
+                            strokeWidth={2.6}
+                            paintOrder="stroke"
+                          >
+                            {pl.levelText}
+                          </text>
+                        </g>
+                      );
+                    })
+                  : spawnZones.map((zone) => {
+                      const cx = (zone.xMin + zone.xMax) * 0.5;
+                      const cz = (zone.zMin + zone.zMax) * 0.5;
+                      const center = project(cx, cz);
+                      const tpl = MONSTER_TEMPLATES[zone.monsterId];
+                      const isAggr = Boolean(tpl && tpl.aggroRange > 0);
+                      return (
+                        <g key={`lbl_${zone.id}`} className="pointer-events-none">
+                          <text
+                            x={center.mx}
+                            y={center.my - 2}
+                            textAnchor="middle"
+                            fontSize={8.2}
+                            fontWeight={700}
+                            fill={isAggr ? '#8e281d' : '#1f543d'}
+                            stroke="rgba(251, 245, 230, 0.92)"
+                            strokeWidth={2.6}
+                            paintOrder="stroke"
+                          >
+                            {zone.name}
+                          </text>
+                          {tpl && (
+                            <text
+                              x={center.mx}
+                              y={center.my + 8}
+                              textAnchor="middle"
+                              fontSize={7.2}
+                              fontWeight={600}
+                              fill="#4d3d2c"
+                              stroke="rgba(251, 245, 230, 0.9)"
+                              strokeWidth={2.2}
+                              paintOrder="stroke"
+                            >
+                              {tpl.name} Lv.{tpl.level}
+                            </text>
+                          )}
+                        </g>
+                      );
+                    })}
+
+                {/* 实时怪物、首领与其他侠客（小巧精致不抢戏） */}
                 {minimapDots
                   .filter((d) => d.kind !== 'npc')
                   .map((d) => {
@@ -528,7 +487,7 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                         key={`${d.kind}_${d.id}`}
                         cx={pt.mx}
                         cy={pt.my}
-                        r={d.kind === 'player' ? 4 : d.isBoss ? 5.2 : 2.7}
+                        r={d.kind === 'player' ? 3.8 : d.isBoss ? 4.8 : 2.3}
                         fill={
                           d.kind === 'player'
                             ? '#277fa2'
@@ -539,17 +498,20 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                                 : '#3f8a62'
                         }
                         stroke="#fff8e8"
-                        strokeWidth={0.9}
+                        strokeWidth={0.85}
                       >
                         <title>{d.name}</title>
                       </circle>
                     );
                   })}
 
-                {/* 固定 NPC 暖金灯标与深墨名牌 */}
+                {/* 固定 NPC 暖金灯标 + 细引线防重叠深墨名牌 */}
                 {zoneNpcs.map((npc) => {
                   const pt = project(npc.x, npc.z);
-                  const noff = NPC_LABEL_OFFSETS[npc.id] ?? { dx: 0, dy: -9 };
+                  const pos = NPC_LABEL_POSITIONS[npc.id];
+                  const lx = pos ? pt.mx + pos.dx : pt.mx;
+                  const ly = pos ? pt.my + pos.dy : pt.my - 12;
+                  const anchor = pos?.anchor ?? 'middle';
                   return (
                     <g
                       key={npc.id}
@@ -559,24 +521,34 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                       }}
                       className="cursor-pointer"
                     >
+                      {pos && (
+                        <line
+                          x1={pt.mx}
+                          y1={pt.my}
+                          x2={lx + (anchor === 'end' ? 3 : anchor === 'start' ? -3 : 0)}
+                          y2={ly - 2.5}
+                          stroke="rgba(76, 46, 10, 0.36)"
+                          strokeWidth={0.85}
+                        />
+                      )}
                       <circle
                         cx={pt.mx}
                         cy={pt.my}
-                        r={5}
+                        r={4.2}
                         fill="#e6a82e"
                         stroke="#4c2e0a"
-                        strokeWidth={1.3}
+                        strokeWidth={1.2}
                       />
-                      <circle cx={pt.mx} cy={pt.my} r={1.8} fill="#fff8de" />
+                      <circle cx={pt.mx} cy={pt.my} r={1.5} fill="#fff8de" />
                       <text
-                        x={pt.mx + noff.dx}
-                        y={pt.my + noff.dy}
-                        textAnchor="middle"
-                        fontSize={8.5}
+                        x={lx}
+                        y={ly}
+                        textAnchor={anchor}
+                        fontSize={8.4}
                         fontWeight={700}
                         fill="#261b10"
-                        stroke="rgba(255, 250, 236, 0.95)"
-                        strokeWidth={2.8}
+                        stroke="rgba(255, 250, 236, 0.96)"
+                        strokeWidth={3}
                         paintOrder="stroke"
                       >
                         {npc.name}
@@ -591,7 +563,7 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                     <polyline
                       points={projectedNavPath.pointsAttr}
                       fill="none"
-                      stroke="rgba(22, 54, 42, 0.7)"
+                      stroke="rgba(22, 54, 42, 0.72)"
                       strokeWidth={4.8}
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -631,40 +603,60 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                   </g>
                 )}
 
-                {/* 当前玩家位置与 2.5D 实时朝向扇形锥 */}
+                {/* 当前玩家圆形头像标 + 2.5D 实时朝向扇形锥 */}
                 <g
-                  transform={`translate(${selfMapPt.mx}, ${selfMapPt.my}) rotate(${selfIsoHeadingDeg})`}
+                  transform={`translate(${selfMapPt.mx}, ${selfMapPt.my})`}
                   className="pointer-events-none"
                 >
-                  <path
-                    d="M 0 0 L -21 -38 A 43 43 0 0 1 21 -38 Z"
-                    fill="url(#worldMapFacingCone)"
-                  />
-                  <path
-                    d="M 0 -10.5 L 7.4 7.5 L 0 3.4 L -7.4 7.5 Z"
-                    fill="#fffaf0"
-                    stroke="#b83324"
-                    strokeWidth={1.8}
-                    strokeLinejoin="round"
-                  />
+                  <g transform={`rotate(${selfIsoHeadingDeg})`}>
+                    <path
+                      d="M 0 0 L -20 -36 A 41 41 0 0 1 20 -36 Z"
+                      fill="url(#worldMapFacingCone)"
+                    />
+                  </g>
+                  {heroPortraitUrl ? (
+                    <g>
+                      <circle r={12.2} fill="#f8f0dc" stroke="#6b5234" strokeWidth={1.8} />
+                      <circle r={10.5} fill="none" stroke="#c89438" strokeWidth={1} />
+                      <image
+                        href={heroPortraitUrl}
+                        x={-10.5}
+                        y={-10.5}
+                        width={21}
+                        height={21}
+                        preserveAspectRatio="xMidYMin slice"
+                        clipPath="url(#wmHeroAvatarClip)"
+                      />
+                    </g>
+                  ) : (
+                    <g transform={`rotate(${selfIsoHeadingDeg})`}>
+                      <path
+                        d="M 0 -10.5 L 7.4 7.5 L 0 3.4 L -7.4 7.5 Z"
+                        fill="#fffaf0"
+                        stroke="#b83324"
+                        strokeWidth={1.8}
+                        strokeLinejoin="round"
+                      />
+                    </g>
+                  )}
                 </g>
               </svg>
 
-              {/* 底部纸边内嵌极简坐标栏 */}
-              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-[rgba(107,82,52,0.22)] px-1 pt-1.5 text-[11px] text-[#564734]">
+              {/* 悬浮于画布底部中央的半透明宣纸坐标胶囊（零额外纵向占位） */}
+              <div className="pointer-events-none absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-full border border-[rgba(107,82,52,0.32)] bg-[#f7efdc]/88 px-3 py-0.5 text-[10.5px] text-[#4a3c2b] shadow-sm backdrop-blur-[3px]">
                 <span>
-                  悬停坐标：
+                  悬停：
                   {hoverWorld ? (
                     <span className="font-mono font-bold text-[#241b12]">
                       ({hoverWorld.x}, {hoverWorld.z})
                     </span>
                   ) : (
-                    '移动鼠标查看坐标'
+                    '移动鼠标查看'
                   )}
                 </span>
                 {activeDest && (
                   <span className="font-semibold text-[#1e6a4f]">
-                    寻路目标：
+                    目标：
                     <span className="font-mono">
                       ({activeDest.x}, {activeDest.z})
                     </span>
@@ -674,10 +666,10 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
             </div>
           </div>
 
-          {/* 右侧 30%：无缝融入古卷的竹纹细线边栏 */}
-          <div className="flex w-full shrink-0 flex-col border-t border-[rgba(107,82,52,0.26)] bg-[#efe3c6]/50 px-5 py-4 lg:w-[272px] lg:border-l lg:border-t-0">
+          {/* 右侧：紧凑竹纹细线边栏 */}
+          <div className="flex min-h-0 w-full shrink-0 flex-col border-t border-[rgba(107,82,52,0.26)] bg-[#efe3c6]/50 px-3 py-3 lg:w-[216px] lg:border-l lg:border-t-0">
             {/* 朝向与坐标 */}
-            <div className="border-b border-[rgba(107,82,52,0.24)] pb-3 text-center">
+            <div className="shrink-0 border-b border-[rgba(107,82,52,0.24)] pb-2.5 text-center">
               <div className="flex items-center justify-center gap-2">
                 <SealStamp text={`${compassDirLabel}`} tone="vermilion" size="sm" />
                 <span className="font-serif-wuxia text-lg font-bold text-[#261c12]">
@@ -693,18 +685,18 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
             </div>
 
             {/* 本域人物 */}
-            <div className="border-b border-[rgba(107,82,52,0.24)] py-3 text-xs">
-              <div className="mb-2 flex items-center justify-between">
+            <div className="flex min-h-0 flex-1 flex-col border-b border-[rgba(107,82,52,0.24)] py-2.5 text-xs">
+              <div className="mb-1.5 flex shrink-0 items-center justify-between">
                 <span className="font-serif-wuxia text-[13px] font-bold text-[#261c12]">
                   本域人物 ({zoneNpcs.length})
                 </span>
                 <span className="text-[10px] text-[#6e5d48]">点名寻路</span>
               </div>
-              <div className="inksnow-scroll max-h-40 space-y-1 overflow-y-auto pr-1">
+              <div className="inksnow-scroll min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
                 {zoneNpcs.map((n) => (
                   <div
                     key={n.id}
-                    className="flex items-center justify-between gap-2 border-b border-[rgba(107,82,52,0.12)] py-1 text-[11px] last:border-b-0"
+                    className="flex items-center justify-between gap-1.5 border-b border-[rgba(107,82,52,0.12)] py-1 text-[11px] last:border-b-0"
                   >
                     <button
                       type="button"
@@ -715,7 +707,7 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                       <span className="h-2 w-2 shrink-0 rounded-full border border-[#5a3b0f] bg-[#e6a82e]" />
                       <span className="truncate">{n.name}</span>
                     </button>
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-1">
                       <button
                         type="button"
                         onClick={() => navigateTo(n.x, n.z)}
@@ -737,14 +729,14 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
             </div>
 
             {/* 刷怪分布 */}
-            <div className="border-b border-[rgba(107,82,52,0.24)] py-3 text-xs">
-              <div className="mb-2 flex items-center justify-between">
+            <div className="flex min-h-0 flex-1 flex-col border-b border-[rgba(107,82,52,0.24)] py-2.5 text-xs">
+              <div className="mb-1.5 flex shrink-0 items-center justify-between">
                 <span className="font-serif-wuxia text-[13px] font-bold text-[#261c12]">
                   刷怪分布 ({spawnZones.length})
                 </span>
                 <span className="text-[10px] text-[#6e5d48]">点往中心</span>
               </div>
-              <div className="inksnow-scroll max-h-44 space-y-1 overflow-y-auto pr-1">
+              <div className="inksnow-scroll min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
                 {spawnZones.map((zone) => {
                   const tpl = MONSTER_TEMPLATES[zone.monsterId];
                   const cx = Math.round((zone.xMin + zone.xMax) / 2);
@@ -755,7 +747,7 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                       key={zone.id}
                       type="button"
                       onClick={() => navigateTo(cx, cz)}
-                      className="flex w-full items-center justify-between gap-2 rounded px-1 py-1 text-left text-[11px] transition hover:bg-[#3f7c66]/10"
+                      className="flex w-full items-center justify-between gap-1.5 rounded px-1 py-1 text-left text-[11px] transition hover:bg-[#3f7c66]/10"
                     >
                       <span className="truncate font-semibold text-[#2e2419]">{zone.name}</span>
                       <span
@@ -772,7 +764,7 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
             </div>
 
             {/* 紧凑图例 */}
-            <div className="pt-3 text-[10.5px] text-[#4e3f2e]">
+            <div className="shrink-0 pt-2.5 text-[10.5px] text-[#4e3f2e]">
               <div className="flex flex-wrap gap-x-3 gap-y-1.5 font-semibold">
                 <span className="flex items-center gap-1">
                   <span className="inline-block h-2.5 w-2.5 rotate-45 border border-[#b83324] bg-[#fffaf0]" />

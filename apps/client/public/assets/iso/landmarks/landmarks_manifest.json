@@ -5,8 +5,8 @@
     "width": 840,
     "height": 533,
     "anchorX": 0.5,
-    "anchorY": 0.5,
-    "worldUnitsWidth": 52,
+    "anchorY": 0.501,
+    "worldUnitsWidth": 42,
     "pixelArt": false
   },
   "sv_teleport_circle": {

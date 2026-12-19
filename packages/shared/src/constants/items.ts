@@ -1,5 +1,6 @@
-import type { AffixType, EquipmentSlot, Faction, ItemInstance, ItemRarity, ItemTemplate } from '../types.js';
+import type { AffixType, EquipmentSlot, Faction, ItemInstance, ItemRarity, ItemTemplate, SectId } from '../types.js';
 import { SECT_EXTRA_ITEMS } from './sect_items.js';
+import { SECT_CONFIGS } from './sect_skills.js';
 
 export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
   // ===== 补给丹药与功能符箓 =====
@@ -1656,6 +1657,67 @@ export const NPC_SHOPS: Record<string, string[]> = {
     'acc_lv100', 'cloak_lv100',
   ],
 };
+
+export const STARTER_BLADE_TO_SECT_SUFFIX: Record<string, string> = {
+  wood_blade: 'wp_lv1',
+  cloth_robe: 'ar_lv1',
+  blue_armor: 'ar_lv4',
+  iron_armor: 'ar_lv7',
+};
+
+/**
+ * 返回指定商人在当前门派视角下的实际售卖列表：
+ * - 单门派新手/分阶商店（如聚宝斋 qian_manguan、花小满 hua_xiaoman）自动将断雪门兵器/衣甲
+ *   及重甲系护腕/战靴映射为对应门派与护甲系别装备；
+ * - 已内置六大门派全套货物的商店（如宋仁伯 song_renbo 等）保持原样不重复。
+ */
+export function getNpcShopItems(npcId: string, sect: SectId): string[] {
+  const rawList = NPC_SHOPS[npcId];
+  if (!rawList) return [];
+  const rawSet = new Set(rawList);
+  const armorClass = SECT_CONFIGS[sect]?.armorClass ?? 'heavy';
+  const result: string[] = [];
+  const seen = new Set<string>();
+
+  for (const itemId of rawList) {
+    let resolved = itemId;
+
+    if (sect !== 'blade') {
+      const starterSuffix = STARTER_BLADE_TO_SECT_SUFFIX[itemId];
+      if (starterSuffix) {
+        const candidate = `${sect}_${starterSuffix}`;
+        if (ITEM_TEMPLATES[candidate]) {
+          resolved = candidate;
+        }
+      } else {
+        const bladeMatch = /^blade_(wp|ar)_lv(\d+)$/.exec(itemId);
+        if (bladeMatch) {
+          const candidate = `${sect}_${bladeMatch[1]}_lv${bladeMatch[2]}`;
+          if (!rawSet.has(candidate) && ITEM_TEMPLATES[candidate]) {
+            resolved = candidate;
+          }
+        }
+      }
+    }
+
+    if (resolved === itemId && armorClass !== 'heavy') {
+      const heavyMatch = /^heavy_(gl|bt)_lv(\d+)$/.exec(itemId);
+      if (heavyMatch) {
+        const candidate = `${armorClass}_${heavyMatch[1]}_lv${heavyMatch[2]}`;
+        if (!rawSet.has(candidate) && ITEM_TEMPLATES[candidate]) {
+          resolved = candidate;
+        }
+      }
+    }
+
+    if (!seen.has(resolved)) {
+      seen.add(resolved);
+      result.push(resolved);
+    }
+  }
+
+  return result;
+}
 
 export const RARITY_AFFIX_COUNT: Record<ItemRarity, number> = {
   common: 0,

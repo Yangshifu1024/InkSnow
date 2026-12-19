@@ -334,7 +334,11 @@ export class IsoMapRenderer {
           medSp.anchor.set(medallion.meta.anchorX, medallion.meta.anchorY);
           medSp.position.set(ctr.sx, ctr.sy);
           const targetPxW = medallion.meta.worldUnitsWidth * PX_PER_WORLD_METER;
-          medSp.scale.set(targetPxW / Math.max(1, medallion.meta.width));
+          const scaleX = targetPxW / Math.max(1, medallion.meta.width);
+          // 按完整可视轮廓纵横比 514/828 压回严格 2:1 等距圆，使圆盘四周与广场石沿等距同心
+          const MEDALLION_SILHOUETTE_ASPECT = 514 / 828;
+          const scaleY = scaleX * (ISO_HALF_H / ISO_HALF_W / MEDALLION_SILHOUETTE_ASPECT);
+          medSp.scale.set(scaleX, scaleY);
           medSp.alpha = 0.96;
           const medWrap = new Graphics();
           medWrap.addChild(medSp);
@@ -849,7 +853,9 @@ export class IsoMapRenderer {
         lbl.position.set(0, -82);
         container.addChild(lbl);
       }
-      this.cullables.push({ node: container, sx: scr.sx, sy: scr.sy, pad: 240 });
+      this.cullables.push({ node: container, sx: scr.sx, sy: scr.sy, pad: 320 });
+      this.decalLayer.addChild(container);
+      return;
     } else if (prop.kind === 'lantern') {
       const propAsset =
         this.registry.getPropAsset('lantern') ?? this.registry.getPropAsset(prop.assetKey);

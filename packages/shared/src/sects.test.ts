@@ -6,6 +6,7 @@ import {
   ALL_SKILLS,
   ITEM_TEMPLATES,
   LEGENDARY_AFFIXES_BY_SECT,
+  NPC_SHOPS,
   QIGONG_ORDER_BY_SECT,
   SECT_CONFIGS,
   SECT_LABELS,
@@ -14,6 +15,7 @@ import {
   createDefaultParagon,
   createDefaultQigongForSect,
   getItemDisplayName,
+  getNpcShopItems,
 } from './index.js';
 
 describe('P2-1 complete 6-sect tables (skills, 72 qigong, Lv.1-100 equipment & 24 legendary affixes)', () => {
@@ -156,5 +158,65 @@ describe('P2-1 complete 6-sect tables (skills, 72 qigong, Lv.1-100 equipment & 2
       expect(tpl.factionNames?.righteous).not.toBe(tpl.name);
       expect(tpl.factionNames?.evil).not.toBe(tpl.name);
     }
+  });
+
+  it('adapts NPC shop weapons, armors, and armor-class gear per player sect without duplicating multi-sect shops', () => {
+    for (const sect of ALL_SECT_IDS) {
+      const qmItems = getNpcShopItems('qian_manguan', sect);
+      expect(qmItems.length).toBeGreaterThan(0);
+      expect(new Set(qmItems).size).toBe(qmItems.length);
+      for (const itemId of qmItems) {
+        const tpl = ITEM_TEMPLATES[itemId];
+        expect(tpl, `missing item template ${itemId} for ${sect}`).toBeDefined();
+        expect(tpl.buyPrice).toBeGreaterThan(0);
+        if (tpl.sectReq) {
+          expect(tpl.sectReq).toBe(sect);
+        }
+      }
+
+      if (sect === 'blade') {
+        expect(qmItems).toEqual(
+          expect.arrayContaining(['wood_blade', 'cloth_robe', 'blue_armor', 'iron_armor']),
+        );
+      } else {
+        expect(qmItems).toEqual(
+          expect.arrayContaining([
+            `${sect}_wp_lv1`,
+            `${sect}_ar_lv1`,
+            `${sect}_ar_lv4`,
+            `${sect}_ar_lv7`,
+          ]),
+        );
+        expect(qmItems).not.toContain('wood_blade');
+        expect(qmItems).not.toContain('cloth_robe');
+        expect(qmItems).not.toContain('blue_armor');
+        expect(qmItems).not.toContain('iron_armor');
+      }
+
+      const hxmItems = getNpcShopItems('hua_xiaoman', sect);
+      expect(new Set(hxmItems).size).toBe(hxmItems.length);
+      const armorClass = SECT_CONFIGS[sect].armorClass;
+      expect(hxmItems).toEqual(
+        expect.arrayContaining([
+          `${sect}_wp_lv10`,
+          `${sect}_wp_lv20`,
+          `${sect}_ar_lv10`,
+          `${sect}_ar_lv20`,
+          `${armorClass}_gl_lv10`,
+          `${armorClass}_gl_lv20`,
+          `${armorClass}_bt_lv10`,
+          `${armorClass}_bt_lv20`,
+        ]),
+      );
+      for (const itemId of hxmItems) {
+        const tpl = ITEM_TEMPLATES[itemId];
+        expect(tpl).toBeDefined();
+        if (tpl.sectReq) expect(tpl.sectReq).toBe(sect);
+        if (tpl.armorClassReq) expect(tpl.armorClassReq).toBe(armorClass);
+      }
+    }
+
+    // 多门派全列商店保持原样不重复
+    expect(getNpcShopItems('song_renbo', 'sword')).toEqual(NPC_SHOPS.song_renbo);
   });
 });

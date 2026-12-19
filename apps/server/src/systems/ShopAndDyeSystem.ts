@@ -2,7 +2,6 @@ import {
   CLOAK_DYE_LABELS,
   CLOAK_DYE_PALETTE,
   ITEM_TEMPLATES,
-  NPC_SHOPS,
   OUT_OF_COMBAT_DELAY_MS,
   QUEST_DEFS,
   RECALL_SKILL_COOLDOWN_MS,
@@ -12,6 +11,7 @@ import {
   WORLD_NPCS,
   computeItemUnitSellPrice,
   formatPoolAmount,
+  getNpcShopItems,
   isBatchSellableJunkItem,
   isInsideSafeZone,
   type CloakDye,
@@ -46,8 +46,8 @@ export function buyShopItem(params: {
 }): { ok: boolean; message: string } {
   const { repo, player, npcId, itemId } = params;
   const qty = Math.max(1, Math.min(99, Math.floor(params.quantity ?? 1)));
-  const shopList = NPC_SHOPS[npcId];
-  if (!shopList || !shopList.includes(itemId)) {
+  const shopList = getNpcShopItems(npcId, player.sect);
+  if (!shopList.includes(itemId)) {
     return { ok: false, message: '该商人未出售此商品' };
   }
   const tpl = ITEM_TEMPLATES[itemId];

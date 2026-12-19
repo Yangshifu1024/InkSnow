@@ -1101,20 +1101,26 @@ textarea {
   box-shadow: 0 0 0 2px rgba(63, 124, 102, 0.2);
 }
 
-.inksnow-theme-paper .inksnow-seal-azure {
-  background: linear-gradient(155deg, rgba(46, 124, 152, 0.16), rgba(34, 96, 122, 0.22));
-  color: #1e5f7a;
-  border-color: rgba(46, 124, 152, 0.48);
+.inksnow-theme-paper .inksnow-seal-azure,
+.inksnow-paper-panel .inksnow-seal-azure,
+.inksnow-bevel-plate .inksnow-seal-azure {
+  background: linear-gradient(155deg, rgba(46, 124, 152, 0.14), rgba(34, 96, 122, 0.2));
+  color: #134c66;
+  border-color: rgba(46, 124, 152, 0.52);
 }
-.inksnow-theme-paper .inksnow-seal-gold {
-  background: linear-gradient(155deg, rgba(202, 148, 44, 0.2), rgba(164, 114, 24, 0.26));
-  color: #6b470c;
-  border-color: rgba(168, 120, 32, 0.5);
+.inksnow-theme-paper .inksnow-seal-gold,
+.inksnow-paper-panel .inksnow-seal-gold,
+.inksnow-bevel-plate .inksnow-seal-gold {
+  background: linear-gradient(155deg, rgba(202, 148, 44, 0.18), rgba(164, 114, 24, 0.24));
+  color: #5c3b08;
+  border-color: rgba(168, 120, 32, 0.54);
 }
-.inksnow-theme-paper .inksnow-seal-jade {
-  background: linear-gradient(155deg, rgba(56, 128, 102, 0.16), rgba(38, 96, 76, 0.22));
-  color: #1f5c46;
-  border-color: rgba(56, 128, 102, 0.48);
+.inksnow-theme-paper .inksnow-seal-jade,
+.inksnow-paper-panel .inksnow-seal-jade,
+.inksnow-bevel-plate .inksnow-seal-jade {
+  background: linear-gradient(155deg, rgba(56, 128, 102, 0.14), rgba(38, 96, 76, 0.2));
+  color: #134c38;
+  border-color: rgba(56, 128, 102, 0.52);
 }
 
 .inksnow-theme-paper .inksnow-scroll::-webkit-scrollbar-track {

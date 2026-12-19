@@ -2,10 +2,10 @@ import {
   ALL_CLOAK_DYES,
   CLOAK_DYE_PALETTE,
   ITEM_TEMPLATES,
-  NPC_SHOPS,
   QUEST_DEFS,
   QUEST_ORDER,
   WORLD_NPCS,
+  getNpcShopItems,
   type PlayerSelfSnapshot,
 } from '@inksnow/shared';
 import { zoneClient } from '../../net/colyseusClient.js';
@@ -45,7 +45,7 @@ export function NpcModal() {
   if (!self || !npcDialogue) return null;
 
   const npc = WORLD_NPCS[npcDialogue.npcId];
-  const shopItems = NPC_SHOPS[npcDialogue.npcId] ?? [];
+  const shopItems = getNpcShopItems(npcDialogue.npcId, self.sect);
   const isShopNpc = shopItems.length > 0;
   const isDyeNpc = npcDialogue.services.includes('dye');
   const hasQuickServices =

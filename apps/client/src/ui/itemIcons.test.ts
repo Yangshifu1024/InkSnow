@@ -6,8 +6,8 @@ import {
   ALL_SECT_IDS,
   ITEM_TEMPLATES,
   MONSTER_TEMPLATES,
-  NPC_SHOPS,
   QUEST_DEFS,
+  getNpcShopItems,
   getSpawnZonesForMap,
 } from '@inksnow/shared';
 import { getItemIconUrl } from './itemIcons.js';
@@ -72,9 +72,10 @@ describe('Qingmo Town drop item icons & action skill icons coverage', () => {
 
   it('provides existing PNG icons for qian_manguan shop, Q1-Q6/T1 rewards, and all Lv.1-9 starter equipment', () => {
     const itemIds = new Set<string>();
-    const qmShop = NPC_SHOPS.qian_manguan ?? [];
-    for (const entry of qmShop) {
-      itemIds.add(entry);
+    for (const sect of ALL_SECT_IDS) {
+      for (const entry of getNpcShopItems('qian_manguan', sect)) {
+        itemIds.add(entry);
+      }
     }
     for (const quest of Object.values(QUEST_DEFS)) {
       if (!/^(Q[1-6]|T1)$/.test(quest.id)) continue;
