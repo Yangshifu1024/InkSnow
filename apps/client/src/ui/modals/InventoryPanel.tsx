@@ -255,7 +255,7 @@ export function InventoryPanel() {
                   )}
 
                   {item.enhanceLevel > 0 && (
-                    <span className="pointer-events-none absolute left-0.5 top-0.5 rounded bg-[#0c1114]/85 px-1 text-[9px] font-bold leading-tight text-[#f6dfad]">
+                    <span className="pointer-events-none absolute left-0.5 top-0.5 rounded px-1 py-px text-[9px] font-bold leading-none inksnow-slot-pill-gold">
                       +{item.enhanceLevel}
                     </span>
                   )}
@@ -283,7 +283,7 @@ export function InventoryPanel() {
                   )}
 
                   {item.quantity > 1 && (
-                    <span className="pointer-events-none absolute bottom-0.5 right-0.5 rounded bg-[#0c1114]/85 px-1 text-[9px] font-bold leading-tight text-[#f2cf82] tabular-nums">
+                    <span className="pointer-events-none absolute bottom-0.5 right-0.5 rounded px-1 py-px text-[10px] font-bold leading-none tabular-nums inksnow-slot-pill-qty">
                       {item.quantity}
                     </span>
                   )}
@@ -298,8 +298,8 @@ export function InventoryPanel() {
                     return (
                       <>
                         <span
-                          className={`pointer-events-none absolute bottom-1.5 right-0.5 rounded bg-[#0c1114]/88 px-1 text-[8px] font-bold leading-tight tabular-nums ${
-                            isHpPool ? 'text-[#ff9c90]' : 'text-[#8adcf5]'
+                          className={`pointer-events-none absolute bottom-1.5 right-0.5 rounded px-1 py-px text-[9px] font-bold leading-none tabular-nums ${
+                            isHpPool ? 'inksnow-slot-pill-hp' : 'inksnow-slot-pill-mp'
                           }`}
                         >
                           {formatPoolAmount(rem)}

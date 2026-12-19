@@ -27,7 +27,7 @@ const NODES: Array<{
     seal: '断浪',
     tone: 'vermilion',
     desc: '每点永久提供：+6 最小攻击、+9 最大攻击、+0.15% 暴击率（超出100%暴击率按1:2折算暴伤）',
-    cardCls: 'border-[#e05a47]/38 bg-[#311b18]/55',
+    cardCls: 'border-[#c84333]/45 bg-[#fae5e1]',
     titleCls: 'text-[#f8c2ba]',
   },
   {

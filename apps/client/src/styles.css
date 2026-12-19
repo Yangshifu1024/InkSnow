@@ -1228,6 +1228,35 @@ textarea {
 .inksnow-theme-paper .inksnow-btn-gold * {
   color: #241908;
 }
+/* 背包等物品格深底角标：强制高对比亮色文字与微描边，避免被纸面主题重映射为暗字 */
+.inksnow-slot-pill-qty,
+.inksnow-theme-paper .inksnow-slot-pill-qty {
+  background: rgba(24, 19, 15, 0.9);
+  color: #fff8ea;
+  border: 1px solid rgba(242, 207, 130, 0.34);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.9);
+}
+.inksnow-slot-pill-gold,
+.inksnow-theme-paper .inksnow-slot-pill-gold {
+  background: rgba(28, 21, 12, 0.92);
+  color: #ffe399;
+  border: 1px solid rgba(242, 207, 130, 0.48);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.9);
+}
+.inksnow-slot-pill-hp,
+.inksnow-theme-paper .inksnow-slot-pill-hp {
+  background: rgba(42, 14, 12, 0.92);
+  color: #ffd9d2;
+  border: 1px solid rgba(255, 166, 154, 0.42);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.9);
+}
+.inksnow-slot-pill-mp,
+.inksnow-theme-paper .inksnow-slot-pill-mp {
+  background: rgba(11, 27, 38, 0.92);
+  color: #d4f4ff;
+  border: 1px solid rgba(138, 220, 245, 0.42);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.9);
+}
 .inksnow-theme-paper .bg-\[\#0f171a\]\/90,
 .inksnow-theme-paper .bg-\[\#0d1618\],
 .inksnow-theme-paper .bg-\[\#0e1719\],

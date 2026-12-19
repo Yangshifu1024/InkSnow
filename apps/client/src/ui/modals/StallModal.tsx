@@ -148,7 +148,7 @@ export function StallModal() {
             {/* 左侧：摊位招牌与 12 格货架 */}
             <div className="space-y-3 md:col-span-7">
               {!inStarterSafeZone && (
-                <div className="rounded-xl border border-[#e05a47]/50 bg-[#311b18]/65 px-3.5 py-2 text-xs text-[#ffb4a9]">
+                <div className="rounded-xl border border-[#c84333]/50 bg-[#f9deda] px-3.5 py-2 text-xs font-medium text-[#942216]">
                   当前不在青墨镇安全区广场（110m 内），请回青墨镇广场后再开摊营业。
                 </div>
               )}

@@ -130,13 +130,13 @@ export function QuestModal({ onMoveToWorld }: QuestModalProps) {
                 key={qId}
                 className={`rounded-xl border p-4 transition ${
                   isReadyTurnIn
-                    ? 'border-[#f2cf82]/75 bg-[#362912]/65'
+                    ? 'border-[#c48d28] bg-[#faecc4] shadow-[0_0_10px_rgba(196,141,40,0.26)]'
                     : isActive
                       ? 'border-[#b8842d]/60 bg-[#f6e8c5]'
                       : isCompleted && !def.repeatable
                         ? 'border-[#3f7c66]/45 bg-[#e4f1ea] opacity-85'
                         : lockReason
-                          ? 'border-[rgba(107,82,52,0.2)] bg-[#ebe2cd]/75 opacity-75'
+                          ? 'border-[rgba(107,82,52,0.24)] bg-[#ece3ce] opacity-90'
                           : 'inksnow-lacquer-subcard'
                 }`}
               >
@@ -223,7 +223,7 @@ export function QuestModal({ onMoveToWorld }: QuestModalProps) {
                       {rewardItemsText ? ` · ${rewardItemsText}` : ''}
                     </span>
                     {lockReason && (
-                      <span className="rounded border border-[#e05a47]/35 bg-[#3a1f1d]/70 px-2 py-0.5 text-[10px] text-[#ffb4a9]">
+                      <span className="rounded border border-[#c84333]/50 bg-[#f7dad6] px-2 py-0.5 text-[10px] font-semibold text-[#942216]">
                         {lockReason}
                       </span>
                     )}
