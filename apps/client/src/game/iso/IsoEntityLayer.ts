@@ -167,6 +167,89 @@ export interface IsoPlayerEntity {
   stallBanner: Container | null;
 }
 
+export const MONSTER_DEATH_HOLD_MS = 1200;
+export const MONSTER_DEATH_FADE_MS = 700;
+export const MONSTER_RESPAWN_FADE_MS = 450;
+
+export interface MonsterLifecycleVisual {
+  visible: boolean;
+  rootAlpha: number;
+  scaleMul: number;
+  showOverheadUi: boolean;
+  shouldTriggerDespawnPuff: boolean;
+}
+
+export function computeMonsterLifecycleVisual(params: {
+  isDead: boolean;
+  deadSince: number | null;
+  despawnPuffPlayed: boolean;
+  spawnedAt: number | null;
+  nowMs: number;
+}): MonsterLifecycleVisual {
+  const { isDead, deadSince, despawnPuffPlayed, spawnedAt, nowMs } = params;
+  if (isDead) {
+    if (deadSince === null || deadSince <= 0) {
+      return {
+        visible: false,
+        rootAlpha: 0,
+        scaleMul: 1,
+        showOverheadUi: false,
+        shouldTriggerDespawnPuff: false,
+      };
+    }
+    const elapsed = Math.max(0, nowMs - deadSince);
+    if (elapsed < MONSTER_DEATH_HOLD_MS) {
+      return {
+        visible: true,
+        rootAlpha: 1,
+        scaleMul: 1,
+        showOverheadUi: false,
+        shouldTriggerDespawnPuff: false,
+      };
+    }
+    if (elapsed < MONSTER_DEATH_HOLD_MS + MONSTER_DEATH_FADE_MS) {
+      const fadeT = (elapsed - MONSTER_DEATH_HOLD_MS) / MONSTER_DEATH_FADE_MS;
+      return {
+        visible: true,
+        rootAlpha: Math.max(0, 1 - fadeT),
+        scaleMul: 1 - 0.08 * fadeT,
+        showOverheadUi: false,
+        shouldTriggerDespawnPuff: !despawnPuffPlayed,
+      };
+    }
+    return {
+      visible: false,
+      rootAlpha: 0,
+      scaleMul: 1,
+      showOverheadUi: false,
+      shouldTriggerDespawnPuff: !despawnPuffPlayed,
+    };
+  }
+
+  if (spawnedAt !== null) {
+    const elapsed = Math.max(0, nowMs - spawnedAt);
+    if (elapsed < MONSTER_RESPAWN_FADE_MS) {
+      const t = elapsed / MONSTER_RESPAWN_FADE_MS;
+      const easeOut = 1 - (1 - t) * (1 - t);
+      return {
+        visible: true,
+        rootAlpha: easeOut,
+        scaleMul: 0.72 + 0.28 * easeOut,
+        showOverheadUi: t >= 0.35,
+        shouldTriggerDespawnPuff: false,
+      };
+    }
+  }
+
+  return {
+    visible: true,
+    rootAlpha: 1,
+    scaleMul: 1,
+    showOverheadUi: true,
+    shouldTriggerDespawnPuff: false,
+  };
+}
+
 export interface IsoMonsterEntity {
   id: string;
   templateId: string;
@@ -189,13 +272,18 @@ export interface IsoMonsterEntity {
   lungeUntil: number;
   heavyHitUntil: number;
   deadSince: number | null;
+  despawnPuffPlayed: boolean;
+  spawnedAt: number | null;
   root: Container;
   bodyContainer: Container;
   animSprite: Sprite | null;
   animSheet: LoadedAnimatedMonster | null;
   animTime: number;
   lastAnimState: MonsterAnimStateKey;
+  bossRing: Graphics | null;
+  hpBg: Graphics;
   hpFill: Graphics;
+  nameText: Text;
 }
 
 export interface IsoNpcEntity {
@@ -640,6 +728,9 @@ export class IsoEntityLayer {
     this.hills = hills;
   }
 
+  onMonsterDespawnPuff?: (x: number, z: number, scale: number, isBoss: boolean) => void;
+  onMonsterRespawn?: (x: number, z: number, scale: number, isBoss: boolean) => void;
+
   constructor(
     private readonly sortableLayer: Container,
     private readonly registry: IsoSpriteRegistry,
@@ -900,18 +991,38 @@ export class IsoEntityLayer {
         vis = this.createMonsterEntity(mid, m);
         this.monsters.set(mid, vis);
       } else {
-        vis.targetX = m.x;
-        vis.targetZ = m.z;
+        const wasDead = vis.state === 'dead' || vis.hp <= 0;
+        const isDead = m.state === 'dead' || m.hp <= 0;
         vis.yaw = m.yaw;
         vis.hp = m.hp;
         vis.maxHp = Math.max(1, m.maxHp);
         vis.state = m.state;
-        if (m.state === 'dead' || m.hp <= 0) {
-          if (vis.deadSince === null) vis.deadSince = performance.now();
-        } else {
+        if (!wasDead && isDead) {
+          vis.deadSince = performance.now();
+          vis.despawnPuffPlayed = false;
+          vis.spawnedAt = null;
+          vis.targetX = m.x;
+          vis.targetZ = m.z;
+        } else if (wasDead && !isDead) {
+          vis.x = m.x;
+          vis.z = m.z;
+          vis.targetX = m.x;
+          vis.targetZ = m.z;
           vis.deadSince = null;
+          vis.despawnPuffPlayed = false;
+          vis.spawnedAt = performance.now();
+          vis.animTime = 0;
+          vis.lastAnimState = 'idle';
+          vis.bodyContainer.rotation = 0;
+          vis.root.visible = true;
+          this.onMonsterRespawn?.(m.x, m.z, vis.scale, vis.isBoss);
+        } else {
+          vis.targetX = m.x;
+          vis.targetZ = m.z;
+          if (!isDead) {
+            vis.deadSince = null;
+          }
         }
-        const isDead = m.state === 'dead' || m.hp <= 0;
         vis.root.eventMode = isDead ? 'none' : 'static';
       }
       const pct = Math.max(0, Math.min(1, vis.hp / Math.max(1, vis.maxHp)));
@@ -1150,8 +1261,9 @@ export class IsoEntityLayer {
     shadow.ellipse(0, 2, 20 * scale, 9 * scale).fill({ color: 0x16201a, alpha: 0.3 });
     root.addChild(shadow);
 
+    let bossRing: Graphics | null = null;
     if (m.isBoss) {
-      const bossRing = new Graphics();
+      bossRing = new Graphics();
       bossRing.ellipse(0, 0, 28 * scale, 14 * scale).stroke({ color: 0xfbbf24, width: 2.5, alpha: 0.85 });
       root.addChild(bossRing);
     }
@@ -1200,6 +1312,14 @@ export class IsoEntityLayer {
     makeHitAreaEvent(root);
     const isDead = m.state === 'dead' || m.hp <= 0;
     root.eventMode = isDead ? 'none' : 'static';
+    if (isDead) {
+      root.visible = false;
+      root.alpha = 0;
+      hpBg.visible = false;
+      hpFill.visible = false;
+      nameText.visible = false;
+      if (bossRing) bossRing.visible = false;
+    }
     this.sortableLayer.addChild(root);
 
     return {
@@ -1223,14 +1343,19 @@ export class IsoEntityLayer {
       hitFlashUntil: 0,
       lungeUntil: 0,
       heavyHitUntil: 0,
-      deadSince: m.state === 'dead' || m.hp <= 0 ? performance.now() : null,
+      deadSince: isDead ? 0 : null,
+      despawnPuffPlayed: isDead,
+      spawnedAt: null,
       root,
       bodyContainer,
       animSprite,
       animSheet,
       animTime: 0,
-      lastAnimState: m.state === 'dead' || m.hp <= 0 ? 'death' : 'idle',
+      lastAnimState: isDead ? 'death' : 'idle',
+      bossRing,
+      hpBg,
       hpFill,
+      nameText,
     };
   }
 
@@ -1833,6 +1958,33 @@ export class IsoEntityLayer {
       m.root.zIndex = Math.round(scr.sy);
 
       const isDead = m.state === 'dead' || m.hp <= 0;
+      const lifecycle = computeMonsterLifecycleVisual({
+        isDead,
+        deadSince: m.deadSince,
+        despawnPuffPlayed: m.despawnPuffPlayed,
+        spawnedAt: m.spawnedAt,
+        nowMs,
+      });
+      if (lifecycle.shouldTriggerDespawnPuff) {
+        m.despawnPuffPlayed = true;
+        this.onMonsterDespawnPuff?.(m.x, m.z, m.scale, m.isBoss);
+      }
+      if (!isDead && m.spawnedAt !== null && nowMs - m.spawnedAt >= MONSTER_RESPAWN_FADE_MS) {
+        m.spawnedAt = null;
+      }
+      m.root.visible = lifecycle.visible;
+      if (!lifecycle.visible) {
+        continue;
+      }
+      m.hpBg.visible = lifecycle.showOverheadUi;
+      m.hpFill.visible = lifecycle.showOverheadUi;
+      m.nameText.visible = lifecycle.showOverheadUi;
+      if (m.bossRing) {
+        m.bossRing.visible = !isDead;
+      }
+      m.root.alpha = lifecycle.rootAlpha;
+
+      const flipSign = !m.animSheet && m.bodyContainer.scale.x < 0 ? -1 : 1;
       if (m.animSheet && m.animSprite) {
         const animState: MonsterAnimStateKey = isDead
           ? 'death'
@@ -1861,29 +2013,31 @@ export class IsoEntityLayer {
 
         m.bodyContainer.rotation = 0;
         m.bodyContainer.position.y = 0;
-        m.root.alpha = isDead ? 0.7 : 1;
         if (isDead) {
           m.bodyContainer.position.x = 0;
-          m.bodyContainer.scale.y = 1;
+          m.bodyContainer.scale.set(lifecycle.scaleMul, lifecycle.scaleMul);
           m.bodyContainer.tint = 0xffffff;
         } else if (nowMs < m.heavyHitUntil) {
           const remainRatio = Math.max(0, Math.min(1, (m.heavyHitUntil - nowMs) / 240));
-          m.bodyContainer.scale.y = 0.84 + 0.16 * (1 - remainRatio);
+          const squashY = 0.84 + 0.16 * (1 - remainRatio);
+          m.bodyContainer.scale.set(lifecycle.scaleMul, squashY * lifecycle.scaleMul);
           m.bodyContainer.position.x = Math.sin(nowMs * 0.09) * 3.5 * remainRatio;
           m.bodyContainer.tint = 0xfff3c4;
         } else {
-          m.bodyContainer.scale.y = 1;
+          m.bodyContainer.scale.set(lifecycle.scaleMul, lifecycle.scaleMul);
           m.bodyContainer.position.x = 0;
           m.bodyContainer.tint = nowMs < m.hitFlashUntil ? 0xffaaaa : 0xffffff;
         }
       } else if (isDead) {
-        m.bodyContainer.rotation = Math.PI * 0.45;
+        const tipT =
+          m.deadSince !== null && m.deadSince > 0
+            ? Math.min(1, Math.max(0, (nowMs - m.deadSince) / 320))
+            : 1;
+        m.bodyContainer.rotation = Math.PI * 0.45 * tipT;
         m.bodyContainer.position.x = 0;
-        m.bodyContainer.scale.y = 1;
-        m.root.alpha = 0.4;
+        m.bodyContainer.scale.set(flipSign * lifecycle.scaleMul, lifecycle.scaleMul);
       } else {
         m.bodyContainer.rotation = 0;
-        m.root.alpha = 1;
         const bounce = moving
           ? Math.abs(Math.sin(nowSec * 11)) * 6
           : Math.sin(nowSec * 3.2 + m.x) * 1.6;
@@ -1891,11 +2045,12 @@ export class IsoEntityLayer {
         m.bodyContainer.position.y = -bounce + lungeY;
         if (nowMs < m.heavyHitUntil) {
           const remainRatio = Math.max(0, Math.min(1, (m.heavyHitUntil - nowMs) / 240));
-          m.bodyContainer.scale.y = 0.84 + 0.16 * (1 - remainRatio);
+          const squashY = 0.84 + 0.16 * (1 - remainRatio);
+          m.bodyContainer.scale.set(flipSign * lifecycle.scaleMul, squashY * lifecycle.scaleMul);
           m.bodyContainer.position.x = Math.sin(nowMs * 0.09) * 3.5 * remainRatio;
           m.bodyContainer.tint = 0xfff3c4;
         } else {
-          m.bodyContainer.scale.y = 1;
+          m.bodyContainer.scale.set(flipSign * lifecycle.scaleMul, lifecycle.scaleMul);
           m.bodyContainer.position.x = 0;
           m.bodyContainer.tint = nowMs < m.hitFlashUntil ? 0xffaaaa : 0xffffff;
         }

@@ -15,6 +15,12 @@ export const SKILL_ICON_URLS: Partial<Record<AnySkillId, string>> = {
   blade_moyan_feixue: '/assets/iso/icons/skills/blade_moyan_feixue.png',
 };
 
+export const ACTION_SKILL_ICON_URLS = {
+  meditate: '/assets/iso/icons/skills/action_meditate.png',
+  recall: '/assets/iso/icons/skills/action_recall.png',
+  pickup: '/assets/iso/icons/skills/action_pickup.png',
+} as const;
+
 /**
  * 获取技能静态图标 URL；尚未配置图标的技能返回 null，由 UI 自动回退至文字槽位样式
  */

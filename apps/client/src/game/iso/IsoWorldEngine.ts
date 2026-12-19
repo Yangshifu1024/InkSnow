@@ -566,6 +566,12 @@ export class IsoWorldEngine implements WorldCanvasHandle {
       registry,
       mapRenderer.groundVfxLayer,
     );
+    entityLayer.onMonsterDespawnPuff = (x, z, scale, isBoss) => {
+      vfxLayer.spawnMonsterDespawnPuff(x, z, scale, isBoss);
+    };
+    entityLayer.onMonsterRespawn = (x, z, scale, isBoss) => {
+      vfxLayer.spawnMonsterRespawnEffect(x, z, scale, isBoss);
+    };
 
     this.mapRenderer = mapRenderer;
     this.entityLayer = entityLayer;

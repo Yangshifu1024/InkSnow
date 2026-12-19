@@ -23,7 +23,7 @@ import {
 import { zoneClient } from '../net/colyseusClient.js';
 import { isQuestReadyForTurnIn } from '../game/iso/npcQuestIndicator.js';
 import { useHudStore } from '../state/hudStore.js';
-import { getSkillIconUrl } from './skillIcons.js';
+import { ACTION_SKILL_ICON_URLS, getSkillIconUrl } from './skillIcons.js';
 import { getItemIconUrl } from './itemIcons.js';
 import {
   DEFAULT_CHAT_HEIGHT,
@@ -1104,7 +1104,9 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                     .reduce((acc, i) => acc + i.quantity, 0);
                 const recallCdMs = Math.max(0, (self.recallCooldownEndsAt ?? 0) - nowMs);
                 const recallInCombat = (self.combatEndsAt ?? 0) > nowMs;
-                const isRecalling = self.activeCast?.kind === 'recall';
+                const isRecalling = Boolean(
+                  self.activeCast && self.activeCast.kind === 'recall' && nowMs < self.activeCast.endsAt,
+                );
                 const recallMapName = WORLD_MAPS[self.mapId]?.name ?? '当前地图';
                 const mpPotionId = self.hotbar.mpPotionId;
                 const hpPotionId = self.hotbar.hpPotionId;
@@ -1137,6 +1139,12 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                     : self.faction === 'evil'
                       ? 'inksnow-skill-slot-faction-evil'
                       : 'inksnow-skill-slot-faction-none';
+                const qinggongFlowClass =
+                  self.faction === 'righteous'
+                    ? 'inksnow-slot-flow-azure'
+                    : self.faction === 'evil'
+                      ? 'inksnow-slot-flow-ember'
+                      : 'inksnow-slot-flow-gold';
 
                 return (
                   <>
@@ -1159,18 +1167,29 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                         })
                       }
                       onMouseLeave={hideBarTip}
-                      className={`group flex h-11 w-14 flex-col items-center justify-between rounded-xl px-1 py-1 text-[10px] font-semibold ${
+                      className={`group relative flex h-11 w-14 flex-col items-center justify-between overflow-hidden rounded-xl px-1 py-1 text-[10px] font-semibold ${
                         self.isMeditating
-                          ? 'inksnow-btn-jade'
+                          ? 'inksnow-skill-slot border-[#6ee7b7]/65 text-[#ecfdf5] shadow-[0_0_14px_rgba(52,211,153,0.48)]'
                           : 'inksnow-skill-slot text-[#dcd1bf]'
                       }`}
                     >
-                      <span className="self-start rounded bg-[#0b1014]/65 px-1 text-[9px] font-bold text-[#f2cf82] transition-colors group-hover:bg-[#f2cf82] group-hover:text-[#1b1407]">
+                      <img
+                        src={ACTION_SKILL_ICON_URLS.meditate}
+                        alt="打坐"
+                        className="pointer-events-none absolute inset-0 h-full w-full object-cover transition duration-200 ease-out group-hover:scale-110 group-hover:brightness-115"
+                      />
+                      <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090d10]/88 via-[#090d10]/20 to-[#090d10]/55" />
+                      {self.isMeditating && (
+                        <span
+                          aria-hidden="true"
+                          className="inksnow-slot-flow-ring inksnow-slot-flow-jade"
+                        />
+                      )}
+                      <span className="relative z-10 self-start rounded bg-[#0b1014]/75 px-1 text-[9px] font-bold text-[#f2cf82] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] transition-colors group-hover:bg-[#f2cf82] group-hover:text-[#1b1407]">
                         Z
                       </span>
-                      <span className="font-serif-wuxia text-[11px]">打坐</span>
-                      <span className="text-[8px] text-[#9e9482]">
-                        {self.isMeditating ? '调息中' : '回血蓝'}
+                      <span className="font-serif-wuxia relative z-10 pb-0.5 text-[11px] text-[#f4ede0] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                        打坐
                       </span>
                     </button>
 
@@ -1211,24 +1230,40 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                         })
                       }
                       onMouseLeave={hideBarTip}
-                      className={`inksnow-skill-slot group flex h-11 w-14 flex-col items-center justify-between rounded-xl px-1 py-1 text-[10px] font-medium text-[#9ae3c8] ${
+                      className={`inksnow-skill-slot group relative flex h-11 w-14 flex-col items-center justify-between overflow-hidden rounded-xl px-1 py-1 text-[10px] font-medium text-[#9ae3c8] ${
                         isRecalling
-                          ? 'border-[#38bdf8] bg-[#0f2936]/90 shadow-[0_0_12px_rgba(56,189,248,0.45)]'
+                          ? 'border-[#7dd3fc]/70 bg-[#0f2936]/90 shadow-[0_0_14px_rgba(56,189,248,0.52)]'
                           : recallCdMs > 0 || recallInCombat
-                            ? 'opacity-60'
+                            ? 'opacity-65'
                             : ''
                       }`}
                     >
-                      <div className="flex w-full items-center justify-between px-0.5 text-[9px]">
-                        <span className="rounded bg-[#0b1014]/65 px-1 font-bold text-[#f2cf82] transition-colors group-hover:bg-[#f2cf82] group-hover:text-[#1b1407]">
+                      <img
+                        src={ACTION_SKILL_ICON_URLS.recall}
+                        alt="回城"
+                        className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition duration-200 ease-out ${
+                          recallCdMs > 0 || recallInCombat
+                            ? 'grayscale opacity-65'
+                            : 'group-hover:scale-110 group-hover:brightness-115'
+                        }`}
+                      />
+                      <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090d10]/88 via-[#090d10]/20 to-[#090d10]/55" />
+                      {isRecalling && (
+                        <span
+                          aria-hidden="true"
+                          className="inksnow-slot-flow-ring inksnow-slot-flow-azure"
+                        />
+                      )}
+                      <div className="relative z-10 flex w-full items-center justify-between px-0.5 text-[9px]">
+                        <span className="rounded bg-[#0b1014]/75 px-1 font-bold text-[#f2cf82] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] transition-colors group-hover:bg-[#f2cf82] group-hover:text-[#1b1407]">
                           X
                         </span>
                         <span
                           className={
                             recallCdMs > 0
-                              ? 'tabular-nums text-[#f2cf82]'
+                              ? 'tabular-nums font-bold text-[#f2cf82] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]'
                               : recallInCombat
-                                ? 'text-[#ff8f80]'
+                                ? 'font-bold text-[#ff8f80] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]'
                                 : 'text-[#b6aa96]'
                           }
                         >
@@ -1239,13 +1274,8 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                               : ''}
                         </span>
                       </div>
-                      <img
-                        src="./assets/iso/effects/gowaypoint_icon.png"
-                        alt="回城"
-                        className="h-4 w-8 object-contain transition-transform duration-200 group-hover:scale-110"
-                      />
-                      <span className="text-[8px] leading-none text-[#9de1f5]">
-                        {isRecalling ? '吟唱中' : recallCdMs > 0 ? '冷却中' : '回城'}
+                      <span className="font-serif-wuxia relative z-10 pb-0.5 text-[11px] text-[#f4ede0] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                        回城
                       </span>
                     </button>
 
@@ -1311,7 +1341,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                             {isMpPool ? formatPoolAmount(mpPoolTotal) : `×${mpCount}`}
                           </span>
                         </div>
-                        <div className="flex items-center justify-center gap-0.5">
+                        <div className="flex w-full items-center justify-center gap-0.5 pr-2.5 pb-0.5">
                           {mpIconUrl && (
                             <img
                               src={mpIconUrl}
@@ -1323,9 +1353,6 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                             {MP_POTION_SHORT_LABELS[mpPotionId] ?? '蓝药'}
                           </span>
                         </div>
-                        <span className="text-[7.5px] text-[#7fa4b3]">
-                          {isMpPool ? '内力池' : '蓝药'}
-                        </span>
                       </button>
                       <button
                         type="button"
@@ -1450,7 +1477,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                             {isHpPool ? formatPoolAmount(hpPoolTotal) : `×${hpCount}`}
                           </span>
                         </div>
-                        <div className="flex items-center justify-center gap-0.5">
+                        <div className="flex w-full items-center justify-center gap-0.5 pr-2.5 pb-0.5">
                           {hpIconUrl && (
                             <img
                               src={hpIconUrl}
@@ -1462,9 +1489,6 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                             {HP_POTION_SHORT_LABELS[hpPotionId] ?? '红药'}
                           </span>
                         </div>
-                        <span className="text-[7.5px] text-[#b08782]">
-                          {isHpPool ? '气血池' : '红药'}
-                        </span>
                       </button>
                       <button
                         type="button"
@@ -1579,6 +1603,12 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                         {qinggongUnlocked && (
                           <span aria-hidden="true" className="inksnow-slot-sheen" />
                         )}
+                        {self.isQinggongActive && (
+                          <span
+                            aria-hidden="true"
+                            className={`inksnow-slot-flow-ring ${qinggongFlowClass}`}
+                          />
+                        )}
                         <span
                           className={`relative z-10 self-start rounded px-1 text-[9px] font-bold drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] transition-colors ${
                             qinggongUnlocked
@@ -1588,15 +1618,8 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                         >
                           Q
                         </span>
-                        <span className="font-serif-wuxia relative z-10 text-[11px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                        <span className="font-serif-wuxia relative z-10 pb-0.5 text-[11px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
                           轻功
-                        </span>
-                        <span className="relative z-10 text-[8px] text-[#dcd1bf] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
-                          {qinggongUnlocked
-                            ? self.isQinggongActive
-                              ? '御风中'
-                              : '开关'
-                            : `Lv.${qinggongSkill?.unlockLevel ?? 20}`}
                         </span>
                       </button>
                     </div>
@@ -1620,28 +1643,35 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                         })
                       }
                       onMouseLeave={hideBarTip}
-                      className={`group flex h-11 w-14 flex-col items-center justify-between rounded-xl px-1 py-1 text-[10px] font-semibold transition duration-150 hover:-translate-y-0.5 ${
+                      className={`group relative flex h-11 w-14 flex-col items-center justify-between overflow-hidden rounded-xl px-1 py-1 text-[10px] font-semibold transition duration-150 hover:-translate-y-0.5 ${
                         nearestLootId
-                          ? 'inksnow-btn-gold'
+                          ? 'border border-[#f2cf82] shadow-[0_0_12px_rgba(242,207,130,0.45)]'
                           : 'inksnow-skill-slot text-[#dcd1bf]'
                       }`}
                     >
+                      <img
+                        src={ACTION_SKILL_ICON_URLS.pickup}
+                        alt="拾取"
+                        className="pointer-events-none absolute inset-0 h-full w-full object-cover transition duration-200 ease-out group-hover:scale-110 group-hover:brightness-115"
+                      />
+                      <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090d10]/88 via-[#090d10]/20 to-[#090d10]/55" />
+                      {nearestLootId && (
+                        <span
+                          aria-hidden="true"
+                          className="inksnow-slot-flow-ring inksnow-slot-flow-gold"
+                        />
+                      )}
                       <span
-                        className={`self-start rounded px-1 text-[9px] font-bold transition-colors ${
+                        className={`relative z-10 self-start rounded px-1 text-[9px] font-bold drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] transition-colors ${
                           nearestLootId
-                            ? 'bg-[#2b1d07]/20 text-[#2b1d07]'
-                            : 'bg-[#0b1014]/65 text-[#f2cf82] group-hover:bg-[#f2cf82] group-hover:text-[#1b1407]'
+                            ? 'bg-[#f2cf82] text-[#1b1407]'
+                            : 'bg-[#0b1014]/75 text-[#f2cf82] group-hover:bg-[#f2cf82] group-hover:text-[#1b1407]'
                         }`}
                       >
                         E
                       </span>
-                      <span className="font-serif-wuxia text-[11px]">拾取</span>
-                      <span
-                        className={`text-[8px] ${
-                          nearestLootId ? 'text-[#3c290a]' : 'text-[#9e9482]'
-                        }`}
-                      >
-                        {nearestLootId ? '有掉落' : '附近'}
+                      <span className="font-serif-wuxia relative z-10 pb-0.5 text-[11px] text-[#f4ede0] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                        拾取
                       </span>
                     </button>
                   </>

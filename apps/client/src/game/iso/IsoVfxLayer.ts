@@ -316,6 +316,17 @@ export class IsoVfxLayer {
   private zhenyueRoars: ZhenyueZhanhouEffect[] = [];
   private moxueCyclones: MoxueXuanfengEffect[] = [];
   private moyanBursts: MoyanFeixueBurstEffect[] = [];
+  private puffs: Array<{
+    g: Graphics;
+    layer: Container;
+    vx: number;
+    vy: number;
+    life: number;
+    maxLife: number;
+    startScale: number;
+    endScale: number;
+    baseAlpha: number;
+  }> = [];
   private basicSlashCombo = 0;
   private shakeStrength = 0;
 
@@ -337,6 +348,87 @@ export class IsoVfxLayer {
       this.portals.push({ sprite, life: 0, maxLife: 0.9 });
     }
     this.spawnHitSparks(x, z, 0x38bdf8, 12);
+  }
+
+  spawnMonsterDespawnPuff(x: number, z: number, scale = 1, isBoss = false): void {
+    const scr = worldToIsoScreen(x, z);
+    const colors = isBoss
+      ? [0xf6dfad, 0xf3efe4, 0xd8e2d5, 0xa8b8b0]
+      : [0xf3efe4, 0xd8e2d5, 0xa8b8b0];
+    const count = isBoss ? 10 : 7;
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+      const dist = (6 + Math.random() * 14) * scale;
+      const radius = (isBoss ? 11 : 8) * scale + Math.random() * 6 * scale;
+      const color = colors[i % colors.length]!;
+      const g = new Graphics();
+      g.circle(0, 0, radius).fill({ color });
+      g.position.set(
+        scr.sx + Math.cos(angle) * dist,
+        scr.sy - 14 * scale + Math.sin(angle) * dist * 0.45,
+      );
+      this.vfxLayer.addChild(g);
+      this.puffs.push({
+        g,
+        layer: this.vfxLayer,
+        vx: (Math.random() - 0.5) * 48,
+        vy: -(26 + Math.random() * 26),
+        life: 0,
+        maxLife: 0.55 + Math.random() * 0.2,
+        startScale: 0.55,
+        endScale: 1.45,
+        baseAlpha: isBoss ? 0.68 : 0.58,
+      });
+    }
+  }
+
+  spawnMonsterRespawnEffect(x: number, z: number, scale = 1, isBoss = false): void {
+    const scr = worldToIsoScreen(x, z);
+    const ring = new Graphics();
+    ring.ellipse(0, 0, 24 * scale, 12 * scale).stroke({
+      color: isBoss ? 0xfbbf24 : 0xd9f2e6,
+      width: isBoss ? 2.8 : 2,
+      alpha: 0.75,
+    });
+    ring.position.set(scr.sx, scr.sy);
+    this.groundVfxLayer.addChild(ring);
+    this.puffs.push({
+      g: ring,
+      layer: this.groundVfxLayer,
+      vx: 0,
+      vy: 0,
+      life: 0,
+      maxLife: 0.45,
+      startScale: 0.45,
+      endScale: 1.35,
+      baseAlpha: 0.85,
+    });
+
+    const colors = isBoss ? [0xfde68a, 0xf4f1e6, 0xccecd8] : [0xf4f1e6, 0xccecd8];
+    const count = isBoss ? 8 : 5;
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+      const dist = (8 + Math.random() * 12) * scale;
+      const radius = (isBoss ? 9 : 6.5) * scale + Math.random() * 4.5 * scale;
+      const g = new Graphics();
+      g.circle(0, 0, radius).fill({ color: colors[i % colors.length]! });
+      g.position.set(
+        scr.sx + Math.cos(angle) * dist,
+        scr.sy - 6 * scale + Math.sin(angle) * dist * 0.35,
+      );
+      this.vfxLayer.addChild(g);
+      this.puffs.push({
+        g,
+        layer: this.vfxLayer,
+        vx: Math.cos(angle) * 14,
+        vy: -(18 + Math.random() * 22),
+        life: 0,
+        maxLife: 0.42 + Math.random() * 0.13,
+        startScale: 0.5,
+        endScale: 1.28,
+        baseAlpha: isBoss ? 0.62 : 0.5,
+      });
+    }
   }
 
   getCameraShakeOffset(): { x: number; y: number } {
@@ -1038,6 +1130,22 @@ export class IsoVfxLayer {
         p.g.position.y += p.vy * dt;
         p.vy += 180 * dt;
         p.g.alpha = 1 - t;
+      }
+    }
+
+    for (let i = this.puffs.length - 1; i >= 0; i--) {
+      const pf = this.puffs[i]!;
+      pf.life += dt;
+      const t = pf.life / pf.maxLife;
+      if (t >= 1) {
+        pf.layer.removeChild(pf.g);
+        pf.g.destroy();
+        this.puffs.splice(i, 1);
+      } else {
+        pf.g.position.x += pf.vx * dt;
+        pf.g.position.y += pf.vy * dt;
+        pf.g.scale.set(pf.startScale + (pf.endScale - pf.startScale) * t);
+        pf.g.alpha = pf.baseAlpha * (1 - t);
       }
     }
 
@@ -1921,5 +2029,10 @@ export class IsoVfxLayer {
       f.text.destroy();
     }
     this.texts = [];
+    for (const pf of this.puffs) {
+      pf.layer.removeChild(pf.g);
+      pf.g.destroy();
+    }
+    this.puffs = [];
   }
 }

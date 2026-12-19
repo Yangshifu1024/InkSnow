@@ -562,6 +562,68 @@ textarea {
   color: #6b655b;
 }
 
+/* ===== 动作槽生效中 / 进行中边框流光环 ===== */
+.inksnow-slot-flow-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  pointer-events: none;
+  z-index: 20;
+  overflow: hidden;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+.inksnow-slot-flow-ring::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 200%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(0deg);
+  background: conic-gradient(
+    from 0deg,
+    var(--flow-color-base, rgba(217, 167, 74, 0.28)) 0deg,
+    var(--flow-color-mid, rgba(242, 207, 130, 0.95)) 55deg,
+    var(--flow-color-bright, #fffbeb) 82deg,
+    var(--flow-color-base, rgba(217, 167, 74, 0.28)) 98deg,
+    var(--flow-color-base, rgba(217, 167, 74, 0.28)) 180deg,
+    var(--flow-color-mid, rgba(242, 207, 130, 0.95)) 235deg,
+    var(--flow-color-bright, #fffbeb) 262deg,
+    var(--flow-color-base, rgba(217, 167, 74, 0.28)) 278deg,
+    var(--flow-color-base, rgba(217, 167, 74, 0.28)) 360deg
+  );
+  animation: inksnowBorderFlow 1.8s linear infinite;
+  will-change: transform;
+}
+.inksnow-slot-flow-jade {
+  --flow-color-base: rgba(52, 211, 153, 0.26);
+  --flow-color-mid: rgba(110, 231, 183, 0.95);
+  --flow-color-bright: #ecfdf5;
+}
+.inksnow-slot-flow-azure {
+  --flow-color-base: rgba(56, 189, 248, 0.28);
+  --flow-color-mid: rgba(125, 211, 252, 0.96);
+  --flow-color-bright: #f0f9ff;
+}
+.inksnow-slot-flow-ember {
+  --flow-color-base: rgba(249, 115, 22, 0.28);
+  --flow-color-mid: rgba(251, 146, 60, 0.96);
+  --flow-color-bright: #fff7ed;
+}
+.inksnow-slot-flow-gold {
+  --flow-color-base: rgba(217, 167, 74, 0.28);
+  --flow-color-mid: rgba(242, 207, 130, 0.96);
+  --flow-color-bright: #fffbeb;
+}
+
 /* ===== 滚动条 ===== */
 .inksnow-scroll::-webkit-scrollbar {
   width: 6px;
@@ -649,6 +711,15 @@ textarea {
   }
 }
 
+@keyframes inksnowBorderFlow {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
 @keyframes inksnowTooltipIn {
   from {
     opacity: 0;
@@ -672,6 +743,9 @@ textarea {
     animation: none !important;
   }
   .group:hover:not(:disabled) .inksnow-slot-sheen {
+    animation: none !important;
+  }
+  .inksnow-slot-flow-ring::before {
     animation: none !important;
   }
 }

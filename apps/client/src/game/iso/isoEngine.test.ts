@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { Container } from 'pixi.js';
 import { BLADE_SKILL_ORDER, worldToIsoScreen } from '@inksnow/shared';
 import {
+  MONSTER_DEATH_FADE_MS,
+  MONSTER_DEATH_HOLD_MS,
+  MONSTER_RESPAWN_FADE_MS,
   computeBridgeArchLiftPx,
   computeHillMoundLiftPx,
+  computeMonsterLifecycleVisual,
   computeOverheadBarWidths,
   computePlayerSpriteScale,
   pickIsoEntityAt,
@@ -521,7 +525,8 @@ describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
       isLegendary: true,
     });
 
-    expect(getItemIconUrl('cloth_robe')).toBeNull();
+    expect(getItemIconUrl('cloth_robe')).toBe('/assets/iso/icons/armors/cloth_robe.png');
+    expect(getItemIconUrl('blade_ar_lv100')).toBeNull();
     expect(getItemIconUrl(null)).toBeNull();
   });
 
@@ -1036,5 +1041,125 @@ describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
     expect(computeHillMoundLiftPx(-252 + 24, -76, hills, 22)).toBeCloseTo(0, 5);
     expect(computeHillMoundLiftPx(-252, -76 + 19, hills, 22)).toBeCloseTo(0, 5);
     expect(computeHillMoundLiftPx(0, 0, hills, 22)).toBe(0);
+  });
+
+  it('drives monster death despawn (hold -> puff fade -> hide) and respawn ease-in cleanly', () => {
+    // Already dead on AOI entry -> hidden immediately with no puff
+    expect(
+      computeMonsterLifecycleVisual({
+        isDead: true,
+        deadSince: 0,
+        despawnPuffPlayed: true,
+        spawnedAt: null,
+        nowMs: 5000,
+      }),
+    ).toEqual({
+      visible: false,
+      rootAlpha: 0,
+      scaleMul: 1,
+      showOverheadUi: false,
+      shouldTriggerDespawnPuff: false,
+    });
+
+    // Fresh death hold phase: visible, opaque, overhead UI hidden, no puff yet
+    expect(
+      computeMonsterLifecycleVisual({
+        isDead: true,
+        deadSince: 1000,
+        despawnPuffPlayed: false,
+        spawnedAt: null,
+        nowMs: 1000 + MONSTER_DEATH_HOLD_MS - 100,
+      }),
+    ).toEqual({
+      visible: true,
+      rootAlpha: 1,
+      scaleMul: 1,
+      showOverheadUi: false,
+      shouldTriggerDespawnPuff: false,
+    });
+
+    // Mid fade phase: triggers puff once, fades alpha & shrinks slightly
+    const fadeMid = computeMonsterLifecycleVisual({
+      isDead: true,
+      deadSince: 1000,
+      despawnPuffPlayed: false,
+      spawnedAt: null,
+      nowMs: 1000 + MONSTER_DEATH_HOLD_MS + MONSTER_DEATH_FADE_MS * 0.5,
+    });
+    expect(fadeMid.visible).toBe(true);
+    expect(fadeMid.shouldTriggerDespawnPuff).toBe(true);
+    expect(fadeMid.showOverheadUi).toBe(false);
+    expect(fadeMid.rootAlpha).toBeCloseTo(0.5, 5);
+    expect(fadeMid.scaleMul).toBeCloseTo(0.96, 5);
+
+    // Once puff has been played, does not re-trigger
+    expect(
+      computeMonsterLifecycleVisual({
+        isDead: true,
+        deadSince: 1000,
+        despawnPuffPlayed: true,
+        spawnedAt: null,
+        nowMs: 1000 + MONSTER_DEATH_HOLD_MS + MONSTER_DEATH_FADE_MS * 0.5,
+      }).shouldTriggerDespawnPuff,
+    ).toBe(false);
+
+    // After hold + fade -> hidden completely
+    expect(
+      computeMonsterLifecycleVisual({
+        isDead: true,
+        deadSince: 1000,
+        despawnPuffPlayed: true,
+        spawnedAt: null,
+        nowMs: 1000 + MONSTER_DEATH_HOLD_MS + MONSTER_DEATH_FADE_MS + 10,
+      }),
+    ).toEqual({
+      visible: false,
+      rootAlpha: 0,
+      scaleMul: 1,
+      showOverheadUi: false,
+      shouldTriggerDespawnPuff: false,
+    });
+
+    // Respawn start: pops in from 0.72 scale with delayed overhead UI
+    const spawnEarly = computeMonsterLifecycleVisual({
+      isDead: false,
+      deadSince: null,
+      despawnPuffPlayed: false,
+      spawnedAt: 4000,
+      nowMs: 4000 + MONSTER_RESPAWN_FADE_MS * 0.2,
+    });
+    expect(spawnEarly.visible).toBe(true);
+    expect(spawnEarly.showOverheadUi).toBe(false);
+    expect(spawnEarly.rootAlpha).toBeGreaterThan(0);
+    expect(spawnEarly.rootAlpha).toBeLessThan(1);
+    expect(spawnEarly.scaleMul).toBeGreaterThan(0.72);
+    expect(spawnEarly.scaleMul).toBeLessThan(1);
+
+    // Respawn late: overhead UI appears cleanly before fade finishes
+    const spawnLate = computeMonsterLifecycleVisual({
+      isDead: false,
+      deadSince: null,
+      despawnPuffPlayed: false,
+      spawnedAt: 4000,
+      nowMs: 4000 + MONSTER_RESPAWN_FADE_MS * 0.5,
+    });
+    expect(spawnLate.showOverheadUi).toBe(true);
+
+    // Steady alive
+    expect(
+      computeMonsterLifecycleVisual({
+        isDead: false,
+        deadSince: null,
+        despawnPuffPlayed: false,
+        spawnedAt: null,
+        nowMs: 9000,
+      }),
+    ).toEqual({
+      visible: true,
+      rootAlpha: 1,
+      scaleMul: 1,
+      showOverheadUi: true,
+      shouldTriggerDespawnPuff: false,
+    });
   });
 });

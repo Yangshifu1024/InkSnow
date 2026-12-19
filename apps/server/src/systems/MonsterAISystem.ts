@@ -365,8 +365,8 @@ export function tickMonsters(params: {
         if (!tpl.isBoss && m.packCenterX !== undefined && m.packCenterZ !== undefined) {
           const respawnPos = clampOutsideSafeZone(
             mapId,
-            m.spawnX + (rng() - 0.5) * 1.3,
-            m.spawnZ + (rng() - 0.5) * 1.3,
+            m.spawnX + (rng() - 0.5) * 4.4,
+            m.spawnZ + (rng() - 0.5) * 4.4,
           );
           m.x = respawnPos.x;
           m.z = respawnPos.z;

@@ -55,6 +55,68 @@ const POTION_ICON_IDS = new Set([
   'mp_pool_10m',
 ]);
 
+const MATERIAL_ICON_IDS = new Set([
+  'toad_leg',
+  'cat_pelt',
+  'fox_tail',
+  'boar_tusk',
+  'wolf_fang',
+  'bull_horn',
+  'enhance_stone',
+  'enhance_fragment',
+  'reroll_stone',
+  'refined_iron',
+  'cold_crystal',
+  'protect_charm_mid',
+  'protect_charm_high',
+  'luck_charm_small',
+  'luck_charm_mid',
+  'luck_charm_large',
+  'transfer_token_3',
+  'transfer_token_4',
+  'transfer_token_5',
+  'bandit_waistband',
+  'leopard_pelt',
+  'chieftain_token',
+  'boss_chest_10',
+  'boss_chest_20',
+]);
+
+const EQUIPMENT_ICON_IDS = new Set([
+  'leather_gloves',
+  'iron_gloves',
+  'wind_boots',
+  'straw_boots',
+  'jade_pendant',
+  'acc_lv10',
+  'acc_lv20',
+  'acc_lv40',
+  'acc_lv60',
+  'acc_lv80',
+  'acc_lv100',
+]);
+
+const ARMOR_ICON_IDS = new Set([
+  'cloth_robe',
+  'sword_ar_lv1',
+  'spear_ar_lv1',
+  'medic_ar_lv1',
+  'bow_ar_lv1',
+  'twinblade_ar_lv1',
+  'blue_armor',
+  'sword_ar_lv4',
+  'spear_ar_lv4',
+  'medic_ar_lv4',
+  'bow_ar_lv4',
+  'twinblade_ar_lv4',
+  'iron_armor',
+  'sword_ar_lv7',
+  'spear_ar_lv7',
+  'medic_ar_lv7',
+  'bow_ar_lv7',
+  'twinblade_ar_lv7',
+]);
+
 /**
  * 物品静态 Low-Poly 高清图标映射（支持按正邪阵营自动切换六大门派兵器与双盟披风图标）
  */
@@ -68,6 +130,15 @@ export function getItemIconUrl(
   }
   if (POTION_ICON_IDS.has(itemId)) {
     return `/assets/iso/icons/potions/${itemId}.png`;
+  }
+  if (MATERIAL_ICON_IDS.has(itemId)) {
+    return `/assets/iso/icons/materials/${itemId}.png`;
+  }
+  if (EQUIPMENT_ICON_IDS.has(itemId)) {
+    return `/assets/iso/icons/equipment/${itemId}.png`;
+  }
+  if (ARMOR_ICON_IDS.has(itemId)) {
+    return `/assets/iso/icons/armors/${itemId}.png`;
   }
   const suffix = faction === 'evil' ? 'evil' : 'righteous';
   if (DUAL_FACTION_BLADE_ICON_IDS.has(itemId)) {
