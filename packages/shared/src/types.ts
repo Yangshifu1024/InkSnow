@@ -328,7 +328,6 @@ export interface ItemTemplate {
     | 'potion'
     | 'hp_pool'
     | 'mp_pool'
-    | 'return_scroll'
     | 'enhance_stone'
     | 'refined_iron'
     | 'cold_crystal'

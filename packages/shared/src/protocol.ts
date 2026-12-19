@@ -71,7 +71,7 @@ export interface AttackRequestMessage {
 }
 
 export interface ActiveCastDTO {
-  kind: 'return_scroll';
+  kind: 'recall';
   label: string;
   startedAt: number;
   endsAt: number;
@@ -110,6 +110,8 @@ export interface PlayerSelfSnapshot {
   isMeditating: boolean;
   isDancing: boolean;
   activeCast?: ActiveCastDTO | null;
+  recallCooldownEndsAt?: number;
+  combatEndsAt?: number;
   pkMode: boolean;
   pkCooldownRemainingMs: number;
   cloakDye: CloakDye;

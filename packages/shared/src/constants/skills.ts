@@ -15,7 +15,7 @@ export const BLADE_SKILLS: Record<BladeSkillId, SkillDef> = {
     unlockLevel: 1,
     requiredJobTier: 0,
     mpCost: 0,
-    cooldownSec: 1.0,
+    cooldownSec: 0.65,
     range: 3.2,
     aoeRadius: 0,
     multiplier: 1.0,

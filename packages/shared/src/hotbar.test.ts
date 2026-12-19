@@ -7,6 +7,8 @@ import {
   getActiveMartialSkillsForSect,
   getBurstSkillForSect,
   getQinggongSkillForSect,
+  getUsableHpPotionIds,
+  getUsableMpPotionIds,
   sanitizeHotbarConfig,
   swapHotbarSlots,
 } from './hotbar.js';
@@ -64,7 +66,7 @@ describe('hotbar configuration & validation', () => {
           'sword_feihong', // cross-sect -> rejected
         ],
         mpPotionId: 'invalid_mp',
-        hpPotionId: 'hp_potion_large',
+        hpPotionId: 'hp_potion_large', // locked Lv.35 -> rejected at Lv.1
       },
       'blade',
       1,
@@ -74,8 +76,21 @@ describe('hotbar configuration & validation', () => {
     expect(sanitized).toEqual({
       skills: [null, 'blade_duanshan_zhongpi', null, null, null],
       mpPotionId: 'mp_potion_small',
-      hpPotionId: 'hp_potion_large',
+      hpPotionId: 'hp_potion_small',
     });
+
+    const usablePoolAtLv1 = sanitizeHotbarConfig(
+      {
+        skills: ['blade_duanshan_zhongpi', null, null, null, null],
+        mpPotionId: 'mp_pool_1m',
+        hpPotionId: 'hp_pool_1m',
+      },
+      'blade',
+      1,
+      0,
+    );
+    expect(usablePoolAtLv1.mpPotionId).toBe('mp_pool_1m');
+    expect(usablePoolAtLv1.hpPotionId).toBe('hp_pool_1m');
 
     const nonActive = sanitizeHotbarConfig(
       {
@@ -122,7 +137,29 @@ describe('hotbar configuration & validation', () => {
     ]);
   });
 
-  it('accepts all 5 potion tiers and 4 pool vessels in hotbar potion slots', () => {
+  it('filters HP/MP potion lists strictly by player levelReq', () => {
+    expect(getUsableHpPotionIds(1)).toEqual(['hp_potion_small', 'hp_pool_1m', 'hp_pool_10m']);
+    expect(getUsableHpPotionIds(14)).toEqual(['hp_potion_small', 'hp_pool_1m', 'hp_pool_10m']);
+    expect(getUsableHpPotionIds(15)).toEqual([
+      'hp_potion_small',
+      'hp_potion_mid',
+      'hp_pool_1m',
+      'hp_pool_10m',
+    ]);
+    expect(getUsableHpPotionIds(35)).toContain('hp_potion_large');
+    expect(getUsableHpPotionIds(35)).not.toContain('hp_potion_xlarge');
+    expect(getUsableHpPotionIds(60)).toContain('hp_potion_xlarge');
+    expect(getUsableHpPotionIds(60)).not.toContain('hp_potion_supreme');
+    expect(getUsableHpPotionIds(80)).toHaveLength(7);
+
+    expect(getUsableMpPotionIds(1)).toEqual(['mp_potion_small', 'mp_pool_1m', 'mp_pool_10m']);
+    expect(getUsableMpPotionIds(15)).toContain('mp_potion_mid');
+    expect(getUsableMpPotionIds(35)).toContain('mp_potion_large');
+    expect(getUsableMpPotionIds(60)).toContain('mp_potion_xlarge');
+    expect(getUsableMpPotionIds(80)).toHaveLength(7);
+  });
+
+  it('accepts all 5 potion tiers and 4 pool vessels in hotbar potion slots when level allows', () => {
     for (const hpId of [
       'hp_potion_small',
       'hp_potion_mid',
@@ -135,7 +172,7 @@ describe('hotbar configuration & validation', () => {
       const cfg = sanitizeHotbarConfig(
         { skills: [], hpPotionId: hpId, mpPotionId: 'mp_pool_10m' },
         'blade',
-        1,
+        80,
         0,
       );
       expect(cfg.hpPotionId).toBe(hpId);
@@ -154,7 +191,7 @@ describe('hotbar configuration & validation', () => {
       const cfg = sanitizeHotbarConfig(
         { skills: [], hpPotionId: 'hp_pool_1m', mpPotionId: mpId },
         'blade',
-        1,
+        80,
         0,
       );
       expect(cfg.mpPotionId).toBe(mpId);

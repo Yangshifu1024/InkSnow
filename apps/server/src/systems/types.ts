@@ -83,12 +83,12 @@ export interface ServerPlayerRuntime {
   stall: { title: string; slots: StallSlotDTO[] } | null;
   lastStallMoveWarnAt?: number;
   activeCast?: {
-    kind: 'return_scroll';
-    itemId: string;
+    kind: 'recall';
     label: string;
     startedAt: number;
     endsAt: number;
   } | null;
+  recallCooldownEndsAt?: number;
   dirty: boolean;
   isDead: boolean;
 }

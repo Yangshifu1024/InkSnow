@@ -594,6 +594,17 @@ export function NpcShopPanel({ npcId, shopItems, self }: NpcShopPanelProps) {
 
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px]">
                           <span className="text-[#b6aa96]">{RARITY_LABELS[item.rarity]}</span>
+                          {tpl.sectReq && (
+                            <span
+                              className={
+                                tpl.sectReq !== self.sect
+                                  ? 'text-[#e08b7e]'
+                                  : 'text-[#9ae3c8]'
+                              }
+                            >
+                              {SECT_LABELS[tpl.sectReq]}
+                            </span>
+                          )}
                           {poolRem !== null && tpl.poolCapacity && (
                             <span className={tpl.consumableEffect === 'hp_pool' ? 'text-[#f8b4aa]' : 'text-[#9de1f5]'}>
                               余量 {formatPoolAmount(poolRem)}/{formatPoolAmount(tpl.poolCapacity)}

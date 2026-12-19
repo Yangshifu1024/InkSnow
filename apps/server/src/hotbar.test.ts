@@ -81,10 +81,10 @@ describe('Action bar hotbar persistence, validation, and auto-rage', () => {
       hpPotionId: 'hp_potion_small',
     });
 
-    // Attempt to put basic attack, qinggong, burst, locked skill, duplicate, and invalid potion
+    // Attempt to put basic attack, qinggong, burst, locked skill, duplicate, and invalid/locked potion
     const invalidPromise = waitForSelfSnapshot(
       room1,
-      (s) => s.hotbar.hpPotionId === 'hp_potion_large',
+      (s) => s.hotbar.hpPotionId === 'hp_pool_1m',
     );
     room1.send('update_hotbar', {
       skills: [
@@ -94,19 +94,19 @@ describe('Action bar hotbar persistence, validation, and auto-rage', () => {
         'blade_jifeng_sanlianzhan',
         'sword_feihong',
       ],
-      mpPotionId: 'bad_potion',
-      hpPotionId: 'hp_potion_large',
+      mpPotionId: 'mp_potion_mid', // Lv.15 locked at Lv.1 -> falls back to small
+      hpPotionId: 'hp_pool_1m', // Lv.1 usable
     });
     const sanitizedSnap = await invalidPromise;
     expect(sanitizedSnap.hotbar).toEqual({
       skills: [null, 'blade_duanshan_zhongpi', null, null, null],
       mpPotionId: 'mp_potion_small',
-      hpPotionId: 'hp_potion_large',
+      hpPotionId: 'hp_pool_1m',
     });
 
-    // Level up via GM so 2nd active skill unlocks, then move & customize hotbar
-    const gmPromise = waitForSelfSnapshot(room1, (s) => s.level >= 10);
-    room1.send('chat', { channel: 'world', content: '/gm level 10' });
+    // Level up via GM to Lv.15 so 2nd active skill and mid potions unlock, then move & customize hotbar
+    const gmPromise = waitForSelfSnapshot(room1, (s) => s.level >= 15);
+    room1.send('chat', { channel: 'world', content: '/gm level 15' });
     await gmPromise;
 
     const tier1Promise = waitForSelfSnapshot(room1, (s) => s.jobTier === 1);

@@ -48,10 +48,10 @@ const SLASH_PLAYBACK_TARGETS: Record<
   BladeClipName | 'builtin',
   { combatSec: number; previewSec: number; vfxRatio: number; cancelRatio: number }
 > = {
-  slash_01: { combatSec: 0.68, previewSec: 0.85, vfxRatio: 0.4, cancelRatio: 0.62 },
-  slash_02: { combatSec: 0.7, previewSec: 0.88, vfxRatio: 0.42, cancelRatio: 0.64 },
+  slash_01: { combatSec: 0.63, previewSec: 0.85, vfxRatio: 0.4, cancelRatio: 0.62 },
+  slash_02: { combatSec: 0.64, previewSec: 0.88, vfxRatio: 0.42, cancelRatio: 0.64 },
   slash_03: { combatSec: 1.15, previewSec: 1.55, vfxRatio: 0.5, cancelRatio: 0.72 },
-  builtin: { combatSec: 0.7, previewSec: 0.88, vfxRatio: 0.35, cancelRatio: 0.55 },
+  builtin: { combatSec: 0.64, previewSec: 0.88, vfxRatio: 0.35, cancelRatio: 0.55 },
 };
 
 /**

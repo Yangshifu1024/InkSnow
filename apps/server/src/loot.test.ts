@@ -283,4 +283,60 @@ describe('6-sect starter_village loot pools & boss_chest_10 adaptation', () => {
       spy.mockRestore();
     }
   });
+
+  it('denies rewards and notifies player once when level exceeds monster by more than 5', () => {
+    const { repo, char } = createTestRepo('blade');
+
+    const runKill = (playerLevel: number, templateId: string) => {
+      const player = makeRuntime(repo, char.id, 'blade', playerLevel);
+      const sendNotice = vi.fn();
+      const spawned: Array<{ gold: number; itemId?: string }> = [];
+      distributeMonsterKillRewards({
+        ctx: {
+          mapId: 'starter_village',
+          now: () => Date.now(),
+          players: new Map([[player.sessionId, player]]),
+          monsters: new Map(),
+          loots: new Map(),
+          emitCombatEvent: () => {},
+          sendNotice,
+          sendError: () => {},
+          syncPlayerState: () => {},
+        },
+        repo,
+        monster: makeMonster(templateId, player.characterId),
+        tpl: MONSTER_TEMPLATES[templateId],
+        killer: player,
+        rng: () => 0.01,
+        spawnLootDrop: (d) => {
+          spawned.push({ gold: d.gold, itemId: d.itemInstance?.itemId });
+        },
+      });
+      return { player, sendNotice, spawned };
+    };
+
+    // Lv.7 vs Lv.1 toad (Δ=6 > 5): zero exp, zero drops, single notice
+    const overToad = runKill(7, 'toad');
+    expect(overToad.player.exp).toBe(0);
+    expect(overToad.spawned).toHaveLength(0);
+    expect(overToad.sendNotice).toHaveBeenCalledTimes(1);
+    expect(overToad.sendNotice.mock.calls[0]?.[1]).toContain('超过 5 级');
+    expect(overToad.sendNotice.mock.calls[0]?.[1]).toContain('无经验与掉落');
+
+    // Lv.6 vs Lv.1 toad (Δ=5 <= 5): receives exp & loot, no overlevel notice
+    const exactToad = runKill(6, 'toad');
+    expect(exactToad.player.exp).toBeGreaterThan(0);
+    expect(exactToad.spawned.length).toBeGreaterThan(0);
+    expect(
+      exactToad.sendNotice.mock.calls.some((c) => String(c[1]).includes('无经验与掉落')),
+    ).toBe(false);
+
+    // Lv.16 vs Lv.10 mad_bull boss (Δ=6 > 5): zero exp, zero drops, zero chest, deduplicated notice
+    const overBoss = runKill(16, 'mad_bull');
+    expect(overBoss.player.exp).toBe(0);
+    expect(overBoss.spawned).toHaveLength(0);
+    expect(overBoss.player.inventory.some((i) => i.itemId === 'boss_chest_10')).toBe(false);
+    expect(overBoss.sendNotice).toHaveBeenCalledTimes(1);
+    expect(overBoss.sendNotice.mock.calls[0]?.[1]).toContain('超过 5 级');
+  });
 });

@@ -569,7 +569,7 @@ describe('M2 authoritative progression, combat, quests, forging, auto-hunt & GM'
     expect(legacyHydrated.affixes).toEqual([{ type: 'atk', value: 12 }]);
   });
 
-  it('channels return_scroll for 5s without instant teleport and cancels on movement without consuming', async () => {
+  it('channels recall skill for 5s without instant teleport and cancels on movement without cooldown', async () => {
     const { server, token, charId } = await bootServer();
     const wsClient = new Client(`ws://127.0.0.1:${server.port}`);
 
@@ -588,39 +588,27 @@ describe('M2 authoritative progression, combat, quests, forging, auto-hunt & GM'
     });
 
     room.send('chat', { channel: 'world', content: '/gm tp starter_village 0 -145' });
-    room.send('chat', { channel: 'world', content: '/gm item return_scroll 1' });
     await new Promise((r) => setTimeout(r, 120));
-
-    const scrollCountBefore = latestSnapshot!.inventory
-      .filter((i) => i.itemId === 'return_scroll')
-      .reduce((acc, i) => acc + i.quantity, 0);
-    expect(scrollCountBefore).toBeGreaterThanOrEqual(1);
     expect(latestSnapshot!.z).toBeCloseTo(-145, 0);
 
-    // Trigger return_scroll: starts 5s cast instead of instant teleport
-    room.send('use_item', { itemId: 'return_scroll' });
+    // Trigger recall skill: starts 5s cast instead of instant teleport
+    room.send('cast_recall', {});
     await new Promise((r) => setTimeout(r, 120));
 
-    expect(latestSnapshot!.activeCast?.kind).toBe('return_scroll');
+    expect(latestSnapshot!.activeCast?.kind).toBe('recall');
     expect(
       (latestSnapshot!.activeCast?.endsAt ?? 0) -
         (latestSnapshot!.activeCast?.startedAt ?? 0),
     ).toBe(5000);
     expect(latestSnapshot!.z).toBeCloseTo(-145, 0);
-    const scrollCountDuring = latestSnapshot!.inventory
-      .filter((i) => i.itemId === 'return_scroll')
-      .reduce((acc, i) => acc + i.quantity, 0);
-    expect(scrollCountDuring).toBe(scrollCountBefore);
+    expect(latestSnapshot!.recallCooldownEndsAt ?? 0).toBe(0);
 
-    // Moving cancels activeCast and preserves the return_scroll
+    // Moving cancels activeCast without triggering 60s cooldown
     room.send('move_input', { dx: 1, dz: 0, yaw: Math.PI / 2, seq: 1 });
     await new Promise((r) => setTimeout(r, 120));
 
     expect(latestSnapshot!.activeCast ?? null).toBeNull();
-    const scrollCountAfterCancel = latestSnapshot!.inventory
-      .filter((i) => i.itemId === 'return_scroll')
-      .reduce((acc, i) => acc + i.quantity, 0);
-    expect(scrollCountAfterCancel).toBe(scrollCountBefore);
+    expect(latestSnapshot!.recallCooldownEndsAt ?? 0).toBe(0);
 
     await room.leave();
   });

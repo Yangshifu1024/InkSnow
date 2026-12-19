@@ -588,7 +588,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
     );
     entityLayer.buildNpcs(this.mapId);
     entityLayer.updateNpcQuestIndicators(this.lastQuestView);
-    entityLayer.setLocalReturnCastActive(this.serverActiveCast?.kind === 'return_scroll');
+    entityLayer.setLocalReturnCastActive(this.serverActiveCast?.kind === 'recall');
     this.updateBackgroundForMap(mapData.theme.skyHex);
 
     this.attachInputListeners(app.canvas);
@@ -836,7 +836,12 @@ export class IsoWorldEngine implements WorldCanvasHandle {
           this.callbacks.onToggleDance?.();
           break;
         case 'KeyX':
-          this.callbacks.onQuickUseItem?.('return_scroll');
+          this.waypoints = [];
+          this.pursueRequest = null;
+          this.autoAttackTarget = null;
+          this.pendingLootId = null;
+          this.onArriveAction = null;
+          this.callbacks.onCastRecall?.();
           break;
         case 'KeyC':
           this.callbacks.onQuickUseItem?.(this.localHotbar?.mpPotionId ?? 'mp_potion_small');
@@ -1099,9 +1104,16 @@ export class IsoWorldEngine implements WorldCanvasHandle {
       const prevCast = this.serverActiveCast;
       const nextCast = meta.activeCast ?? null;
       this.serverActiveCast = nextCast;
-      this.entityLayer?.setLocalReturnCastActive(nextCast?.kind === 'return_scroll');
+      this.entityLayer?.setLocalReturnCastActive(nextCast?.kind === 'recall');
+      if (nextCast?.kind === 'recall' && prevCast?.kind !== 'recall') {
+        this.waypoints = [];
+        this.pursueRequest = null;
+        this.autoAttackTarget = null;
+        this.pendingLootId = null;
+        this.onArriveAction = null;
+      }
       if (
-        prevCast?.kind === 'return_scroll' &&
+        prevCast?.kind === 'recall' &&
         !nextCast &&
         Date.now() >= prevCast.endsAt - 600
       ) {

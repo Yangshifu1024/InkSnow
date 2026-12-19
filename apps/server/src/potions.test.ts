@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ITEM_TEMPLATES,
   computeItemUnitSellPrice,
@@ -221,6 +221,7 @@ describe('Redesigned potion system & pool vessels', () => {
     addInventoryItem(player, createItemInstance({ itemId: 'hp_pool_1m', quantity: 1 }));
     addInventoryItem(player, createItemInstance({ itemId: 'mp_potion_supreme', quantity: 5 }));
 
+    const syncPlayerState = vi.fn();
     const ctx: RoomActionContext = {
       mapId: 'starter_village',
       paragonTier: 0,
@@ -231,7 +232,7 @@ describe('Redesigned potion system & pool vessels', () => {
       emitCombatEvent: () => {},
       sendNotice: () => {},
       sendError: () => {},
-      syncPlayerState: () => {},
+      syncPlayerState,
     };
 
     tickPlayerBuffsAndAuto({
@@ -250,5 +251,82 @@ describe('Redesigned potion system & pool vessels', () => {
     expect(pool.poolRemaining).toBe(991_000);
     // Bound mp_potion_small is missing, so falls back to mp_potion_supreme (+3,600 clamped to maxMp 3,000)
     expect(player.mp).toBe(3000);
+    expect(syncPlayerState).toHaveBeenCalledWith(player);
+  });
+
+  it('auto-drinks mp_potion_mid at Lv.15 and skips it below Lv.15', () => {
+    const { repo, char } = createTestRepo();
+    const lowPlayer = makeRuntime(repo, char.id, {
+      level: 10,
+      hp: 10_000,
+      mp: 100,
+      hotbar: {
+        skills: [null, null, null, null, null],
+        hpPotionId: 'hp_potion_small',
+        mpPotionId: 'mp_potion_mid',
+      },
+    });
+    addInventoryItem(lowPlayer, createItemInstance({ itemId: 'mp_potion_mid', quantity: 5 }));
+
+    const lowSync = vi.fn();
+    tickPlayerBuffsAndAuto({
+      ctx: {
+        mapId: 'starter_village',
+        paragonTier: 0,
+        now: () => 30_000,
+        players: new Map([[lowPlayer.sessionId, lowPlayer]]),
+        monsters: new Map(),
+        loots: new Map(),
+        emitCombatEvent: () => {},
+        sendNotice: () => {},
+        sendError: () => {},
+        syncPlayerState: lowSync,
+      },
+      repo,
+      monsterSchemas: new Map(),
+      player: lowPlayer,
+      dt: 0.05,
+      now: 30_000,
+      hooks: {},
+    });
+    expect(lowPlayer.mp).toBe(100);
+    expect(lowSync).not.toHaveBeenCalled();
+
+    const midPlayer = makeRuntime(repo, char.id, {
+      level: 15,
+      hp: 10_000,
+      mp: 100,
+      hotbar: {
+        skills: [null, null, null, null, null],
+        hpPotionId: 'hp_potion_small',
+        mpPotionId: 'mp_potion_mid',
+      },
+    });
+    addInventoryItem(midPlayer, createItemInstance({ itemId: 'mp_potion_mid', quantity: 5 }));
+
+    const midSync = vi.fn();
+    tickPlayerBuffsAndAuto({
+      ctx: {
+        mapId: 'starter_village',
+        paragonTier: 0,
+        now: () => 30_000,
+        players: new Map([[midPlayer.sessionId, midPlayer]]),
+        monsters: new Map(),
+        loots: new Map(),
+        emitCombatEvent: () => {},
+        sendNotice: () => {},
+        sendError: () => {},
+        syncPlayerState: midSync,
+      },
+      repo,
+      monsterSchemas: new Map(),
+      player: midPlayer,
+      dt: 0.05,
+      now: 30_000,
+      hooks: {},
+    });
+    expect(midPlayer.mp).toBe(420);
+    expect(midPlayer.inventory.find((x) => x.itemId === 'mp_potion_mid')?.quantity).toBe(4);
+    expect(midSync).toHaveBeenCalledWith(midPlayer);
   });
 });

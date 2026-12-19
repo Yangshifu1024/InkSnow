@@ -2,6 +2,7 @@ import {
   BOSS_CHEST_MIN_DAMAGE_PCT,
   ITEM_TEMPLATES,
   PARTY_EXP_RADIUS,
+  ZERO_REWARD_LEVEL_DELTA,
   distance2D,
   isZeroRewardDelta,
   levelDeltaExpMultiplier,
@@ -102,10 +103,19 @@ export function distributeMonsterKillRewards(params: {
     ownerPlayers = [single];
   }
 
-  // 2. 组队同图 80m 经验池（100% + 10%×(N-1)，封顶 150%）并按成员 Δ>10 与 PK 模式各自独立计算
+  // 2. 组队同图 80m 经验池（100% + 10%×(N-1)，封顶 150%）并按成员 Δ>5 与 PK 模式各自独立计算
   const poolMult = partyPoolMultiplier(ownerPlayers.length);
   const totalPoolExp = tpl.exp * poolMult;
   const shareBaseExp = totalPoolExp / ownerPlayers.length;
+  const notifiedZeroRewardIds = new Set<string>();
+  const notifyZeroReward = (target: ServerPlayerRuntime) => {
+    if (notifiedZeroRewardIds.has(target.characterId)) return;
+    notifiedZeroRewardIds.add(target.characterId);
+    ctx.sendNotice(
+      target,
+      `击杀「${tpl.name}」(Lv.${tpl.level})：等级高出怪物超过 ${ZERO_REWARD_LEVEL_DELTA} 级，无经验与掉落`,
+    );
+  };
 
   for (const member of ownerPlayers) {
     advanceKillQuest(member, tpl.id);
@@ -128,12 +138,14 @@ export function distributeMonsterKillRewards(params: {
           label: isParagon ? `巅峰 Lv.${lv}` : `Lv.${lv}!`,
         });
       });
+    } else {
+      notifyZeroReward(member);
     }
     persistFullPlayer(repo, member);
     ctx.syncPlayerState(member);
   }
 
-  // 3. 银两与常规掉落归属（至少存在一名 Δ<=10 归属成员才产生物品与碎银）
+  // 3. 银两与常规掉落归属（至少存在一名 Δ<=5 归属成员才产生物品与碎银）
   const eligibleLootOwners = ownerPlayers.filter(
     (p) => !isZeroRewardDelta(p.level, tpl.level),
   );
@@ -193,7 +205,7 @@ export function distributeMonsterKillRewards(params: {
     }
   }
 
-  // 4. 首领个人宝箱奖励：所有伤害 >= 3% 且 Δ<=10 的参战者均可获独立宝箱
+  // 4. 首领个人宝箱奖励：所有伤害 >= 3% 且 Δ<=5 的参战者均可获独立宝箱
   if (tpl.isBoss) {
     const chestItemId =
       tpl.id === 'mad_bull' ? 'boss_chest_10' : 'boss_chest_20';
@@ -203,7 +215,9 @@ export function distributeMonsterKillRewards(params: {
       const participant = Array.from(ctx.players.values()).find(
         (p) => p.characterId === charId,
       );
-      if (!participant || isZeroRewardDelta(participant.level, tpl.level)) {
+      if (!participant) continue;
+      if (isZeroRewardDelta(participant.level, tpl.level)) {
+        notifyZeroReward(participant);
         continue;
       }
 

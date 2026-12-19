@@ -3,7 +3,9 @@ import {
   CLOAK_DYE_PALETTE,
   ITEM_TEMPLATES,
   NPC_SHOPS,
+  OUT_OF_COMBAT_DELAY_MS,
   QUEST_DEFS,
+  RECALL_SKILL_COOLDOWN_MS,
   SECT_CONFIGS,
   SECT_LABELS,
   WORLD_MAPS,
@@ -25,7 +27,9 @@ import {
   countInventoryItem,
 } from './InventoryHelper.js';
 import { recalculatePlayerStats } from './ProgressionSystem.js';
-import type { ServerPlayerRuntime } from './types.js';
+import type { ServerMonsterRuntime, ServerPlayerRuntime } from './types.js';
+
+export { OUT_OF_COMBAT_DELAY_MS };
 
 export function getBossChest10EquipPool(sect: SectId): string[] {
   const weaponId = `${sect}_wp_lv10`;
@@ -288,38 +292,89 @@ export function setHideCloak(params: {
   };
 }
 
-export function canStartReturnScrollCast(
+export function isPlayerInCombat(
   player: ServerPlayerRuntime,
-  itemId: string,
+  now: number,
+  monsters?: Iterable<ServerMonsterRuntime>,
+): boolean {
+  const lastCombatAt = player.lastCombatAt ?? 0;
+  if (lastCombatAt > 0 && now - lastCombatAt < OUT_OF_COMBAT_DELAY_MS) {
+    return true;
+  }
+  if (monsters) {
+    for (const m of monsters) {
+      if (m.state !== 'dead' && m.targetPlayerSessionId === player.sessionId) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function canStartRecallSkill(
+  player: ServerPlayerRuntime,
+  now: number,
+  monsters?: Iterable<ServerMonsterRuntime>,
 ): { ok: boolean; message?: string } {
-  const tpl = ITEM_TEMPLATES[itemId];
-  if (!tpl || tpl.consumableEffect !== 'return_scroll') {
-    return { ok: false, message: '该道具不可作为回城符使用' };
+  if (player.isDead) {
+    return { ok: false, message: '重伤状态无法施展回城' };
   }
   if (player.stall) {
-    return { ok: false, message: '摆摊中请先收摊再使用回城符' };
+    return { ok: false, message: '摆摊中请先收摊再施展回城' };
   }
-  if (countInventoryItem(player, itemId) < 1) {
-    return { ok: false, message: `背包中没有「${tpl.name}」` };
+  if (isPlayerInCombat(player, now, monsters)) {
+    return { ok: false, message: '战斗中无法施展回城' };
+  }
+  const cdRemain = (player.recallCooldownEndsAt ?? 0) - now;
+  if (cdRemain > 0) {
+    return { ok: false, message: `回城调息中，还需 ${Math.ceil(cdRemain / 1000)} 秒` };
   }
   return { ok: true };
+}
+
+export function completeRecallSkill(params: {
+  repo: GameRepository;
+  player: ServerPlayerRuntime;
+  now: number;
+  monsters?: Iterable<ServerMonsterRuntime>;
+}): { ok: boolean; message: string } {
+  const { repo, player, now, monsters } = params;
+  if (player.isDead) {
+    return { ok: false, message: '重伤状态无法施展回城' };
+  }
+  if (player.stall) {
+    return { ok: false, message: '摆摊中请先收摊再施展回城' };
+  }
+  if (isPlayerInCombat(player, now, monsters)) {
+    return { ok: false, message: '进入战斗，回城吟唱被打断' };
+  }
+  const mapCfg = WORLD_MAPS[player.mapId];
+  player.x = mapCfg.spawnPoint.x;
+  player.z = mapCfg.spawnPoint.z;
+  player.pendingMove = null;
+  player.isMeditating = false;
+  player.isDancing = false;
+  player.pkMode = false;
+  player.recallCooldownEndsAt = now + RECALL_SKILL_COOLDOWN_MS;
+  player.dirty = true;
+  persistFullPlayer(repo, player);
+  return { ok: true, message: `回城成功，已返回「${mapCfg.name}」主城安全区` };
 }
 
 export function useConsumableItem(params: {
   repo: GameRepository;
   player: ServerPlayerRuntime;
   itemId: string;
-  onMapTransfer?: (targetMap: MapId) => void;
 }): { ok: boolean; message: string } {
   const { repo, player, itemId } = params;
   const tpl = ITEM_TEMPLATES[itemId];
   if (!tpl || tpl.category !== 'consumable') {
     return { ok: false, message: '该道具不可直接使用' };
   }
-  if (player.isDead && tpl.consumableEffect !== 'return_scroll') {
+  if (player.isDead) {
     return { ok: false, message: '重伤状态请先回城复活' };
   }
-  if (tpl.consumableEffect !== 'return_scroll' && player.level < tpl.levelReq) {
+  if (player.level < tpl.levelReq) {
     return {
       ok: false,
       message: `需要达到 Lv.${tpl.levelReq} 才可使用「${tpl.name}」`,
@@ -394,24 +449,6 @@ export function useConsumableItem(params: {
     };
   }
 
-  if (tpl.consumableEffect === 'return_scroll') {
-    if (player.isDead) {
-      player.isDead = false;
-      player.hp = Math.max(1, Math.floor(player.stats.maxHp * 0.5));
-      player.mp = Math.max(1, Math.floor(player.stats.maxMp * 0.5));
-    }
-    if (player.mapId === 'starter_village') {
-      const spawn = WORLD_MAPS.starter_village.spawnPoint;
-      player.x = spawn.x;
-      player.z = spawn.z;
-      player.pkMode = false;
-      player.dirty = true;
-      return { ok: true, message: '催动青墨回城符，瞬间返回青墨镇中央广场' };
-    }
-    params.onMapTransfer?.('starter_village');
-    return { ok: true, message: '正在传送回青墨镇安全广场...' };
-  }
-
   if (tpl.consumableEffect === 'boss_chest_10') {
     player.gold += 120;
     addInventoryById(player, 'enhance_stone', 2);
@@ -468,7 +505,6 @@ export function canSwitchToMap(
 export const SAFE_ZONE_REGEN_RATE = 0.1;
 export const MEDITATE_REGEN_RATE = 0.05;
 export const WILD_OUT_OF_COMBAT_REGEN_RATE = 0.01;
-export const OUT_OF_COMBAT_DELAY_MS = 10_000;
 
 export function tickMeditationAndSafeRegen(
   player: ServerPlayerRuntime,

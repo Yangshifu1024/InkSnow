@@ -14,7 +14,12 @@ import {
 import { zoneClient } from '../../net/colyseusClient.js';
 import { SealStamp } from '../components/WuxiaChrome.js';
 import { getItemIconUrl } from '../itemIcons.js';
-import { getUnusableSectReason } from './inventoryHelpers.js';
+import {
+  getEquipmentSectLabel,
+  getUnusableSectReason,
+} from './inventoryHelpers.js';
+
+export { getEquipmentSectLabel };
 
 export const SLOT_LABELS: Array<{ slot: EquipmentSlot; label: string }> = [
   { slot: 'weapon', label: '主手重刀' },
@@ -99,6 +104,8 @@ export function ItemDetailCard({
   const comparedEq =
     canEquip && !unusableReason ? equipped[tpl.category as EquipmentSlot] : undefined;
   const unitSellPrice = computeItemUnitSellPrice(item, tpl);
+  const sectLabel = getEquipmentSectLabel(tpl);
+  const sectMismatch = Boolean(unusableReason);
   const poolCap = tpl.poolCapacity ?? 0;
   const isPoolItem = poolCap > 0 && (tpl.consumableEffect === 'hp_pool' || tpl.consumableEffect === 'mp_pool');
   const poolRem = isPoolItem ? Math.max(0, Math.min(poolCap, item.poolRemaining ?? poolCap)) : 0;
@@ -140,6 +147,17 @@ export function ItemDetailCard({
               <span>{RARITY_LABELS[item.rarity]}</span>
               {tpl.levelReq > 1 && <span>· Lv.{tpl.levelReq}</span>}
               {item.quantity > 1 && <span>· 数量 {item.quantity}</span>}
+              {sectLabel && (
+                <span
+                  className={`rounded border px-1.5 py-0.5 font-medium ${
+                    sectMismatch
+                      ? 'border-[#e05a47]/50 bg-[#6b2019]/50 text-[#ffb4a9]'
+                      : 'border-[#6ec6a6]/35 bg-[#122922]/75 text-[#9ae3c8]'
+                  }`}
+                >
+                  {sectLabel}
+                </span>
+              )}
             </div>
           </div>
         </div>

@@ -9,13 +9,14 @@ import {
   ALL_SKILLS,
   FACTION_LABELS,
   HOTBAR_SKILL_KEYS,
-  HP_POTION_ITEM_IDS,
   ITEM_TEMPLATES,
-  MP_POTION_ITEM_IDS,
   QUEST_DEFS,
   SECT_LABELS,
+  WORLD_MAPS,
   formatPoolAmount,
   getQinggongSkillForSect,
+  getUsableHpPotionIds,
+  getUsableMpPotionIds,
   isSkillUnlocked,
   type AnySkillId,
 } from '@inksnow/shared';
@@ -246,6 +247,8 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
   useEffect(() => {
     const maxCdEnd = Math.max(
       self?.activeCast?.endsAt ?? 0,
+      self?.recallCooldownEndsAt ?? 0,
+      self?.combatEndsAt ?? 0,
       castBar?.endsAt ?? 0,
       self ? Math.max(0, ...Object.values(self.cooldowns)) : 0,
     );
@@ -261,7 +264,13 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
       }
     }, 60);
     return () => window.clearInterval(id);
-  }, [self?.cooldowns, self?.activeCast?.endsAt, castBar?.endsAt]);
+  }, [
+    self?.cooldowns,
+    self?.activeCast?.endsAt,
+    self?.recallCooldownEndsAt,
+    self?.combatEndsAt,
+    castBar?.endsAt,
+  ]);
 
   useEffect(() => {
     if (toasts.length === 0) return;
@@ -1093,7 +1102,10 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                   self.inventory
                     .filter((i) => i.itemId === itemId)
                     .reduce((acc, i) => acc + i.quantity, 0);
-                const returnCount = countItem('return_scroll');
+                const recallCdMs = Math.max(0, (self.recallCooldownEndsAt ?? 0) - nowMs);
+                const recallInCombat = (self.combatEndsAt ?? 0) > nowMs;
+                const isRecalling = self.activeCast?.kind === 'recall';
+                const recallMapName = WORLD_MAPS[self.mapId]?.name ?? '当前地图';
                 const mpPotionId = self.hotbar.mpPotionId;
                 const hpPotionId = self.hotbar.hpPotionId;
                 const mpTpl = ITEM_TEMPLATES[mpPotionId];
@@ -1164,34 +1176,45 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
 
                     <button
                       type="button"
-                      onClick={() => zoneClient.sendUseItem('return_scroll')}
+                      onClick={() => zoneClient.sendCastRecall()}
                       onMouseEnter={(e) =>
                         showBarTip(e.currentTarget, {
                           kind: 'action',
-                          title: '青墨回城符',
+                          title: '回城',
                           hotkey: 'X',
-                          badge:
-                            returnCount > 0
-                              ? { text: '可使用', tone: 'azure' }
-                              : { text: '数量不足', tone: 'vermilion' },
+                          badge: isRecalling
+                            ? { text: '吟唱中', tone: 'azure' }
+                            : recallCdMs > 0
+                              ? { text: '冷却中', tone: 'gold' }
+                              : recallInCombat
+                                ? { text: '战斗中不可用', tone: 'vermilion' }
+                                : { text: '可施展', tone: 'azure' },
                           meta: [
+                            { label: '施法', value: '5.0 秒', tone: 'gold' },
                             {
-                              label: '库存',
-                              value: `${returnCount} 张`,
-                              tone: returnCount > 0 ? 'azure' : 'vermilion',
+                              label: '冷却',
+                              value:
+                                recallCdMs > 0
+                                  ? `剩余 ${Math.ceil(recallCdMs / 1000)} 秒`
+                                  : '60 秒',
+                              tone: recallCdMs > 0 ? 'vermilion' : 'azure',
                             },
-                            { label: '吟唱', value: '5.0 秒', tone: 'gold' },
+                            {
+                              label: '目标',
+                              value: `${recallMapName}主城`,
+                              tone: 'azure',
+                            },
                           ],
                           description:
-                            '吟唱 5 秒返回青墨镇安全广场；吟唱期间移动或出招将自动打断且不消耗符箓。',
-                          footerHint: '点击或按 [X] 开始吟唱回城',
+                            '吟唱 5 秒返回当前地图主城安全区；战斗中无法施展，吟唱期间移动、出招或受击将打断且不进入冷却。',
+                          footerHint: '点击或按 [X] 施展回城',
                         })
                       }
                       onMouseLeave={hideBarTip}
                       className={`inksnow-skill-slot group flex h-11 w-14 flex-col items-center justify-between rounded-xl px-1 py-1 text-[10px] font-medium text-[#9ae3c8] ${
-                        self.activeCast?.kind === 'return_scroll'
+                        isRecalling
                           ? 'border-[#38bdf8] bg-[#0f2936]/90 shadow-[0_0_12px_rgba(56,189,248,0.45)]'
-                          : returnCount === 0
+                          : recallCdMs > 0 || recallInCombat
                             ? 'opacity-60'
                             : ''
                       }`}
@@ -1200,7 +1223,21 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                         <span className="rounded bg-[#0b1014]/65 px-1 font-bold text-[#f2cf82] transition-colors group-hover:bg-[#f2cf82] group-hover:text-[#1b1407]">
                           X
                         </span>
-                        <span className="text-[#b6aa96]">×{returnCount}</span>
+                        <span
+                          className={
+                            recallCdMs > 0
+                              ? 'tabular-nums text-[#f2cf82]'
+                              : recallInCombat
+                                ? 'text-[#ff8f80]'
+                                : 'text-[#b6aa96]'
+                          }
+                        >
+                          {recallCdMs > 0
+                            ? `${Math.ceil(recallCdMs / 1000)}s`
+                            : recallInCombat
+                              ? '战斗'
+                              : ''}
+                        </span>
                       </div>
                       <img
                         src="./assets/iso/effects/gowaypoint_icon.png"
@@ -1208,7 +1245,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                         className="h-4 w-8 object-contain transition-transform duration-200 group-hover:scale-110"
                       />
                       <span className="text-[8px] leading-none text-[#9de1f5]">
-                        {self.activeCast?.kind === 'return_scroll' ? '吟唱中' : '回城符'}
+                        {isRecalling ? '吟唱中' : recallCdMs > 0 ? '冷却中' : '回城'}
                       </span>
                     </button>
 
@@ -1308,7 +1345,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                             <div className="px-2 py-1 text-[10px] font-bold text-[#9de1f5]">
                               选择 [C] 绑定蓝药
                             </div>
-                            {MP_POTION_ITEM_IDS.map((pid) => {
+                            {getUsableMpPotionIds(self.level).map((pid) => {
                               const tpl = ITEM_TEMPLATES[pid];
                               const cnt = countItem(pid);
                               const active = pid === mpPotionId;
@@ -1447,7 +1484,7 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                             <div className="px-2 py-1 text-[10px] font-bold text-[#f8b4aa]">
                               选择 [V] 绑定红药
                             </div>
-                            {HP_POTION_ITEM_IDS.map((pid) => {
+                            {getUsableHpPotionIds(self.level).map((pid) => {
                               const tpl = ITEM_TEMPLATES[pid];
                               const cnt = countItem(pid);
                               const active = pid === hpPotionId;

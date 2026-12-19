@@ -9,6 +9,7 @@ import {
   STALL_MIN_PRICE,
   STALL_TAX_RATE,
   STALL_TITLE_MAX_LEN,
+  SECT_LABELS,
   getItemDisplayName,
   isInsideSafeZone,
   type ItemInstance,
@@ -276,8 +277,21 @@ export function StallModal() {
                           {item.enhanceLevel > 0 ? `+${item.enhanceLevel} ` : ''}
                           {tpl ? getItemDisplayName(tpl, self.faction) : item.itemId}
                         </div>
-                        <div className="mt-0.5 flex justify-between text-[10px] text-[#b6aa96]">
-                          <span>{RARITY_LABELS[item.rarity]}</span>
+                        <div className="mt-0.5 flex justify-between gap-1 text-[10px] text-[#b6aa96]">
+                          <span className="flex min-w-0 items-center gap-1">
+                            <span>{RARITY_LABELS[item.rarity]}</span>
+                            {tpl?.sectReq && (
+                              <span
+                                className={
+                                  tpl.sectReq !== self.sect
+                                    ? 'text-[#e08b7e]'
+                                    : 'text-[#9ae3c8]'
+                                }
+                              >
+                                [{SECT_LABELS[tpl.sectReq]}]
+                              </span>
+                            )}
+                          </span>
                           {item.quantity > 1 && <span>×{item.quantity}</span>}
                         </div>
                       </button>
@@ -448,8 +462,19 @@ export function StallModal() {
                                   {tpl ? getItemDisplayName(tpl, self.faction) : slot.item.itemId}
                                   {slot.item.quantity > 1 ? ` ×${slot.item.quantity}` : ''}
                                 </span>
-                                <span className="text-[10px] text-[#b6aa96]">
-                                  {RARITY_LABELS[slot.item.rarity]}
+                                <span className="flex shrink-0 items-center gap-1 text-[10px] text-[#b6aa96]">
+                                  {tpl?.sectReq && (
+                                    <span
+                                      className={
+                                        tpl.sectReq !== self.sect
+                                          ? 'text-[#e08b7e]'
+                                          : 'text-[#9ae3c8]'
+                                      }
+                                    >
+                                      [{SECT_LABELS[tpl.sectReq]}]
+                                    </span>
+                                  )}
+                                  <span>{RARITY_LABELS[slot.item.rarity]}</span>
                                 </span>
                               </div>
                               <div className="mt-1">{renderItemDetails(slot)}</div>

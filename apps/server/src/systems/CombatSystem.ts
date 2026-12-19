@@ -773,6 +773,11 @@ function applySingleHitToPlayer(params: {
   attacker.lastCombatAt = now;
   target.lastCombatAt = now;
   target.isMeditating = false;
+  if (target.activeCast) {
+    target.activeCast = null;
+    ctx.sendError(target, '受到攻击，回城吟唱被打断');
+    ctx.syncPlayerState(target);
+  }
 
   let extraDamageMult = 1;
   if (attacker.sect === 'bow' && distToTarget >= 7) {
@@ -914,6 +919,11 @@ export function handleMonsterHitPlayer(params: {
   if (target.isDead || isInsideSafeZone(ctx.mapId, target.x, target.z)) return;
   target.lastCombatAt = now;
   target.isMeditating = false;
+  if (target.activeCast) {
+    target.activeCast = null;
+    ctx.sendError(target, '受到攻击，回城吟唱被打断');
+    ctx.syncPlayerState(target);
+  }
 
   const bonusDodge = target.dodgeCounterEndsAt > now ? 35 : 0;
 
@@ -1184,6 +1194,7 @@ export function tickPlayerBuffsAndAuto(params: {
 
   // 内置自动喝药（优先快捷栏绑定的药水，耗尽后按当前等级可用药水及宝壶兜底）
   if (now - player.lastAutoPotionAt >= 1000) {
+    let drankAutoPotion = false;
     const hpRatio = (player.hp / Math.max(1, player.stats.maxHp)) * 100;
     if (player.autoSettings.autoPotionHpPct > 0 && hpRatio < player.autoSettings.autoPotionHpPct) {
       const hpCandidates = Array.from(
@@ -1204,6 +1215,7 @@ export function tickPlayerBuffsAndAuto(params: {
         const res = useConsumableItem({ repo, player, itemId: potId });
         if (res.ok) {
           player.lastAutoPotionAt = now;
+          drankAutoPotion = true;
           break;
         }
       }
@@ -1228,9 +1240,13 @@ export function tickPlayerBuffsAndAuto(params: {
         const res = useConsumableItem({ repo, player, itemId: potId });
         if (res.ok) {
           player.lastAutoPotionAt = now;
+          drankAutoPotion = true;
           break;
         }
       }
+    }
+    if (drankAutoPotion) {
+      ctx.syncPlayerState(player);
     }
   }
 
@@ -1340,9 +1356,8 @@ export function tickPlayerBuffsAndAuto(params: {
           autoLoot?.onPlayerMoved();
         }
       } else if (now - player.lastAutoAttackAt >= 650) {
-        player.lastAutoAttackAt = now;
         const skillToCast = pickAutoSkill(player, now);
-        executePlayerAttack({
+        const atkRes = executePlayerAttack({
           ctx,
           monsterSchemas,
           attacker: player,
@@ -1351,6 +1366,9 @@ export function tickPlayerBuffsAndAuto(params: {
           skillId: skillToCast,
           hooks,
         });
+        if (atkRes.ok) {
+          player.lastAutoAttackAt = now;
+        }
       }
     }
   }

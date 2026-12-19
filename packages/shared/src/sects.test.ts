@@ -25,6 +25,7 @@ describe('P2-1 complete 6-sect tables (skills, 72 qigong, Lv.1-100 equipment & 2
     for (const sect of ALL_SECT_IDS) {
       expect(SECT_LABELS[sect]).toBeTruthy();
       expect(SECT_CONFIGS[sect].id).toBe(sect);
+      expect(SECT_CONFIGS[sect].basicIntervalSec).toBe(0.65);
 
       const skills = SKILL_ORDER_BY_SECT[sect];
       expect(skills.length).toBe(sect === 'blade' ? 9 : 8);
@@ -33,7 +34,7 @@ describe('P2-1 complete 6-sect tables (skills, 72 qigong, Lv.1-100 equipment & 2
         expect(def).toBeDefined();
         expect(def.sect).toBe(sect);
         expect(def.name.length).toBeGreaterThan(0);
-        expect(def.cooldownSec).toBe(1);
+        expect(def.cooldownSec).toBe(def.hotkey === 'A' ? 0.65 : 1);
         totalSkills++;
       }
 

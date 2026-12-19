@@ -368,4 +368,80 @@ describe('Auto-hunt hotbar-only skill picking and 35m origin leash', () => {
     expect(p.autoHuntOrigin).toBeNull();
     expect(p.autoHuntReturning).toBe(false);
   });
+
+  it('attacks every 0.65s on basic-attack-only auto-hunt and does not reset timer on CD rejection', () => {
+    const mob = makeMonster({ id: 'mob_basic', x: 0, z: -152 });
+    const monsters = new Map([[mob.id, mob]]);
+    const monsterSchemas = new Map([[mob.id, new MonsterSchema()]]);
+    const events: CombatEvent[] = [];
+    const player = makePlayer({
+      x: 0,
+      z: -150,
+      lastAutoAttackAt: 0,
+      autoHuntOrigin: { x: 0, z: -150 },
+      hotbar: {
+        skills: [null, null, null, null, null],
+        mpPotionId: 'mp_potion_small',
+        hpPotionId: 'hp_potion_small',
+      },
+    });
+    let clock = 10_000;
+    const ctx = makeCtx(player, monsters, events);
+    ctx.now = () => clock;
+
+    // First swing at t = 10_000 -> puts blade_putong_zhanji on 650ms CD
+    tickPlayerBuffsAndAuto({
+      ctx,
+      repo: {} as GameRepository,
+      monsterSchemas,
+      player,
+      dt: 0.05,
+      now: clock,
+      hooks: {},
+    });
+    expect(player.lastAutoAttackAt).toBe(10_000);
+    expect(player.cooldowns.blade_putong_zhanji).toBe(10_650);
+
+    // Next swing succeeds cleanly at t = 10_650 (NOT delayed to 11_300)
+    clock = 10_650;
+    tickPlayerBuffsAndAuto({
+      ctx,
+      repo: {} as GameRepository,
+      monsterSchemas,
+      player,
+      dt: 0.05,
+      now: clock,
+      hooks: {},
+    });
+    expect(player.lastAutoAttackAt).toBe(10_650);
+    expect(player.cooldowns.blade_putong_zhanji).toBe(11_300);
+
+    // Manually extend cooldown past the 650ms cadence: failed attempt at 11_300 must NOT overwrite lastAutoAttackAt
+    player.cooldowns.blade_putong_zhanji = 11_500;
+    clock = 11_300;
+    tickPlayerBuffsAndAuto({
+      ctx,
+      repo: {} as GameRepository,
+      monsterSchemas,
+      player,
+      dt: 0.05,
+      now: clock,
+      hooks: {},
+    });
+    expect(player.lastAutoAttackAt).toBe(10_650);
+
+    // As soon as CD expires at 11_500, it attacks immediately without waiting another 650ms
+    clock = 11_500;
+    tickPlayerBuffsAndAuto({
+      ctx,
+      repo: {} as GameRepository,
+      monsterSchemas,
+      player,
+      dt: 0.05,
+      now: clock,
+      hooks: {},
+    });
+    expect(player.lastAutoAttackAt).toBe(11_500);
+    expect(player.cooldowns.blade_putong_zhanji).toBe(12_150);
+  });
 });

@@ -4,6 +4,7 @@ import {
   MAX_LEVEL,
   PVP_DAMAGE_MULT,
   PVP_SHIELD_HEAL_MULT,
+  ZERO_REWARD_LEVEL_DELTA,
 } from './constants.js';
 import {
   FRAGMENTS_PER_STONE,
@@ -152,7 +153,7 @@ export function levelDeltaExpMultiplier(
   monsterLevel: number,
 ): number {
   const delta = playerLevel - monsterLevel;
-  if (delta > 10) return 0;
+  if (delta > ZERO_REWARD_LEVEL_DELTA) return 0;
   if (delta >= 0) return 1;
   if (delta >= -5) return 1 + 0.03 * Math.abs(delta);
   return 1;
@@ -162,7 +163,7 @@ export function isZeroRewardDelta(
   playerLevel: number,
   monsterLevel: number,
 ): boolean {
-  return playerLevel - monsterLevel > 10;
+  return playerLevel - monsterLevel > ZERO_REWARD_LEVEL_DELTA;
 }
 
 export function partyPoolMultiplier(nearbyMemberCount: number): number {

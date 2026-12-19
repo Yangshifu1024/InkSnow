@@ -92,6 +92,7 @@ export interface WorldCallbacks {
   onWaypointInteract?: (waypointId: string) => void;
   onStallInspect?: (ownerCharacterId: string) => void;
   onQuickUseItem?: (itemId: string) => void;
+  onCastRecall?: () => void;
   onHotkeyPanel?: (
     panel: 'inventory' | 'skills' | 'qigong' | 'quests' | 'party' | 'map' | 'paragon',
   ) => void;

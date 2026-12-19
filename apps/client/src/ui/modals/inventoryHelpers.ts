@@ -1,8 +1,8 @@
 import {
   ITEM_TEMPLATES,
-  MAX_ENHANCE_LEVEL,
   SECT_CONFIGS,
   SECT_LABELS,
+  type ArmorClass,
   type EquipmentSlot,
   type ItemCategory,
   type ItemInstance,
@@ -18,6 +18,21 @@ function isEquipCategory(category: ItemCategory): category is EquipmentSlot {
     category !== 'material' &&
     category !== 'quest'
   );
+}
+
+export const ARMOR_CLASS_LABELS: Record<ArmorClass, string> = {
+  heavy: '重甲系（刀/枪）',
+  light: '轻甲系（剑/弓/影）',
+  robe: '道袍系（医）',
+};
+
+/**
+ * 返回装备对应的门派或防具系标签；全门派通用件及非装备返回 null。
+ */
+export function getEquipmentSectLabel(tpl: ItemTemplate): string | null {
+  if (tpl.sectReq) return `门派：${SECT_LABELS[tpl.sectReq]}`;
+  if (tpl.armorClassReq) return `防具系：${ARMOR_CLASS_LABELS[tpl.armorClassReq]}`;
+  return null;
 }
 
 /**
@@ -54,30 +69,18 @@ export function getUnusableSectReason(
 }
 
 /**
- * 按 packages/shared/src/formulas.ts 同口径计算装备综合战力评分，用于背包与已穿戴对比。
+ * 按原始装备属性（模板基础属性 + 随机词缀 + 绝世词缀）计算综合战力评分。
+ * 忽略强化等级与突破里程碑（因同部位支持自由继承强化）。
  */
 export function scoreEquipmentItem(item: ItemInstance): number {
   const tpl = ITEM_TEMPLATES[item.itemId];
   if (!tpl || !isEquipCategory(tpl.category)) return 0;
 
-  const enh = Math.max(
-    0,
-    Math.min(MAX_ENHANCE_LEVEL, tpl.enhanceable ? item.enhanceLevel : 0),
-  );
-  const scaleAtkDef = 1 + 0.12 * enh;
-  const scaleHpMp = 1 + 0.08 * enh;
-
-  const baseMin = tpl.atkMin ?? 0;
-  const baseMax = tpl.atkMax ?? 0;
-  const baseDef = tpl.def ?? 0;
-  const baseHp = tpl.hpBonus ?? 0;
-  const baseMp = tpl.mpBonus ?? 0;
-
-  let atkMin = 0;
-  let atkMax = 0;
-  let def = 0;
-  let hp = 0;
-  let mp = 0;
+  let atkMin = tpl.atkMin ?? 0;
+  let atkMax = tpl.atkMax ?? 0;
+  let def = tpl.def ?? 0;
+  let hp = tpl.hpBonus ?? 0;
+  let mp = tpl.mpBonus ?? 0;
   let hit = tpl.hitBonus ?? 0;
   let dodge = tpl.dodgeBonus ?? 0;
   let critRate = tpl.critRateBonus ?? 0;
@@ -85,32 +88,6 @@ export function scoreEquipmentItem(item: ItemInstance): number {
   let moveSpeedPct = tpl.moveSpeedPct ?? 0;
   let damageReductionPct = tpl.damageReductionPct ?? 0;
   let dropBonusPct = 0;
-  let milestoneBonus = 0;
-
-  if (tpl.category === 'weapon') {
-    atkMin += Math.round(baseMin * scaleAtkDef) + 2 * enh;
-    atkMax += Math.round(baseMax * scaleAtkDef) + 3 * enh;
-    hit += enh;
-    if (enh >= 7) critRate += 2;
-    if (enh >= 10) milestoneBonus += 45;
-    if (enh >= 12) critDmgPct += 12;
-    if (enh >= 15) milestoneBonus += 120;
-  } else {
-    atkMin += Math.round(baseMin * scaleAtkDef);
-    atkMax += Math.round(baseMax * scaleAtkDef);
-    def += Math.round(baseDef * scaleAtkDef) + Math.round(1.5 * enh);
-    hp += Math.round(baseHp * scaleHpMp);
-    mp += Math.round(baseMp * scaleHpMp);
-    hit += tpl.enhanceable ? enh : 0;
-    if (tpl.enhanceable) {
-      if (enh >= 7) milestoneBonus += 30;
-      if (enh >= 10) {
-        damageReductionPct += 3;
-        milestoneBonus += 40;
-      }
-      if (enh >= 15) milestoneBonus += 100;
-    }
-  }
 
   for (const affix of item.affixes) {
     switch (affix.type) {
@@ -160,13 +137,12 @@ export function scoreEquipmentItem(item: ItemInstance): number {
     moveSpeedPct * 4 +
     damageReductionPct * 12 +
     dropBonusPct * 1.5 +
-    milestoneBonus +
     legendaryBonus
   );
 }
 
 /**
- * 对比背包装备与自身同部位已穿戴装备。
+ * 对比背包装备与自身同部位已穿戴装备的原始属性（忽略强化等级）。
  * 非装备或当前门派不可穿戴时返回 'none'；空槽位返回 'better'。
  */
 export function compareEquipmentToEquipped(

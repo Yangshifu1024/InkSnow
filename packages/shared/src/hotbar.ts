@@ -1,3 +1,4 @@
+import { ITEM_TEMPLATES } from './constants/items.js';
 import { ALL_SKILLS, SKILL_ORDER_BY_SECT } from './constants/sect_skills.js';
 import type { AnySkillId, SectId } from './types.js';
 
@@ -26,6 +27,19 @@ export const MP_POTION_ITEM_IDS = [
   'mp_pool_10m',
 ] as const;
 export type MpPotionItemId = (typeof MP_POTION_ITEM_IDS)[number];
+
+export function isPotionUsableAtLevel(itemId: string, level: number): boolean {
+  const tpl = ITEM_TEMPLATES[itemId];
+  return Boolean(tpl && level >= tpl.levelReq);
+}
+
+export function getUsableHpPotionIds(level: number): HpPotionItemId[] {
+  return HP_POTION_ITEM_IDS.filter((id) => isPotionUsableAtLevel(id, level));
+}
+
+export function getUsableMpPotionIds(level: number): MpPotionItemId[] {
+  return MP_POTION_ITEM_IDS.filter((id) => isPotionUsableAtLevel(id, level));
+}
 
 export type HotbarSkillSlots = [
   AnySkillId | null,
@@ -131,17 +145,19 @@ export function sanitizeHotbarConfig(
     }
   }
 
-  const mpPotionId: MpPotionItemId = (
-    MP_POTION_ITEM_IDS as readonly string[]
-  ).includes(String(obj.mpPotionId))
-    ? (obj.mpPotionId as MpPotionItemId)
-    : 'mp_potion_small';
+  const rawMp = String(obj.mpPotionId);
+  const mpPotionId: MpPotionItemId =
+    (MP_POTION_ITEM_IDS as readonly string[]).includes(rawMp) &&
+    isPotionUsableAtLevel(rawMp, level)
+      ? (rawMp as MpPotionItemId)
+      : 'mp_potion_small';
 
-  const hpPotionId: HpPotionItemId = (
-    HP_POTION_ITEM_IDS as readonly string[]
-  ).includes(String(obj.hpPotionId))
-    ? (obj.hpPotionId as HpPotionItemId)
-    : 'hp_potion_small';
+  const rawHp = String(obj.hpPotionId);
+  const hpPotionId: HpPotionItemId =
+    (HP_POTION_ITEM_IDS as readonly string[]).includes(rawHp) &&
+    isPotionUsableAtLevel(rawHp, level)
+      ? (rawHp as HpPotionItemId)
+      : 'hp_potion_small';
 
   return {
     skills,

@@ -340,6 +340,9 @@ export class ColyseusZoneClient {
   sendUseItem(itemId: string): void {
     this.room?.send('use_item', { itemId });
   }
+  sendCastRecall(): void {
+    this.room?.send('cast_recall', {});
+  }
   sendDyeCloak(dye: CloakDye): void {
     this.room?.send('dye_cloak', { dye });
   }

@@ -18,10 +18,13 @@ export const MAX_INVENTORY_SLOTS = 60;
 export const MAX_PARTY_SIZE = 6;
 export const PARTY_EXP_RADIUS = 80;
 export const PK_COOLDOWN_MS = 600_000;
-export const RETURN_SCROLL_CAST_MS = 5_000;
+export const RECALL_SKILL_CAST_MS = 5_000;
+export const RECALL_SKILL_COOLDOWN_MS = 60_000;
+export const OUT_OF_COMBAT_DELAY_MS = 10_000;
 export const LOOT_PROTECT_MS = 30_000;
 export const LOOT_EXPIRE_MS = 90_000;
 export const BOSS_CHEST_MIN_DAMAGE_PCT = 0.03;
+export const ZERO_REWARD_LEVEL_DELTA = 5;
 export const PVP_DAMAGE_MULT = 0.45;
 export const PVP_SHIELD_HEAL_MULT = 0.6;
 

@@ -6,6 +6,7 @@ import {
   MAX_BLESSING,
   MAX_ENHANCE_LEVEL,
   RARITY_COLORS,
+  SECT_LABELS,
   computeSalvageYield,
   getItemDisplayName,
   getRerollCost,
@@ -163,8 +164,19 @@ export function ForgeModal() {
                           {getItemDisplayName(tpl, self.faction)}
                         </span>
                       </span>
-                      <span className="shrink-0 text-[10px] text-[#b6aa96]">
-                        {it.equippedSlot ? '已穿戴' : '背包'}
+                      <span className="flex shrink-0 items-center gap-1.5 text-[10px] text-[#b6aa96]">
+                        {tpl?.sectReq && (
+                          <span
+                            className={
+                              tpl.sectReq !== self.sect
+                                ? 'text-[#e08b7e]'
+                                : 'text-[#9ae3c8]'
+                            }
+                          >
+                            {SECT_LABELS[tpl.sectReq]}
+                          </span>
+                        )}
+                        <span>{it.equippedSlot ? '已穿戴' : '背包'}</span>
                       </span>
                     </button>
                   );
@@ -502,11 +514,24 @@ export function ForgeModal() {
                   >
                     <div>
                       <div
-                        className="font-semibold"
+                        className="flex flex-wrap items-center gap-1.5 font-semibold"
                         style={{ color: RARITY_COLORS[it.rarity] }}
                       >
-                        {it.enhanceLevel > 0 ? `+${it.enhanceLevel} ` : ''}
-                        {getItemDisplayName(tpl, self.faction)}
+                        <span>
+                          {it.enhanceLevel > 0 ? `+${it.enhanceLevel} ` : ''}
+                          {getItemDisplayName(tpl, self.faction)}
+                        </span>
+                        {tpl?.sectReq && (
+                          <span
+                            className={`text-[10px] font-medium ${
+                              tpl.sectReq !== self.sect
+                                ? 'text-[#e08b7e]'
+                                : 'text-[#9ae3c8]'
+                            }`}
+                          >
+                            [{SECT_LABELS[tpl.sectReq]}]
+                          </span>
+                        )}
                       </div>
                       <div className="mt-0.5 text-[11px] text-[#b6aa96]">
                         可得：碎片×{yld.fragments}、洗练石×{yld.rerollStones}、碎银+

@@ -169,6 +169,7 @@ function ensureCharacterItemColumns(sqlite: Database.Database): void {
   if (!existing.has('pool_remaining')) {
     sqlite.exec(`ALTER TABLE character_items ADD COLUMN pool_remaining INTEGER;`);
   }
+  sqlite.exec(`DELETE FROM character_items WHERE item_id = 'return_scroll';`);
 }
 
 export function createDatabase(databasePath: string): DatabaseContext {

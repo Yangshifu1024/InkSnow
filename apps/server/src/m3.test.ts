@@ -142,11 +142,11 @@ describe('M3 party, voluntary PK, loot ownership, boss chests, and AOI culling',
     return p;
   }
 
-  it('distributes party EXP pool (100%+10%*(N-1), 80m radius), Δ>10 exclusion, and Boss >=3% chests', async () => {
+  it('distributes party EXP pool (100%+10%*(N-1), 80m radius), Δ>5 exclusion, and Boss >=3% chests', async () => {
     const { server, players } = await bootServerAndRegisterPlayers(3);
     const p0 = makeMockRuntime(server, players[0].charId, { level: 10, x: 40, z: 40 });
     const p1 = makeMockRuntime(server, players[1].charId, { level: 10, x: 55, z: 45 });
-    // p2 is Lv.25 vs mad_bull Lv.10 -> Δ=15 > 10 -> zero rewards!
+    // p2 is Lv.25 vs mad_bull Lv.10 -> Δ=15 > 5 -> zero rewards!
     const p2 = makeMockRuntime(server, players[2].charId, { level: 25, x: 42, z: 42 });
 
     for (const p of [p0, p1, p2]) {
@@ -194,7 +194,7 @@ describe('M3 party, voluntary PK, loot ownership, boss chests, and AOI culling',
       lastAttackAt: 0,
       respawnAt: 0,
       debuffDefUntil: 0,
-      // p0 >= 3%, p1 = 5%, p2 (Δ>10) >= 3%
+      // p0 >= 3%, p1 = 5%, p2 (Δ>5) >= 3%
       damageByPlayerId: new Map([
         [p0.characterId, Math.ceil(bullTpl.maxHp * 0.5)],
         [p1.characterId, Math.ceil(bullTpl.maxHp * 0.05)],
@@ -244,7 +244,7 @@ describe('M3 party, voluntary PK, loot ownership, boss chests, and AOI culling',
     // Pool for 2 party members: 420 * 1.1 = 462 -> 231 exp each
     expect(p0.exp).toBe(231);
     expect(p1.exp).toBe(231);
-    // p2 has Δ=15 > 10 -> zero chest & zero exp!
+    // p2 has Δ=15 > 5 -> zero chest & zero exp!
     expect(p2.exp).toBe(0);
     expect(p0.inventory.some((i) => i.itemId === 'boss_chest_10')).toBe(true);
     expect(p1.inventory.some((i) => i.itemId === 'boss_chest_10')).toBe(true);

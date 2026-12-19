@@ -108,7 +108,7 @@ export const WORLD_NPCS: Record<string, NpcDef> = {
     z: -2,
     services: ['shop'],
     greeting:
-      '客官来得正好！金创药、山参、青墨回城符、强化石应有尽有，打到的战利品统统高价收！',
+      '客官来得正好！金创药、山参、强化石应有尽有，打到的战利品统统高价收！',
   },
   tie_qianchui: {
     id: 'tie_qianchui',

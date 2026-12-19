@@ -5,6 +5,7 @@ import {
   ITEM_TEMPLATES,
   RARITY_COLORS,
   SECT_CONFIGS,
+  SECT_LABELS,
   getEnhanceVfxSpec,
   getItemDisplayName,
 } from '@inksnow/shared';
@@ -271,7 +272,14 @@ export function CharacterPanel() {
                         : 'border-[rgba(216,178,108,0.12)] bg-[#0e1317]/65'
                   }`}
                 >
-                  <div className="text-[10px] text-[#9f9380]">{displayLabel}</div>
+                  <div className="flex items-center justify-between gap-1 text-[10px] text-[#9f9380]">
+                    <span className="truncate">{displayLabel}</span>
+                    {eq && tpl?.sectReq && (
+                      <span className="shrink-0 text-[#9ae3c8]">
+                        {SECT_LABELS[tpl.sectReq]}
+                      </span>
+                    )}
+                  </div>
                   {eq && tpl ? (
                     <div className="mt-1 flex items-center gap-1.5">
                       {iconUrl ? (
@@ -309,6 +317,7 @@ export function CharacterPanel() {
               item={selectedEquippedItem}
               faction={self.faction}
               equipped={self.equipped}
+              sect={self.sect}
               onDismiss={() => setSelectedSlotUid(null)}
             />
           )}

@@ -333,7 +333,7 @@ const META_TONE_CLASS: Record<TooltipSealTone, string> = {
 };
 
 /**
- * 轻量墨漆操作提示卡（适用于空技能槽、打坐、回城符、红蓝药水与一键拾取）
+ * 轻量墨漆操作提示卡（适用于空技能槽、打坐、回城技能、红蓝药水与一键拾取）
  */
 export function ActionTooltipCard({
   title,

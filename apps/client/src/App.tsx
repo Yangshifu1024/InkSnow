@@ -217,6 +217,15 @@ export function App() {
                   text: n.message,
                 },
               ]);
+            } else if (n.message.includes('无经验与掉落')) {
+              pushCombatLogs([
+                {
+                  id: `notice_${Date.now()}_${Math.random()}`,
+                  timestamp: Date.now(),
+                  tone: 'system',
+                  text: n.message,
+                },
+              ]);
             } else if (n.message.includes('购买') || n.message.includes('实得')) {
               audioEngine.playTrade();
             }
@@ -395,6 +404,7 @@ export function App() {
       onWaypointInteract: () => openWorldMap('world'),
       onStallInspect: (ownerId) => zoneClient.sendStallInspect(ownerId),
       onQuickUseItem: (itemId) => zoneClient.sendUseItem(itemId),
+      onCastRecall: () => zoneClient.sendCastRecall(),
       onHotkeyPanel: (panel) => toggleModal(panel),
     }),
     [openWorldMap, toggleModal, updateHudTick],

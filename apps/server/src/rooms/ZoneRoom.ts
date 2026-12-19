@@ -7,8 +7,9 @@ import {
   LOOT_EXPIRE_MS,
   LOOT_PROTECT_MS,
   MONSTER_TEMPLATES,
+  OUT_OF_COMBAT_DELAY_MS,
   PK_COOLDOWN_MS,
-  RETURN_SCROLL_CAST_MS,
+  RECALL_SKILL_CAST_MS,
   SERVER_PATCH_MS,
   SERVER_SIM_MS,
   WORLD_MAPS,
@@ -97,8 +98,9 @@ import {
 } from '../systems/QuestSystem.js';
 import {
   buyShopItem,
-  canStartReturnScrollCast,
+  canStartRecallSkill,
   canSwitchToMap,
+  completeRecallSkill,
   dyeCloak,
   equipInventoryItem,
   healAtNpc,
@@ -350,6 +352,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       pendingMove: null,
       stall: null,
       activeCast: null,
+      recallCooldownEndsAt: 0,
       dirty: row.mapId !== this.mapId,
       isDead: false,
     };
@@ -829,41 +832,37 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       else ctx.sendError(player, res.message);
     });
 
-    handle<{ itemId: string }>('use_item', (player, payload, ctx) => {
-      const itemId = String(payload?.itemId ?? '');
-      if (ITEM_TEMPLATES[itemId]?.consumableEffect === 'return_scroll') {
-        if (player.activeCast?.kind === 'return_scroll') {
-          ctx.sendNotice(player, '正在吟唱青墨回城符，请保持原地不动');
-          return;
-        }
-        const check = canStartReturnScrollCast(player, itemId);
-        if (!check.ok) {
-          ctx.sendError(player, check.message ?? '无法使用回城符');
-          return;
-        }
-        const now = Date.now();
-        player.pendingMove = null;
-        player.isMeditating = false;
-        player.isDancing = false;
-        clearPlayerAutoHunt(player);
-        player.activeCast = {
-          kind: 'return_scroll',
-          itemId,
-          label: '青墨回城符吟唱中',
-          startedAt: now,
-          endsAt: now + RETURN_SCROLL_CAST_MS,
-        };
-        ctx.syncPlayerState(player);
-        ctx.sendNotice(player, '开始吟唱青墨回城符（5秒），移动或攻击将打断');
+    handle('cast_recall', (player, _payload, ctx) => {
+      if (player.activeCast?.kind === 'recall') {
+        ctx.sendNotice(player, '正在吟唱回城，请保持原地不动');
         return;
       }
+      const now = Date.now();
+      const check = canStartRecallSkill(player, now, this.monsters.values());
+      if (!check.ok) {
+        ctx.sendError(player, check.message ?? '无法施展回城');
+        return;
+      }
+      player.pendingMove = null;
+      player.isMeditating = false;
+      player.isDancing = false;
+      clearPlayerAutoHunt(player);
+      player.activeCast = {
+        kind: 'recall',
+        label: '回城吟唱中',
+        startedAt: now,
+        endsAt: now + RECALL_SKILL_CAST_MS,
+      };
+      ctx.syncPlayerState(player);
+      ctx.sendNotice(player, '开始施展回城（5秒），移动、出招或进入战斗将打断');
+    });
+
+    handle<{ itemId: string }>('use_item', (player, payload, ctx) => {
+      const itemId = String(payload?.itemId ?? '');
       const res = useConsumableItem({
         repo: this.deps.repo,
         player,
         itemId,
-        onMapTransfer: (targetMap) => {
-          this.performMapTransfer(player, targetMap);
-        },
       });
       ctx.syncPlayerState(player);
       if (res.ok) ctx.sendNotice(player, res.message);
@@ -1844,15 +1843,12 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       }
 
       if (player.activeCast && now >= player.activeCast.endsAt) {
-        const cast = player.activeCast;
         player.activeCast = null;
-        const res = useConsumableItem({
+        const res = completeRecallSkill({
           repo: this.deps.repo,
           player,
-          itemId: cast.itemId,
-          onMapTransfer: (targetMap) => {
-            this.performMapTransfer(player, targetMap);
-          },
+          now,
+          monsters: this.monsters.values(),
         });
         if (res.ok) {
           this.grid.upsert({
@@ -2196,6 +2192,11 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
             endsAt: player.activeCast.endsAt,
           }
         : null,
+      recallCooldownEndsAt: player.recallCooldownEndsAt ?? 0,
+      combatEndsAt:
+        (player.lastCombatAt ?? 0) > 0
+          ? (player.lastCombatAt ?? 0) + OUT_OF_COMBAT_DELAY_MS
+          : 0,
       pkMode: player.pkMode,
       pkCooldownRemainingMs,
       cloakDye: player.cloakDye,

@@ -79,9 +79,10 @@ describe('@inksnow/shared formulas & tables', () => {
     expect(isLevelLockedByTier(80, 4)).toBe(true);
     expect(isLevelLockedByTier(80, 5)).toBe(false);
 
-    expect(isZeroRewardDelta(12, 1)).toBe(true);
-    expect(levelDeltaExpMultiplier(12, 1)).toBe(0);
-    expect(levelDeltaExpMultiplier(11, 1)).toBe(1);
+    expect(isZeroRewardDelta(7, 1)).toBe(true);
+    expect(isZeroRewardDelta(6, 1)).toBe(false);
+    expect(levelDeltaExpMultiplier(7, 1)).toBe(0);
+    expect(levelDeltaExpMultiplier(6, 1)).toBe(1);
     expect(levelDeltaExpMultiplier(5, 10)).toBeCloseTo(1.15);
 
     expect(partyPoolMultiplier(1)).toBe(1);

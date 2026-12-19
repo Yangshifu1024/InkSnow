@@ -213,21 +213,6 @@ export const ITEM_TEMPLATES: Record<string, ItemTemplate> = {
     poolCapacity: 10_000_000,
     consumableEffect: 'mp_pool',
   },
-  return_scroll: {
-    id: 'return_scroll',
-    name: '青墨回城符',
-    category: 'consumable',
-    rarity: 'uncommon',
-    levelReq: 1,
-    buyPrice: 35,
-    sellPrice: 12,
-    stackable: true,
-    maxStack: 99,
-    enhanceable: false,
-    description: '催动符箓瞬间返回青墨镇安全广场（并立刻关闭野外 PK 冷却）。',
-    consumableEffect: 'return_scroll',
-  },
-
   // ===== 百炼强化与重铸材料 =====
   enhance_stone: {
     id: 'enhance_stone',
@@ -1557,7 +1542,6 @@ export const NPC_SHOPS: Record<string, string[]> = {
     'hp_pool_10m',
     'mp_pool_1m',
     'mp_pool_10m',
-    'return_scroll',
     'enhance_stone',
     'protect_charm_mid',
     'luck_charm_small',
@@ -1577,7 +1561,6 @@ export const NPC_SHOPS: Record<string, string[]> = {
     'hp_pool_10m',
     'mp_pool_1m',
     'mp_pool_10m',
-    'return_scroll',
     'enhance_stone',
     'refined_iron',
     'cold_crystal',
@@ -1604,7 +1587,7 @@ export const NPC_SHOPS: Record<string, string[]> = {
   ],
   song_renbo: [
     'hp_potion_mid', 'hp_potion_large', 'mp_potion_mid', 'mp_potion_large',
-    'hp_pool_1m', 'hp_pool_10m', 'mp_pool_1m', 'mp_pool_10m', 'return_scroll',
+    'hp_pool_1m', 'hp_pool_10m', 'mp_pool_1m', 'mp_pool_10m',
     'enhance_stone', 'refined_iron', 'reroll_stone', 'protect_charm_mid', 'luck_charm_small',
     'blade_wp_lv20', 'sword_wp_lv20', 'spear_wp_lv20', 'medic_wp_lv20', 'bow_wp_lv20', 'twinblade_wp_lv20',
     'blade_wp_lv30', 'sword_wp_lv30', 'spear_wp_lv30', 'medic_wp_lv30', 'bow_wp_lv30', 'twinblade_wp_lv30',
@@ -1612,7 +1595,7 @@ export const NPC_SHOPS: Record<string, string[]> = {
   ],
   zhu_suanpan: [
     'hp_potion_large', 'mp_potion_large',
-    'hp_pool_1m', 'hp_pool_10m', 'mp_pool_1m', 'mp_pool_10m', 'return_scroll',
+    'hp_pool_1m', 'hp_pool_10m', 'mp_pool_1m', 'mp_pool_10m',
     'enhance_stone', 'refined_iron', 'reroll_stone', 'protect_charm_mid', 'luck_charm_mid',
     'blade_wp_lv30', 'sword_wp_lv30', 'spear_wp_lv30', 'medic_wp_lv30', 'bow_wp_lv30', 'twinblade_wp_lv30',
     'blade_wp_lv40', 'sword_wp_lv40', 'spear_wp_lv40', 'medic_wp_lv40', 'bow_wp_lv40', 'twinblade_wp_lv40',
@@ -1620,7 +1603,7 @@ export const NPC_SHOPS: Record<string, string[]> = {
   ],
   shui_ruyu: [
     'hp_potion_large', 'mp_potion_large',
-    'hp_pool_1m', 'hp_pool_10m', 'mp_pool_1m', 'mp_pool_10m', 'return_scroll',
+    'hp_pool_1m', 'hp_pool_10m', 'mp_pool_1m', 'mp_pool_10m',
     'enhance_stone', 'refined_iron', 'cold_crystal', 'reroll_stone', 'protect_charm_mid', 'protect_charm_high',
     'blade_wp_lv40', 'sword_wp_lv40', 'spear_wp_lv40', 'medic_wp_lv40', 'bow_wp_lv40', 'twinblade_wp_lv40',
     'blade_wp_lv50', 'sword_wp_lv50', 'spear_wp_lv50', 'medic_wp_lv50', 'bow_wp_lv50', 'twinblade_wp_lv50',
@@ -1628,7 +1611,7 @@ export const NPC_SHOPS: Record<string, string[]> = {
   ],
   mo_xiaoqiao: [
     'hp_potion_large', 'hp_potion_xlarge', 'mp_potion_large', 'mp_potion_xlarge',
-    'hp_pool_1m', 'hp_pool_10m', 'mp_pool_1m', 'mp_pool_10m', 'return_scroll',
+    'hp_pool_1m', 'hp_pool_10m', 'mp_pool_1m', 'mp_pool_10m',
     'enhance_stone', 'refined_iron', 'cold_crystal', 'reroll_stone', 'protect_charm_high', 'luck_charm_mid',
     'blade_wp_lv50', 'sword_wp_lv50', 'spear_wp_lv50', 'medic_wp_lv50', 'bow_wp_lv50', 'twinblade_wp_lv50',
     'blade_wp_lv60', 'sword_wp_lv60', 'spear_wp_lv60', 'medic_wp_lv60', 'bow_wp_lv60', 'twinblade_wp_lv60',
@@ -1636,7 +1619,7 @@ export const NPC_SHOPS: Record<string, string[]> = {
   ],
   hu_yitie: [
     'hp_potion_large', 'hp_potion_xlarge', 'mp_potion_large', 'mp_potion_xlarge',
-    'hp_pool_1m', 'hp_pool_10m', 'mp_pool_1m', 'mp_pool_10m', 'return_scroll',
+    'hp_pool_1m', 'hp_pool_10m', 'mp_pool_1m', 'mp_pool_10m',
     'enhance_stone', 'refined_iron', 'cold_crystal', 'reroll_stone', 'protect_charm_high', 'luck_charm_large',
     'blade_wp_lv60', 'sword_wp_lv60', 'spear_wp_lv60', 'medic_wp_lv60', 'bow_wp_lv60', 'twinblade_wp_lv60',
     'blade_wp_lv70', 'sword_wp_lv70', 'spear_wp_lv70', 'medic_wp_lv70', 'bow_wp_lv70', 'twinblade_wp_lv70',
@@ -1644,7 +1627,7 @@ export const NPC_SHOPS: Record<string, string[]> = {
   ],
   wanbaolou_xiaoer: [
     'hp_potion_xlarge', 'hp_potion_supreme', 'mp_potion_xlarge', 'mp_potion_supreme',
-    'hp_pool_1m', 'hp_pool_10m', 'mp_pool_1m', 'mp_pool_10m', 'return_scroll',
+    'hp_pool_1m', 'hp_pool_10m', 'mp_pool_1m', 'mp_pool_10m',
     'enhance_stone', 'refined_iron', 'cold_crystal', 'reroll_stone', 'protect_charm_high', 'luck_charm_large',
     'blade_wp_lv70', 'sword_wp_lv70', 'spear_wp_lv70', 'medic_wp_lv70', 'bow_wp_lv70', 'twinblade_wp_lv70',
     'blade_wp_lv80', 'sword_wp_lv80', 'spear_wp_lv80', 'medic_wp_lv80', 'bow_wp_lv80', 'twinblade_wp_lv80',
@@ -1652,7 +1635,7 @@ export const NPC_SHOPS: Record<string, string[]> = {
   ],
   qian_baiwan: [
     'hp_potion_xlarge', 'hp_potion_supreme', 'mp_potion_xlarge', 'mp_potion_supreme',
-    'hp_pool_1m', 'hp_pool_10m', 'mp_pool_1m', 'mp_pool_10m', 'return_scroll',
+    'hp_pool_1m', 'hp_pool_10m', 'mp_pool_1m', 'mp_pool_10m',
     'enhance_stone', 'refined_iron', 'cold_crystal', 'reroll_stone', 'protect_charm_high', 'luck_charm_large',
     'blade_wp_lv80', 'sword_wp_lv80', 'spear_wp_lv80', 'medic_wp_lv80', 'bow_wp_lv80', 'twinblade_wp_lv80',
     'blade_wp_lv90', 'sword_wp_lv90', 'spear_wp_lv90', 'medic_wp_lv90', 'bow_wp_lv90', 'twinblade_wp_lv90',
@@ -1660,14 +1643,14 @@ export const NPC_SHOPS: Record<string, string[]> = {
   ],
   xue_zhongsong: [
     'hp_potion_xlarge', 'hp_potion_supreme', 'mp_potion_xlarge', 'mp_potion_supreme',
-    'hp_pool_1m', 'hp_pool_10m', 'mp_pool_1m', 'mp_pool_10m', 'return_scroll',
+    'hp_pool_1m', 'hp_pool_10m', 'mp_pool_1m', 'mp_pool_10m',
     'enhance_stone', 'refined_iron', 'cold_crystal', 'reroll_stone', 'protect_charm_high', 'luck_charm_large',
     'blade_wp_lv90', 'sword_wp_lv90', 'spear_wp_lv90', 'medic_wp_lv90', 'bow_wp_lv90', 'twinblade_wp_lv90',
     'acc_lv80', 'acc_lv100', 'cloak_lv80',
   ],
   xuejing_xingshang: [
     'hp_potion_xlarge', 'hp_potion_supreme', 'mp_potion_xlarge', 'mp_potion_supreme',
-    'hp_pool_1m', 'hp_pool_10m', 'mp_pool_1m', 'mp_pool_10m', 'return_scroll',
+    'hp_pool_1m', 'hp_pool_10m', 'mp_pool_1m', 'mp_pool_10m',
     'enhance_stone', 'refined_iron', 'cold_crystal', 'reroll_stone', 'protect_charm_mid', 'protect_charm_high', 'luck_charm_mid', 'luck_charm_large',
     'blade_wp_lv100', 'sword_wp_lv100', 'spear_wp_lv100', 'medic_wp_lv100', 'bow_wp_lv100', 'twinblade_wp_lv100',
     'acc_lv100', 'cloak_lv100',

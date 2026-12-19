@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ITEM_TEMPLATES, SECT_LABELS, type ItemInstance } from '@inksnow/shared';
 import {
   compareEquipmentToEquipped,
+  getEquipmentSectLabel,
   getUnusableSectReason,
   isEquipmentUsableBySect,
   resolveInventoryTooltipTarget,
@@ -76,12 +77,47 @@ describe('inventoryHelpers', () => {
 
     const equipped = { weapon: curWeapon };
     expect(compareEquipmentToEquipped(strongerWeapon, 'blade', equipped)).toBe('better');
-    expect(compareEquipmentToEquipped(enhancedSameWeapon, 'blade', equipped)).toBe('better');
+    // 同款装备强化等级不同，按原始属性对比应视为相等
+    expect(compareEquipmentToEquipped(enhancedSameWeapon, 'blade', equipped)).toBe('equal');
     expect(compareEquipmentToEquipped(weakerWeapon, 'blade', equipped)).toBe('worse');
     expect(compareEquipmentToEquipped(identicalWeapon, 'blade', equipped)).toBe('equal');
-    expect(scoreEquipmentItem(enhancedSameWeapon)).toBeGreaterThan(
-      scoreEquipmentItem(curWeapon),
+    expect(scoreEquipmentItem(enhancedSameWeapon)).toBe(scoreEquipmentItem(curWeapon));
+
+    // 已穿戴高强化低阶武器 vs 背包未强化高阶武器：应提示更好
+    const highEnhancedCur = makeItem({
+      uid: 'cur_wp_15',
+      itemId: 'blade_wp_lv10',
+      enhanceLevel: 15,
+      equippedSlot: 'weapon',
+    });
+    expect(compareEquipmentToEquipped(strongerWeapon, 'blade', { weapon: highEnhancedCur })).toBe(
+      'better',
     );
+
+    // 已穿戴高强化无词缀同阶武器 vs 背包未强化带词缀同阶武器：应提示更好
+    const highEnhancedNoAffix = makeItem({
+      uid: 'cur_wp_12',
+      itemId: 'blade_wp_lv10',
+      enhanceLevel: 12,
+      equippedSlot: 'weapon',
+    });
+    const rawWithAffix = makeItem({
+      uid: 'bag_wp_affix',
+      itemId: 'blade_wp_lv10',
+      enhanceLevel: 0,
+      affixes: [{ type: 'atk', value: 15 }],
+    });
+    expect(compareEquipmentToEquipped(rawWithAffix, 'blade', { weapon: highEnhancedNoAffix })).toBe(
+      'better',
+    );
+
+    // 已穿戴未强化高阶武器 vs 背包高强化低阶武器：应提示更差
+    const enhancedWeakerWeapon = makeItem({
+      uid: 'weak_wp_15',
+      itemId: 'wood_blade',
+      enhanceLevel: 15,
+    });
+    expect(compareEquipmentToEquipped(enhancedWeakerWeapon, 'blade', equipped)).toBe('worse');
   });
 
   it('prioritizes pinned item over hovered item and clears when removed from inventory', () => {
@@ -105,5 +141,14 @@ describe('inventoryHelpers', () => {
       item: itemB,
       pinned: false,
     });
+  });
+
+  it('formats sect and armor-class labels for armor, weapons, and universal gear', () => {
+    expect(getEquipmentSectLabel(ITEM_TEMPLATES.blue_armor!)).toBe(`门派：${SECT_LABELS.blade}`);
+    expect(getEquipmentSectLabel(ITEM_TEMPLATES.sword_ar_lv4!)).toBe(`门派：${SECT_LABELS.sword}`);
+    expect(getEquipmentSectLabel(ITEM_TEMPLATES.medic_ar_lv7!)).toBe(`门派：${SECT_LABELS.medic}`);
+    expect(getEquipmentSectLabel(ITEM_TEMPLATES.heavy_gl_lv10!)).toBe('防具系：重甲系（刀/枪）');
+    expect(getEquipmentSectLabel(ITEM_TEMPLATES.wind_boots!)).toBeNull();
+    expect(getEquipmentSectLabel(ITEM_TEMPLATES.acc_lv20!)).toBeNull();
   });
 });
