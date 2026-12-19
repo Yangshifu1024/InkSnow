@@ -42,7 +42,12 @@ import {
   resolveMonsterDirectionRow,
 } from './IsoSpriteRegistry.js';
 import { resolveNpcQuestIndicator } from './npcQuestIndicator.js';
-import { resolveFactionSkillPalette, computeIsoAoeEllipseRadii, IsoVfxLayer } from './IsoVfxLayer.js';
+import {
+  resolveFactionSkillPalette,
+  resolveQinggongPalette,
+  computeIsoAoeEllipseRadii,
+  IsoVfxLayer,
+} from './IsoVfxLayer.js';
 import { getSkillIconUrl } from '../../ui/skillIcons.js';
 import { getItemIconUrl } from '../../ui/itemIcons.js';
 import { isOpenGmPanelCommand } from '../../ui/gmCommands.js';
@@ -1278,5 +1283,32 @@ describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
         playerLevel: 1,
       }),
     ).toEqual({ text: '[险] ★ 狂牛 Lv.10', fill: 0xf87171, threat: 'dangerous' });
+  });
+
+  it('spawns and cleans up airy qinggong burst and afterimage step trails safely', () => {
+    expect(resolveQinggongPalette('righteous').main).toBe(0x38bdf8);
+    expect(resolveQinggongPalette('evil').main).toBe(0xf97316);
+    expect(resolveQinggongPalette('none').main).toBe(0x5eead4);
+
+    const vfxContainer = new Container();
+    const groundContainer = new Container();
+    const layer = new IsoVfxLayer(vfxContainer, undefined, groundContainer);
+    layer.spawnQinggongBurst(0, 0, 'righteous');
+    layer.spawnQinggongStepTrail({
+      x: 2,
+      z: 2,
+      yaw: 0.4,
+      faction: 'evil',
+      terrainLiftPx: 4,
+      liftY: 6,
+    });
+    expect(vfxContainer.children.length).toBeGreaterThan(0);
+    expect(groundContainer.children.length).toBeGreaterThan(0);
+
+    layer.update(0.25);
+    layer.update(0.5);
+    expect(vfxContainer.children.length).toBe(0);
+    expect(groundContainer.children.length).toBe(0);
+    layer.dispose();
   });
 });

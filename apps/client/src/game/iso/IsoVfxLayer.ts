@@ -1,4 +1,4 @@
-import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import {
   ISO_HALF_H,
   ISO_HALF_W,
@@ -7,6 +7,20 @@ import {
   type Faction,
 } from '@inksnow/shared';
 import type { IsoSpriteRegistry, MiscAnimKey } from './IsoSpriteRegistry.js';
+
+export function resolveQinggongPalette(faction: Faction): {
+  main: number;
+  light: number;
+  core: number;
+} {
+  if (faction === 'righteous') {
+    return { main: 0x38bdf8, light: 0x67e8f9, core: 0xe0f2fe };
+  }
+  if (faction === 'evil') {
+    return { main: 0xf97316, light: 0xfb923c, core: 0xfef3c7 };
+  }
+  return { main: 0x5eead4, light: 0xfef08a, core: 0xf8fafc };
+}
 
 export function computeIsoAoeEllipseRadii(radiusMeters: number): {
   rx: number;
@@ -327,6 +341,12 @@ export class IsoVfxLayer {
     endScale: number;
     baseAlpha: number;
   }> = [];
+  private afterimages: Array<{
+    sprite: Sprite;
+    life: number;
+    maxLife: number;
+    startAlpha: number;
+  }> = [];
   private basicSlashCombo = 0;
   private shakeStrength = 0;
 
@@ -427,6 +447,151 @@ export class IsoVfxLayer {
         startScale: 0.5,
         endScale: 1.28,
         baseAlpha: isBoss ? 0.62 : 0.5,
+      });
+    }
+  }
+
+  spawnQinggongBurst(x: number, z: number, faction: Faction = 'none'): void {
+    const scr = worldToIsoScreen(x, z);
+    const palette = resolveQinggongPalette(faction);
+
+    const innerRing = new Graphics();
+    innerRing
+      .ellipse(0, 0, 16, 7.5)
+      .stroke({ color: palette.core, width: 2.2, alpha: 0.9 });
+    innerRing.position.set(scr.sx, scr.sy);
+    this.groundVfxLayer.addChild(innerRing);
+    this.puffs.push({
+      g: innerRing,
+      layer: this.groundVfxLayer,
+      vx: 0,
+      vy: 0,
+      life: 0,
+      maxLife: 0.42,
+      startScale: 0.55,
+      endScale: 1.7,
+      baseAlpha: 0.9,
+    });
+
+    const outerRing = new Graphics();
+    outerRing
+      .ellipse(0, 0, 24, 11)
+      .stroke({ color: palette.light, width: 2.4, alpha: 0.85 });
+    outerRing.position.set(scr.sx, scr.sy);
+    this.groundVfxLayer.addChild(outerRing);
+    this.puffs.push({
+      g: outerRing,
+      layer: this.groundVfxLayer,
+      vx: 0,
+      vy: 0,
+      life: 0,
+      maxLife: 0.55,
+      startScale: 0.5,
+      endScale: 1.95,
+      baseAlpha: 0.82,
+    });
+
+    const colors = [palette.core, palette.light, palette.main];
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+      const dist = 10 + Math.random() * 14;
+      const g = new Graphics();
+      g.poly([0, -4.5, 3, 0, 0, 4.5, -3, 0]).fill({
+        color: colors[i % colors.length]!,
+      });
+      g.position.set(scr.sx + Math.cos(a) * dist, scr.sy - 8 + Math.sin(a) * dist * 0.4);
+      this.vfxLayer.addChild(g);
+      this.puffs.push({
+        g,
+        layer: this.vfxLayer,
+        vx: Math.cos(a) * 28,
+        vy: -(42 + Math.random() * 34),
+        life: 0,
+        maxLife: 0.45 + Math.random() * 0.2,
+        startScale: 0.9,
+        endScale: 0.35,
+        baseAlpha: 0.88,
+      });
+    }
+  }
+
+  spawnQinggongStepTrail(params: {
+    x: number;
+    z: number;
+    yaw: number;
+    faction: Faction;
+    terrainLiftPx?: number;
+    texture?: Texture | null;
+    scaleX?: number;
+    scaleY?: number;
+    anchorX?: number;
+    anchorY?: number;
+    liftY?: number;
+  }): void {
+    const scr = worldToIsoScreen(params.x, params.z);
+    const lift = params.terrainLiftPx ?? 0;
+    const palette = resolveQinggongPalette(params.faction);
+
+    if (params.texture && params.texture !== Texture.EMPTY) {
+      const ghost = new Sprite(params.texture);
+      ghost.anchor.set(params.anchorX ?? 0.5, params.anchorY ?? 0.84);
+      ghost.scale.set(params.scaleX ?? 1, params.scaleY ?? 1);
+      ghost.position.set(scr.sx, scr.sy - lift - (params.liftY ?? 0));
+      ghost.tint = palette.light;
+      ghost.alpha = 0.38;
+      this.groundVfxLayer.addChild(ghost);
+      this.afterimages.push({
+        sprite: ghost,
+        life: 0,
+        maxLife: 0.28,
+        startAlpha: 0.38,
+      });
+    }
+
+    const fwd = worldToIsoScreen(Math.sin(params.yaw), Math.cos(params.yaw));
+    const fl = Math.hypot(fwd.sx, fwd.sy) || 1;
+    const bx = -fwd.sx / fl;
+    const by = -fwd.sy / fl;
+
+    const arc = new Graphics();
+    arc
+      .ellipse(0, 0, 14, 6.5)
+      .stroke({ color: palette.light, width: 1.5, alpha: 0.55 });
+    arc.position.set(scr.sx + bx * 4, scr.sy - lift + by * 2);
+    this.groundVfxLayer.addChild(arc);
+    this.puffs.push({
+      g: arc,
+      layer: this.groundVfxLayer,
+      vx: bx * 12,
+      vy: by * 8,
+      life: 0,
+      maxLife: 0.38,
+      startScale: 0.75,
+      endScale: 1.4,
+      baseAlpha: 0.55,
+    });
+
+    const colors = [palette.core, palette.light];
+    for (let i = 0; i < 3; i++) {
+      const g = new Graphics();
+      g.poly([0, -3.6, 2.4, 0, 0, 3.6, -2.4, 0]).fill({
+        color: colors[i % colors.length]!,
+      });
+      g.position.set(
+        scr.sx + (Math.random() - 0.5) * 18,
+        scr.sy - lift - 8 - Math.random() * 22,
+      );
+      this.vfxLayer.addChild(g);
+      this.puffs.push({
+        g,
+        layer: this.vfxLayer,
+        vx: bx * (18 + Math.random() * 14) + (Math.random() - 0.5) * 12,
+        vy: by * 10 - (14 + Math.random() * 16),
+        life: 0,
+        maxLife: 0.38 + Math.random() * 0.14,
+        startScale: 0.85,
+        endScale: 0.25,
+        baseAlpha: 0.78,
       });
     }
   }
@@ -1146,6 +1311,19 @@ export class IsoVfxLayer {
         pf.g.position.y += pf.vy * dt;
         pf.g.scale.set(pf.startScale + (pf.endScale - pf.startScale) * t);
         pf.g.alpha = pf.baseAlpha * (1 - t);
+      }
+    }
+
+    for (let i = this.afterimages.length - 1; i >= 0; i--) {
+      const ai = this.afterimages[i]!;
+      ai.life += dt;
+      const t = ai.life / ai.maxLife;
+      if (t >= 1) {
+        this.groundVfxLayer.removeChild(ai.sprite);
+        ai.sprite.destroy({ texture: false });
+        this.afterimages.splice(i, 1);
+      } else {
+        ai.sprite.alpha = ai.startAlpha * (1 - t);
       }
     }
 
@@ -2034,5 +2212,10 @@ export class IsoVfxLayer {
       pf.g.destroy();
     }
     this.puffs = [];
+    for (const ai of this.afterimages) {
+      this.groundVfxLayer.removeChild(ai.sprite);
+      ai.sprite.destroy({ texture: false });
+    }
+    this.afterimages = [];
   }
 }

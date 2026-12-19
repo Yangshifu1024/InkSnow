@@ -572,6 +572,12 @@ export class IsoWorldEngine implements WorldCanvasHandle {
     entityLayer.onMonsterRespawn = (x, z, scale, isBoss) => {
       vfxLayer.spawnMonsterRespawnEffect(x, z, scale, isBoss);
     };
+    entityLayer.onPlayerQinggongActivate = (x, z, faction) => {
+      vfxLayer.spawnQinggongBurst(x, z, faction);
+    };
+    entityLayer.onPlayerQinggongTrail = (params) => {
+      vfxLayer.spawnQinggongStepTrail(params);
+    };
 
     this.mapRenderer = mapRenderer;
     this.entityLayer = entityLayer;

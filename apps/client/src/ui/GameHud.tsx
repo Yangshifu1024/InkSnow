@@ -574,18 +574,19 @@ export function GameHud({ onLeaveWorld, onCastSkill, onMinimapMove }: GameHudPro
                     </span>
                   </div>
 
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <div className="inksnow-gauge-track h-2 flex-1 overflow-hidden rounded-full">
-                      <div
-                        className="inksnow-gauge-hp h-full transition-all duration-150"
-                        style={{
-                          width: `${Math.max(0, Math.min(100, (selectedTarget.hp / Math.max(1, selectedTarget.maxHp)) * 100))}%`,
-                        }}
-                      />
+                  <div className="inksnow-gauge-track relative mt-1.5 h-5 overflow-hidden rounded-full">
+                    <div
+                      className="inksnow-gauge-hp h-full transition-all duration-150"
+                      style={{
+                        width: `${Math.max(0, Math.min(100, (selectedTarget.hp / Math.max(1, selectedTarget.maxHp)) * 100))}%`,
+                      }}
+                    />
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-end gap-1.5 px-2.5 text-[11px] leading-none text-[#fff5f2] drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                      <span className="font-medium">气血</span>
+                      <span className="tabular-nums font-semibold">
+                        {selectedTarget.hp} / {selectedTarget.maxHp}
+                      </span>
                     </div>
-                    <span className="w-20 text-right text-[10px] tabular-nums text-[#d6cbb7]">
-                      {selectedTarget.hp}/{selectedTarget.maxHp}
-                    </span>
                   </div>
 
                   {targetThreat === 'dangerous' && (

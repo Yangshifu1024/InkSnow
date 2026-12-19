@@ -34,6 +34,7 @@ import {
   type NpcQuestIndicatorKind,
   type QuestIndicatorSelfView,
 } from './npcQuestIndicator.js';
+import { resolveQinggongPalette } from './IsoVfxLayer.js';
 
 export type IsoPickTarget =
   | { kind: 'monster'; id: string }
@@ -155,6 +156,7 @@ export interface IsoPlayerEntity {
   heavyStrikeUntil: number;
   heavyStrikeDirX: number;
   heavyStrikeDirY: number;
+  lastQinggongTrailAt: number;
   animTime: number;
   sheetKey: string;
   root: Container;
@@ -794,6 +796,20 @@ export class IsoEntityLayer {
 
   onMonsterDespawnPuff?: (x: number, z: number, scale: number, isBoss: boolean) => void;
   onMonsterRespawn?: (x: number, z: number, scale: number, isBoss: boolean) => void;
+  onPlayerQinggongActivate?: (x: number, z: number, faction: Faction) => void;
+  onPlayerQinggongTrail?: (params: {
+    x: number;
+    z: number;
+    yaw: number;
+    faction: Faction;
+    terrainLiftPx: number;
+    texture: Texture | null;
+    scaleX: number;
+    scaleY: number;
+    anchorX: number;
+    anchorY: number;
+    liftY: number;
+  }) => void;
 
   constructor(
     private readonly sortableLayer: Container,
@@ -1042,7 +1058,11 @@ export class IsoEntityLayer {
         vis.hideCloak = Boolean(p.hideCloak);
         vis.weaponItemId = p.weaponItemId || 'wood_blade';
         vis.weaponEnhance = p.weaponEnhance ?? 0;
+        const wasQinggong = vis.isQinggong;
         vis.isQinggong = Boolean(p.isQinggong);
+        if (!wasQinggong && vis.isQinggong && !vis.isDead) {
+          this.onPlayerQinggongActivate?.(vis.x, vis.z, vis.faction);
+        }
         vis.isRage = Boolean(p.isRage);
         vis.isMeditating = Boolean(p.isMeditating);
         vis.isDancing = Boolean(p.isDancing);
@@ -1250,6 +1270,7 @@ export class IsoEntityLayer {
       heavyStrikeUntil: 0,
       heavyStrikeDirX: 0,
       heavyStrikeDirY: 0,
+      lastQinggongTrailAt: 0,
       animTime: 0,
       sheetKey: '',
       root,
@@ -1758,9 +1779,17 @@ export class IsoEntityLayer {
       else if (moving) stateKey = 'run';
       else if (vis.isMeditating) stateKey = 'sit';
 
+      const isAirborneQinggong = vis.isQinggong && !vis.isDead && !vis.isMeditating;
+      const qinggongLiftY = isAirborneQinggong
+        ? moving
+          ? 6.5 + Math.sin(nowSec * 12) * 3.0
+          : 3.0 + Math.sin(nowSec * 4.2) * 1.8
+        : 0;
+
       if (sheet) {
         const stateSpec = sheet.meta.states[stateKey] ?? sheet.meta.states.idle;
-        vis.animTime += dt * stateSpec.fps;
+        const speedMul = isAirborneQinggong && stateKey === 'run' ? 1.22 : 1;
+        vis.animTime += dt * stateSpec.fps * speedMul;
         const frameIdx =
           stateKey === 'fall'
             ? Math.min(stateSpec.count - 1, Math.floor(vis.animTime))
@@ -1782,7 +1811,7 @@ export class IsoEntityLayer {
             vis.sprite.scale.set(baseScale * (1 + 0.08 * e), baseScale * (1 - 0.09 * e));
             vis.sprite.position.set(
               -vis.heavyStrikeDirX * 3 * e,
-              -vis.heavyStrikeDirY * 3 * e - 4 * e,
+              -vis.heavyStrikeDirY * 3 * e - 4 * e - qinggongLiftY,
             );
           } else if (p < 0.42) {
             const e = (p - 0.18) / 0.24;
@@ -1790,7 +1819,7 @@ export class IsoEntityLayer {
             vis.sprite.scale.set(baseScale * (1 - 0.04 * lunge), baseScale * (1 + 0.09 * lunge));
             vis.sprite.position.set(
               vis.heavyStrikeDirX * 10 * lunge,
-              vis.heavyStrikeDirY * 10 * lunge - 2 * (1 - e),
+              vis.heavyStrikeDirY * 10 * lunge - 2 * (1 - e) - qinggongLiftY,
             );
           } else {
             const e = (p - 0.42) / 0.58;
@@ -1801,11 +1830,11 @@ export class IsoEntityLayer {
             );
             vis.sprite.position.set(
               vis.heavyStrikeDirX * 3 * settle,
-              vis.heavyStrikeDirY * 3 * settle,
+              vis.heavyStrikeDirY * 3 * settle - qinggongLiftY,
             );
           }
         } else {
-          vis.sprite.position.set(0, 0);
+          vis.sprite.position.set(0, -qinggongLiftY);
           vis.sprite.scale.set(baseScale);
         }
 
@@ -1879,25 +1908,83 @@ export class IsoEntityLayer {
             .stroke({ color: enhance.secondaryHex, width: 1.5, alpha: 0.55 * pulse });
         }
       }
-      if (vis.isQinggong) {
-        const qColor = vis.faction === 'evil' ? 0xfb923c : vis.faction === 'righteous' ? 0x67e8f9 : 0xfef08a;
-        const qPulse = 0.62 + Math.sin(nowSec * 9) * 0.25;
-        const qSpin = nowSec * 6;
+      if (isAirborneQinggong) {
+        const qp = resolveQinggongPalette(vis.faction);
+        const qPulse = 0.72 + Math.sin(nowSec * 9) * 0.24;
+        const qSpin = nowSec * 4.5;
+
+        // Dual pulsing wind rings at feet
         vis.auraG
-          .ellipse(0, 1, 20 + Math.sin(qSpin) * 2.5, 9 + Math.sin(qSpin) * 1.1)
-          .stroke({ color: qColor, width: 1.9, alpha: 0.78 * qPulse });
+          .ellipse(0, 1, 26 + Math.sin(qSpin * 1.4) * 2.5, 12 + Math.sin(qSpin * 1.4) * 1.1)
+          .stroke({ color: qp.main, width: 2.2, alpha: 0.78 * qPulse });
+        vis.auraG
+          .ellipse(0, 1, 17 + Math.cos(qSpin * 1.8) * 1.8, 8 + Math.cos(qSpin * 1.8) * 0.9)
+          .stroke({ color: qp.core, width: 1.5, alpha: 0.82 * qPulse });
+
+        // 2 graceful orbiting curved wind ribbons spiraling around the silhouette
+        for (let r = 0; r < 2; r++) {
+          const baseAngle = qSpin + r * Math.PI;
+          for (let seg = 0; seg < 6; seg++) {
+            const a0 = baseAngle + seg * 0.34;
+            const a1 = a0 + 0.36;
+            const y0 = -8 - seg * 6.5 - r * 4;
+            const y1 = y0 - 6.5;
+            const rx0 = 18 + Math.sin(nowSec * 3 + seg * 0.5) * 3;
+            const rx1 = 18 + Math.sin(nowSec * 3 + (seg + 1) * 0.5) * 3;
+            vis.auraG
+              .moveTo(Math.cos(a0) * rx0, y0 + Math.sin(a0) * 5)
+              .lineTo(Math.cos(a1) * rx1, y1 + Math.sin(a1) * 5)
+              .stroke({
+                color: seg >= 3 ? qp.core : qp.light,
+                width: Math.max(1.1, 2.4 - seg * 0.22),
+                alpha: (0.78 - seg * 0.1) * qPulse,
+              });
+          }
+        }
+
+        // 5 drifting snow-petal / wind-mote diamonds hovering around character
+        for (let m = 0; m < 5; m++) {
+          const mp = nowSec * 2.6 + (m * Math.PI * 2) / 5;
+          const mx = Math.cos(mp) * (16 + (m % 2) * 8);
+          const my = -((nowSec * 30 + m * 13) % 58) - 6;
+          vis.auraG
+            .poly([mx, my - 3.2, mx + 2.2, my, mx, my + 3.2, mx - 2.2, my])
+            .fill({ color: m % 2 === 0 ? qp.core : qp.light, alpha: 0.85 * qPulse });
+        }
+
         if (moving) {
           const fwd = worldToIsoScreen(Math.sin(vis.yaw), Math.cos(vis.yaw));
           const fl = Math.hypot(fwd.sx, fwd.sy) || 1;
           const bx = -fwd.sx / fl;
           const by = -fwd.sy / fl;
-          for (let s = -1; s <= 1; s++) {
-            const oy = -10 + s * 10;
-            const len = 18 + (Math.abs(s) === 0 ? 10 : 0);
+          const streamOffsets = [-24, -14, -6, 2];
+          for (let s = 0; s < streamOffsets.length; s++) {
+            const oy = streamOffsets[s]!;
+            const len = s === 1 || s === 2 ? 36 : 24;
             vis.auraG
-              .moveTo(bx * 6, oy + by * 4)
-              .lineTo(bx * len, oy + by * len)
-              .stroke({ color: qColor, width: 2.0, alpha: 0.65 * qPulse });
+              .moveTo(bx * 5, oy + by * 3 - qinggongLiftY * 0.4)
+              .lineTo(bx * len, oy + by * len * 0.72 - qinggongLiftY * 0.4)
+              .stroke({
+                color: s % 2 === 0 ? qp.core : qp.light,
+                width: s === 1 || s === 2 ? 2.4 : 1.7,
+                alpha: 0.72 * qPulse,
+              });
+          }
+          if (nowMs - vis.lastQinggongTrailAt >= 75) {
+            vis.lastQinggongTrailAt = nowMs;
+            this.onPlayerQinggongTrail?.({
+              x: vis.x,
+              z: vis.z,
+              yaw: vis.yaw,
+              faction: vis.faction,
+              terrainLiftPx: terrainLift,
+              texture: vis.sprite.texture ?? null,
+              scaleX: vis.sprite.scale.x,
+              scaleY: vis.sprite.scale.y,
+              anchorX: vis.sprite.anchor.x,
+              anchorY: vis.sprite.anchor.y,
+              liftY: qinggongLiftY,
+            });
           }
         }
       }
