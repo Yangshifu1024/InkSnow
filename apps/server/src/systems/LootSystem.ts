@@ -6,6 +6,7 @@ import {
   isZeroRewardDelta,
   levelDeltaExpMultiplier,
   partyPoolMultiplier,
+  type DropEntry,
   type ItemInstance,
   type ItemRarity,
   type MonsterTemplate,
@@ -21,6 +22,17 @@ import type {
   ServerMonsterRuntime,
   ServerPlayerRuntime,
 } from './types.js';
+
+export function resolveDropItemId(drop: DropEntry, rng: () => number): string {
+  if (drop.itemPool && drop.itemPool.length > 0) {
+    const idx = Math.min(
+      drop.itemPool.length - 1,
+      Math.max(0, Math.floor(rng() * drop.itemPool.length)),
+    );
+    return drop.itemPool[idx];
+  }
+  return drop.itemId;
+}
 
 export function distributeMonsterKillRewards(params: {
   ctx: RoomActionContext;
@@ -150,7 +162,8 @@ export function distributeMonsterKillRewards(params: {
     const dropMult = (anyPk ? 1.2 : 1.0) * (1 + maxDropBonus);
     for (const d of tpl.drops) {
       if (rng() <= d.chance * dropMult) {
-        const itemTpl = ITEM_TEMPLATES[d.itemId];
+        const resolvedItemId = resolveDropItemId(d, rng);
+        const itemTpl = ITEM_TEMPLATES[resolvedItemId];
         if (!itemTpl) continue;
         const qty =
           d.minQty && d.maxQty

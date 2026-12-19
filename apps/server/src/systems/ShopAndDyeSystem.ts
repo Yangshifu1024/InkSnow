@@ -15,6 +15,7 @@ import {
   type CloakDye,
   type EquipmentSlot,
   type MapId,
+  type SectId,
 } from '@inksnow/shared';
 import type { GameRepository } from '../db/repository.js';
 import { persistFullPlayer } from './ForgeSystem.js';
@@ -25,6 +26,12 @@ import {
 } from './InventoryHelper.js';
 import { recalculatePlayerStats } from './ProgressionSystem.js';
 import type { ServerPlayerRuntime } from './types.js';
+
+export function getBossChest10EquipPool(sect: SectId): string[] {
+  const weaponId = `${sect}_wp_lv10`;
+  const armorId = sect === 'blade' ? 'iron_armor' : `${sect}_ar_lv7`;
+  return [weaponId, armorId, 'wind_boots'];
+}
 
 export function buyShopItem(params: {
   repo: GameRepository;
@@ -410,7 +417,7 @@ export function useConsumableItem(params: {
     addInventoryById(player, 'enhance_stone', 2);
     let bonus = '';
     if (Math.random() < 0.15) {
-      const pool = ['blade_wp_lv10', 'iron_armor', 'wind_boots'];
+      const pool = getBossChest10EquipPool(player.sect);
       const picked = pool[Math.floor(Math.random() * pool.length)];
       addInventoryById(player, picked, 1, 'rare');
       bonus = `、${ITEM_TEMPLATES[picked].name}`;

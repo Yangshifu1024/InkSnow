@@ -1,6 +1,33 @@
 import type { MapId, MonsterTemplate, SpawnZoneDef } from '../types.js';
 import { EXTENDED_MONSTER_TEMPLATES, EXTENDED_SPAWN_ZONES } from './monsters_extended.js';
 
+const STARTER_LV4_ARMOR_POOL = [
+  'blue_armor',
+  'sword_ar_lv4',
+  'spear_ar_lv4',
+  'medic_ar_lv4',
+  'bow_ar_lv4',
+  'twinblade_ar_lv4',
+];
+
+const STARTER_LV7_ARMOR_POOL = [
+  'iron_armor',
+  'sword_ar_lv7',
+  'spear_ar_lv7',
+  'medic_ar_lv7',
+  'bow_ar_lv7',
+  'twinblade_ar_lv7',
+];
+
+const LV10_WEAPON_POOL = [
+  'blade_wp_lv10',
+  'sword_wp_lv10',
+  'spear_wp_lv10',
+  'medic_wp_lv10',
+  'bow_wp_lv10',
+  'twinblade_wp_lv10',
+];
+
 export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
   toad: {
     id: 'toad',
@@ -106,7 +133,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { itemId: 'boar_tusk', chance: 0.6 },
       { itemId: 'hp_potion_mid', chance: 0.28 },
       { itemId: 'enhance_stone', chance: 0.18 },
-      { itemId: 'blue_armor', chance: 0.05, rarityRoll: 'monster_default' },
+      { itemId: 'blue_armor', itemPool: STARTER_LV4_ARMOR_POOL, chance: 0.05, rarityRoll: 'monster_default' },
     ],
   },
   grey_wolf: {
@@ -133,7 +160,7 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { itemId: 'wolf_fang', chance: 0.62 },
       { itemId: 'mp_potion_mid', chance: 0.26 },
       { itemId: 'enhance_stone', chance: 0.24 },
-      { itemId: 'iron_armor', chance: 0.05, rarityRoll: 'monster_default' },
+      { itemId: 'iron_armor', itemPool: STARTER_LV7_ARMOR_POOL, chance: 0.05, rarityRoll: 'monster_default' },
       { itemId: 'iron_gloves', chance: 0.05, rarityRoll: 'monster_default' },
     ],
   },
@@ -161,8 +188,8 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
       { itemId: 'bull_horn', chance: 0.9 },
       { itemId: 'enhance_stone', chance: 0.75, minQty: 1, maxQty: 2 },
       { itemId: 'hp_potion_mid', chance: 0.55 },
-      { itemId: 'blade_wp_lv10', chance: 0.14, rarityRoll: 'rare_or_epic' },
-      { itemId: 'iron_armor', chance: 0.14, rarityRoll: 'monster_default' },
+      { itemId: 'blade_wp_lv10', itemPool: LV10_WEAPON_POOL, chance: 0.14, rarityRoll: 'rare_or_epic' },
+      { itemId: 'iron_armor', itemPool: STARTER_LV7_ARMOR_POOL, chance: 0.14, rarityRoll: 'monster_default' },
       { itemId: 'wind_boots', chance: 0.12, rarityRoll: 'monster_default' },
     ],
   },

@@ -467,6 +467,8 @@ export interface NpcDef {
 
 export interface DropEntry {
   itemId: string;
+  /** 可选多物品随机池（如全六大门派同阶装备）；命中掉落时从中均匀随机抽取 1 件，缺省则使用 itemId */
+  itemPool?: string[];
   chance: number;
   minQty?: number;
   maxQty?: number;

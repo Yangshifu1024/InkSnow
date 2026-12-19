@@ -74,6 +74,9 @@ describe('P3 full world roster, spawns & terrain height', () => {
     for (const tpl of Object.values(MONSTER_TEMPLATES)) {
       for (const drop of tpl.drops) {
         expect(ITEM_TEMPLATES[drop.itemId], `bad drop ${drop.itemId} on ${tpl.id}`).toBeDefined();
+        for (const poolId of drop.itemPool ?? []) {
+          expect(ITEM_TEMPLATES[poolId], `bad drop pool item ${poolId} on ${tpl.id}`).toBeDefined();
+        }
       }
     }
     for (const [npcId, items] of Object.entries(NPC_SHOPS)) {
@@ -81,6 +84,19 @@ describe('P3 full world roster, spawns & terrain height', () => {
       for (const itemId of items) {
         expect(ITEM_TEMPLATES[itemId], `bad shop item ${itemId} on ${npcId}`).toBeDefined();
       }
+    }
+  });
+
+  it('covers all 6 sects in Qingmo Town sect-restricted drop pools', () => {
+    const boarArmorPool = MONSTER_TEMPLATES.boar.drops.find((d) => d.itemId === 'blue_armor')?.itemPool ?? [];
+    const wolfArmorPool = MONSTER_TEMPLATES.grey_wolf.drops.find((d) => d.itemId === 'iron_armor')?.itemPool ?? [];
+    const bullWeaponPool = MONSTER_TEMPLATES.mad_bull.drops.find((d) => d.itemId === 'blade_wp_lv10')?.itemPool ?? [];
+    const bullArmorPool = MONSTER_TEMPLATES.mad_bull.drops.find((d) => d.itemId === 'iron_armor')?.itemPool ?? [];
+
+    for (const pool of [boarArmorPool, wolfArmorPool, bullWeaponPool, bullArmorPool]) {
+      expect(pool).toHaveLength(ALL_SECT_IDS.length);
+      const sects = new Set(pool.map((id) => ITEM_TEMPLATES[id].sectReq));
+      expect(sects).toEqual(new Set(ALL_SECT_IDS));
     }
   });
 
