@@ -49,6 +49,7 @@ const HAND_PAINTED_MINIMAPS: Partial<Record<MapId, string>> = {
   starter_village: './assets/iso/ui/starter_village_map.png',
   taoxi_road: './assets/iso/ui/taoxi_road_map.png',
   cuisong_forest: './assets/iso/ui/cuisong_forest_map.png',
+  redmaple_valley: './assets/iso/ui/redmaple_valley_map.png',
 };
 
 /**

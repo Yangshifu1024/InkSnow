@@ -30,6 +30,7 @@ const HAND_PAINTED_MAPS: Partial<Record<MapId, string>> = {
   starter_village: './assets/iso/ui/starter_village_map.png',
   taoxi_road: './assets/iso/ui/taoxi_road_map.png',
   cuisong_forest: './assets/iso/ui/cuisong_forest_map.png',
+  redmaple_valley: './assets/iso/ui/redmaple_valley_map.png',
 };
 
 const PARADIGM_LABELS: Record<string, string> = {
@@ -83,6 +84,14 @@ const REGION_PLAQUES_BY_MAP: Partial<Record<MapId, RegionPlaqueDef[]>> = {
     { id: 'pl_cs_sq_e', label: '东松狸林', levelText: 'Lv.22', x: 74, z: 0, tone: 'jade' },
     { id: 'pl_cs_sq_w', label: '西松狸林', levelText: 'Lv.22', x: -74, z: 0, tone: 'jade' },
   ],
+  redmaple_valley: [
+    { id: 'pl_rm_nw', label: '西剑台', levelText: 'Lv.40', x: -155, z: -196, tone: 'vermilion' },
+    { id: 'pl_rm_ne', label: '东剑台', levelText: 'Lv.40', x: 155, z: -196, tone: 'vermilion' },
+    { id: 'pl_rm_frost', label: '霜叶北坡', levelText: 'Lv.37', x: 0, z: -112, tone: 'vermilion' },
+    { id: 'pl_rm_mid_w', label: '西演武谷', levelText: 'Lv.34', x: -110, z: 12, tone: 'gold' },
+    { id: 'pl_rm_mid_e', label: '东演武谷', levelText: 'Lv.34', x: 110, z: 12, tone: 'gold' },
+    { id: 'pl_rm_south', label: '南枫前坡', levelText: 'Lv.32', x: 0, z: 112, tone: 'jade' },
+  ],
 };
 
 // 将各域安全营地 NPC 姓名错落排布在安全区内外缘（带细引线），彻底杜绝相互遮挡
@@ -107,6 +116,12 @@ const NPC_LABEL_POSITIONS: Record<string, { dx: number; dy: number; anchor?: 'st
   shi_gandang: { dx: -42, dy: -16, anchor: 'end' },
   mu_wanqing: { dx: -40, dy: 24, anchor: 'end' },
   wei_changqing: { dx: 40, dy: 24, anchor: 'start' },
+  // 04 红枫剑谷
+  ye_zhiqiu: { dx: 0, dy: -34, anchor: 'middle' },
+  zhu_suanpan: { dx: 42, dy: -14, anchor: 'start' },
+  ding_liehuo: { dx: -42, dy: -14, anchor: 'end' },
+  hong_xiuniang: { dx: -40, dy: 22, anchor: 'end' },
+  situ_jian: { dx: 40, dy: 22, anchor: 'start' },
 };
 
 interface WorldMapModalProps {

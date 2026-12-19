@@ -438,5 +438,65 @@
     "anchorY": 0.82,
     "worldUnitsWidth": 52,
     "pixelArt": false
+  },
+  "rm_sword_arena": {
+    "image": "./assets/iso/landmarks/rm_sword_arena.png",
+    "label": "八角试剑台",
+    "width": 620,
+    "height": 493,
+    "anchorX": 0.5,
+    "anchorY": 0.62,
+    "worldUnitsWidth": 28,
+    "pixelArt": false
+  },
+  "rm_sword_monument": {
+    "image": "./assets/iso/landmarks/rm_sword_monument.png",
+    "label": "试剑石碑",
+    "width": 246,
+    "height": 480,
+    "anchorX": 0.5,
+    "anchorY": 0.90,
+    "worldUnitsWidth": 5.2,
+    "pixelArt": false
+  },
+  "rm_stone_bridge_ew": {
+    "image": "./assets/iso/landmarks/rm_stone_bridge_ew.png",
+    "label": "红枫石拱桥",
+    "width": 560,
+    "height": 369,
+    "anchorX": 0.5,
+    "anchorY": 0.58,
+    "worldUnitsWidth": 19.2,
+    "pixelArt": false
+  },
+  "rm_stone_bridge_ns": {
+    "image": "./assets/iso/landmarks/rm_stone_bridge_ns.png",
+    "label": "红枫石拱桥",
+    "width": 560,
+    "height": 369,
+    "anchorX": 0.5,
+    "anchorY": 0.58,
+    "worldUnitsWidth": 19.2,
+    "pixelArt": false
+  },
+  "rm_crimson_ridge_1": {
+    "image": "./assets/iso/landmarks/rm_crimson_ridge_1.png",
+    "label": "红枫秋岭",
+    "width": 660,
+    "height": 370,
+    "anchorX": 0.5,
+    "anchorY": 0.80,
+    "worldUnitsWidth": 58,
+    "pixelArt": false
+  },
+  "rm_crimson_ridge_2": {
+    "image": "./assets/iso/landmarks/rm_crimson_ridge_2.png",
+    "label": "金枫双峰",
+    "width": 640,
+    "height": 315,
+    "anchorX": 0.5,
+    "anchorY": 0.80,
+    "worldUnitsWidth": 54,
+    "pixelArt": false
   }
 }

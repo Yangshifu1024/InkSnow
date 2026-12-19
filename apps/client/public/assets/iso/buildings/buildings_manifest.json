@@ -213,5 +213,27 @@
     "worldUnitsWidth": 12.2,
     "pixelArt": false,
     "hasBakedPlaque": true
+  },
+  "rm_valley_gate": {
+    "image": "./assets/iso/buildings/rm_valley_gate.png",
+    "label": "红枫谷口",
+    "width": 620,
+    "height": 618,
+    "anchorX": 0.5,
+    "anchorY": 0.78,
+    "worldUnitsWidth": 15.0,
+    "pixelArt": false,
+    "hasBakedPlaque": true
+  },
+  "rm_maple_pavilion": {
+    "image": "./assets/iso/buildings/rm_maple_pavilion.png",
+    "label": "枫亭",
+    "width": 574,
+    "height": 600,
+    "anchorX": 0.5,
+    "anchorY": 0.82,
+    "worldUnitsWidth": 12.6,
+    "pixelArt": false,
+    "hasBakedPlaque": true
   }
 }

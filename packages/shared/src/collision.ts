@@ -451,8 +451,43 @@ export function getMapRiverPolyline(mapId: MapId): ReadonlyArray<Vec2> | null {
   return poly;
 }
 
+// ===== 04 红枫剑谷（B 类，南麓营地 (0,195) + 东西枫溪双桥 + 北端东西双剑台）=====
+export const REDMAPLE_VALLEY_RIVER: RiverChannelSpec = {
+  halfWidth: 4.5,
+  colorHex: '#639ca8',
+  controlPoints: [
+    { x: -242, z: 98 },
+    { x: -165, z: 102 },
+    { x: -85, z: 112 },
+    { x: 0, z: 114 },
+    { x: 88, z: 106 },
+    { x: 165, z: 96 },
+    { x: 242, z: 92 },
+  ],
+  bridges: [
+    { id: 'rm_bridge_w', x: -70, z: 112, axis: 'ns', halfAlong: 8.8, deckHalfAcross: 2.5, railOuterAcross: 4.2, assetKey: 'rm_stone_bridge_ns' },
+    { id: 'rm_bridge_c', x: 0, z: 114, axis: 'ns', halfAlong: 8.8, deckHalfAcross: 3.0, railOuterAcross: 4.6, assetKey: 'rm_stone_bridge_ns' },
+    { id: 'rm_bridge_e', x: 74, z: 108, axis: 'ns', halfAlong: 8.8, deckHalfAcross: 2.5, railOuterAcross: 4.2, assetKey: 'rm_stone_bridge_ns' },
+  ],
+};
+
+export const REDMAPLE_VALLEY_STATIC_COLLIDERS: readonly MapStaticCollider[] = [
+  // 南麓营地 (0, 195) 建筑（避开 5 位 NPC: (0,179),(14,191),(-14,191),(-12,207),(12,207) 与出生点 (0,198)）
+  { kind: 'box', id: 'rm_gate_l', minX: -12.0, maxX: -6.0, minZ: 215.5, maxZ: 219.5 },
+  { kind: 'box', id: 'rm_gate_r', minX: 6.0, maxX: 12.0, minZ: 215.5, maxZ: 219.5 },
+  { kind: 'box', id: 'rm_maple_pavilion', minX: -24.5, maxX: -14.5, minZ: 205.5, maxZ: 214.5 },
+  { kind: 'box', id: 'rm_forge_furnace', minX: -24.0, maxX: -18.0, minZ: 185.0, maxZ: 191.0 },
+  { kind: 'box', id: 'rm_merchant_tent', minX: 18.0, maxX: 25.0, minZ: 186.0, maxZ: 193.0 },
+  // 试剑石碑（东西演武坡与双剑台外沿）
+  { kind: 'circle', id: 'rm_stele_nw', x: -155, z: -214, radius: 2.4 },
+  { kind: 'circle', id: 'rm_stele_ne', x: 155, z: -214, radius: 2.4 },
+  { kind: 'circle', id: 'rm_stele_w', x: -112, z: 12, radius: 2.2 },
+  { kind: 'circle', id: 'rm_stele_e', x: 112, z: 12, radius: 2.2 },
+];
+
 export function getMapRiverSpec(mapId: MapId): RiverChannelSpec | null {
   if (mapId === 'cuisong_forest') return CUISONG_FOREST_RIVER;
+  if (mapId === 'redmaple_valley') return REDMAPLE_VALLEY_RIVER;
   return null;
 }
 
@@ -481,6 +516,7 @@ export function getMapStaticColliders(mapId: MapId): readonly MapStaticCollider[
   if (mapId === 'starter_village') return STARTER_VILLAGE_BUILDING_COLLIDERS;
   if (mapId === 'taoxi_road') return TAOXI_ROAD_STATIC_COLLIDERS;
   if (mapId === 'cuisong_forest') return CUISONG_FOREST_STATIC_COLLIDERS;
+  if (mapId === 'redmaple_valley') return REDMAPLE_VALLEY_STATIC_COLLIDERS;
   return EMPTY_COLLIDERS;
 }
 

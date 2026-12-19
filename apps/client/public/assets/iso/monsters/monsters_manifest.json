@@ -416,5 +416,33 @@
     "height": 308,
     "anchorX": 0.5,
     "anchorY": 0.92
+  },
+  "redmaple_disciple": {
+    "image": "./assets/iso/monsters/redmaple_disciple.png",
+    "width": 190,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "redmaple_swordsman": {
+    "image": "./assets/iso/monsters/redmaple_swordsman.png",
+    "width": 260,
+    "height": 254,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "redmaple_puppet": {
+    "image": "./assets/iso/monsters/redmaple_puppet.png",
+    "width": 175,
+    "height": 280,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "redmaple_guardian": {
+    "image": "./assets/iso/monsters/redmaple_guardian.png",
+    "width": 255,
+    "height": 320,
+    "anchorX": 0.5,
+    "anchorY": 0.92
   }
 }
