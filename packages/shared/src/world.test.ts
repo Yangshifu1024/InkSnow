@@ -100,6 +100,40 @@ describe('P3 full world roster, spawns & terrain height', () => {
     }
   });
 
+  it('covers all 6 sects & armor classes in taoxi_road drop pools and scales stats above grey_wolf', () => {
+    const banditArmorPool = MONSTER_TEMPLATES.taoxi_bandit.drops.find((d) => d.itemId === 'blade_ar_lv10')?.itemPool ?? [];
+    const leopardWeaponPool = MONSTER_TEMPLATES.taoxi_leopard.drops.find((d) => d.itemId === 'blade_wp_lv10')?.itemPool ?? [];
+    const chieftainWeaponPool = MONSTER_TEMPLATES.taoxi_chieftain.drops.find((d) => d.itemId === 'blade_wp_lv20')?.itemPool ?? [];
+    const chieftainArmorPool = MONSTER_TEMPLATES.taoxi_chieftain.drops.find((d) => d.itemId === 'blade_ar_lv20')?.itemPool ?? [];
+    for (const pool of [banditArmorPool, leopardWeaponPool, chieftainWeaponPool, chieftainArmorPool]) {
+      expect(pool).toHaveLength(ALL_SECT_IDS.length);
+      const sects = new Set(pool.map((id) => ITEM_TEMPLATES[id].sectReq));
+      expect(sects).toEqual(new Set(ALL_SECT_IDS));
+    }
+
+    const patrolGlovesPool = MONSTER_TEMPLATES.taoxi_patrol.drops.find((d) => d.itemId === 'heavy_gl_lv10')?.itemPool ?? [];
+    const patrolBootsPool = MONSTER_TEMPLATES.taoxi_patrol.drops.find((d) => d.itemId === 'heavy_bt_lv10')?.itemPool ?? [];
+    for (const pool of [patrolGlovesPool, patrolBootsPool]) {
+      expect(pool).toHaveLength(3);
+      const classes = new Set(pool.map((id) => ITEM_TEMPLATES[id].armorClassReq));
+      expect(classes).toEqual(new Set(['heavy', 'light', 'robe']));
+    }
+
+    const wolf = MONSTER_TEMPLATES.grey_wolf;
+    const bandit = MONSTER_TEMPLATES.taoxi_bandit;
+    const patrol = MONSTER_TEMPLATES.taoxi_patrol;
+    const leopard = MONSTER_TEMPLATES.taoxi_leopard;
+    const chieftain = MONSTER_TEMPLATES.taoxi_chieftain;
+    expect(bandit.maxHp).toBeGreaterThan(wolf.maxHp);
+    expect(bandit.atk).toBeGreaterThan(wolf.atk);
+    expect(patrol.maxHp).toBeGreaterThan(bandit.maxHp);
+    expect(leopard.maxHp).toBeGreaterThan(patrol.maxHp);
+    expect(chieftain.maxHp).toBeGreaterThan(leopard.maxHp);
+    expect(patrol.atk).toBeGreaterThan(bandit.atk);
+    expect(leopard.atk).toBeGreaterThan(patrol.atk);
+    expect(chieftain.atk).toBeGreaterThan(leopard.atk);
+  });
+
   it('scales paragon_realm templates smoothly across tiers and lifts snow_summit terrain northwards', () => {
     const base = MONSTER_TEMPLATES.paragon_wujixuezun;
     const t1 = scaleMonsterTemplateForParagonTier(base, 1);

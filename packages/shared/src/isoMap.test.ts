@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   IsoCellFlag,
   IsoNavGrid,
+  TAOXI_BRIDGES,
+  TAOXI_CREEK_HALF_WIDTH,
+  TAOXI_STRONGHOLDS,
   buildIsoMapData,
   getNpcsForMap,
   getStarterVillageCreekCenterX,
   getStarterVillageCreekEdges,
+  getTaoxiCreekNearest,
   isPointInsideStaticCollider,
   isoDirToWorldYaw,
   isoScreenDirToWorld,
@@ -248,5 +252,108 @@ describe('@inksnow/shared isoMap projection & A* navigation', () => {
       (p) => p.assetKey === 'sv_low_hill' || p.assetKey === 'sv_terrace_slope',
     );
     expect(hills.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('builds taoxi_road matching the concept map: square camp, S-creek, 3 bridges, palisade strongholds & pure green peaks', () => {
+    const data = buildIsoMapData('taoxi_road');
+    const nav = new IsoNavGrid(data);
+
+    // Spawn point (0,4), waypoint (8,-14), and all 5 Taoxi NPCs remain walkable & clear of colliders
+    expect(nav.isWalkable(0, 4)).toBe(true);
+    expect(nav.isWalkable(8, -14)).toBe(true);
+    for (const npc of getNpcsForMap('taoxi_road')) {
+      expect(nav.isWalkable(npc.x, npc.z), `Taoxi NPC ${npc.id} should be walkable`).toBe(true);
+      expect(
+        isPointInsideStaticCollider('taoxi_road', npc.x, npc.z),
+        `Taoxi NPC ${npc.id} should not overlap any collider`,
+      ).toBe(false);
+    }
+
+    // Square camp pad & hand-painted key assets present (no snow mountains, no autumn ridges)
+    const campPad = data.decals.find((d) => d.kind === 'camp_pad');
+    expect(campPad?.w).toBe(52);
+    expect(campPad?.d).toBe(52);
+    for (const key of [
+      'tx_tea_pavilion',
+      'tx_camp_tent',
+      'tx_camp_tent_r',
+      'tx_flower_cart',
+      'tx_bandit_gate',
+      'tx_watchtower',
+      'tx_bandit_hut',
+      'tx_bandit_hall',
+      'tx_bandit_banner',
+      'tx_wood_bridge_ew',
+      'tx_wood_bridge_ns',
+      'tx_green_peak_1',
+      'tx_green_peak_2',
+    ]) {
+      expect(data.props.some((p) => p.assetKey === key), `Missing concept asset ${key}`).toBe(true);
+    }
+    expect(data.props.some((p) => p.assetKey === 'sv_snow_mountain_n')).toBe(false);
+    expect(data.props.some((p) => p.assetKey === 'sv_autumn_ridge_ne')).toBe(false);
+    expect(data.props.some((p) => p.assetKey === 'sv_gaze_pavilion')).toBe(false);
+
+    // S-curve creek blocks non-bridge water cells & prevents stepping into water
+    for (const [wx, wz] of [
+      [-166, 56],
+      [-108, 152],
+      [26, 182],
+    ] as const) {
+      const nearest = getTaoxiCreekNearest(wx, wz);
+      expect(nearest.inWater, `Point (${wx},${wz}) should be near creek water`).toBe(true);
+      expect(nav.isWalkable(nearest.cx, nearest.cz)).toBe(false);
+      expect((nav.getFlag(nearest.cx, nearest.cz) & IsoCellFlag.WATER) === IsoCellFlag.WATER).toBe(true);
+      const startX = nearest.cx + nearest.nx * (TAOXI_CREEK_HALF_WIDTH + 4);
+      const startZ = nearest.cz + nearest.nz * (TAOXI_CREEK_HALF_WIDTH + 4);
+      const blocked = resolveMapMovement('taoxi_road', startX, startZ, nearest.cx, nearest.cz);
+      expect(getTaoxiCreekNearest(blocked.x, blocked.z).dist).toBeGreaterThanOrEqual(
+        TAOXI_CREEK_HALF_WIDTH + 0.3,
+      );
+    }
+
+    // All 3 bridges (2 EW, 1 NS) are walkable on deck & block entering arch opening
+    for (const br of TAOXI_BRIDGES) {
+      expect(nav.isWalkable(br.x, br.z), `Bridge ${br.id} center should be walkable`).toBe(true);
+      if (br.axis === 'ew') {
+        expect(nav.isWalkable(br.x, br.z + 3.4), `Bridge ${br.id} side should block`).toBe(false);
+        const stay = resolveMapMovement('taoxi_road', br.x, br.z, br.x, br.z + 3.8);
+        expect(stay.z).toBeLessThanOrEqual(br.z + br.deckHalfAcross);
+      } else {
+        expect(nav.isWalkable(br.x + 3.4, br.z), `Bridge ${br.id} side should block`).toBe(false);
+        const stay = resolveMapMovement('taoxi_road', br.x, br.z, br.x + 3.8, br.z);
+        expect(stay.x).toBeLessThanOrEqual(br.x + br.deckHalfAcross);
+      }
+    }
+
+    // Both strongholds enclosed by palisade walls with open south gate archways
+    for (const sh of TAOXI_STRONGHOLDS) {
+      expect(nav.isWalkable(sh.cx, sh.cz + sh.half), `Stronghold ${sh.id} gate open`).toBe(true);
+      expect(isPointInsideStaticCollider('taoxi_road', sh.cx, sh.cz - sh.half)).toBe(true); // north wall
+      expect(isPointInsideStaticCollider('taoxi_road', sh.cx - sh.half, sh.cz)).toBe(true); // west wall
+      expect(isPointInsideStaticCollider('taoxi_road', sh.cx + sh.half, sh.cz)).toBe(true); // east wall
+      expect(isPointInsideStaticCollider('taoxi_road', sh.cx - 12, sh.cz + sh.half)).toBe(true); // south-left wall
+      expect(isPointInsideStaticCollider('taoxi_road', sh.cx + 12, sh.cz + sh.half)).toBe(true); // south-right wall
+    }
+
+    // NE 聚义堂 blocks movement & LOS, while A* routes cleanly from gate to inside yard
+    expect(isPointInsideStaticCollider('taoxi_road', 185, -202)).toBe(true);
+    expect(nav.isWalkable(185, -202)).toBe(false);
+    expect((nav.getFlag(185, -202) & IsoCellFlag.LOS_BLOCKED) === IsoCellFlag.LOS_BLOCKED).toBe(true);
+    expect(nav.hasLineOfSight(185, -190, 185, -212)).toBe(false);
+
+    const enterNe = nav.findPath(185, -140, 185, -180);
+    expect(enterNe.length).toBeGreaterThanOrEqual(1);
+    for (const wp of enterNe) {
+      expect(nav.isWalkable(wp.x, wp.z)).toBe(true);
+    }
+
+    // Horizon ring landmarks fit tightly around halfExtent=240
+    const horizons = data.props.filter((p) => p.id.startsWith('tx_horizon_'));
+    expect(horizons.length).toBeGreaterThanOrEqual(12);
+    for (const h of horizons) {
+      expect(Math.abs(h.x)).toBeLessThanOrEqual(290);
+      expect(Math.abs(h.z)).toBeLessThanOrEqual(290);
+    }
   });
 });

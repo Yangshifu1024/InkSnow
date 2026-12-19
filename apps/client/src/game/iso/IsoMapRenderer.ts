@@ -2,8 +2,11 @@ import { Container, Graphics, Rectangle, Sprite, Text, Texture, TilingSprite } f
 import {
   ISO_HALF_H,
   ISO_HALF_W,
+  STARTER_VILLAGE_BRIDGE_ZS,
   STARTER_VILLAGE_WALL_HALF,
   STARTER_VILLAGE_WALL_STRAIGHT_END,
+  TAOXI_BRIDGES,
+  TAOXI_STRONGHOLDS,
   WORLD_MAPS,
   buildIsoMapData,
   getStarterVillageCreekEdges,
@@ -234,24 +237,36 @@ export class IsoMapRenderer {
 
     // Macro sunlit/dappled-shade ground variation to eliminate wallpaper repetition
     const macroG = new Graphics();
-    const macroPatches: Array<[number, number, number, number, number, number]> = [
-      [-180, -180, 140, 82, 0xe8c77a, 0.09],
-      [175, -155, 130, 76, 0xd8a862, 0.085],
-      [-160, 155, 135, 78, 0xf2df9b, 0.08],
-      [140, 170, 125, 72, 0x3b6e49, 0.07],
-      [-20, 120, 110, 62, 0xffe49e, 0.07],
-      [35, -145, 115, 65, 0x567a44, 0.06],
-      [-245, -40, 95, 58, 0x3f6342, 0.075],
-      [210, -25, 90, 56, 0xf7e3a8, 0.075],
-      // NW barren highland & NE rocky plateau macro variation (breaks tile repetition)
-      [-232, -238, 68, 42, 0x9b7e54, 0.14],
-      [-196, -206, 54, 34, 0xcab082, 0.13],
-      [-264, -200, 52, 32, 0x7b694a, 0.12],
-      [-216, -264, 58, 34, 0x8b7450, 0.13],
-      [230, -236, 70, 44, 0x9b7e54, 0.13],
-      [268, -214, 52, 32, 0x7b694a, 0.12],
-      [198, -260, 50, 32, 0xc7aa78, 0.12],
-    ];
+    const macroPatches: Array<[number, number, number, number, number, number]> =
+      data.mapId === 'taoxi_road'
+        ? [
+            // 桃溪春野青绿 + 东南桃林柔暖日光 + 北谷青翠林荫
+            [96, 120, 120, 72, 0xf7cfd6, 0.08],
+            [-68, 126, 96, 58, 0xf7e3a8, 0.07],
+            [24, -148, 120, 68, 0x3b6e49, 0.08],
+            [-172, -18, 86, 54, 0x62a898, 0.07],
+            [176, -42, 82, 52, 0x6f9e52, 0.07],
+          ]
+        : data.mapId === 'starter_village'
+          ? [
+              [-180, -180, 140, 82, 0xe8c77a, 0.09],
+              [175, -155, 130, 76, 0xd8a862, 0.085],
+              [-160, 155, 135, 78, 0xf2df9b, 0.08],
+              [140, 170, 125, 72, 0x3b6e49, 0.07],
+              [-20, 120, 110, 62, 0xffe49e, 0.07],
+              [35, -145, 115, 65, 0x567a44, 0.06],
+              [-245, -40, 95, 58, 0x3f6342, 0.075],
+              [210, -25, 90, 56, 0xf7e3a8, 0.075],
+              // NW barren highland & NE rocky plateau macro variation (breaks tile repetition)
+              [-232, -238, 68, 42, 0x9b7e54, 0.14],
+              [-196, -206, 54, 34, 0xcab082, 0.13],
+              [-264, -200, 52, 32, 0x7b694a, 0.12],
+              [-216, -264, 58, 34, 0x8b7450, 0.13],
+              [230, -236, 70, 44, 0x9b7e54, 0.13],
+              [268, -214, 52, 32, 0x7b694a, 0.12],
+              [198, -260, 50, 32, 0xc7aa78, 0.12],
+            ]
+          : [];
     for (const [mx, mz, rx, ry, color, alpha] of macroPatches) {
       const mp = worldToIsoScreen(mx, mz);
       macroG.ellipse(mp.sx, mp.sy, rx * 28, ry * 14).fill({ color, alpha });
@@ -399,12 +414,25 @@ export class IsoMapRenderer {
           }
 
           let bridgeFactor = 1.0;
-          if (pinchNearBridge && Math.abs(cur.z) < 12) {
-            const bx = getStarterVillageCreekEdges(cur.z).centerX;
-            const dxBridge = Math.abs(cur.x - bx);
-            if (dxBridge < 16) {
-              const t = Math.max(0, Math.min(1, (dxBridge - 7) / 9));
-              bridgeFactor = 0.62 + 0.38 * (t * t * (3 - 2 * t));
+          if (pinchNearBridge) {
+            if (data.mapId === 'taoxi_road') {
+              for (const br of TAOXI_BRIDGES) {
+                const distB = Math.hypot(cur.x - br.x, cur.z - br.z);
+                if (distB < 15) {
+                  const t = Math.max(0, Math.min(1, (distB - 6) / 9));
+                  bridgeFactor = Math.min(bridgeFactor, 0.6 + 0.4 * (t * t * (3 - 2 * t)));
+                }
+              }
+            } else if (
+              data.mapId === 'starter_village' &&
+              STARTER_VILLAGE_BRIDGE_ZS.some((bz) => Math.abs(cur.z - bz) < 12)
+            ) {
+              const bx = getStarterVillageCreekEdges(cur.z).centerX;
+              const dxBridge = Math.abs(cur.x - bx);
+              if (dxBridge < 16) {
+                const t = Math.max(0, Math.min(1, (dxBridge - 7) / 9));
+                bridgeFactor = 0.62 + 0.38 * (t * t * (3 - 2 * t));
+              }
             }
           }
 
@@ -470,7 +498,91 @@ export class IsoMapRenderer {
     const plazaOverlays: Container[] = [];
     for (const d of data.decals) {
       if (d.kind === 'creek') {
-        const isStarterCreek = data.mapId === 'starter_village';
+        // S 形多段线溪流（桃溪古道 1:1 对齐设定图曲流）
+        if (data.mapId === 'taoxi_road' && d.points && d.points.length >= 2) {
+          const pts = d.points;
+          const baseHalfW = d.w * 0.5;
+          const makePolyRibbon = (extraHalfW: number, wobAmp: number, phaseShift: number) => {
+            const left: Array<{ x: number; y: number }> = [];
+            const right: Array<{ x: number; y: number }> = [];
+            for (let i = 0; i < pts.length; i++) {
+              const prev = pts[Math.max(0, i - 1)]!;
+              const cur = pts[i]!;
+              const next = pts[Math.min(pts.length - 1, i + 1)]!;
+              let tx = next.x - prev.x;
+              let tz = next.z - prev.z;
+              const len = Math.hypot(tx, tz) || 1;
+              tx /= len;
+              tz /= len;
+              const nx = -tz;
+              const nz = tx;
+              const nearBridge = TAOXI_BRIDGES.some((b) => Math.hypot(cur.x - b.x, cur.z - b.z) < 14);
+              const pinch = nearBridge ? 0.2 : 1.0;
+              const lw = (Math.sin(i * 0.7 + phaseShift) * 0.6 + Math.cos(i * 1.4 - phaseShift) * 0.4) * wobAmp * pinch;
+              const rw = (Math.cos(i * 0.65 - phaseShift) * 0.6 + Math.sin(i * 1.3 + phaseShift) * 0.4) * wobAmp * pinch;
+              const pl = worldToIsoScreen(cur.x + nx * (baseHalfW + extraHalfW + lw), cur.z + nz * (baseHalfW + extraHalfW + lw));
+              const pr = worldToIsoScreen(cur.x - nx * (baseHalfW + extraHalfW + rw), cur.z - nz * (baseHalfW + extraHalfW + rw));
+              left.push({ x: pl.sx, y: pl.sy });
+              right.push({ x: pr.sx, y: pr.sy });
+            }
+            return [...left, ...right.reverse()];
+          };
+
+          creekG
+            .poly(makePolyRibbon(4.0, 0.7, 0.4))
+            .fill({ color: 0x6f9458, alpha: 0.34 })
+            .poly(makePolyRibbon(2.3, 0.55, 1.5))
+            .fill({ color: 0x9ab072, alpha: 0.46 })
+            .poly(makePolyRibbon(1.2, 0.4, 2.7))
+            .fill({ color: 0xcab88c, alpha: 0.84 })
+            .poly(makePolyRibbon(0.25, 0.22, 3.6))
+            .fill({ color: 0x7fd2da, alpha: 0.94 });
+
+          const waterPoly = makePolyRibbon(0.0, 0.0, 0.0);
+          if (creekWaterTile) {
+            let minX = Infinity;
+            let maxX = -Infinity;
+            let minY = Infinity;
+            let maxY = -Infinity;
+            for (const p of waterPoly) {
+              if (p.x < minX) minX = p.x;
+              if (p.x > maxX) maxX = p.x;
+              if (p.y < minY) minY = p.y;
+              if (p.y > maxY) maxY = p.y;
+            }
+            const waterTiling = new TilingSprite({
+              texture: creekWaterTile.texture,
+              width: Math.max(1, Math.ceil(maxX - minX)),
+              height: Math.max(1, Math.ceil(maxY - minY)),
+            });
+            waterTiling.position.set(minX, minY);
+            const wtScale = creekWaterTile.meta.tileScale ?? 0.65;
+            waterTiling.tileScale.set(wtScale, wtScale);
+            waterTiling.alpha = 0.95;
+            const waterMask = new Graphics().poly(waterPoly).fill({ color: 0xffffff });
+            waterTiling.mask = waterMask;
+            creekLayers.push(waterMask, waterTiling);
+            this.creekWaterTilings.push({ tiling: waterTiling, speedX: -24, speedY: 16 });
+          } else {
+            creekG.poly(waterPoly).fill({ color: 0x7ed4df, alpha: 0.94 });
+          }
+
+          const shimmer = new Graphics();
+          for (let i = 0; i < pts.length; i += 3) {
+            const p = pts[i]!;
+            const sc = worldToIsoScreen(p.x, p.z);
+            shimmer.ellipse(sc.sx, sc.sy, 20, 5).fill({ color: 0xe8fbff, alpha: 0.28 });
+            if (i % 6 === 0) {
+              shimmer.ellipse(sc.sx + 8, sc.sy - 2.5, 11, 2.8).fill({ color: 0xffffff, alpha: 0.44 });
+            }
+          }
+          this.creekShimmer = shimmer;
+          creekShimmers.push(shimmer);
+          continue;
+        }
+
+        const getCreekEdges =
+          data.mapId === 'starter_village' ? getStarterVillageCreekEdges : null;
         const creekZList: number[] = [];
         const zStart = d.z - d.d * 0.5;
         const zEnd = d.z + d.d * 0.5;
@@ -498,8 +610,8 @@ export class IsoMapRenderer {
               wobAmp;
             let lx: number;
             let rx: number;
-            if (isStarterCreek) {
-              const edges = getStarterVillageCreekEdges(z);
+            if (getCreekEdges) {
+              const edges = getCreekEdges(z);
               lx = edges.leftX - extraHalfW - lw;
               rx = edges.rightX + extraHalfW + rw;
             } else {
@@ -565,8 +677,8 @@ export class IsoMapRenderer {
         const shimmer = new Graphics();
         for (let i = 0; i < creekZList.length; i += 4) {
           const z = creekZList[i]!;
-          const edges = isStarterCreek
-            ? getStarterVillageCreekEdges(z)
+          const edges = getCreekEdges
+            ? getCreekEdges(z)
             : { centerX: d.x, leftX: d.x - d.w * 0.5, rightX: d.x + d.w * 0.5 };
           const pt = worldToIsoScreen(edges.centerX + Math.sin(i * 0.9) * 1.2, z);
           shimmer.ellipse(pt.sx, pt.sy, 22, 5.5).fill({ color: 0xe8fbff, alpha: 0.28 });
@@ -763,18 +875,72 @@ export class IsoMapRenderer {
         continue;
       }
 
+      if (data.mapId === 'taoxi_road' && d.kind === 'camp_pad') {
+        // 设定图 1:1 规整方形（等距正菱形）暖青石板营地
+        const hw = d.w * 0.5;
+        const hd = d.d * 0.5;
+        const sqPts = [
+          worldToIsoScreen(d.x - hw, d.z - hd),
+          worldToIsoScreen(d.x + hw, d.z - hd),
+          worldToIsoScreen(d.x + hw, d.z + hd),
+          worldToIsoScreen(d.x - hw, d.z + hd),
+        ];
+        if (stoneTile) {
+          buildTiledRect(sqPts, stoneTile, d.alpha ?? 0.96, 0.42, plazaOverlays, 0.74);
+        } else {
+          const fillG = new Graphics()
+            .poly(sqPts.map((p) => ({ x: p.sx, y: p.sy })))
+            .fill({ color: d.colorHex, alpha: d.alpha ?? 0.94 });
+          plazaOverlays.push(fillG);
+        }
+        const decoG = new Graphics();
+        decoG
+          .poly(sqPts.map((p) => ({ x: p.sx, y: p.sy })))
+          .stroke({ color: 0x807462, width: 6, alpha: 0.66 })
+          .stroke({ color: 0xd8cab2, width: 2.5, alpha: 0.85 });
+        plazaOverlays.push(decoG);
+        continue;
+      }
+
+      if (data.mapId === 'taoxi_road' && d.kind === 'biome_barren') {
+        // 与双青峰木栅围墙严丝合缝贴合的方形暖黄夯土场坪
+        const hw = d.w * 0.5;
+        const hd = d.d * 0.5;
+        const sqPts = [
+          worldToIsoScreen(d.x - hw, d.z - hd),
+          worldToIsoScreen(d.x + hw, d.z - hd),
+          worldToIsoScreen(d.x + hw, d.z + hd),
+          worldToIsoScreen(d.x - hw, d.z + hd),
+        ];
+        if (earthTile) {
+          buildTiledRect(sqPts, earthTile, 0.92, 0.62);
+        }
+        underRoadG
+          .poly(sqPts.map((p) => ({ x: p.sx, y: p.sy })))
+          .fill({ color: 0xc9a876, alpha: 0.54 })
+          .stroke({ color: 0x8d6e42, width: 4, alpha: 0.5 });
+        continue;
+      }
+
       if (d.kind === 'dirt_path' && d.points && d.points.length >= 2) {
         const first = d.points[0]!;
         const last = d.points[d.points.length - 1]!;
         const isJunctionPt = (p: { x: number; z: number }) =>
-          Math.abs(p.x) <= 18 || Math.abs(p.z) <= 18 || Math.abs(Math.abs(p.x) - 106) <= 6 || Math.abs(Math.abs(p.z) - 106) <= 6;
+          data.mapId === 'taoxi_road'
+            ? (Math.abs(p.x) <= 27 && Math.abs(p.z) <= 27) ||
+              (Math.abs(Math.abs(p.x) - 185) <= 10 && Math.abs(p.z + 153) <= 10) ||
+              TAOXI_BRIDGES.some((b) => Math.hypot(p.x - b.x, p.z - b.z) <= 10)
+            : Math.abs(p.x) <= 18 ||
+              Math.abs(p.z) <= 18 ||
+              Math.abs(Math.abs(p.x) - 106) <= 6 ||
+              Math.abs(Math.abs(p.z) - 106) <= 6;
         const seedPhase = (first.x * 0.03 + first.z * 0.05) % 6.28;
         renderOrganicDirtStrip(
           d.points,
           d.w * 0.5,
           !isJunctionPt(first),
           !isJunctionPt(last),
-          false,
+          data.mapId === 'taoxi_road',
           seedPhase,
         );
         continue;
@@ -897,7 +1063,9 @@ export class IsoMapRenderer {
 
       if (
         d.kind === 'bridge' &&
-        (this.registry.getLandmark('sv_wood_bridge') || this.registry.getLandmark('sv_stone_bridge'))
+        (this.registry.getLandmark('sv_wood_bridge') ||
+          this.registry.getLandmark('sv_stone_bridge') ||
+          this.registry.getLandmark('tx_wood_bridge_ew'))
       ) {
         continue;
       }
@@ -970,6 +1138,8 @@ export class IsoMapRenderer {
     }
     if (data.mapId === 'starter_village') {
       this.buildStarterVillageWall();
+    } else if (data.mapId === 'taoxi_road') {
+      this.buildTaoxiStrongholdWalls();
     }
 
     // 5. GameObjects (Waypoints)
@@ -1120,6 +1290,54 @@ export class IsoMapRenderer {
       for (let i = 0; i < 6; i++) {
         addParticle('ember', -38, -11, -38, 1.8 + (i % 3) * 0.3, 6, -34, i * 1.1);
       }
+    } else if (data.mapId === 'taoxi_road') {
+      const addTaoxiParticle = (
+        kind: 'petal' | 'ember',
+        wx: number,
+        wz: number,
+        vyOffset: number,
+        maxLife: number,
+        vx: number,
+        vy: number,
+        phase: number,
+      ) => {
+        const sc = worldToIsoScreen(wx, wz);
+        const g = new Graphics();
+        if (kind === 'petal') {
+          g.ellipse(0, 0, 4.4, 2.6).fill({ color: phase > 3 ? 0xfde2e8 : 0xf7a8be, alpha: 0.9 });
+        } else {
+          g.circle(0, 0, 2.5).fill({ color: 0xffb347, alpha: 0.92 });
+        }
+        g.position.set(sc.sx, sc.sy + vyOffset);
+        this.ambientLayer.addChild(g);
+        this.ambientParticles.push({
+          g,
+          kind,
+          originX: sc.sx,
+          originY: sc.sy + vyOffset,
+          life: (phase / (Math.PI * 2)) * maxLife,
+          maxLife,
+          vx,
+          vy,
+          phase,
+        });
+      };
+      // 十里桃林中心营地与四向官道落花氛围粒子
+      for (let i = 0; i < 36; i++) {
+        const a = (i / 36) * Math.PI * 2;
+        const r = 16 + (i % 6) * 24;
+        addTaoxiParticle('petal', Math.cos(a) * r, Math.sin(a) * r, -135, 6.5 + (i % 4), 24, 30, (i * 0.95) % (Math.PI * 2));
+      }
+      // 营地大篝火与双寨营火火星
+      for (const [fx, fz] of [
+        [0, 0],
+        [-185, -177],
+        [185, -177],
+      ] as const) {
+        for (let i = 0; i < 5; i++) {
+          addTaoxiParticle('ember', fx, fz, -34, 1.8 + (i % 3) * 0.3, 6, -34, i * 1.25);
+        }
+      }
     }
   }
 
@@ -1147,7 +1365,10 @@ export class IsoMapRenderer {
           const h = baked.texture.height;
           const x1 = Math.round(w * 0.33);
           const x2 = Math.round(w * 0.67);
-          const isNS = prop.assetKey === 'sv_town_gate_n' || prop.assetKey === 'sv_town_gate_s';
+          const isNS =
+            prop.assetKey === 'sv_town_gate_n' ||
+            prop.assetKey === 'sv_town_gate_s' ||
+            prop.assetKey === 'tx_bandit_gate';
           const slices = isNS
             ? [
                 { x0: 0, sw: x1, zSy: worldToIsoScreen(prop.x - 5.0, prop.z + 0.5).sy },
@@ -1528,6 +1749,71 @@ export class IsoMapRenderer {
    * - 西北/东南 45° 斜切 (水平) -> sv_wall_seg_h
    * - 东北/西南 45° 斜切 (竖直) -> sv_wall_seg_v
    */
+  /**
+   * 桃溪古道双青峰山寨四面闭合原木木栅围墙（与 TAOXI_STRONGHOLDS / TAOXI_ROAD_STATIC_COLLIDERS 1:1 对齐）。
+   * - 北/南边（世界 X 轴，屏幕左上->右下，斜率 +0.5）使用 tx_palisade_nw
+   * - 西/东边（世界 Z 轴，屏幕右上->左下，斜率 -0.5）使用 tx_palisade_ne
+   */
+  private buildTaoxiStrongholdWalls(): void {
+    const palNw = this.registry.getLandmark('tx_palisade_nw');
+    const palNe = this.registry.getLandmark('tx_palisade_ne');
+    if (!palNw || !palNe) return;
+
+    for (const sh of TAOXI_STRONGHOLDS) {
+      const minX = sh.cx - sh.half;
+      const maxX = sh.cx + sh.half;
+      const minZ = sh.cz - sh.half;
+      const maxZ = sh.cz + sh.half;
+      const runs: Array<{
+        x0: number;
+        z0: number;
+        x1: number;
+        z1: number;
+        kind: 'nw' | 'ne';
+        segs: number;
+      }> = [
+        { x0: minX, z0: minZ, x1: maxX, z1: minZ, kind: 'nw', segs: 8 },
+        { x0: minX, z0: minZ, x1: minX, z1: maxZ, kind: 'ne', segs: 8 },
+        { x0: maxX, z0: minZ, x1: maxX, z1: maxZ, kind: 'ne', segs: 8 },
+        { x0: minX, z0: maxZ, x1: sh.cx - sh.gateGapHalf, z1: maxZ, kind: 'nw', segs: 3 },
+        { x0: sh.cx + sh.gateGapHalf, z0: maxZ, x1: maxX, z1: maxZ, kind: 'nw', segs: 3 },
+      ];
+      for (const run of runs) {
+        const asset = run.kind === 'nw' ? palNw : palNe;
+        for (let i = 0; i < run.segs; i++) {
+          const t0 = i / run.segs;
+          const t1 = (i + 1) / run.segs;
+          const tMid = (t0 + t1) * 0.5;
+          const p0 = worldToIsoScreen(run.x0 + (run.x1 - run.x0) * t0, run.z0 + (run.z1 - run.z0) * t0);
+          const p1 = worldToIsoScreen(run.x0 + (run.x1 - run.x0) * t1, run.z0 + (run.z1 - run.z0) * t1);
+          const pMid = worldToIsoScreen(run.x0 + (run.x1 - run.x0) * tMid, run.z0 + (run.z1 - run.z0) * tMid);
+          const dx = Math.abs(p1.sx - p0.sx);
+          const dy = Math.abs(p1.sy - p0.sy);
+
+          const seg = new Container();
+          seg.position.set(pMid.sx, pMid.sy);
+          seg.zIndex = Math.round(pMid.sy);
+
+          const shG = new Graphics();
+          shG.ellipse(6, 7, Math.max(22, dx * 0.52), 14).fill({ color: 0x2a2115, alpha: 0.16 });
+          seg.addChild(shG);
+
+          const sp = new Sprite(asset.texture);
+          sp.anchor.set(0.5, 0.74);
+          sp.scale.set(
+            dx / Math.max(1, asset.meta.width * 0.94),
+            dy / Math.max(1, asset.meta.height * 0.48),
+          );
+          seg.addChild(sp);
+
+          this.propNodes.push(seg);
+          this.worldSortableLayer.addChild(seg);
+          this.cullables.push({ node: seg, sx: pMid.sx, sy: pMid.sy, pad: 460 });
+        }
+      }
+    }
+  }
+
   private buildStarterVillageWall(): void {
     const H = STARTER_VILLAGE_WALL_HALF;
     const E = STARTER_VILLAGE_WALL_STRAIGHT_END;

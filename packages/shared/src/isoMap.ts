@@ -8,10 +8,16 @@ import {
   STARTER_VILLAGE_WALL_HALF,
   STARTER_VILLAGE_WALL_STRAIGHT_END,
   STARTER_VILLAGE_WALL_THICKNESS_HALF,
+  TAOXI_BRIDGES,
+  TAOXI_CREEK_HALF_WIDTH,
+  TAOXI_ROAD_STATIC_COLLIDERS,
+  TAOXI_STRONGHOLDS,
   clampToMap,
   getStarterVillageCreekCenterX,
   getStarterVillageCreekEdges,
   getStarterVillageWallSignedDist,
+  getTaoxiCreekNearest,
+  getTaoxiCreekPolyline,
   isInsideSafeZone,
   isPointInsideStaticCollider,
   resolveMapMovement,
@@ -1478,6 +1484,407 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
       { id: 'sv_west_pine', name: '苍松古林 · Lv.8 灰狼', x: -235, z: 0, radius: 58, isSafe: false, tintHex: '#64748b' },
       { id: 'sv_nw_bull', name: '荒坡石坪 · Lv.10 狂牛首领', x: -225, z: -225, radius: 55, isSafe: false, tintHex: '#ef4444' },
     );
+  } else if (mapId === 'taoxi_road') {
+    const sx = cfg.safeZone.x;
+    const sz = cfg.safeZone.z;
+
+    // 1) 生态地貌底层贴片：规整方形石板营地 / 方形双寨夯土场坪 / 北南青绿幽谷草坡
+    decals.push(
+      { kind: 'camp_pad', x: sx, z: sz, w: 52, d: 52, colorHex: '#d8cab0', alpha: 0.96 },
+      { kind: 'biome_barren', x: -185, z: -185, w: 64, d: 64, colorHex: '#caa877', alpha: 0.88 },
+      { kind: 'biome_barren', x: 185, z: -185, w: 64, d: 64, colorHex: '#caa877', alpha: 0.88 },
+      { kind: 'bamboo_grove', x: 20, z: -146, w: 170, d: 86, colorHex: '#5e8f53', alpha: 0.28 },
+      { kind: 'hill_mound', x: 86, z: -140, w: 38, d: 30, colorHex: '#7da85c', alpha: 0.34 },
+      { kind: 'hill_mound', x: -58, z: -120, w: 38, d: 30, colorHex: '#7ea95e', alpha: 0.3 },
+    );
+
+    // 2) 1:1 复刻设定图的弯曲放射乡间土路网（彻底废除贯穿十字直道）
+    const taoxiPaths: Array<{ w: number; points: Array<{ x: number; z: number }> }> = [
+      // 道路 1：营地顶角 -> 蜿蜒北上 -> NW 青峰前哨寨门
+      { w: 6.2, points: [{ x: -16, z: -24 }, { x: -58, z: -76 }, { x: -112, z: -112 }, { x: -162, z: -138 }, { x: -185, z: -153 }] },
+      // 道路 2：营地西侧 -> 北桥 -> 西岸北坡小径
+      { w: 5.8, points: [{ x: -24, z: -10 }, { x: -88, z: -14 }, { x: -154, z: -4 }, { x: -202, z: -16 }, { x: -224, z: -48 }] },
+      // 道路 3：营地左下 -> 中桥 -> 西岸垂柳坡
+      { w: 5.8, points: [{ x: -24, z: 14 }, { x: -86, z: 62 }, { x: -152, z: 118 }, { x: -204, z: 152 }, { x: -226, z: 184 }] },
+      // 道路 4：营地南侧 -> 南桥 -> 西南林间
+      { w: 5.6, points: [{ x: -10, z: 26 }, { x: -24, z: 92 }, { x: -16, z: 158 }, { x: -26, z: 206 }, { x: -68, z: 226 }] },
+      // 道路 5：营地右上 -> 穿北花豹谷出山弯道
+      { w: 5.6, points: [{ x: 12, z: -24 }, { x: 44, z: -92 }, { x: 64, z: -160 }, { x: 76, z: -222 }] },
+      // 道路 6：营地东侧 -> NE 青峰聚义坪寨门
+      { w: 6.2, points: [{ x: 26, z: -8 }, { x: 84, z: -42 }, { x: 142, z: -96 }, { x: 185, z: -153 }] },
+      // 道路 7：东道分叉 -> 东南十里桃林主花径
+      { w: 5.0, points: [{ x: 84, z: -42 }, { x: 112, z: 34 }, { x: 116, z: 118 }, { x: 96, z: 202 }] },
+      // 道路 8：东南花径东支
+      { w: 4.6, points: [{ x: 112, z: 34 }, { x: 168, z: 72 }, { x: 212, z: 116 }] },
+      // 道路 9：西岸南北连线（中桥西 <-> 南桥西）
+      { w: 4.8, points: [{ x: -204, z: 152 }, { x: -146, z: 198 }, { x: -68, z: 226 }] },
+    ];
+    for (const tp of taoxiPaths) {
+      decals.push({
+        kind: 'dirt_path',
+        x: 0,
+        z: 0,
+        w: tp.w,
+        d: tp.w,
+        colorHex: '#cab082',
+        alpha: 0.9,
+        points: tp.points,
+      });
+    }
+
+    // 3) S 形多段线桃溪曲流 + 3 座手绘原木拱桥
+    const creekPoly = getTaoxiCreekPolyline();
+    decals.push({
+      kind: 'creek',
+      x: -115,
+      z: 65,
+      w: TAOXI_CREEK_HALF_WIDTH * 2,
+      d: 360,
+      colorHex: cfg.theme.waterHex ?? '#5cb3c9',
+      alpha: 0.92,
+      points: creekPoly.map((p) => ({ x: p.x, z: p.z })),
+    });
+
+    for (const br of TAOXI_BRIDGES) {
+      const isEW = br.axis === 'ew';
+      const w = isEW ? br.halfAlong * 2 : br.deckHalfAcross * 2 + 0.8;
+      const d = isEW ? br.deckHalfAcross * 2 + 0.8 : br.halfAlong * 2;
+      decals.push({
+        kind: 'bridge',
+        x: br.x,
+        z: br.z,
+        w,
+        d,
+        colorHex: '#9c6e44',
+        alpha: 0.98,
+      });
+      props.push({
+        id: br.id,
+        kind: 'bridge',
+        assetKey: br.assetKey,
+        x: br.x,
+        z: br.z,
+        w: isEW ? 17.5 : 10,
+        d: isEW ? 10 : 17.5,
+      });
+    }
+
+    // 标记桃溪水格（仅 3 座桥面净宽开放通行）与桥栏阻挡
+    for (let gz = 0; gz < gridDim; gz++) {
+      const wz = -halfExtent + (gz + 0.5) * cellSize;
+      for (let gx = 0; gx < gridDim; gx++) {
+        const wx = -halfExtent + (gx + 0.5) * cellSize;
+        let onDeck = false;
+        for (const br of TAOXI_BRIDGES) {
+          const dAlong = Math.abs(br.axis === 'ew' ? wx - br.x : wz - br.z);
+          const dAcross = Math.abs(br.axis === 'ew' ? wz - br.z : wx - br.x);
+          if (dAlong <= br.halfAlong + 0.8 && dAcross <= br.deckHalfAcross) {
+            onDeck = true;
+            break;
+          }
+        }
+        if (onDeck) continue;
+        const nearest = getTaoxiCreekNearest(wx, wz);
+        if (nearest.dist <= TAOXI_CREEK_HALF_WIDTH + 0.6) {
+          cellMap.set(gz * gridDim + gx, IsoCellFlag.BLOCKED | IsoCellFlag.WATER);
+        }
+      }
+    }
+    for (const br of TAOXI_BRIDGES) {
+      const isEW = br.axis === 'ew';
+      const minX = br.x - (isEW ? br.halfAlong - 0.8 : br.railOuterAcross);
+      const maxX = br.x + (isEW ? br.halfAlong - 0.8 : br.railOuterAcross);
+      const minZ = br.z - (isEW ? br.railOuterAcross : br.halfAlong - 0.8);
+      const maxZ = br.z + (isEW ? br.railOuterAcross : br.halfAlong - 0.8);
+      const minGx = Math.max(0, Math.floor((minX + halfExtent) / cellSize));
+      const maxGx = Math.min(gridDim - 1, Math.floor((maxX + halfExtent) / cellSize));
+      const minGz = Math.max(0, Math.floor((minZ + halfExtent) / cellSize));
+      const maxGz = Math.min(gridDim - 1, Math.floor((maxZ + halfExtent) / cellSize));
+      for (let gz = minGz; gz <= maxGz; gz++) {
+        const wz = -halfExtent + (gz + 0.5) * cellSize;
+        for (let gx = minGx; gx <= maxGx; gx++) {
+          const wx = -halfExtent + (gx + 0.5) * cellSize;
+          const absAcross = Math.abs(isEW ? wz - br.z : wx - br.x);
+          if (absAcross <= br.deckHalfAcross || absAcross > br.railOuterAcross) continue;
+          const idx = gz * gridDim + gx;
+          if (!cellMap.has(idx)) cellMap.set(idx, IsoCellFlag.BLOCKED);
+        }
+      }
+    }
+
+    zones.push(
+      { id: 'tx_nw_stronghold', name: '青峰寨前哨 · Lv.20 三当家', x: -185, z: -185, radius: 42, isSafe: false, tintHex: '#f43f5e' },
+      { id: 'tx_ne_stronghold', name: '青峰聚义坪 · Lv.20 三当家', x: 185, z: -185, radius: 42, isSafe: false, tintHex: '#f43f5e' },
+    );
+
+    // 4) 中心「桃溪驿」方形石板营地（精准对齐设定图等距方位）
+    props.push(
+      { id: 'tx_tea_pavilion', kind: 'building', assetKey: 'tx_tea_pavilion', x: -18, z: -18, w: 10.5, d: 10.5, label: '桃溪驿', isOpenPavilion: true, lightHex: '#fde68a' },
+      { id: 'tx_camp_tent_w', kind: 'building', assetKey: 'tx_camp_tent', x: -22, z: 6, w: 7.5, d: 7, lightHex: '#fde68a' },
+      { id: 'tx_camp_tent_e', kind: 'building', assetKey: 'tx_camp_tent_r', x: 8, z: -22, w: 7.5, d: 7, lightHex: '#fde68a' },
+      { id: 'tx_camp_fire', kind: 'camp_fire', assetKey: 'prop_camp_fire', x: 0, z: 0, w: 2.6, d: 2.6, lightHex: '#fbbf24' },
+      { id: 'tx_camp_furnace', kind: 'furnace', assetKey: 'sv_forge_furnace', x: -16, z: 14, w: 3.5, d: 3.5 },
+      { id: 'tx_camp_goods_w', kind: 'goods_chest', assetKey: 'prop_goods_chest', x: -12, z: 18, w: 2.1, d: 2.1 },
+      { id: 'tx_camp_tea_table', kind: 'tea_table', assetKey: 'prop_tea_table', x: 14, z: 4, w: 2.2, d: 2.2 },
+      { id: 'tx_camp_goods_e', kind: 'goods_chest', assetKey: 'prop_goods_chest', x: 18, z: 0, w: 2.2, d: 2.2 },
+      { id: 'tx_camp_flower_cart', kind: 'stall', assetKey: 'tx_flower_cart', x: 12, z: 18, w: 4.5, d: 3.8 },
+      { id: 'tx_camp_lantern_1', kind: 'lantern', assetKey: 'prop_stone_lantern', x: 6, z: 22, w: 1.8, d: 1.8, lightHex: '#ffd166' },
+      { id: 'tx_camp_lantern_2', kind: 'lantern', assetKey: 'prop_stone_lantern', x: 20, z: 14, w: 1.8, d: 1.8, lightHex: '#ffd166' },
+      { id: 'tx_camp_lantern_3', kind: 'lantern', assetKey: 'prop_stone_lantern', x: -24, z: -2, w: 1.8, d: 1.8, lightHex: '#ffd166' },
+      { id: 'tx_sign_e', kind: 'trail_sign', assetKey: 'prop_trail_sign', x: 26, z: -8, w: 2, d: 2 },
+    );
+    // 营地石板外缘精准环绕 12 棵手绘粉红桃花树（严格避开 6 条出营道路口与 NPC）
+    const campRingPeaches: ReadonlyArray<[number, number, number]> = [
+      [-31, -18, 1.05], [-32, -2, 0.98], [-31, 18, 1.04],
+      [-22, 29, 1.0], [2, 31, 1.06], [24, 26, 0.96],
+      [32, 10, 1.02], [32, -16, 1.04], [22, -31, 0.98],
+      [2, -32, 1.0], [-24, -31, 1.05], [-8, 22, 0.94],
+    ];
+    campRingPeaches.forEach(([px, pz, sc], i) => {
+      if (!isClearOfPoints(px, pz, npcs, 3.6)) return;
+      props.push({
+        id: `tx_camp_peach_${i}`,
+        kind: 'peach_tree',
+        assetKey: 'prop_peach_tree',
+        x: px,
+        z: pz,
+        w: 4.5,
+        d: 4.5,
+        scale: sc,
+      });
+    });
+
+    // 5) 双青峰山寨（NW 前哨 / NE 聚义坪，四面闭合木栅围墙由 IsoMapRenderer.buildTaoxiStrongholdWalls 绘制）
+    for (const sh of TAOXI_STRONGHOLDS) {
+      const gateZ = sh.cz + sh.half;
+      props.push(
+        { id: `tx_${sh.id}_gate`, kind: 'gate', assetKey: 'tx_bandit_gate', x: sh.cx, z: gateZ, w: 14, d: 6, label: '青峰寨' },
+        { id: `tx_${sh.id}_tower_l`, kind: 'building', assetKey: 'tx_watchtower', x: sh.cx - 25, z: sh.cz + 25, w: 6.5, d: 6.5 },
+        { id: `tx_${sh.id}_tower_r`, kind: 'building', assetKey: 'tx_watchtower', x: sh.cx + 23, z: sh.cz + 25, w: 6.5, d: 6.5 },
+        { id: `tx_${sh.id}_banner_1`, kind: 'banner', assetKey: 'tx_bandit_banner', x: sh.cx - 26, z: sh.cz - 24, w: 2.6, d: 2.6 },
+        { id: `tx_${sh.id}_banner_2`, kind: 'banner', assetKey: 'tx_bandit_banner', x: sh.cx + 26, z: sh.cz - 24, w: 2.6, d: 2.6 },
+        { id: `tx_${sh.id}_banner_3`, kind: 'banner', assetKey: 'tx_bandit_banner', x: sh.cx - 9, z: gateZ + 2, w: 2.4, d: 2.4 },
+        { id: `tx_${sh.id}_banner_4`, kind: 'banner', assetKey: 'tx_bandit_banner', x: sh.cx + 9, z: gateZ + 2, w: 2.4, d: 2.4 },
+        { id: `tx_${sh.id}_fire`, kind: 'camp_fire', assetKey: 'prop_camp_fire', x: sh.cx, z: sh.cz + 8, w: 2.4, d: 2.4, lightHex: '#fb923c' },
+        { id: `tx_${sh.id}_rack`, kind: 'weapon_rack', assetKey: 'prop_weapon_rack', x: sh.cx - 16, z: sh.cz - 2, w: 2.5, d: 2 },
+        { id: `tx_${sh.id}_goods`, kind: 'goods_chest', assetKey: 'prop_goods_chest', x: sh.cx - 16, z: sh.cz + 10, w: 2.2, d: 2.2 },
+      );
+      if (sh.id === 'ne') {
+        props.push(
+          { id: 'tx_ne_bandit_hall', kind: 'building', assetKey: 'tx_bandit_hall', x: sh.cx, z: sh.cz - 17, w: 16, d: 10, label: '聚义堂', lightHex: '#fbbf24' },
+          { id: 'tx_ne_hut', kind: 'building', assetKey: 'tx_bandit_hut', x: sh.cx + 19, z: sh.cz + 5, w: 10, d: 8 },
+        );
+      } else {
+        props.push(
+          { id: 'tx_nw_hut', kind: 'building', assetKey: 'tx_bandit_hut', x: sh.cx + 17, z: sh.cz - 15, w: 10, d: 8 },
+          { id: 'tx_nw_tent', kind: 'building', assetKey: 'tx_camp_tent', x: sh.cx - 12, z: sh.cz - 16, w: 7.5, d: 7 },
+        );
+      }
+    }
+
+    // 6) 西溪两岸垂柳、青苔溪石、芦苇与桃花点缀（沿 S 曲流多段线分布，避开三座原木拱桥）
+    for (let i = 0; i < creekPoly.length; i += 4) {
+      const pt = creekPoly[i]!;
+      const tooCloseBridge = TAOXI_BRIDGES.some((br) => Math.hypot(pt.x - br.x, pt.z - br.z) < 16);
+      if (tooCloseBridge || Math.abs(pt.x) > halfExtent - 10 || Math.abs(pt.z) > halfExtent - 10) continue;
+      const next = creekPoly[Math.min(creekPoly.length - 1, i + 1)]!;
+      const vx = next.x - pt.x;
+      const vz = next.z - pt.z;
+      const len = Math.hypot(vx, vz) || 1;
+      const nx = -vz / len;
+      const nz = vx / len;
+      const side = (i / 4) % 2 === 0 ? 1 : -1;
+      props.push({
+        id: `tx_creek_rock_${i}`,
+        kind: 'terrain_landmark',
+        assetKey: 'sv_creek_bank_rock',
+        x: Number((pt.x + nx * side * 6.0).toFixed(1)),
+        z: Number((pt.z + nz * side * 6.0).toFixed(1)),
+        w: 3.4,
+        d: 2.6,
+        scale: 0.85 + (i % 4) * 0.08,
+      });
+      const fx = pt.x - nx * side * 10.5;
+      const fz = pt.z - nz * side * 10.5;
+      if (Math.abs(fx) < halfExtent - 12 && Math.abs(fz) < halfExtent - 12 && Math.hypot(fx, fz) > 34) {
+        const fKind: IsoPropSpec['kind'] = i % 12 === 0 ? 'willow_tree' : i % 8 === 0 ? 'peach_tree' : 'reed';
+        props.push({
+          id: `tx_creek_flora_${i}`,
+          kind: fKind,
+          assetKey: `prop_${fKind}`,
+          x: Number(fx.toFixed(1)),
+          z: Number(fz.toFixed(1)),
+          w: fKind === 'reed' ? 2.2 : 4.5,
+          d: fKind === 'reed' ? 2.2 : 4.5,
+        });
+      }
+    }
+
+    // 7) 嵌入式青绿岩峰（西岸 3 座 + 北谷东脊 + 东南外坡，完全契合设定图立体幽谷）
+    const innerPeaks: ReadonlyArray<{ id: string; key: 'tx_green_peak_1' | 'tx_green_peak_2'; x: number; z: number; sc: number; w: number }> = [
+      { id: 'tx_peak_w_north', key: 'tx_green_peak_2', x: -206, z: -112, sc: 1.08, w: 30 },
+      { id: 'tx_peak_w_mid', key: 'tx_green_peak_2', x: -208, z: 54, sc: 1.12, w: 30 },
+      { id: 'tx_peak_w_south', key: 'tx_green_peak_2', x: -184, z: 184, sc: 0.98, w: 28 },
+      { id: 'tx_peak_valley_e', key: 'tx_green_peak_2', x: 118, z: -156, sc: 1.12, w: 30 },
+      { id: 'tx_peak_se_outer', key: 'tx_green_peak_2', x: 196, z: -72, sc: 1.05, w: 29 },
+    ];
+    for (const pk of innerPeaks) {
+      props.push({
+        id: pk.id,
+        kind: 'terrain_landmark',
+        assetKey: pk.key,
+        x: pk.x,
+        z: pk.z,
+        w: pk.w * pk.sc,
+        d: pk.w * pk.sc * 0.65,
+        scale: pk.sc,
+      });
+    }
+
+    // 8) 四大生态区精编植被（南/东南纯粹十里桃林零竹子，北谷苍翠阔叶松林）
+    const peachMeadowCoords: ReadonlyArray<[number, number, number]> = [
+      [56, 36, 1.02], [74, 52, 0.96], [46, 72, 1.08], [86, 86, 1.0], [134, 48, 1.06],
+      [152, 92, 0.98], [186, 56, 1.05], [202, 146, 1.02], [168, 168, 1.08], [142, 144, 0.95],
+      [136, 198, 1.04], [104, 158, 1.0], [72, 134, 1.06], [62, 178, 0.96], [46, 108, 1.02],
+      [24, 72, 0.98], [28, 122, 1.04], [18, 158, 1.0], [42, 212, 1.06], [78, 216, 0.98],
+      [-58, 42, 1.02], [-96, 26, 0.98], [-118, 66, 1.05], [-74, 102, 1.0], [-52, 126, 0.96],
+      [-106, 122, 1.02], [-186, 26, 1.06], [-196, 98, 0.98], [-134, 182, 1.04], [-96, 212, 1.0],
+      [-48, 188, 0.96], [-164, 214, 1.02], [192, 192, 1.05], [218, 92, 0.98], [168, 22, 1.02],
+      [142, -16, 0.96], [116, -24, 1.04], [-118, -38, 1.0], [-142, -74, 1.04], [-198, -46, 0.98],
+    ];
+    peachMeadowCoords.forEach(([px, pz, sc], i) => {
+      if (getTaoxiCreekNearest(px, pz).dist < 9.5) return;
+      props.push({
+        id: `tx_peach_${i}`,
+        kind: 'peach_tree',
+        assetKey: 'prop_peach_tree',
+        x: px,
+        z: pz,
+        w: 4.5,
+        d: 4.5,
+        scale: sc,
+      });
+      stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, px, pz, 0.9, 0.9, IsoCellFlag.BLOCKED);
+    });
+
+    const meadowFlowers: ReadonlyArray<[number, number]> = [
+      [58, 56], [96, 72], [148, 118], [178, 134], [122, 174], [84, 166], [42, 146],
+      [66, 94], [18, 98], [156, 196], [206, 172], [168, 52], [-42, 68], [-82, 84],
+      [-118, 96], [-72, 196], [-116, 168], [-152, 208], [32, 192], [108, 216],
+    ];
+    meadowFlowers.forEach(([fx, fz], i) => {
+      if (getTaoxiCreekNearest(fx, fz).dist < 7.5) return;
+      const fKind: IsoPropSpec['kind'] = i % 3 === 0 ? 'flower_shrub' : 'wildflower_yellow';
+      props.push({
+        id: `tx_flower_${i}`,
+        kind: fKind,
+        assetKey: `prop_${fKind}`,
+        x: fx,
+        z: fz,
+        w: 2.2,
+        d: 2.2,
+        scale: 0.95 + (i % 3) * 0.1,
+      });
+    });
+
+    // 北花豹幽谷与山寨周边苍翠阔叶树 / 青松 / 溪石蕨草
+    const valleyTrees: ReadonlyArray<[number, number, 'oak_tree' | 'pine_tree', number]> = [
+      [-118, -172, 'pine_tree', 1.06], [-86, -158, 'oak_tree', 1.08], [-58, -184, 'oak_tree', 1.02],
+      [-26, -172, 'pine_tree', 1.04], [-12, -206, 'oak_tree', 1.06], [24, -196, 'pine_tree', 1.05],
+      [38, -138, 'oak_tree', 1.0], [88, -188, 'oak_tree', 1.08], [116, -202, 'pine_tree', 1.06],
+      [134, -128, 'oak_tree', 1.02], [96, -104, 'pine_tree', 1.0], [56, -78, 'oak_tree', 0.98],
+      [-86, -86, 'oak_tree', 1.0], [-52, -138, 'pine_tree', 1.02], [-142, -128, 'oak_tree', 1.04],
+      [-212, -18, 'oak_tree', 1.0], [-222, 16, 'oak_tree', 1.04], [-216, 118, 'pine_tree', 1.02],
+      [-174, 152, 'oak_tree', 0.98], [-112, 224, 'oak_tree', 1.0], [-36, 222, 'oak_tree', 0.98],
+      [164, -112, 'pine_tree', 1.06], [218, -108, 'oak_tree', 1.02], [224, -46, 'pine_tree', 1.04],
+    ];
+    valleyTrees.forEach(([vx, vz, kind, sc], i) => {
+      if (getTaoxiCreekNearest(vx, vz).dist < 9.5) return;
+      props.push({
+        id: `tx_valley_tree_${i}`,
+        kind,
+        assetKey: `prop_${kind}`,
+        x: vx,
+        z: vz,
+        w: 4.8,
+        d: 4.8,
+        scale: sc,
+      });
+      stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, vx, vz, 0.95, 0.95, IsoCellFlag.BLOCKED);
+    });
+    const valleyRocks: ReadonlyArray<[number, number, 'boulder' | 'moss_rock' | 'fern']> = [
+      [-68, -142, 'boulder'], [-34, -196, 'moss_rock'], [38, -172, 'boulder'], [94, -168, 'moss_rock'],
+      [108, -116, 'boulder'], [-124, -102, 'moss_rock'], [-196, -86, 'boulder'], [-204, 24, 'moss_rock'],
+      [-8, -142, 'fern'], [72, -148, 'fern'], [128, -142, 'fern'], [-82, -128, 'fern'],
+    ];
+    valleyRocks.forEach(([rx, rz, kind], i) => {
+      props.push({
+        id: `tx_valley_rock_${i}`,
+        kind,
+        assetKey: `prop_${kind}`,
+        x: rx,
+        z: rz,
+        w: kind === 'fern' ? 2.2 : 3.2,
+        d: kind === 'fern' ? 2.2 : 3.2,
+      });
+    });
+
+    // 9) 100% 纯青绿青山外缘视距合围环（零雪山、零红枫！）
+    const txHorizon: Array<{ id: string; key: 'tx_green_peak_1' | 'tx_green_peak_2' | 'sv_terrace_slope'; x: number; z: number; scale: number; w: number }> = [
+      { id: 'tx_horizon_nw_main', key: 'tx_green_peak_1', x: -246, z: -246, scale: 1.48, w: 58 },
+      { id: 'tx_horizon_nw_side', key: 'tx_green_peak_2', x: -168, z: -252, scale: 1.22, w: 46 },
+      { id: 'tx_horizon_n1', key: 'tx_green_peak_1', x: -64, z: -256, scale: 1.32, w: 56 },
+      { id: 'tx_horizon_n2', key: 'tx_green_peak_2', x: 32, z: -254, scale: 1.18, w: 46 },
+      { id: 'tx_horizon_n3', key: 'tx_green_peak_1', x: 126, z: -252, scale: 1.28, w: 54 },
+      { id: 'tx_horizon_ne_main', key: 'tx_green_peak_1', x: 246, z: -246, scale: 1.45, w: 58 },
+      { id: 'tx_horizon_e1', key: 'tx_green_peak_2', x: 256, z: -136, scale: 1.22, w: 46 },
+      { id: 'tx_horizon_e2', key: 'tx_green_peak_2', x: 256, z: 34, scale: 1.15, w: 44 },
+      { id: 'tx_horizon_w1', key: 'tx_green_peak_1', x: -256, z: -134, scale: 1.26, w: 52 },
+      { id: 'tx_horizon_w2', key: 'tx_green_peak_2', x: -256, z: 42, scale: 1.2, w: 46 },
+      { id: 'tx_horizon_w3', key: 'tx_green_peak_2', x: -252, z: 184, scale: 1.15, w: 44 },
+      { id: 'tx_horizon_s1', key: 'sv_terrace_slope', x: -120, z: 256, scale: 1.18, w: 42 },
+      { id: 'tx_horizon_s2', key: 'sv_terrace_slope', x: 56, z: 258, scale: 1.22, w: 42 },
+      { id: 'tx_horizon_s3', key: 'sv_terrace_slope', x: 198, z: 254, scale: 1.16, w: 42 },
+    ];
+    for (const hl of txHorizon) {
+      props.push({
+        id: hl.id,
+        kind: 'terrain_landmark',
+        assetKey: hl.key,
+        x: hl.x,
+        z: hl.z,
+        w: hl.w * hl.scale,
+        d: hl.w * hl.scale * 0.65,
+        scale: hl.scale,
+      });
+    }
+
+    // 10) 写入全部静态建筑/围墙/哨塔/营房/聚义堂/岩峰碰撞并保障关键节点畅通
+    for (const col of TAOXI_ROAD_STATIC_COLLIDERS) {
+      stampStaticColliderBlocked(
+        cellMap,
+        gridDim,
+        halfExtent,
+        cellSize,
+        col,
+        IsoCellFlag.LOS_BLOCKED,
+      );
+    }
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 0, 4, 2.4);
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, -185, -153, 2.8);
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 185, -153, 2.8);
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 8, -14, 2.0);
+    for (const npc of npcs) {
+      clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, npc.x, npc.z, 2.0);
+    }
+
+    gameObjects.push({
+      id: 'taoxi_road_waypoint',
+      kind: 'waypoint',
+      name: '桃溪古道驿碑',
+      x: 8,
+      z: -14,
+    });
   } else {
     // Generic data-driven outdoor / camp layout (including taoxi_road and 03-10 extended maps)
     const sx = cfg.safeZone.x;
@@ -1487,128 +1894,6 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
       { kind: 'road', x: sx, z: 0, w: 9, d: halfExtent * 1.85, colorHex: '#c6b497', alpha: 0.78 },
       { kind: 'road', x: 0, z: sz, w: halfExtent * 1.85, d: 9, colorHex: '#c6b497', alpha: 0.78 },
     );
-
-    if (mapId === 'taoxi_road') {
-      decals.push(
-        { kind: 'creek', x: -165, z: 0, w: 9, d: 460, colorHex: cfg.theme.waterHex ?? '#5cb3c9', alpha: 0.85 },
-        { kind: 'bridge', x: -165, z: 0, w: 16, d: 10, colorHex: '#9c6e44', alpha: 0.96 },
-      );
-      zones.push(
-        { id: 'tx_nw_stronghold', name: '青峰寨前哨 · Lv.20 三当家', x: -185, z: -185, radius: 42, isSafe: false, tintHex: '#f43f5e' },
-        { id: 'tx_ne_stronghold', name: '青峰聚义坪 · Lv.20 三当家', x: 185, z: -185, radius: 42, isSafe: false, tintHex: '#f43f5e' },
-      );
-
-      // Safe camp tents & functional props beside the 5 Taoxi NPCs
-      const taoxiTents = [
-        { id: 'tx_camp_tent_w', x: -22, z: -16, label: '桃溪西帐' },
-        { id: 'tx_camp_tent_e', x: 24, z: -12, label: '桃溪东帐' },
-      ];
-      for (const tent of taoxiTents) {
-        props.push({
-          id: tent.id,
-          kind: 'building',
-          assetKey: 'tx_camp_tent',
-          x: tent.x,
-          z: tent.z,
-          w: 9,
-          d: 7,
-          label: tent.label,
-          lightHex: '#fde68a',
-        });
-        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, tent.x, tent.z, 4.2, 3.0, IsoCellFlag.LOS_BLOCKED);
-      }
-      props.push(
-        { id: 'tx_west_bridge', kind: 'bridge', assetKey: 'sv_wood_bridge', x: -165, z: 0, w: 16, d: 9 },
-        { id: 'tx_camp_furnace', kind: 'furnace', assetKey: 'sv_forge_furnace', x: -20, z: -4, w: 3.5, d: 3.5 },
-        { id: 'tx_camp_tea_table', kind: 'tea_table', assetKey: 'prop_tea_table', x: -18, z: 12, w: 2.2, d: 2.2 },
-        { id: 'tx_camp_goods', kind: 'goods_chest', assetKey: 'prop_goods_chest', x: 19, z: -6, w: 2.2, d: 2.2 },
-        { id: 'tx_camp_fire', kind: 'camp_fire', assetKey: 'prop_camp_fire', x: 0, z: 14, w: 2, d: 2, lightHex: '#fbbf24' },
-        { id: 'tx_sign_n', kind: 'trail_sign', assetKey: 'prop_trail_sign', x: 9, z: -34, w: 2, d: 2 },
-        { id: 'tx_sign_s', kind: 'trail_sign', assetKey: 'prop_trail_sign', x: -9, z: 34, w: 2, d: 2 },
-      );
-
-      // NW & NE bandit strongholds
-      for (const sh of [
-        { prefix: 'tx_nw', cx: -185, cz: -185 },
-        { prefix: 'tx_ne', cx: 185, cz: -185 },
-      ]) {
-        const gateZ = sh.cz + 33;
-        props.push(
-          {
-            id: `${sh.prefix}_gate`,
-            kind: 'gate',
-            assetKey: 'tx_bandit_gate',
-            x: sh.cx,
-            z: gateZ,
-            w: 14,
-            d: 6,
-            label: '青峰寨门',
-          },
-          {
-            id: `${sh.prefix}_tower_l`,
-            kind: 'building',
-            assetKey: 'tx_watchtower',
-            x: sh.cx - 21,
-            z: sh.cz + 23,
-            w: 7,
-            d: 7,
-            label: '青峰哨塔',
-          },
-          {
-            id: `${sh.prefix}_tower_r`,
-            kind: 'building',
-            assetKey: 'tx_watchtower',
-            x: sh.cx + 21,
-            z: sh.cz - 21,
-            w: 7,
-            d: 7,
-            label: '青峰哨塔',
-          },
-          {
-            id: `${sh.prefix}_banner_l`,
-            kind: 'banner',
-            assetKey: 'tx_bandit_banner',
-            x: sh.cx - 9,
-            z: gateZ + 2,
-            w: 2.5,
-            d: 2.5,
-          },
-          {
-            id: `${sh.prefix}_banner_r`,
-            kind: 'banner',
-            assetKey: 'tx_bandit_banner',
-            x: sh.cx + 9,
-            z: gateZ + 2,
-            w: 2.5,
-            d: 2.5,
-          },
-          {
-            id: `${sh.prefix}_fire`,
-            kind: 'camp_fire',
-            assetKey: 'prop_camp_fire',
-            x: sh.cx,
-            z: sh.cz + 13,
-            w: 2.2,
-            d: 2.2,
-            lightHex: '#fb923c',
-          },
-          {
-            id: `${sh.prefix}_rack`,
-            kind: 'weapon_rack',
-            assetKey: 'prop_weapon_rack',
-            x: sh.cx - 11,
-            z: sh.cz + 1,
-            w: 2.5,
-            d: 2,
-          },
-        );
-        // Gate palisade side wings blocked, center archway kept open
-        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, sh.cx - 5.2, gateZ, 2.6, 2.2, IsoCellFlag.LOS_BLOCKED);
-        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, sh.cx + 5.2, gateZ, 2.6, 2.2, IsoCellFlag.LOS_BLOCKED);
-        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, sh.cx - 21, sh.cz + 23, 3.0, 3.0, IsoCellFlag.LOS_BLOCKED);
-        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, sh.cx + 21, sh.cz - 21, 3.0, 3.0, IsoCellFlag.LOS_BLOCKED);
-      }
-    }
 
     // Camp pavilion & lantern markers around safe zone
     props.push(
@@ -1648,29 +1933,19 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
 
     const rand = makePrng(hashSeed(`${mapId}_foliage_v1`));
     const treeKind: IsoPropSpec['kind'] =
-      mapId === 'taoxi_road'
-        ? 'peach_tree'
-        : mapId === 'redmaple_valley'
-          ? 'maple_tree'
-          : mapId === 'bamboo_mist'
-            ? 'bamboo'
-            : mapId === 'snowlisten_pass' || mapId === 'snow_summit' || mapId === 'paragon_realm'
-              ? 'pine_tree'
-              : 'oak_tree';
+      mapId === 'redmaple_valley'
+        ? 'maple_tree'
+        : mapId === 'bamboo_mist'
+          ? 'bamboo'
+          : mapId === 'snowlisten_pass' || mapId === 'snow_summit' || mapId === 'paragon_realm'
+            ? 'pine_tree'
+            : 'oak_tree';
 
     for (let i = 0; i < 85; i++) {
       const tx = Math.round((rand() * 2 - 1) * (halfExtent - 16));
       const tz = Math.round((rand() * 2 - 1) * (halfExtent - 16));
       if (Math.hypot(tx - sx, tz - sz) < cfg.safeZone.radius + 10) continue;
       if (Math.abs(tx - sx) < 9 || Math.abs(tz - sz) < 9) continue;
-      if (
-        mapId === 'taoxi_road' &&
-        (Math.abs(tx + 165) < 10 ||
-          Math.hypot(tx + 185, tz + 185) < 42 ||
-          Math.hypot(tx - 185, tz + 185) < 42)
-      ) {
-        continue;
-      }
       if (!isClearOfPoints(tx, tz, npcs, 7)) continue;
       props.push({
         id: `${mapId}_tree_${i}`,

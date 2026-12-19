@@ -131,9 +131,9 @@ pnpm dev
 
 - **`pnpm check:assets`**：`0` 错误、`0` 警告、`0` 提示。
 - **`pnpm build:shared && pnpm typecheck && pnpm test && pnpm build`**：全量通过：
-  - `@inksnow/shared`：`6` 个测试文件，`31` 项测试通过；
-  - `@inksnow/server`：`11` 个测试文件，`32` 项测试通过；
-  - `@inksnow/client`：`5` 个测试文件，`38` 项测试通过（累计 **101/101** 通过）；
+  - `@inksnow/shared`：`6` 个测试文件，`38` 项测试通过；
+  - `@inksnow/server`：`22` 个测试文件，`71` 项测试通过；
+  - `@inksnow/client`：`14` 个测试文件，`90` 项测试通过（累计 **199/199** 通过）；
   - 全量 `tsc` 与 `vite v6.4.6` 生产构建通过。
 
 ---
@@ -152,3 +152,24 @@ pnpm dev
 3. **工程化收尾与后续规划**：
    - ✅ **工程化清理与打包瘦身已完成**：已收敛 `apps/server/src/m2.test.ts` 随机刷怪边界波动，将离线 `.glb` 模具与动作 JSON 统一归入 [assets/processed/](../assets/processed/)（`characters/`、`weapons/`、`animations/`），上游源文件统一归入 `assets/raw/`，打包产物 `apps/client/dist/assets/` 已达成零 `.glb`。
    - ⏳ **后续 Post-MVP 扩展**：接入 Tiled `.tmj` 地图导出管线以批量生产 `03–10` 大域，并在服务端基于 `ZoneRoom` 扩展 `DungeonRoom` 与 `ArenaRoom`。
+
+---
+
+## 8. 02 桃溪古道 · 青峰寨（`taoxi_road`）1:1 设定图复刻落地记录（2026-12-20）
+
+### 8.1 全量 2D 手绘国风专属资产（100% 绿底 `#00c853` 质检零白边/零白洞）
+- 归档源文件：`assets/raw/scenes/taoxi_road/handpainted/`（共 `13` 张原画）。
+- 建筑（`apps/client/public/assets/iso/buildings/`）：`tx_tea_pavilion.png`（烘焙「**桃溪驿**」金字牌匾）、`tx_camp_tent.png` / `tx_camp_tent_r.png`（暖米黄帆布帐篷与水平镜像）、`tx_bandit_gate.png`（烘焙「**青峰寨**」金字牌匾，三段切片深度排序）、`tx_watchtower.png`（双层青瓦原木哨塔）、`tx_bandit_hut.png`（山寨原木营房）、`tx_bandit_hall.png`（烘焙「**聚义堂**」金字牌匾）。
+- 地标/围墙/桥梁/青峰（`apps/client/public/assets/iso/landmarks/`）：`tx_palisade_nw.png` / `tx_palisade_ne.png`（等距 `+0.5`/`-0.5` 无缝尖木桩寨墙段）、`tx_flower_cart.png`（桃花双轮木花车）、`tx_bandit_banner.png`（橙红三角战旗）、`tx_wood_bridge_ew.png` / `tx_wood_bridge_ns.png`（山野原木拱桥）、`tx_green_peak_1.png` / `tx_green_peak_2.png`（双款青绿山水峰，彻底取代借用的青墨镇雪山与红枫）。
+- 手绘舆图：`apps/client/public/assets/iso/ui/taoxi_road_map.png`（`1024×1024`），已接入大地图 [WorldMapModal.tsx](../apps/client/src/ui/modals/WorldMapModal.tsx) 与小地图 [MinimapCompassCard.tsx](../apps/client/src/ui/components/MinimapCompassCard.tsx)。
+
+### 8.2 1:1 场景重构、碰撞、渲染与数值
+- [collision.ts](../packages/shared/src/collision.ts)：基于多段线 S 形桃溪曲流（`TAOXI_CREEK_POLYLINE` / `getTaoxiCreekNearest`）与 3 座双轴向原木拱桥（`TAOXI_BRIDGES`: 北 `(-154,-4)` EW / 中 `(-152,118)` EW / 南 `(-16,158)` NS），以及双青峰山寨四面闭合木栅围墙（`TAOXI_STRONGHOLDS`）、营地三建筑、哨塔/木屋/聚义堂与 5 座嵌入式青绿岩峰碰撞。
+- [isoMap.ts](../packages/shared/src/isoMap.ts)：修正 45° 等距方位，中心改回规整方形石板营地 `[-26..26]`（「桃溪驿」坐镇顶角 `(-18,-18)`、正中 `(0,0)` 大篝火、左右双帐、正南桃花花车与外圈 12 棵桃花树）；废除十字直道，复刻 9 条弯曲放射乡间土路；双山寨内置完整木栅围城、营房与「聚义堂」；南/东南重构为纯粹「十里桃林 + 野花草甸」（零竹子），北谷为苍翠阔叶松林与岩丘，外缘全量换为青绿山水峰（**零雪山、零红枫**）；已重导 `apps/client/public/assets/iso/maps/taoxi_road.json`（`57.3KB`，`blocked: 2339`，`props: 202`，`decals: 19`）。
+- [IsoMapRenderer.ts](../apps/client/src/game/iso/IsoMapRenderer.ts)：新增桃溪春野宏观底色、多段线 S 曲流渲染、方形暖青石板 `camp_pad`、贴合围墙的方形暖黄夯土场坪 `biome_barren` 与 `buildTaoxiStrongholdWalls()` 木栅围城无缝拼接。
+- [monsters.ts](../packages/shared/src/constants/monsters.ts)：已补齐六大门派与三护甲系 Lv.10/Lv.20 掉落池，并拉升桃溪怪数值至 `2150/2750/3450/8200 HP`、`112/128/146/195 ATK`、`520/660/820/2200 EXP`（`SPAWN_ZONES` 编制保持 `354` 怪 / `12` 首领不变）。
+- **测试覆盖**：已同步更新 [isoMap.test.ts](../packages/shared/src/isoMap.test.ts)、[world.test.ts](../packages/shared/src/world.test.ts) 与 [taoxiRoad.test.ts](../apps/server/src/taoxiRoad.test.ts)。
+
+### 8.3 后续可选项
+- 既有桃溪 `5` NPC 与 `4` 怪物 PNG 绿底白洞专项复查与必要精修。
+

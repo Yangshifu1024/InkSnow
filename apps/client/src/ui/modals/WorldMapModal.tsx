@@ -28,6 +28,7 @@ const LARGE_MAP_HALF = LARGE_MAP_SIZE / 2;
 
 const HAND_PAINTED_MAPS: Partial<Record<MapId, string>> = {
   starter_village: './assets/iso/ui/starter_village_map.png',
+  taoxi_road: './assets/iso/ui/taoxi_road_map.png',
 };
 
 const PARADIGM_LABELS: Record<string, string> = {
@@ -57,7 +58,18 @@ const STARTER_VILLAGE_PLAQUES: RegionPlaqueDef[] = [
   { id: 'pl_boar_se', label: '东桥竹林', levelText: 'Lv.6', x: 230, z: 196, tone: 'jade' },
 ];
 
-// 将 8 位镇内 NPC 姓名错落排布在安全区内外缘（带细引线），彻底杜绝相互遮挡
+const TAOXI_ROAD_PLAQUES: RegionPlaqueDef[] = [
+  { id: 'pl_tx_nw', label: '青峰前哨', levelText: 'Lv.20', x: -185, z: -185, tone: 'vermilion' },
+  { id: 'pl_tx_ne', label: '青峰聚义坪', levelText: 'Lv.20', x: 185, z: -185, tone: 'vermilion' },
+  { id: 'pl_tx_leop_n', label: '北花豹谷', levelText: 'Lv.16', x: 0, z: -154, tone: 'vermilion' },
+  { id: 'pl_tx_leop_s', label: '南花豹谷', levelText: 'Lv.16', x: 0, z: 154, tone: 'vermilion' },
+  { id: 'pl_tx_pat_e', label: '东巡山道', levelText: 'Lv.14', x: 112, z: 0, tone: 'gold' },
+  { id: 'pl_tx_pat_w', label: '西溪密林', levelText: 'Lv.14', x: -112, z: 0, tone: 'gold' },
+  { id: 'pl_tx_bandit_s', label: '桃溪南道', levelText: 'Lv.12', x: 0, z: 74, tone: 'jade' },
+  { id: 'pl_tx_bandit_n', label: '桃溪北坡', levelText: 'Lv.12', x: 0, z: -74, tone: 'jade' },
+];
+
+// 将镇内与桃溪营地 NPC 姓名错落排布在安全区内外缘（带细引线），彻底杜绝相互遮挡
 const NPC_LABEL_POSITIONS: Record<string, { dx: number; dy: number; anchor?: 'start' | 'middle' | 'end' }> = {
   shen_qingya: { dx: 0, dy: -52, anchor: 'middle' },
   gu_qingchuan: { dx: -52, dy: -40, anchor: 'end' },
@@ -67,6 +79,11 @@ const NPC_LABEL_POSITIONS: Record<string, { dx: number; dy: number; anchor?: 'st
   lie_qianshan: { dx: 52, dy: -40, anchor: 'start' },
   shen_xingyuan: { dx: 56, dy: -14, anchor: 'start' },
   qian_manguan: { dx: 54, dy: 14, anchor: 'start' },
+  lu_feiyu: { dx: 0, dy: -36, anchor: 'middle' },
+  hua_xiaoman: { dx: 42, dy: -16, anchor: 'start' },
+  lu_sanchui: { dx: -42, dy: -16, anchor: 'end' },
+  wen_qingxue: { dx: -40, dy: 24, anchor: 'end' },
+  zhou_butou: { dx: 40, dy: 24, anchor: 'start' },
 };
 
 interface WorldMapModalProps {
@@ -377,66 +394,73 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                     );
                   })}
 
-                {/* 古风竖排刷怪地名印签（青墨镇聚合去重，清晰通透不重叠） */}
-                {mapId === 'starter_village'
-                  ? STARTER_VILLAGE_PLAQUES.map((pl) => {
-                      const pt = project(pl.x, pl.z);
-                      const bgHex =
-                        pl.tone === 'vermilion'
-                          ? '#9b3528'
-                          : pl.tone === 'gold'
-                            ? '#9a6320'
-                            : '#326b4a';
-                      return (
-                        <g
-                          key={pl.id}
-                          transform={`translate(${pt.mx}, ${pt.my})`}
-                          className="cursor-pointer"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigateTo(pl.x, pl.z);
-                          }}
-                        >
-                          <rect
-                            x={-8.5}
-                            y={-27}
-                            width={17}
-                            height={48}
-                            rx={3}
-                            fill={bgHex}
-                            fillOpacity={0.9}
-                            stroke="#f6e7c6"
-                            strokeWidth={1.1}
-                          />
-                          {pl.label.split('').map((ch, idx) => (
-                            <text
-                              key={idx}
-                              x={0}
-                              y={-15.5 + idx * 10.6}
-                              textAnchor="middle"
-                              fontSize={8.8}
-                              fontWeight={700}
-                              fill="#fff8e8"
-                            >
-                              {ch}
-                            </text>
-                          ))}
-                          <text
-                            x={0}
-                            y={30}
-                            textAnchor="middle"
-                            fontSize={7.4}
-                            fontWeight={700}
-                            fill="#2d2217"
-                            stroke="rgba(251, 245, 230, 0.95)"
-                            strokeWidth={2.6}
-                            paintOrder="stroke"
+                {/* 古风竖排刷怪地名印签（青墨镇 / 桃溪古道聚合去重，清晰通透不重叠） */}
+                {mapId === 'starter_village' || mapId === 'taoxi_road'
+                  ? (mapId === 'starter_village' ? STARTER_VILLAGE_PLAQUES : TAOXI_ROAD_PLAQUES).map(
+                      (pl) => {
+                        const pt = project(pl.x, pl.z);
+                        const bgHex =
+                          pl.tone === 'vermilion'
+                            ? '#9b3528'
+                            : pl.tone === 'gold'
+                              ? '#9a6320'
+                              : '#326b4a';
+                        const charCount = pl.label.length;
+                        const rectHeight = Math.max(48, charCount * 10.6 + 8);
+                        const rectY = -rectHeight * 0.5 - 3;
+                        const firstCharY = rectY + 11.5;
+                        const levelY = rectY + rectHeight + 9;
+                        return (
+                          <g
+                            key={pl.id}
+                            transform={`translate(${pt.mx}, ${pt.my})`}
+                            className="cursor-pointer"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigateTo(pl.x, pl.z);
+                            }}
                           >
-                            {pl.levelText}
-                          </text>
-                        </g>
-                      );
-                    })
+                            <rect
+                              x={-8.5}
+                              y={rectY}
+                              width={17}
+                              height={rectHeight}
+                              rx={3}
+                              fill={bgHex}
+                              fillOpacity={0.9}
+                              stroke="#f6e7c6"
+                              strokeWidth={1.1}
+                            />
+                            {pl.label.split('').map((ch, idx) => (
+                              <text
+                                key={idx}
+                                x={0}
+                                y={firstCharY + idx * 10.6}
+                                textAnchor="middle"
+                                fontSize={8.8}
+                                fontWeight={700}
+                                fill="#fff8e8"
+                              >
+                                {ch}
+                              </text>
+                            ))}
+                            <text
+                              x={0}
+                              y={levelY}
+                              textAnchor="middle"
+                              fontSize={7.4}
+                              fontWeight={700}
+                              fill="#2d2217"
+                              stroke="rgba(251, 245, 230, 0.95)"
+                              strokeWidth={2.6}
+                              paintOrder="stroke"
+                            >
+                              {pl.levelText}
+                            </text>
+                          </g>
+                        );
+                      },
+                    )
                   : spawnZones.map((zone) => {
                       const cx = (zone.xMin + zone.xMax) * 0.5;
                       const cz = (zone.zMin + zone.zMax) * 0.5;

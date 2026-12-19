@@ -119,34 +119,77 @@
     "pixelArt": false,
     "hasBakedPlaque": true
   },
+  "tx_tea_pavilion": {
+    "image": "./assets/iso/buildings/tx_tea_pavilion.png",
+    "label": "桃溪驿",
+    "width": 600,
+    "height": 545,
+    "anchorX": 0.5,
+    "anchorY": 0.80,
+    "worldUnitsWidth": 13.5,
+    "pixelArt": false,
+    "hasBakedPlaque": true
+  },
   "tx_camp_tent": {
     "image": "./assets/iso/buildings/tx_camp_tent.png",
     "label": "桃溪营帐",
-    "width": 600,
-    "height": 558,
+    "width": 560,
+    "height": 451,
     "anchorX": 0.5,
-    "anchorY": 0.8,
-    "worldUnitsWidth": 11,
+    "anchorY": 0.78,
+    "worldUnitsWidth": 9.8,
+    "pixelArt": false
+  },
+  "tx_camp_tent_r": {
+    "image": "./assets/iso/buildings/tx_camp_tent_r.png",
+    "label": "桃溪营帐",
+    "width": 560,
+    "height": 451,
+    "anchorX": 0.5,
+    "anchorY": 0.78,
+    "worldUnitsWidth": 9.8,
     "pixelArt": false
   },
   "tx_bandit_gate": {
     "image": "./assets/iso/buildings/tx_bandit_gate.png",
-    "label": "青峰寨门",
-    "width": 600,
-    "height": 578,
+    "label": "青峰寨",
+    "width": 620,
+    "height": 606,
     "anchorX": 0.5,
-    "anchorY": 0.82,
+    "anchorY": 0.74,
     "worldUnitsWidth": 14.5,
-    "pixelArt": false
+    "pixelArt": false,
+    "hasBakedPlaque": true
   },
   "tx_watchtower": {
     "image": "./assets/iso/buildings/tx_watchtower.png",
     "label": "青峰哨塔",
-    "width": 472,
-    "height": 600,
+    "width": 340,
+    "height": 580,
     "anchorX": 0.5,
-    "anchorY": 0.84,
-    "worldUnitsWidth": 8.5,
+    "anchorY": 0.88,
+    "worldUnitsWidth": 7.6,
     "pixelArt": false
+  },
+  "tx_bandit_hut": {
+    "image": "./assets/iso/buildings/tx_bandit_hut.png",
+    "label": "青峰营房",
+    "width": 560,
+    "height": 491,
+    "anchorX": 0.5,
+    "anchorY": 0.78,
+    "worldUnitsWidth": 11.5,
+    "pixelArt": false
+  },
+  "tx_bandit_hall": {
+    "image": "./assets/iso/buildings/tx_bandit_hall.png",
+    "label": "聚义堂",
+    "width": 620,
+    "height": 603,
+    "anchorX": 0.5,
+    "anchorY": 0.80,
+    "worldUnitsWidth": 17.5,
+    "pixelArt": false,
+    "hasBakedPlaque": true
   }
 }

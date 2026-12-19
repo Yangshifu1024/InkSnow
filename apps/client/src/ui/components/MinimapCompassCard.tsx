@@ -45,6 +45,11 @@ const VIEW_MODES: ReadonlyArray<{ key: MinimapViewMode; label: string; radius?: 
   { key: 'full', label: '全' },
 ];
 
+const HAND_PAINTED_MINIMAPS: Partial<Record<MapId, string>> = {
+  starter_village: './assets/iso/ui/starter_village_map.png',
+  taoxi_road: './assets/iso/ui/taoxi_road_map.png',
+};
+
 /**
  * 方案 B 右上角圆形竹木玉盘罗盘小地图：
  * 青绿山水暖宣纸舆图 + 顶部木质飞檐牌匾 + 沿盘外缘 5 枚竹玉圆钮 + 极简坐标微标
@@ -90,7 +95,7 @@ export const MinimapCompassCard = memo(function MinimapCompassCard({
   const safeZonePt = project(mapCfg.safeZone.x, mapCfg.safeZone.z);
   const mapDiamondPoints = worldBoundsToIsoDiamondPoints(mapCfg.halfExtent, project);
   const projectedNavPath = buildProjectedNavPath(coords, navPath, project);
-  const isStarterPainted = mapId === 'starter_village';
+  const paintedMinimapUrl = HAND_PAINTED_MINIMAPS[mapId];
   const paintedBounds = (() => {
     const ext = mapCfg.halfExtent;
     const pTop = project(-ext, -ext);
@@ -186,10 +191,10 @@ export const MinimapCompassCard = memo(function MinimapCompassCard({
                 preserveAspectRatio="xMidYMid slice"
               />
 
-              {isStarterPainted ? (
+              {paintedMinimapUrl ? (
                 /* 1:1 真实坐标对齐的青绿山水手绘宣纸舆图底图 */
                 <image
-                  href="./assets/iso/ui/starter_village_map.png"
+                  href={paintedMinimapUrl}
                   x={paintedBounds.x}
                   y={paintedBounds.y}
                   width={paintedBounds.w}

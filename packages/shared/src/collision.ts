@@ -100,10 +100,202 @@ export function getStarterVillageWallSignedDist(x: number, z: number): number {
   return Math.max(dBox, dDiag);
 }
 
+export interface TaoxiBridgeSpec {
+  id: string;
+  x: number;
+  z: number;
+  axis: 'ew' | 'ns';
+  halfAlong: number;
+  deckHalfAcross: number;
+  railOuterAcross: number;
+  assetKey: 'tx_wood_bridge_ew' | 'tx_wood_bridge_ns';
+}
+
+export interface TaoxiStrongholdSpec {
+  id: 'nw' | 'ne';
+  cx: number;
+  cz: number;
+  half: number;
+  gateGapHalf: number;
+}
+
+/**
+ * 与手绘舆图 taoxi_road_map.png 1:1 对齐的 3 座原木拱桥（北桥/中桥跨 X 轴，南桥跨 Z 轴）。
+ */
+export const TAOXI_BRIDGES: readonly TaoxiBridgeSpec[] = [
+  { id: 'tx_bridge_n', x: -154, z: -4, axis: 'ew', halfAlong: 8.6, deckHalfAcross: 2.3, railOuterAcross: 4.2, assetKey: 'tx_wood_bridge_ew' },
+  { id: 'tx_bridge_m', x: -152, z: 118, axis: 'ew', halfAlong: 8.6, deckHalfAcross: 2.3, railOuterAcross: 4.2, assetKey: 'tx_wood_bridge_ew' },
+  { id: 'tx_bridge_s', x: -16, z: 158, axis: 'ns', halfAlong: 8.6, deckHalfAcross: 2.3, railOuterAcross: 4.2, assetKey: 'tx_wood_bridge_ns' },
+];
+
+/**
+ * 桃溪古道双青峰山寨四面闭合木栅围墙参数（完全包住 tx_boss_nw / tx_boss_ne 刷新区）。
+ */
+export const TAOXI_STRONGHOLDS: readonly TaoxiStrongholdSpec[] = [
+  { id: 'nw', cx: -185, cz: -185, half: 32, gateGapHalf: 3.4 },
+  { id: 'ne', cx: 185, cz: -185, half: 32, gateGapHalf: 3.4 },
+];
+
+export const TAOXI_CREEK_HALF_WIDTH = 4.6;
+
+const TAOXI_CREEK_CONTROL_POINTS: ReadonlyArray<{ x: number; z: number }> = [
+  { x: -238, z: -92 },
+  { x: -192, z: -80 },
+  { x: -158, z: -46 },
+  { x: -154, z: -4 },
+  { x: -166, z: 56 },
+  { x: -152, z: 118 },
+  { x: -108, z: 152 },
+  { x: -54, z: 156 },
+  { x: -16, z: 158 },
+  { x: 26, z: 182 },
+  { x: 68, z: 224 },
+  { x: 84, z: 244 },
+];
+
+let cachedTaoxiPolyline: Array<{ x: number; z: number }> | null = null;
+
+function sampleCatmullRomPolyline(
+  pts: ReadonlyArray<{ x: number; z: number }>,
+  stepMeters = 6,
+): Array<{ x: number; z: number }> {
+  const out: Array<{ x: number; z: number }> = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)]!;
+    const p1 = pts[i]!;
+    const p2 = pts[i + 1]!;
+    const p3 = pts[Math.min(pts.length - 1, i + 2)]!;
+    const segLen = Math.hypot(p2.x - p1.x, p2.z - p1.z);
+    const steps = Math.max(4, Math.ceil(segLen / stepMeters));
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      out.push({
+        x: Number(
+          (
+            0.5 *
+            (2 * p1.x +
+              (-p0.x + p2.x) * t +
+              (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
+              (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3)
+          ).toFixed(2),
+        ),
+        z: Number(
+          (
+            0.5 *
+            (2 * p1.z +
+              (-p0.z + p2.z) * t +
+              (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * t2 +
+              (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * t3)
+          ).toFixed(2),
+        ),
+      });
+    }
+  }
+  const last = pts[pts.length - 1]!;
+  out.push({ x: last.x, z: last.z });
+  return out;
+}
+
+export function getTaoxiCreekPolyline(): ReadonlyArray<{ x: number; z: number }> {
+  if (!cachedTaoxiPolyline) {
+    cachedTaoxiPolyline = sampleCatmullRomPolyline(TAOXI_CREEK_CONTROL_POINTS, 6);
+  }
+  return cachedTaoxiPolyline;
+}
+
+/**
+ * 查询任意世界点到桃溪曲流中心线的最近点、法向与水体距离（前后端共享单一真值）。
+ */
+export function getTaoxiCreekNearest(
+  x: number,
+  z: number,
+): { cx: number; cz: number; nx: number; nz: number; dist: number; inWater: boolean } {
+  const poly = getTaoxiCreekPolyline();
+  let bestDistSq = Infinity;
+  let bestCx = poly[0]!.x;
+  let bestCz = poly[0]!.z;
+  let bestNx = 1;
+  let bestNz = 0;
+  for (let i = 0; i < poly.length - 1; i++) {
+    const a = poly[i]!;
+    const b = poly[i + 1]!;
+    const vx = b.x - a.x;
+    const vz = b.z - a.z;
+    const lenSq = vx * vx + vz * vz || 1;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * vx + (z - a.z) * vz) / lenSq));
+    const cx = a.x + vx * t;
+    const cz = a.z + vz * t;
+    const dx = x - cx;
+    const dz = z - cz;
+    const dSq = dx * dx + dz * dz;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestCx = cx;
+      bestCz = cz;
+      const segLen = Math.sqrt(lenSq);
+      bestNx = -vz / segLen;
+      bestNz = vx / segLen;
+    }
+  }
+  const dist = Math.sqrt(bestDistSq);
+  return { cx: bestCx, cz: bestCz, nx: bestNx, nz: bestNz, dist, inWater: dist <= TAOXI_CREEK_HALF_WIDTH };
+}
+
+function buildTaoxiStrongholdWallColliders(): MapStaticCollider[] {
+  const out: MapStaticCollider[] = [];
+  const thickHalf = 1.1;
+  for (const sh of TAOXI_STRONGHOLDS) {
+    const minX = sh.cx - sh.half;
+    const maxX = sh.cx + sh.half;
+    const minZ = sh.cz - sh.half;
+    const maxZ = sh.cz + sh.half;
+    // 北墙 / 西墙 / 东墙
+    out.push(
+      { kind: 'box', id: `tx_${sh.id}_wall_n`, minX: minX - thickHalf, maxX: maxX + thickHalf, minZ: minZ - thickHalf, maxZ: minZ + thickHalf },
+      { kind: 'box', id: `tx_${sh.id}_wall_w`, minX: minX - thickHalf, maxX: minX + thickHalf, minZ: minZ - thickHalf, maxZ: maxZ + thickHalf },
+      { kind: 'box', id: `tx_${sh.id}_wall_e`, minX: maxX - thickHalf, maxX: maxX + thickHalf, minZ: minZ - thickHalf, maxZ: maxZ + thickHalf },
+      // 南墙（在寨门处留出 [-gateGapHalf, +gateGapHalf] 畅通通道）
+      { kind: 'box', id: `tx_${sh.id}_wall_sl`, minX: minX - thickHalf, maxX: sh.cx - sh.gateGapHalf, minZ: maxZ - thickHalf, maxZ: maxZ + thickHalf },
+      { kind: 'box', id: `tx_${sh.id}_wall_sr`, minX: sh.cx + sh.gateGapHalf, maxX: maxX + thickHalf, minZ: maxZ - thickHalf, maxZ: maxZ + thickHalf },
+    );
+  }
+  return out;
+}
+
+/**
+ * 桃溪古道全部营地建筑、双寨闭合木栅围墙、哨塔、营房、聚义堂与嵌入式青绿岩峰碰撞体积（前后端与寻路网格共享单一真值）。
+ */
+export const TAOXI_ROAD_STATIC_COLLIDERS: readonly MapStaticCollider[] = [
+  // 中心「桃溪驿」方形石板营地建筑（严格避开 5 位 NPC 与中央出生点 (0, 4)）
+  { kind: 'box', id: 'tx_tea_pavilion', minX: -23.0, maxX: -13.0, minZ: -22.5, maxZ: -13.5 },
+  { kind: 'box', id: 'tx_camp_tent_w', minX: -25.5, maxX: -18.5, minZ: 2.5, maxZ: 9.5 },
+  { kind: 'box', id: 'tx_camp_tent_e', minX: 4.5, maxX: 11.5, minZ: -25.5, maxZ: -18.5 },
+  // 双青峰山寨四面闭合木栅围墙
+  ...buildTaoxiStrongholdWallColliders(),
+  // 西北青峰寨前哨 (-185, -185) 内部建筑
+  { kind: 'box', id: 'tx_nw_tower_l', minX: -213.0, maxX: -207.0, minZ: -163.0, maxZ: -157.0 },
+  { kind: 'box', id: 'tx_nw_tower_r', minX: -165.0, maxX: -159.0, minZ: -163.0, maxZ: -157.0 },
+  { kind: 'box', id: 'tx_nw_hut', minX: -173.5, maxX: -162.5, minZ: -204.5, maxZ: -195.5 },
+  // 东北青峰聚义坪 (185, -185) 内部建筑
+  { kind: 'box', id: 'tx_ne_tower_l', minX: 157.0, maxX: 163.0, minZ: -163.0, maxZ: -157.0 },
+  { kind: 'box', id: 'tx_ne_tower_r', minX: 205.0, maxX: 211.0, minZ: -163.0, maxZ: -157.0 },
+  { kind: 'box', id: 'tx_ne_bandit_hall', minX: 177.5, maxX: 192.5, minZ: -207.0, maxZ: -197.0 },
+  { kind: 'box', id: 'tx_ne_hut', minX: 199.0, maxX: 209.0, minZ: -184.5, maxZ: -175.5 },
+  // 西岸与北谷嵌入式青绿岩峰（避开全部主路、桥口与刷怪中心）
+  { kind: 'circle', id: 'tx_peak_w_north', x: -206, z: -112, radius: 11 },
+  { kind: 'circle', id: 'tx_peak_w_mid', x: -208, z: 54, radius: 11 },
+  { kind: 'circle', id: 'tx_peak_w_south', x: -184, z: 184, radius: 10 },
+  { kind: 'circle', id: 'tx_peak_valley_e', x: 118, z: -156, radius: 11 },
+  { kind: 'circle', id: 'tx_peak_se_outer', x: 196, z: -72, radius: 10.5 },
+];
+
 const EMPTY_COLLIDERS: readonly MapStaticCollider[] = [];
 
 export function getMapStaticColliders(mapId: MapId): readonly MapStaticCollider[] {
   if (mapId === 'starter_village') return STARTER_VILLAGE_BUILDING_COLLIDERS;
+  if (mapId === 'taoxi_road') return TAOXI_ROAD_STATIC_COLLIDERS;
   return EMPTY_COLLIDERS;
 }
 
@@ -295,6 +487,61 @@ export function resolveMapMovement(
         x = prevWest ? leftLimit : rightLimit;
       }
     }
+  } else if (mapId === 'taoxi_road') {
+    // 桃溪多段线 S 曲流与 3 座原木拱桥（北/中桥跨 X 轴，南桥跨 Z 轴）
+    let onBridgeDeck = false;
+    for (const br of TAOXI_BRIDGES) {
+      const isEW = br.axis === 'ew';
+      const along = isEW ? x - br.x : z - br.z;
+      const across = isEW ? z - br.z : x - br.x;
+      const prevAlong = isEW ? prevX - br.x : prevZ - br.z;
+      const prevAcross = isEW ? prevZ - br.z : prevX - br.x;
+      if (Math.abs(along) > br.halfAlong + 1.5 && Math.abs(prevAlong) > br.halfAlong + 1.5) {
+        continue;
+      }
+      if (Math.abs(across) > 10 && Math.abs(prevAcross) > 10) {
+        continue;
+      }
+      const deckLimit = br.deckHalfAcross - Math.min(0.4, entityRadius * 0.5);
+      const prevOnDeck =
+        Math.abs(prevAlong) < br.halfAlong &&
+        Math.abs(prevAcross) <= br.deckHalfAcross + 0.35;
+      const enteringDeck =
+        !prevOnDeck &&
+        Math.abs(prevAlong) >= br.halfAlong - 1.4 &&
+        Math.abs(across) <= deckLimit &&
+        Math.abs(along) <= br.halfAlong + 1.0;
+
+      if (prevOnDeck || enteringDeck) {
+        onBridgeDeck = true;
+        if (Math.abs(along) < br.halfAlong - 0.6) {
+          const clampedAcross = Math.max(-deckLimit, Math.min(deckLimit, across));
+          if (isEW) z = br.z + clampedAcross;
+          else x = br.x + clampedAcross;
+        }
+        break;
+      } else {
+        const railOuter = br.railOuterAcross + entityRadius;
+        if (Math.abs(along) < br.halfAlong - 0.8 && Math.abs(across) < railOuter) {
+          const pushedAcross = prevAcross < 0 ? -railOuter : railOuter;
+          if (isEW) z = br.z + pushedAcross;
+          else x = br.x + pushedAcross;
+        }
+      }
+    }
+    if (!onBridgeDeck) {
+      const cur = getTaoxiCreekNearest(x, z);
+      const prev = getTaoxiCreekNearest(prevX, prevZ);
+      const waterLimit = TAOXI_CREEK_HALF_WIDTH + entityRadius + 0.35;
+      const prevDot = (prevX - prev.cx) * prev.nx + (prevZ - prev.cz) * prev.nz;
+      const curDot = (x - cur.cx) * cur.nx + (z - cur.cz) * cur.nz;
+      const sideSign = prevDot >= 0 ? 1 : -1;
+      const crossedCreek = prevDot * curDot < 0 && Math.hypot(x - prevX, z - prevZ) < 28 && prev.dist < 24 && cur.dist < 24;
+      if (cur.dist < waterLimit || crossedCreek) {
+        x = cur.cx + cur.nx * sideSign * waterLimit;
+        z = cur.cz + cur.nz * sideSign * waterLimit;
+      }
+    }
   }
 
   return clampToMap(mapId, x, z);
@@ -369,6 +616,23 @@ export function getStarterVillageCreekEdges(z: number): {
 }
 
 /**
+ * 兼容旧调用的辅助查询：按桃溪多段线返回给定 Z 附近溪流中心点。
+ */
+export function getTaoxiCreekCenterX(z: number): number {
+  const poly = getTaoxiCreekPolyline();
+  let bestX = poly[0]!.x;
+  let bestDz = Infinity;
+  for (const pt of poly) {
+    const dz = Math.abs(pt.z - z);
+    if (dz < bestDz) {
+      bestDz = dz;
+      bestX = pt.x;
+    }
+  }
+  return Number(bestX.toFixed(3));
+}
+
+/**
  * 轻量确定性地形高度函数（前后端共享）：
  * 主城与野外安全营地保持绝对平坦；
  * 青墨镇城外按六大微地貌平滑起伏，并雕琢村东清溪河槽与三座木拱桥拱高；
@@ -430,6 +694,41 @@ export function getTerrainHeight(mapId: MapId, x: number, z: number): number {
       const bankFade = 1 - smoothstep(5.5, 11.5, creekDx);
       const riverbedY = -0.45 * (1 - smoothstep(0, 9.2, creekDx));
       const bridgeDeckY = 0.35 * Math.cos(Math.min(1, creekDx / 9.0) * Math.PI * 0.5);
+      const creekTargetY = riverbedY * (1 - bridgeMask) + bridgeDeckY * bridgeMask;
+      h = h * (1 - bankFade) + creekTargetY * bankFade;
+    }
+
+    return Number(h.toFixed(3));
+  }
+
+  if (mapId === 'taoxi_road') {
+    const wave =
+      Math.sin(x * 0.024) * Math.cos(z * 0.024) * 0.42 +
+      Math.sin((x - z) * 0.013) * 0.22;
+    const valleyDip =
+      (1 - smoothstep(95, 130, Math.abs(x))) *
+      smoothstep(110, 145, Math.abs(z)) *
+      -0.35;
+    const nwStronghold =
+      smoothstep(-142, -162, x) * smoothstep(-142, -162, z) * 1.15;
+    const neStronghold =
+      smoothstep(142, 162, x) * smoothstep(-142, -162, z) * 1.25;
+    let h = (wave + valleyDip + nwStronghold + neStronghold) * blend;
+
+    const nearest = getTaoxiCreekNearest(x, z);
+    if (nearest.dist < 11.0) {
+      let bridgeMask = 0;
+      for (const br of TAOXI_BRIDGES) {
+        const dAlong = Math.abs(br.axis === 'ew' ? x - br.x : z - br.z);
+        const dAcross = Math.abs(br.axis === 'ew' ? z - br.z : x - br.x);
+        if (dAlong < br.halfAlong + 1.5 && dAcross < 12) {
+          const m = 1 - smoothstep(4.2, 12.0, dAcross);
+          if (m > bridgeMask) bridgeMask = m;
+        }
+      }
+      const bankFade = 1 - smoothstep(5.2, 11.0, nearest.dist);
+      const riverbedY = -0.45 * (1 - smoothstep(0, 8.8, nearest.dist));
+      const bridgeDeckY = 0.35 * Math.cos(Math.min(1, nearest.dist / 8.6) * Math.PI * 0.5);
       const creekTargetY = riverbedY * (1 - bridgeMask) + bridgeDeckY * bridgeMask;
       h = h * (1 - bankFade) + creekTargetY * bankFade;
     }
