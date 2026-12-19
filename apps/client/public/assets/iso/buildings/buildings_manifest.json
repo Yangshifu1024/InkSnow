@@ -2,160 +2,122 @@
   "sv_moxue_hall": {
     "image": "./assets/iso/buildings/sv_moxue_hall.png",
     "label": "墨雪堂",
-    "width": 600,
-    "height": 558,
+    "width": 620,
+    "height": 605,
     "anchorX": 0.49,
-    "anchorY": 0.785,
+    "anchorY": 0.80,
     "worldUnitsWidth": 23.5,
     "pixelArt": false,
-    "plaque": {
-      "u": 0.367,
-      "v": 0.438,
-      "skewY": 0.355,
-      "maxWidth": 71,
-      "maxHeight": 24,
-      "surface": "light"
-    }
+    "hasBakedPlaque": true
   },
   "sv_bailian_forge": {
     "image": "./assets/iso/buildings/sv_bailian_forge.png",
     "label": "百炼坊",
     "width": 600,
-    "height": 578,
-    "anchorX": 0.51,
-    "anchorY": 0.78,
+    "height": 552,
+    "anchorX": 0.5,
+    "anchorY": 0.79,
     "worldUnitsWidth": 18.5,
     "pixelArt": false,
-    "plaque": {
-      "u": 0.656,
-      "v": 0.519,
-      "skewY": -0.320,
-      "maxWidth": 78,
-      "maxHeight": 26,
-      "surface": "light"
-    }
+    "hasBakedPlaque": true
   },
   "sv_jubao_shop": {
     "image": "./assets/iso/buildings/sv_jubao_shop.png",
     "label": "聚宝斋",
     "width": 600,
-    "height": 557,
+    "height": 583,
     "anchorX": 0.49,
-    "anchorY": 0.77,
+    "anchorY": 0.79,
     "worldUnitsWidth": 19,
     "pixelArt": false,
-    "plaque": {
-      "u": 0.347,
-      "v": 0.465,
-      "skewY": 0.357,
-      "maxWidth": 75,
-      "maxHeight": 26,
-      "surface": "light"
-    }
+    "hasBakedPlaque": true
   },
   "sv_chunfeng_inn": {
     "image": "./assets/iso/buildings/sv_chunfeng_inn.png",
     "label": "春风楼",
     "width": 600,
-    "height": 548,
-    "anchorX": 0.51,
-    "anchorY": 0.775,
+    "height": 590,
+    "anchorX": 0.5,
+    "anchorY": 0.80,
     "worldUnitsWidth": 19.2,
     "pixelArt": false,
-    "plaque": {
-      "u": 0.636,
-      "v": 0.619,
-      "skewY": -0.353,
-      "maxWidth": 51,
-      "maxHeight": 14,
-      "surface": "dark"
-    }
+    "hasBakedPlaque": true
   },
   "sv_jinxiu_dye": {
     "image": "./assets/iso/buildings/sv_jinxiu_dye.png",
     "label": "霓裳染坊",
     "width": 600,
-    "height": 558,
-    "anchorX": 0.51,
-    "anchorY": 0.8,
-    "worldUnitsWidth": 15.5,
+    "height": 581,
+    "anchorX": 0.5,
+    "anchorY": 0.80,
+    "worldUnitsWidth": 16.0,
     "pixelArt": false,
-    "plaque": {
-      "u": 0.630,
-      "v": 0.432,
-      "skewY": -0.332,
-      "maxWidth": 72,
-      "maxHeight": 26,
-      "surface": "light"
-    }
+    "hasBakedPlaque": true
   },
   "sv_yizhan_pavilion": {
     "image": "./assets/iso/buildings/sv_yizhan_pavilion.png",
     "label": "江湖驿站",
-    "width": 444,
+    "width": 449,
     "height": 600,
     "anchorX": 0.5,
-    "anchorY": 0.785,
-    "worldUnitsWidth": 15,
+    "anchorY": 0.82,
+    "worldUnitsWidth": 15.0,
     "pixelArt": false,
-    "plaque": {
-      "u": 0.240,
-      "v": 0.649,
-      "skewY": 0.351,
-      "maxWidth": 45,
-      "maxHeight": 12,
-      "surface": "light"
-    }
+    "hasBakedPlaque": true
   },
   "sv_gaze_pavilion": {
     "image": "./assets/iso/buildings/sv_gaze_pavilion.png",
     "label": "晴雪亭",
-    "width": 537,
+    "width": 541,
     "height": 600,
     "anchorX": 0.5,
-    "anchorY": 0.79,
+    "anchorY": 0.82,
     "worldUnitsWidth": 11.5,
     "pixelArt": false
   },
   "sv_town_gate_n": {
     "image": "./assets/iso/buildings/sv_town_gate_n.png",
     "label": "北城门",
-    "width": 600,
-    "height": 558,
+    "width": 577,
+    "height": 600,
     "anchorX": 0.5,
-    "anchorY": 0.81,
-    "worldUnitsWidth": 13.2,
-    "pixelArt": false
+    "anchorY": 0.78,
+    "worldUnitsWidth": 13.8,
+    "pixelArt": false,
+    "hasBakedPlaque": true
   },
   "sv_town_gate_s": {
     "image": "./assets/iso/buildings/sv_town_gate_s.png",
     "label": "南城门",
-    "width": 600,
-    "height": 558,
+    "width": 577,
+    "height": 600,
     "anchorX": 0.5,
-    "anchorY": 0.81,
-    "worldUnitsWidth": 13.2,
-    "pixelArt": false
+    "anchorY": 0.78,
+    "worldUnitsWidth": 13.8,
+    "pixelArt": false,
+    "hasBakedPlaque": true
   },
   "sv_town_gate_w": {
     "image": "./assets/iso/buildings/sv_town_gate_w.png",
     "label": "西城门",
-    "width": 600,
-    "height": 558,
+    "width": 577,
+    "height": 600,
     "anchorX": 0.5,
-    "anchorY": 0.81,
-    "worldUnitsWidth": 13.2,
-    "pixelArt": false
+    "anchorY": 0.78,
+    "worldUnitsWidth": 13.8,
+    "pixelArt": false,
+    "hasBakedPlaque": true
   },
   "sv_town_gate_e": {
     "image": "./assets/iso/buildings/sv_town_gate_e.png",
     "label": "东城门",
-    "width": 600,
-    "height": 558,
+    "width": 577,
+    "height": 600,
     "anchorX": 0.5,
-    "anchorY": 0.81,
-    "worldUnitsWidth": 13.2,
-    "pixelArt": false
+    "anchorY": 0.78,
+    "worldUnitsWidth": 13.8,
+    "pixelArt": false,
+    "hasBakedPlaque": true
   },
   "tx_camp_tent": {
     "image": "./assets/iso/buildings/tx_camp_tent.png",

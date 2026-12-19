@@ -58,6 +58,7 @@ export interface BakedBuildingMeta {
   anchorY: number;
   worldUnitsWidth: number;
   pixelArt?: boolean;
+  hasBakedPlaque?: boolean;
   plaque?: BuildingPlaqueSpec;
 }
 
@@ -757,7 +758,14 @@ export class IsoSpriteRegistry {
   }
 
   getTilePattern(
-    key: 'grass' | 'stone' | 'earth' | 'autumn_leaf' | 'barren_rock' | 'bamboo_moss',
+    key:
+      | 'grass'
+      | 'stone'
+      | 'earth'
+      | 'autumn_leaf'
+      | 'barren_rock'
+      | 'bamboo_moss'
+      | 'creek_water',
   ): LoadedTilePattern | null {
     return this.tilePatterns.get(key) ?? null;
   }

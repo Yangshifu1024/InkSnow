@@ -1,7 +1,17 @@
 import {
+  STARTER_VILLAGE_BRIDGE_DECK_HALF_Z,
+  STARTER_VILLAGE_BRIDGE_HALF_X,
+  STARTER_VILLAGE_BRIDGE_RAIL_OUTER_Z,
+  STARTER_VILLAGE_BRIDGE_ZS,
   STARTER_VILLAGE_BUILDING_COLLIDERS,
+  STARTER_VILLAGE_WALL_GATE_HALF,
+  STARTER_VILLAGE_WALL_HALF,
+  STARTER_VILLAGE_WALL_STRAIGHT_END,
+  STARTER_VILLAGE_WALL_THICKNESS_HALF,
   clampToMap,
   getStarterVillageCreekCenterX,
+  getStarterVillageCreekEdges,
+  getStarterVillageWallSignedDist,
   isInsideSafeZone,
   isPointInsideStaticCollider,
   resolveMapMovement,
@@ -75,6 +85,7 @@ export interface IsoPropSpec {
     | 'peach_tree'
     | 'pine_tree'
     | 'maple_tree'
+    | 'maple_tree_gold'
     | 'oak_tree'
     | 'willow_tree'
     | 'bamboo'
@@ -428,21 +439,22 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
       { kind: 'biome_autumn', x: 190, z: -98, w: 104, d: 144, colorHex: '#c6995d', alpha: 0.9 },
       { kind: 'biome_barren', x: -224, z: -224, w: 178, d: 178, colorHex: '#bfa678', alpha: 0.92 },
       { kind: 'biome_barren', x: 230, z: -235, w: 168, d: 160, colorHex: '#bfa678', alpha: 0.92 },
-      // 城外分支蜿蜒泥土小径（1:1 对齐设定图路网走向）
+      // 城外分支蜿蜒泥土小径（严格贴合 starter_village_map.png 盘山走向，首尾柔和收尖）
       {
         kind: 'dirt_path',
-        x: -128,
-        z: -214,
-        w: 6.5,
-        d: 6.5,
+        x: -165,
+        z: -206,
+        w: 5.8,
+        d: 5.8,
         colorHex: '#cab082',
-        alpha: 0.9,
+        alpha: 0.86,
         points: [
-          { x: 0, z: -178 },
-          { x: -62, z: -192 },
-          { x: -135, z: -208 },
-          { x: -205, z: -222 },
-          { x: -255, z: -265 },
+          { x: -16, z: -182 },
+          { x: -88, z: -188 },
+          { x: -158, z: -194 },
+          { x: -206, z: -212 },
+          { x: -242, z: -234 },
+          { x: -260, z: -252 },
         ],
       },
       {
@@ -452,7 +464,7 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
         w: 5.5,
         d: 5.5,
         colorHex: '#cab082',
-        alpha: 0.9,
+        alpha: 0.86,
         points: [
           { x: 0, z: -152 },
           { x: 46, z: -176 },
@@ -464,15 +476,16 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
         kind: 'dirt_path',
         x: 196,
         z: -196,
-        w: 6.0,
-        d: 6.0,
+        w: 5.6,
+        d: 5.6,
         colorHex: '#cab082',
-        alpha: 0.9,
+        alpha: 0.86,
         points: [
           { x: 138, z: -140 },
-          { x: 182, z: -172 },
-          { x: 220, z: -216 },
-          { x: 252, z: -252 },
+          { x: 176, z: -168 },
+          { x: 214, z: -206 },
+          { x: 238, z: -236 },
+          { x: 256, z: -252 },
         ],
       },
       {
@@ -522,44 +535,74 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
     );
 
     const creekPts: Array<{ x: number; z: number }> = [];
-    for (let z = -316; z <= 316; z += 8) {
+    for (let z = -316; z <= 316; z += 4) {
       creekPts.push({ x: getStarterVillageCreekCenterX(z), z });
     }
     decals.push({
       kind: 'creek',
-      x: 128,
+      x: 129.5,
       z: 0,
-      w: 10,
+      w: 9.4,
       d: 632,
       colorHex: cfg.theme.waterHex ?? '#5cb3c9',
       alpha: 0.9,
       points: creekPts,
     });
 
-    for (const bz of [-140, 0, 140]) {
+    for (const bz of STARTER_VILLAGE_BRIDGE_ZS) {
       const bx = getStarterVillageCreekCenterX(bz);
       decals.push({
         kind: 'bridge',
         x: bx,
         z: bz,
-        w: 17,
-        d: 9,
+        w: STARTER_VILLAGE_BRIDGE_HALF_X * 2,
+        d: STARTER_VILLAGE_BRIDGE_DECK_HALF_Z * 2 + 0.8,
         colorHex: '#9c6e44',
         alpha: 0.98,
       });
     }
 
-    // Mark creek cells blocked + water except on the 3 wooden bridges
+    // Mark creek cells blocked + water using shared meandering shoreline, leaving only true inner bridge decks open
     for (let gz = 0; gz < gridDim; gz++) {
       const wz = -halfExtent + (gz + 0.5) * cellSize;
-      const creekX = getStarterVillageCreekCenterX(wz);
-      const nearBridge =
-        Math.abs(wz + 140) <= 4.5 || Math.abs(wz) <= 4.5 || Math.abs(wz - 140) <= 4.5;
-      if (nearBridge) continue;
+      const edges = getStarterVillageCreekEdges(wz);
+      const onBridgeDeckZ = STARTER_VILLAGE_BRIDGE_ZS.some(
+        (bz) => Math.abs(wz - bz) <= STARTER_VILLAGE_BRIDGE_DECK_HALF_Z,
+      );
+      if (onBridgeDeckZ) continue;
       for (let gx = 0; gx < gridDim; gx++) {
         const wx = -halfExtent + (gx + 0.5) * cellSize;
-        if (Math.abs(wx - creekX) <= 4.4) {
+        if (wx >= edges.leftX - 0.6 && wx <= edges.rightX + 0.6) {
           cellMap.set(gz * gridDim + gx, IsoCellFlag.BLOCKED | IsoCellFlag.WATER);
+        }
+      }
+    }
+    // Block bridge side railings & pier aprons so A* routes cleanly through the bridge steps
+    for (const bz of STARTER_VILLAGE_BRIDGE_ZS) {
+      const bridgeX = getStarterVillageCreekCenterX(bz);
+      const minX = bridgeX - (STARTER_VILLAGE_BRIDGE_HALF_X - 0.8);
+      const maxX = bridgeX + (STARTER_VILLAGE_BRIDGE_HALF_X - 0.8);
+      const minGx = Math.max(0, Math.floor((minX + halfExtent) / cellSize));
+      const maxGx = Math.min(gridDim - 1, Math.floor((maxX + halfExtent) / cellSize));
+      const minGz = Math.max(
+        0,
+        Math.floor((bz - STARTER_VILLAGE_BRIDGE_RAIL_OUTER_Z + halfExtent) / cellSize),
+      );
+      const maxGz = Math.min(
+        gridDim - 1,
+        Math.floor((bz + STARTER_VILLAGE_BRIDGE_RAIL_OUTER_Z + halfExtent) / cellSize),
+      );
+      for (let gz = minGz; gz <= maxGz; gz++) {
+        const wz = -halfExtent + (gz + 0.5) * cellSize;
+        const absDz = Math.abs(wz - bz);
+        if (absDz <= STARTER_VILLAGE_BRIDGE_DECK_HALF_Z || absDz > STARTER_VILLAGE_BRIDGE_RAIL_OUTER_Z) {
+          continue;
+        }
+        for (let gx = minGx; gx <= maxGx; gx++) {
+          const idx = gz * gridDim + gx;
+          if (!cellMap.has(idx)) {
+            cellMap.set(idx, IsoCellFlag.BLOCKED);
+          }
         }
       }
     }
@@ -603,36 +646,60 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
       });
     }
 
-    // 4.2 Circular perimeter wall collision (R = 96m, matching 13.2m wide gates at N/S/W/E)
-    const wallRadius = 96;
-    const wallStepRad = 0.008;
-    for (let a = 0; a < Math.PI * 2; a += wallStepRad) {
-      const wx = Math.cos(a) * wallRadius;
-      const wz = Math.sin(a) * wallRadius;
-      if (Math.abs(wx) < 6.4 || Math.abs(wz) < 6.4) continue;
-      stampBoxBlocked(
-        cellMap,
-        gridDim,
-        halfExtent,
-        cellSize,
-        wx,
-        wz,
-        1.4,
-        1.4,
-        IsoCellFlag.LOS_BLOCKED,
-      );
+    // 4.2 Axis-aligned chamfered octagon perimeter wall collision (|x|<=96, |z|<=96, |x|+|z|<=174; gates at N/S/W/E)
+    const wallH = STARTER_VILLAGE_WALL_HALF;
+    const wallE = STARTER_VILLAGE_WALL_STRAIGHT_END;
+    const gateG = STARTER_VILLAGE_WALL_GATE_HALF;
+    const wallSegments: Array<[number, number, number, number]> = [
+      // North straight
+      [-wallE, -wallH, -gateG, -wallH],
+      [gateG, -wallH, wallE, -wallH],
+      // South straight
+      [-wallE, wallH, -gateG, wallH],
+      [gateG, wallH, wallE, wallH],
+      // West straight
+      [-wallH, -wallE, -wallH, -gateG],
+      [-wallH, gateG, -wallH, wallE],
+      // East straight
+      [wallH, -wallE, wallH, -gateG],
+      [wallH, gateG, wallH, wallE],
+      // 4 chamfered 45° corners
+      [-wallH, -wallE, -wallE, -wallH],
+      [wallE, -wallH, wallH, -wallE],
+      [wallH, wallE, wallE, wallH],
+      [-wallE, wallH, -wallH, wallE],
+    ];
+    for (const [x0, z0, x1, z1] of wallSegments) {
+      const segLen = Math.hypot(x1 - x0, z1 - z0);
+      const steps = Math.max(1, Math.ceil(segLen / 0.8));
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const wx = x0 + (x1 - x0) * t;
+        const wz = z0 + (z1 - z0) * t;
+        stampBoxBlocked(
+          cellMap,
+          gridDim,
+          halfExtent,
+          cellSize,
+          wx,
+          wz,
+          STARTER_VILLAGE_WALL_THICKNESS_HALF,
+          STARTER_VILLAGE_WALL_THICKNESS_HALF,
+          IsoCellFlag.LOS_BLOCKED,
+        );
+      }
     }
 
     // 4.5 Starter village 2D landmarks (bridges, forge furnaces, market stalls, dye racks, dual banners & waterwheel)
-    for (const bz of [-140, 0, 140]) {
+    for (const bz of STARTER_VILLAGE_BRIDGE_ZS) {
       props.push({
         id: `bridge_prop_${bz}`,
         kind: 'bridge',
         assetKey: bz === 0 ? 'sv_stone_bridge' : 'sv_wood_bridge',
         x: getStarterVillageCreekCenterX(bz),
         z: bz,
-        w: 16,
-        d: 9,
+        w: STARTER_VILLAGE_BRIDGE_HALF_X * 2,
+        d: STARTER_VILLAGE_BRIDGE_DECK_HALF_Z * 2 + 0.8,
       });
     }
     const landmarkPlacements: Array<{
@@ -646,17 +713,23 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
     }> = [
       { id: 'sv_banner_righteous_hall', kind: 'banner', assetKey: 'sv_banner_righteous', x: -9.5, z: -42, w: 2.6, d: 2.6 },
       { id: 'sv_banner_evil_hall', kind: 'banner', assetKey: 'sv_banner_evil', x: 9.5, z: -42, w: 2.6, d: 2.6 },
-      { id: 'sv_furnace_n', kind: 'furnace', assetKey: 'sv_forge_furnace', x: -38, z: -11, w: 4, d: 4 },
+      { id: 'sv_furnace_n', kind: 'furnace', assetKey: 'sv_forge_furnace', x: -38, z: -11, w: 4.8, d: 3.2 },
+      // 聚宝斋 L 形热闹商市（朱红/靛蓝/明黄三色顶棚交替）
       { id: 'sv_stall_1', kind: 'stall', assetKey: 'sv_market_stall', x: 35, z: 6, w: 6, d: 5 },
-      { id: 'sv_stall_2', kind: 'stall', assetKey: 'sv_market_stall', x: 40, z: 16, w: 6, d: 5 },
-      { id: 'sv_stall_3', kind: 'stall', assetKey: 'sv_market_stall', x: 51, z: 18, w: 6, d: 5 },
+      { id: 'sv_stall_2', kind: 'stall', assetKey: 'sv_market_stall_tea', x: 40, z: 16, w: 6, d: 5 },
+      { id: 'sv_stall_3', kind: 'stall', assetKey: 'sv_market_stall_cloth', x: 51, z: 18, w: 6, d: 5 },
+      { id: 'sv_stall_4', kind: 'stall', assetKey: 'sv_market_stall_tea', x: 58, z: 9, w: 6, d: 5 },
+      { id: 'sv_stall_5', kind: 'stall', assetKey: 'sv_market_stall_cloth', x: 33, z: -14, w: 6, d: 5 },
+      { id: 'sv_stall_6', kind: 'stall', assetKey: 'sv_market_stall', x: 64, z: 16, w: 6, d: 5 },
+      // 霓裳染坊彩绸晾布架与青瓷染缸群
       { id: 'sv_dye_rack_e', kind: 'dye_rack', assetKey: 'sv_dye_rack', x: -34, z: -45, w: 5, d: 4 },
       { id: 'sv_dye_rack_w', kind: 'dye_rack', assetKey: 'sv_dye_rack', x: -54, z: -35, w: 5, d: 4 },
+      { id: 'sv_dye_vats_1', kind: 'dye_rack', assetKey: 'sv_dye_vats', x: -37, z: -34, w: 4.8, d: 3.4 },
       {
         id: 'sv_waterwheel_se',
         kind: 'waterwheel',
         assetKey: 'sv_waterwheel',
-        x: Number((getStarterVillageCreekCenterX(46) - 3.9).toFixed(2)),
+        x: Number((getStarterVillageCreekEdges(46).leftX + 0.7).toFixed(2)),
         z: 46,
         w: 6,
         d: 5,
@@ -713,6 +786,8 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
       // 春风楼桃花酒肆户外茶桌茶凳
       { kind: 'tea_table', x: -34, z: 47 },
       { kind: 'tea_table', x: -40, z: 54 },
+      { kind: 'tea_table', x: -30, z: 56 },
+      { kind: 'tea_table', x: -56, z: 44 },
       // 百炼坊实木兵器架
       { kind: 'weapon_rack', x: -44, z: 8 },
       { kind: 'weapon_rack', x: -36, z: -16 },
@@ -825,20 +900,57 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
       }
     }
 
-    // Boss clearing boulders & moss rocks (NW & NE bull clearings)
-    const bossRocks: Array<[number, number, IsoPropSpec['kind']]> = [
-      [-182, -182, 'boulder'], [-245, -195, 'boulder'], [-205, -252, 'moss_rock'], [-260, -245, 'boulder'],
-      [188, -192, 'boulder'], [255, -205, 'boulder'], [210, -260, 'moss_rock'], [265, -250, 'boulder'],
+    // Curated boulders, moss rocks, pines & autumn shrubs framing NW & NE bull highlands
+    const bossRocks: Array<[number, number, IsoPropSpec['kind'], number]> = [
+      // NW 荒坡三面乱石、山松与秋灌木（保持中央盘山小径与狂牛活动走廊开阔）
+      [-182, -182, 'boulder', 1.15], [-204, -182, 'moss_rock', 1.05], [-222, -180, 'pine_tree', 0.98],
+      [-236, -196, 'boulder', 1.08], [-256, -192, 'boulder', 1.2], [-270, -198, 'tall_grass', 1.1],
+      [-272, -238, 'boulder', 1.25], [-266, -248, 'moss_rock', 1.08], [-248, -260, 'pine_tree', 1.06],
+      [-228, -268, 'boulder', 1.18], [-212, -252, 'moss_rock', 1.05], [-196, -264, 'pine_tree', 1.02],
+      [-184, -232, 'boulder', 1.12], [-192, -220, 'tall_grass', 1.05], [-218, -232, 'moss_rock', 0.96],
+      [-248, -214, 'tall_grass', 1.15], [-264, -218, 'boulder', 1.1], [-278, -256, 'pine_tree', 1.1],
+      [-204, -280, 'pine_tree', 1.04], [-162, -234, 'maple_tree_gold', 0.95], [-178, -264, 'maple_tree', 0.92],
+      [-168, -214, 'wildflower_yellow', 1.0], [-232, -252, 'wildflower_yellow', 1.0], [-256, -230, 'tall_grass', 1.1],
+      [-288, -238, 'pine_tree', 1.08], [-256, -172, 'pine_tree', 0.96], [-282, -184, 'moss_rock', 1.12],
+      [-192, -196, 'moss_rock', 0.95], [-214, -206, 'tall_grass', 1.02], [-238, -246, 'boulder', 0.9],
+      [-172, -256, 'maple_tree_gold', 0.92], [-186, -276, 'boulder', 1.15], [-268, -260, 'maple_tree', 0.88],
+      // NE 东北乱石坪生态点缀（与小地图东北高坪 1:1 呼应）
+      [182, -186, 'boulder', 1.12], [202, -192, 'moss_rock', 1.04], [228, -188, 'tall_grass', 1.1],
+      [252, -196, 'boulder', 1.2], [270, -212, 'moss_rock', 1.06], [268, -244, 'boulder', 1.18],
+      [246, -266, 'boulder', 1.15], [226, -256, 'moss_rock', 1.05], [198, -250, 'boulder', 1.1],
+      [186, -232, 'maple_tree', 0.95], [194, -214, 'tall_grass', 1.08], [216, -236, 'wildflower_yellow', 1.0],
+      [242, -220, 'tall_grass', 1.05], [264, -232, 'maple_tree_gold', 0.94], [280, -236, 'boulder', 1.1],
+      [230, -280, 'maple_tree', 0.96], [196, -278, 'moss_rock', 1.05], [176, -252, 'maple_tree_gold', 0.92],
+      [258, -262, 'tall_grass', 1.12], [210, -218, 'moss_rock', 0.96], [272, -186, 'boulder', 1.08],
+      [236, -206, 'wildflower_yellow', 0.98],
     ];
-    bossRocks.forEach(([bx, bz, kind], i) => {
+    bossRocks.forEach(([bx, bz, kind, sc], i) => {
       props.push({
         id: `boss_rock_${i}`,
         kind,
         assetKey: `prop_${kind}`,
         x: bx,
         z: bz,
-        w: 3.4,
-        d: 3.4,
+        w: kind === 'pine_tree' || kind === 'maple_tree' || kind === 'maple_tree_gold' ? 4.4 : kind === 'tall_grass' || kind === 'wildflower_yellow' ? 2.2 : 3.4,
+        d: kind === 'pine_tree' || kind === 'maple_tree' || kind === 'maple_tree_gold' ? 4.4 : kind === 'tall_grass' || kind === 'wildflower_yellow' ? 2.2 : 3.4,
+        scale: sc,
+      });
+    });
+    // 荒坡岩脚散落青苔溪石簇增强山脚层次感
+    const highlandRockClusters: Array<[number, number, number]> = [
+      [-264, -258, 1.35], [-248, -184, 1.15], [-200, -268, 1.2], [-276, -208, 1.18],
+      [226, -262, 1.22], [268, -260, 1.25], [274, -202, 1.12], [192, -262, 1.1],
+    ];
+    highlandRockClusters.forEach(([rx, rz, sc], i) => {
+      props.push({
+        id: `highland_rock_cluster_${i}`,
+        kind: 'terrain_landmark',
+        assetKey: 'sv_creek_bank_rock',
+        x: rx,
+        z: rz,
+        w: 4.2 * sc,
+        d: 3.0 * sc,
+        scale: sc,
       });
     });
 
@@ -897,12 +1009,13 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
       [-124, -18, 'pine_tree', 1.1], [-88, -108, 'pine_tree', 1.12], [-114, 42, 'oak_tree', 1.05],
       [-118, -42, 'boulder', 1.15], [-102, -82, 'boulder', 1.05], [-126, -86, 'moss_rock', 1.1],
       // North & Northeast autumn red maples + pines
-      [42, -104, 'maple_tree', 1.08], [72, -88, 'maple_tree', 1.12], [96, -64, 'maple_tree', 1.1],
+      [42, -104, 'maple_tree', 1.08], [72, -88, 'maple_tree', 1.12], [112, -64, 'maple_tree', 1.1],
       [108, -32, 'maple_tree', 1.06], [116, -54, 'maple_tree', 1.15], [84, -108, 'maple_tree', 1.1],
       [20, -114, 'pine_tree', 1.05], [-20, -114, 'oak_tree', 1.05],
     ];
     ringTrees.forEach(([tx, tz, kind, sc], i) => {
       if (Math.abs(tx - getStarterVillageCreekCenterX(tz)) < 8) return;
+      if (Math.abs(getStarterVillageWallSignedDist(tx, tz)) < 5.5) return;
       props.push({
         id: `ring_flora_${i}`,
         kind,
@@ -915,9 +1028,9 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
       });
     });
 
-    // 东清溪北岸翠竹带（设定图：东桥北侧溪岸一排挺拔青竹）
+    // 东清溪北岸翠竹带（紧贴蜿蜒左岸，避免落入河道）
     for (let bz = -126; bz <= -22; bz += 14) {
-      const bx = Number((getStarterVillageCreekCenterX(bz) - 9.5).toFixed(1));
+      const bx = Number((getStarterVillageCreekEdges(bz).leftX - 4.2).toFixed(1));
       props.push({
         id: `creek_north_bamboo_${bz}`,
         kind: 'bamboo',
@@ -952,16 +1065,21 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
       });
     });
 
-    // 8 座外围立体岩崖 / 乱石台 / 青绿苍松峰（与 STARTER_VILLAGE_BUILDING_COLLIDERS 1:1 绑定）
+    // 13 座外围立体岩崖 / 乱石台 / 青绿苍松峰（与 starter_village_map.png 及 STARTER_VILLAGE_BUILDING_COLLIDERS 1:1 绑定）
     const ridgeLandmarks: Array<{ id: string; key: string; x: number; z: number; scale: number; w: number }> = [
-      { id: 'cliff_nw_summit', key: 'sv_cliff_mesa_nw', x: -296, z: -296, scale: 1.32, w: 42 },
-      { id: 'cliff_nw_west', key: 'sv_cliff_mesa_nw', x: -300, z: -210, scale: 0.96, w: 42 },
-      { id: 'cliff_nw_north', key: 'sv_cliff_mesa_nw', x: -195, z: -300, scale: 0.92, w: 42 },
-      { id: 'plateau_ne_main', key: 'sv_rock_plateau_ne', x: 298, z: -288, scale: 1.32, w: 34 },
-      { id: 'plateau_ne_east', key: 'sv_rock_plateau_ne', x: 300, z: -188, scale: 0.92, w: 34 },
-      { id: 'peak_west_north', key: 'sv_pine_peak_w', x: -300, z: -135, scale: 1.16, w: 32 },
-      { id: 'peak_west_mid', key: 'sv_pine_peak_w', x: -300, z: 18, scale: 1.05, w: 32 },
-      { id: 'peak_west_inner', key: 'sv_pine_peak_w', x: -232, z: -132, scale: 0.88, w: 32 },
+      { id: 'cliff_nw_summit', key: 'sv_cliff_mesa_nw', x: -286, z: -284, scale: 1.42, w: 42 },
+      { id: 'cliff_nw_inner', key: 'sv_cliff_mesa_nw', x: -262, z: -268, scale: 0.88, w: 42 },
+      { id: 'cliff_nw_west', key: 'sv_cliff_mesa_nw', x: -280, z: -218, scale: 1.06, w: 42 },
+      { id: 'cliff_nw_sw', key: 'sv_cliff_mesa_nw', x: -242, z: -172, scale: 0.78, w: 42 },
+      { id: 'cliff_nw_north', key: 'sv_cliff_mesa_nw', x: -218, z: -282, scale: 1.04, w: 42 },
+      { id: 'cliff_nw_ne', key: 'sv_rock_plateau_ne', x: -172, z: -244, scale: 0.78, w: 36 },
+      { id: 'plateau_ne_west', key: 'sv_rock_plateau_ne', x: 212, z: -268, scale: 1.18, w: 36 },
+      { id: 'plateau_ne_main', key: 'sv_rock_plateau_ne', x: 282, z: -274, scale: 1.38, w: 36 },
+      { id: 'plateau_ne_east', key: 'sv_rock_plateau_ne', x: 282, z: -198, scale: 0.96, w: 36 },
+      { id: 'peak_west_north', key: 'sv_pine_peak_w', x: -300, z: -135, scale: 1.22, w: 34 },
+      { id: 'peak_west_inner', key: 'sv_pine_peak_w', x: -232, z: -132, scale: 0.94, w: 34 },
+      { id: 'peak_west_south', key: 'sv_pine_peak_w', x: -276, z: 42, scale: 1.08, w: 34 },
+      { id: 'peak_west_mid', key: 'sv_pine_peak_w', x: -300, z: 18, scale: 1.12, w: 34 },
     ];
     for (const rl of ridgeLandmarks) {
       props.push({
@@ -990,7 +1108,7 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
     for (let i = 0; i < 120; i++) {
       const tx = Math.round((rand() * 2 - 1) * (halfExtent - 20));
       const tz = Math.round((rand() * 2 - 1) * (halfExtent - 20));
-      if (Math.hypot(tx, tz) < 122) continue;
+      if (getStarterVillageWallSignedDist(tx, tz) < 8) continue;
       if (Math.abs(tx) < 12 || Math.abs(tz) < 12) continue;
       if (Math.abs(tx - getStarterVillageCreekCenterX(tz)) < 14) continue;
       if (!isClearOfPoints(tx, tz, npcs, 8)) continue;
@@ -1033,11 +1151,114 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
       stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, tx, tz, 1.0, 1.0, IsoCellFlag.BLOCKED);
     }
 
-    // 精编北郊与东桥北岸红枫林（还原设定图鲜艳秋枫坡氛围）
+    // 中心广场四角弧形石花坛 + 江湖驿站马厩围栏
+    const plazaFlowerbeds: Array<[number, number, number]> = [
+      [-17, -17, 0.92],
+      [17, -17, 0.92],
+      [-17, 17, 0.92],
+      [17, 17, 0.92],
+    ];
+    plazaFlowerbeds.forEach(([fx, fz, sc], i) => {
+      props.push({
+        id: `plaza_flowerbed_${i}`,
+        kind: 'terrain_landmark',
+        assetKey: 'sv_plaza_flowerbed',
+        x: fx,
+        z: fz,
+        w: 7.2 * sc,
+        d: 4.2 * sc,
+        scale: sc,
+      });
+    });
+    props.push({
+      id: 'sv_stable_fence_ne',
+      kind: 'terrain_landmark',
+      assetKey: 'sv_stable_fence',
+      x: 61,
+      z: -34,
+      w: 7.4,
+      d: 4.6,
+    });
+
+    // 城外贴合八边形外沿 10m 的环城乡间土路（无缝汇入四门主干道，无悬空尖头）
+    const outerRingPaths: Array<Array<{ x: number; z: number }>> = [
+      // NE
+      [
+        { x: 0, z: -106 },
+        { x: 38, z: -106 },
+        { x: 78, z: -106 },
+        { x: 94, z: -94 },
+        { x: 106, z: -78 },
+        { x: 106, z: -38 },
+        { x: 106, z: 0 },
+      ],
+      // SE
+      [
+        { x: 106, z: 0 },
+        { x: 106, z: 38 },
+        { x: 106, z: 78 },
+        { x: 94, z: 94 },
+        { x: 78, z: 106 },
+        { x: 38, z: 106 },
+        { x: 0, z: 106 },
+      ],
+      // SW
+      [
+        { x: 0, z: 106 },
+        { x: -38, z: 106 },
+        { x: -78, z: 106 },
+        { x: -94, z: 94 },
+        { x: -106, z: 78 },
+        { x: -106, z: 38 },
+        { x: -106, z: 0 },
+      ],
+      // NW
+      [
+        { x: -106, z: 0 },
+        { x: -106, z: -38 },
+        { x: -106, z: -78 },
+        { x: -94, z: -94 },
+        { x: -78, z: -106 },
+        { x: -38, z: -106 },
+        { x: 0, z: -106 },
+      ],
+    ];
+    for (const pts of outerRingPaths) {
+      decals.push({
+        kind: 'dirt_path',
+        x: 0,
+        z: 0,
+        w: 5.4,
+        d: 5.4,
+        colorHex: '#cab082',
+        alpha: 0.86,
+        points: pts,
+      });
+    }
+
+    // 东清溪两岸与浅水青苔溪石簇（贴合新蜿蜒水岸，避开三座桥梁）
+    for (let cz = -260; cz <= 260; cz += 26) {
+      if (Math.abs(cz) < 16 || Math.abs(Math.abs(cz) - 140) < 16) continue;
+      const edges = getStarterVillageCreekEdges(cz);
+      const isLeft = (Math.abs(cz) / 26) % 2 === 0;
+      const rx = isLeft ? edges.leftX - 0.8 : edges.rightX + 0.8;
+      props.push({
+        id: `creek_bank_rock_${cz}`,
+        kind: 'terrain_landmark',
+        assetKey: 'sv_creek_bank_rock',
+        x: Number(rx.toFixed(1)),
+        z: cz,
+        w: 3.6,
+        d: 2.8,
+        scale: 0.82 + ((Math.abs(cz) * 13) % 5) * 0.08,
+      });
+    }
+
+    // 精编北郊与东桥北岸红枫/金枫混栽林（还原设定图秋日层次）
     const mapleRand = makePrng(hashSeed('starter_village_maple_groves_v1'));
     const mapleZones = [
-      { xMin: -98, xMax: 108, zMin: -255, zMax: -125, count: 22 },
-      { xMin: 146, xMax: 242, zMin: -165, zMax: -34, count: 16 },
+      { xMin: -98, xMax: 108, zMin: -255, zMax: -125, count: 24 },
+      { xMin: 146, xMax: 242, zMin: -165, zMax: -34, count: 18 },
     ];
     let mapleIdx = 0;
     for (const mz of mapleZones) {
@@ -1051,10 +1272,11 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
         if (Math.abs(mx - getStarterVillageCreekCenterX(mzCoord)) < 14) continue;
         if (placed.some((p) => Math.hypot(p.x - mx, p.z - mzCoord) < 18)) continue;
         placed.push({ x: mx, z: mzCoord });
+        const mKind: IsoPropSpec['kind'] = mapleIdx % 3 === 0 ? 'maple_tree_gold' : 'maple_tree';
         props.push({
           id: `maple_grove_${mapleIdx++}`,
-          kind: 'maple_tree',
-          assetKey: 'prop_maple_tree',
+          kind: mKind,
+          assetKey: `prop_${mKind}`,
           x: mx,
           z: mzCoord,
           w: 4.8,
@@ -1151,7 +1373,7 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
       props.push({
         id: `low_hill_${idx}`,
         kind: 'terrain_landmark',
-        assetKey: 'sv_low_hill',
+        assetKey: idx % 2 === 0 ? 'sv_terrace_slope' : 'sv_low_hill',
         x: h.x,
         z: h.z,
         w: h.w,
@@ -1184,6 +1406,62 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
         if (dc.block) {
           stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, px, pz, 1.0, 1.0, IsoCellFlag.BLOCKED);
         }
+      });
+    });
+
+    // 全图四边不可达视距带远山雪峰、红枫秋岭与苍松峰合围（消除菱形悬空边界）
+    const horizonRingLandmarks: Array<{ id: string; key: string; x: number; z: number; scale: number; w: number }> = [
+      // 北面连绵雪峰
+      { id: 'horizon_snow_n1', key: 'sv_snow_mountain_n', x: -120, z: -332, scale: 1.45, w: 72 },
+      { id: 'horizon_snow_n2', key: 'sv_snow_mountain_n', x: -20, z: -340, scale: 1.65, w: 72 },
+      { id: 'horizon_snow_n3', key: 'sv_snow_mountain_n', x: 96, z: -334, scale: 1.4, w: 72 },
+      // 东北红枫秋岭
+      { id: 'horizon_autumn_ne1', key: 'sv_autumn_ridge_ne', x: 215, z: -330, scale: 1.32, w: 56 },
+      { id: 'horizon_autumn_ne2', key: 'sv_autumn_ridge_ne', x: 332, z: -120, scale: 1.25, w: 56 },
+      { id: 'horizon_autumn_ne3', key: 'sv_autumn_ridge_ne', x: 336, z: -12, scale: 1.15, w: 56 },
+      // 西南/西侧青绿苍松峰
+      { id: 'horizon_pine_w1', key: 'sv_pine_peak_w', x: -334, z: 120, scale: 1.32, w: 34 },
+      { id: 'horizon_pine_w2', key: 'sv_pine_peak_w', x: -334, z: 228, scale: 1.28, w: 34 },
+      // 东/南外缘丘陵与雪峰远景合围
+      { id: 'horizon_ridge_se1', key: 'sv_rock_plateau_ne', x: 334, z: 150, scale: 1.25, w: 36 },
+      { id: 'horizon_hill_s1', key: 'sv_terrace_slope', x: -120, z: 326, scale: 1.4, w: 42 },
+      { id: 'horizon_hill_s2', key: 'sv_terrace_slope', x: 40, z: 328, scale: 1.45, w: 42 },
+      { id: 'horizon_hill_s3', key: 'sv_terrace_slope', x: 210, z: 324, scale: 1.35, w: 42 },
+    ];
+    for (const hl of horizonRingLandmarks) {
+      props.push({
+        id: hl.id,
+        kind: 'terrain_landmark',
+        assetKey: hl.key,
+        x: hl.x,
+        z: hl.z,
+        w: hl.w * hl.scale,
+        d: hl.w * hl.scale * 0.65,
+        scale: hl.scale,
+      });
+    }
+
+    // 城内绿化环带补密（消除城墙内侧空旷草地，避开所有建筑/NPC/官道）
+    const innerTownGreenery: Array<[number, number, IsoPropSpec['kind'], number]> = [
+      [-68, -24, 'peach_tree', 0.94], [-68, 22, 'peach_tree', 0.96],
+      [-74, 8, 'flower_shrub', 1.0], [-74, -14, 'camellia_bush', 1.0],
+      [68, -22, 'maple_tree_gold', 0.92], [72, 26, 'peach_tree', 0.95],
+      [26, -68, 'pine_tree', 0.92], [-26, 72, 'peach_tree', 0.96],
+      [26, 72, 'bamboo', 0.95], [64, 58, 'bamboo', 1.05],
+      [-66, -60, 'pine_tree', 0.95], [64, -60, 'maple_tree', 0.92],
+      [-28, 30, 'flower_shrub', 0.92], [28, -22, 'camellia_bush', 0.92],
+    ];
+    innerTownGreenery.forEach(([gx, gz, kind, sc], i) => {
+      if (!isClearOfPoints(gx, gz, npcs, 3.8)) return;
+      props.push({
+        id: `inner_green_${i}`,
+        kind,
+        assetKey: `prop_${kind}`,
+        x: gx,
+        z: gz,
+        w: kind === 'flower_shrub' || kind === 'camellia_bush' ? 2.4 : 4.2,
+        d: kind === 'flower_shrub' || kind === 'camellia_bush' ? 2.4 : 4.2,
+        scale: sc,
       });
     });
 
@@ -1406,6 +1684,62 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
       });
       stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, tx, tz, 1.0, 1.0, IsoCellFlag.BLOCKED);
     }
+
+    // 全图四边不可达视距带远山雪峰、红枫秋岭与苍松峰合围（消除菱形悬空边界）
+    const horizonRingLandmarks: Array<{ id: string; key: string; x: number; z: number; scale: number; w: number }> = [
+      // 北面连绵雪峰
+      { id: 'horizon_snow_n1', key: 'sv_snow_mountain_n', x: -120, z: -332, scale: 1.45, w: 72 },
+      { id: 'horizon_snow_n2', key: 'sv_snow_mountain_n', x: -20, z: -340, scale: 1.65, w: 72 },
+      { id: 'horizon_snow_n3', key: 'sv_snow_mountain_n', x: 96, z: -334, scale: 1.4, w: 72 },
+      // 东北红枫秋岭
+      { id: 'horizon_autumn_ne1', key: 'sv_autumn_ridge_ne', x: 215, z: -330, scale: 1.32, w: 56 },
+      { id: 'horizon_autumn_ne2', key: 'sv_autumn_ridge_ne', x: 332, z: -120, scale: 1.25, w: 56 },
+      { id: 'horizon_autumn_ne3', key: 'sv_autumn_ridge_ne', x: 336, z: -12, scale: 1.15, w: 56 },
+      // 西南/西侧青绿苍松峰
+      { id: 'horizon_pine_w1', key: 'sv_pine_peak_w', x: -334, z: 120, scale: 1.32, w: 34 },
+      { id: 'horizon_pine_w2', key: 'sv_pine_peak_w', x: -334, z: 228, scale: 1.28, w: 34 },
+      // 东/南外缘丘陵与雪峰远景合围
+      { id: 'horizon_ridge_se1', key: 'sv_rock_plateau_ne', x: 334, z: 150, scale: 1.25, w: 36 },
+      { id: 'horizon_hill_s1', key: 'sv_terrace_slope', x: -120, z: 326, scale: 1.4, w: 42 },
+      { id: 'horizon_hill_s2', key: 'sv_terrace_slope', x: 40, z: 328, scale: 1.45, w: 42 },
+      { id: 'horizon_hill_s3', key: 'sv_terrace_slope', x: 210, z: 324, scale: 1.35, w: 42 },
+    ];
+    for (const hl of horizonRingLandmarks) {
+      props.push({
+        id: hl.id,
+        kind: 'terrain_landmark',
+        assetKey: hl.key,
+        x: hl.x,
+        z: hl.z,
+        w: hl.w * hl.scale,
+        d: hl.w * hl.scale * 0.65,
+        scale: hl.scale,
+      });
+    }
+
+    // 城内绿化环带补密（消除城墙内侧空旷草地，避开所有建筑/NPC/官道）
+    const innerTownGreenery: Array<[number, number, IsoPropSpec['kind'], number]> = [
+      [-68, -24, 'peach_tree', 0.94], [-68, 22, 'peach_tree', 0.96],
+      [-74, 8, 'flower_shrub', 1.0], [-74, -14, 'camellia_bush', 1.0],
+      [68, -22, 'maple_tree_gold', 0.92], [72, 26, 'peach_tree', 0.95],
+      [26, -68, 'pine_tree', 0.92], [-26, 72, 'peach_tree', 0.96],
+      [26, 72, 'bamboo', 0.95], [64, 58, 'bamboo', 1.05],
+      [-66, -60, 'pine_tree', 0.95], [64, -60, 'maple_tree', 0.92],
+      [-28, 30, 'flower_shrub', 0.92], [28, -22, 'camellia_bush', 0.92],
+    ];
+    innerTownGreenery.forEach(([gx, gz, kind, sc], i) => {
+      if (!isClearOfPoints(gx, gz, npcs, 3.8)) return;
+      props.push({
+        id: `inner_green_${i}`,
+        kind,
+        assetKey: `prop_${kind}`,
+        x: gx,
+        z: gz,
+        w: kind === 'flower_shrub' || kind === 'camellia_bush' ? 2.4 : 4.2,
+        d: kind === 'flower_shrub' || kind === 'camellia_bush' ? 2.4 : 4.2,
+        scale: sc,
+      });
+    });
 
     gameObjects.push({
       id: `${mapId}_waypoint`,

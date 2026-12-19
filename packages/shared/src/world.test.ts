@@ -168,11 +168,16 @@ describe('P3 full world roster, spawns & terrain height', () => {
   });
 
   it('keeps starter_village town flat, carves meandering east creek, arches bridges, and lifts highlands', () => {
-    for (let z = -300; z <= 300; z += 30) {
+    let minCx = Infinity;
+    let maxCx = -Infinity;
+    for (let z = -300; z <= 300; z += 10) {
       const cx = getStarterVillageCreekCenterX(z);
-      expect(cx).toBeGreaterThanOrEqual(122);
-      expect(cx).toBeLessThanOrEqual(134);
+      expect(cx).toBeGreaterThanOrEqual(120);
+      expect(cx).toBeLessThanOrEqual(140);
+      if (cx < minCx) minCx = cx;
+      if (cx > maxCx) maxCx = cx;
     }
+    expect(maxCx - minCx).toBeGreaterThanOrEqual(10);
 
     // 城内 110m 安全区绝对平坦
     expect(getTerrainHeight('starter_village', 0, 0)).toBe(0);

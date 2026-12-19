@@ -5,6 +5,7 @@ import {
   buildIsoMapData,
   getNpcsForMap,
   getStarterVillageCreekCenterX,
+  getStarterVillageCreekEdges,
   isPointInsideStaticCollider,
   isoDirToWorldYaw,
   isoScreenDirToWorld,
@@ -77,6 +78,25 @@ describe('@inksnow/shared isoMap projection & A* navigation', () => {
 
     const bridgeX = getStarterVillageCreekCenterX(0);
     expect(nav.isWalkable(bridgeX, 0)).toBe(true);
+    // Bridge side railing / pier apron is blocked so entities cannot walk into the arch opening
+    expect(nav.isWalkable(bridgeX, 3.4)).toBe(false);
+    // Water shoreline blocks walking right onto blue water
+    const creekEdgesAtM14 = getStarterVillageCreekEdges(-14);
+    expect(nav.isWalkable(creekEdgesAtM14.rightX - 0.5, -14)).toBe(false);
+    const blockedByWater = resolveMapMovement(
+      'starter_village',
+      creekEdgesAtM14.rightX + 3,
+      -14,
+      creekEdgesAtM14.rightX - 1,
+      -14,
+    );
+    expect(blockedByWater.x).toBeGreaterThanOrEqual(creekEdgesAtM14.rightX + 0.8);
+    // Stay inside bridge railings when crossing on deck
+    const stayOnBridge = resolveMapMovement('starter_village', bridgeX, 0, bridgeX, 3.8);
+    expect(stayOnBridge.z).toBeLessThanOrEqual(2.2);
+    // Cannot enter bridge arch side from riverbank
+    const blockBridgeSide = resolveMapMovement('starter_village', bridgeX + 2, 7.5, bridgeX + 2, 2.5);
+    expect(blockBridgeSide.z).toBeGreaterThanOrEqual(4.5);
 
     // A* path from front of Moxue Hall (0, -36) to behind it (0, -76) must route around the hall
     const path = nav.findPath(0, -36, 0, -76);
@@ -85,9 +105,19 @@ describe('@inksnow/shared isoMap projection & A* navigation', () => {
       expect(nav.isWalkable(wp.x, wp.z)).toBe(true);
     }
 
-    // Circular town wall blocks diagonal arcs (R=96m) while keeping all 4 gate corridors open
-    expect(nav.isWalkable(68, 68)).toBe(false);
-    expect((nav.getFlag(68, 68) & IsoCellFlag.LOS_BLOCKED) === IsoCellFlag.LOS_BLOCKED).toBe(true);
+    // Axis-aligned chamfered octagon town wall blocks straight walls & 45° corners while old circular arc (68,68) & 4 gates remain walkable
+    expect(nav.isWalkable(68, 68)).toBe(true);
+    for (const wallPos of [
+      { x: 45, z: -96 },
+      { x: -96, z: 45 },
+      { x: 87, z: 87 },
+      { x: -87, z: -87 },
+    ]) {
+      expect(nav.isWalkable(wallPos.x, wallPos.z)).toBe(false);
+      expect(
+        (nav.getFlag(wallPos.x, wallPos.z) & IsoCellFlag.LOS_BLOCKED) === IsoCellFlag.LOS_BLOCKED,
+      ).toBe(true);
+    }
     for (const gatePos of [
       { x: 0, z: -96 },
       { x: 0, z: 96 },
@@ -96,6 +126,28 @@ describe('@inksnow/shared isoMap projection & A* navigation', () => {
     ]) {
       expect(nav.isWalkable(gatePos.x, gatePos.z)).toBe(true);
     }
+
+    // Dynamic movement collision stops crossing straight & corner walls, while gates pass through
+    const hitNorth = resolveMapMovement('starter_village', 45, -92, 45, -98);
+    expect(hitNorth.z).toBeGreaterThan(-95);
+    const hitCorner = resolveMapMovement('starter_village', 84, 84, 90, 90);
+    expect(hitCorner.x + hitCorner.z).toBeLessThan(172);
+    const passNorthGate = resolveMapMovement('starter_village', 0, -92, 0, -100);
+    expect(passNorthGate.z).toBeLessThanOrEqual(-99);
+
+    // Town gate flanking wing walls seal seamlessly to the octagonal wall (no walk-through gap)
+    for (const wing of [
+      { x: -4.8, z: 96 },
+      { x: 4.8, z: 96 },
+      { x: -4.8, z: -96 },
+      { x: 96, z: -4.8 },
+      { x: -96, z: 4.8 },
+    ]) {
+      expect(isPointInsideStaticCollider('starter_village', wing.x, wing.z)).toBe(true);
+      expect(nav.isWalkable(wing.x, wing.z)).toBe(false);
+    }
+    const blockedSouthWing = resolveMapMovement('starter_village', -4.8, 100, -4.8, 95);
+    expect(blockedSouthWing.z).toBeGreaterThanOrEqual(98.1);
 
     // Dual faction banners and creek waterwheel are registered in starter_village props
     const assetKeys = new Set(data.props.map((p) => p.assetKey));
@@ -183,16 +235,18 @@ describe('@inksnow/shared isoMap projection & A* navigation', () => {
     expect(data.decals.filter((d) => d.kind === 'biome_barren')).toHaveLength(2);
     expect(data.decals.filter((d) => d.kind === 'dirt_path').length).toBeGreaterThanOrEqual(6);
     expect(data.props.filter((p) => p.kind === 'terrain_landmark').length).toBeGreaterThanOrEqual(21);
-    expect(isPointInsideStaticCollider('starter_village', -296, -296)).toBe(true);
-    expect(isPointInsideStaticCollider('starter_village', 298, -288)).toBe(true);
+    expect(isPointInsideStaticCollider('starter_village', -286, -284)).toBe(true);
+    expect(isPointInsideStaticCollider('starter_village', 282, -274)).toBe(true);
     expect(isPointInsideStaticCollider('starter_village', -300, -135)).toBe(true);
     expect(isPointInsideStaticCollider('starter_village', -26, 152)).toBe(false);
     expect(isPointInsideStaticCollider('starter_village', -252, -76)).toBe(false);
     const bambooInZones = data.props.filter((p) => p.kind === 'bamboo' && inBamboo(p.x, p.z));
     expect(bambooInZones.length).toBeGreaterThanOrEqual(50);
 
-    // West pine forest & sunlit meadows use upgraded Low-Poly sv_low_hill landmarks
-    const hills = data.props.filter((p) => p.assetKey === 'sv_low_hill');
+    // West pine forest & sunlit meadows use upgraded hand-painted terraced hills (sv_low_hill & sv_terrace_slope)
+    const hills = data.props.filter(
+      (p) => p.assetKey === 'sv_low_hill' || p.assetKey === 'sv_terrace_slope',
+    );
     expect(hills.length).toBeGreaterThanOrEqual(5);
   });
 });

@@ -6,7 +6,7 @@
 
 ## 1. 项目定位与命名红线
 
-- **项目名称**：《墨雪江湖（InkSnow）》——阳光青野、桃花酒肆、少年豪气、轻松幽默的 Q 版武侠 **2.5D 等距** 网页 MMORPG（`main` 主线采用 PixiJS 8 2.5D 等距渲染引擎 + 统一 **Low-Poly Flat-Shading** 美术风格，配备 `256×256` 角色/兵器拆层精灵表与 `192×192` 8 向四态怪物精灵表；带 `pixelArt: true` 标记的资产启用 `scaleMode = 'nearest'` + `roundPixels: true`）。
+- **项目名称**：《墨雪江湖（InkSnow）》——阳光青野、桃花酒肆、少年豪气、轻松幽默的 Q 版武侠 **2.5D 等距** 网页 MMORPG（`main` 主线采用 PixiJS 8 2.5D 等距渲染引擎；`01 青墨镇` 全场景及登录/选角背景图已全量升级为统一 **2D 手绘国风武侠** 美术风格（水彩厚涂 + 暖棕细墨线，纯 2D 直出零 Tripo3D），与方案 B 宣纸 UI、手绘舆图及 `256×256` 角色/兵器拆层精灵、`192×192` 8 向四态怪物精灵保持统一；带 `pixelArt: true` 标记的资产启用 `scaleMode = 'nearest'` + `roundPixels: true`）。
 - **包命名空间**：全工作区统一使用 `@inksnow/*`（`@inksnow/shared`、`@inksnow/server`、`@inksnow/client`）。
 - **严格禁用词**：代码、配表、UI、测试与日常文档中**严禁使用**暗黑血腥、末世废土或修真术语，坚持明快阳光的武侠风格。
 - **全字完整拼音 ID 规则**：重刀技能、气功、绝世词缀与新增标识符必须与中文名称 1:1 全拼对应（如 `blade_duanshan_zhongpi`、`bl_liba_qianjun`、`kuanglan_juanxue`），禁止缩写黑话。

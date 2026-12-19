@@ -1,9 +1,12 @@
-import { Container, Graphics, Sprite, Text, TilingSprite } from 'pixi.js';
+import { Container, Graphics, Rectangle, Sprite, Text, Texture, TilingSprite } from 'pixi.js';
 import {
   ISO_HALF_H,
   ISO_HALF_W,
+  STARTER_VILLAGE_WALL_HALF,
+  STARTER_VILLAGE_WALL_STRAIGHT_END,
   WORLD_MAPS,
   buildIsoMapData,
+  getStarterVillageCreekEdges,
   worldToIsoScreen,
   type IsoMapData,
   type IsoPropSpec,
@@ -46,6 +49,20 @@ export class IsoMapRenderer {
     phase: number;
   }> = [];
   private creekShimmer: Graphics | null = null;
+  private creekWaterTilings: Array<{ tiling: TilingSprite; speedX: number; speedY: number }> = [];
+  private cloudShadows: Array<{ node: Graphics; baseX: number; baseY: number; speed: number; span: number }> = [];
+  private lanternHalos: Array<{ g: Graphics; phase: number }> = [];
+  private ambientParticles: Array<{
+    g: Graphics;
+    kind: 'petal' | 'leaf' | 'smoke' | 'ember';
+    originX: number;
+    originY: number;
+    life: number;
+    maxLife: number;
+    vx: number;
+    vy: number;
+    phase: number;
+  }> = [];
   private ripples: RippleEffect[] = [];
   private teleportCircles: Array<{ ringOuter: Graphics; ringInner: Graphics; wisps: Graphics }> = [];
   private waterwheelEffects: Array<{ splashG: Graphics }> = [];
@@ -133,7 +150,12 @@ export class IsoMapRenderer {
     this.swayingTrees = [];
     this.animatedProps = [];
     this.creekShimmer = null;
+    this.creekWaterTilings = [];
+    this.cloudShadows = [];
+    this.lanternHalos = [];
+    this.ambientParticles = [];
     this.ripples = [];
+    this.clearLayer(this.ambientLayer, [this.ambientOverlay]);
     this.teleportCircles = [];
     this.waterwheelEffects = [];
 
@@ -208,12 +230,41 @@ export class IsoMapRenderer {
     const autumnTile = this.registry.getTilePattern('autumn_leaf');
     const barrenTile = this.registry.getTilePattern('barren_rock');
     const bambooTile = this.registry.getTilePattern('bamboo_moss');
+    const creekWaterTile = this.registry.getTilePattern('creek_water');
+
+    // Macro sunlit/dappled-shade ground variation to eliminate wallpaper repetition
+    const macroG = new Graphics();
+    const macroPatches: Array<[number, number, number, number, number, number]> = [
+      [-180, -180, 140, 82, 0xe8c77a, 0.09],
+      [175, -155, 130, 76, 0xd8a862, 0.085],
+      [-160, 155, 135, 78, 0xf2df9b, 0.08],
+      [140, 170, 125, 72, 0x3b6e49, 0.07],
+      [-20, 120, 110, 62, 0xffe49e, 0.07],
+      [35, -145, 115, 65, 0x567a44, 0.06],
+      [-245, -40, 95, 58, 0x3f6342, 0.075],
+      [210, -25, 90, 56, 0xf7e3a8, 0.075],
+      // NW barren highland & NE rocky plateau macro variation (breaks tile repetition)
+      [-232, -238, 68, 42, 0x9b7e54, 0.14],
+      [-196, -206, 54, 34, 0xcab082, 0.13],
+      [-264, -200, 52, 32, 0x7b694a, 0.12],
+      [-216, -264, 58, 34, 0x8b7450, 0.13],
+      [230, -236, 70, 44, 0x9b7e54, 0.13],
+      [268, -214, 52, 32, 0x7b694a, 0.12],
+      [198, -260, 50, 32, 0xc7aa78, 0.12],
+    ];
+    for (const [mx, mz, rx, ry, color, alpha] of macroPatches) {
+      const mp = worldToIsoScreen(mx, mz);
+      macroG.ellipse(mp.sx, mp.sy, rx * 28, ry * 14).fill({ color, alpha });
+    }
+    this.groundLayer.addChild(macroG);
+
     const buildTiledRect = (
       pts: Array<{ sx: number; sy: number }>,
       tile: NonNullable<typeof stoneTile>,
       alpha: number,
       scaleFallback: number,
       targetList?: Container[],
+      scaleYFactor = 1.0,
     ) => {
       let minX = Infinity;
       let maxX = -Infinity;
@@ -232,7 +283,7 @@ export class IsoMapRenderer {
       });
       tiling.position.set(minX, minY);
       const tScale = tile.meta.tileScale ?? scaleFallback;
-      tiling.tileScale.set(tScale, tScale);
+      tiling.tileScale.set(tScale, tScale * scaleYFactor);
       tiling.alpha = alpha;
       const maskG = new Graphics()
         .poly(pts.map((p) => ({ x: p.sx, y: p.sy })))
@@ -245,57 +296,288 @@ export class IsoMapRenderer {
       }
     };
 
+    const renderOrganicDirtStrip = (
+      rawPts: ReadonlyArray<{ x: number; z: number }>,
+      baseHalfW: number,
+      taperStart: boolean,
+      taperEnd: boolean,
+      pinchNearBridge = false,
+      seedPhase = 0,
+    ) => {
+      if (rawPts.length < 2) return;
+      // 1) Catmull-Rom smooth subdivision
+      const sampled: Array<{ x: number; z: number }> = [];
+      for (let i = 0; i < rawPts.length - 1; i++) {
+        const p0 = rawPts[Math.max(0, i - 1)]!;
+        const p1 = rawPts[i]!;
+        const p2 = rawPts[i + 1]!;
+        const p3 = rawPts[Math.min(rawPts.length - 1, i + 2)]!;
+        const segLen = Math.hypot(p2.x - p1.x, p2.z - p1.z);
+        const steps = Math.max(4, Math.ceil(segLen / 4));
+        for (let s = 0; s < steps; s++) {
+          const t = s / steps;
+          const t2 = t * t;
+          const t3 = t2 * t;
+          sampled.push({
+            x:
+              0.5 *
+              (2 * p1.x +
+                (-p0.x + p2.x) * t +
+                (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
+                (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+            z:
+              0.5 *
+              (2 * p1.z +
+                (-p0.z + p2.z) * t +
+                (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * t2 +
+                (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * t3),
+          });
+        }
+      }
+      sampled.push(rawPts[rawPts.length - 1]!);
+
+      const cumLen: number[] = [0];
+      for (let i = 1; i < sampled.length; i++) {
+        const dx = sampled[i]!.x - sampled[i - 1]!.x;
+        const dz = sampled[i]!.z - sampled[i - 1]!.z;
+        cumLen.push(cumLen[i - 1]! + Math.hypot(dx, dz));
+      }
+      const totalLen = Math.max(1, cumLen[cumLen.length - 1]!);
+      const taperSpan = Math.min(24, totalLen * 0.14);
+
+      const buildCap = (
+        center: { x: number; z: number },
+        tx: number,
+        tz: number,
+        nx: number,
+        nz: number,
+        hw: number,
+      ): Array<{ sx: number; sy: number }> => {
+        const cap: Array<{ sx: number; sy: number }> = [];
+        const steps = 5;
+        for (let k = 1; k < steps; k++) {
+          const ang = (k / steps) * Math.PI;
+          const along = Math.sin(ang) * hw * 0.65;
+          const across = Math.cos(ang) * hw;
+          cap.push(worldToIsoScreen(center.x + tx * along + nx * across, center.z + tz * along + nz * across));
+        }
+        return cap;
+      };
+
+      const makeRibbon = (extraHalfW: number, wobAmp: number, phaseShift: number) => {
+        const left: Array<{ sx: number; sy: number }> = [];
+        const right: Array<{ sx: number; sy: number }> = [];
+        let startTx = 1;
+        let startTz = 0;
+        let startHw = baseHalfW + extraHalfW;
+        let endTx = 1;
+        let endTz = 0;
+        let endHw = baseHalfW + extraHalfW;
+
+        for (let i = 0; i < sampled.length; i++) {
+          const cur = sampled[i]!;
+          const prev = sampled[Math.max(0, i - 1)]!;
+          const next = sampled[Math.min(sampled.length - 1, i + 1)]!;
+          let tx = next.x - prev.x;
+          let tz = next.z - prev.z;
+          const len = Math.hypot(tx, tz) || 1;
+          tx /= len;
+          tz /= len;
+          const nx = -tz;
+          const nz = tx;
+
+          const sDist = cumLen[i]!;
+          const eDist = totalLen - sDist;
+          let endFactor = 1.0;
+          if (taperStart && sDist < taperSpan) {
+            const u = sDist / taperSpan;
+            endFactor = Math.min(endFactor, 0.45 + 0.55 * (u * u * (3 - 2 * u)));
+          }
+          if (taperEnd && eDist < taperSpan) {
+            const u = eDist / taperSpan;
+            endFactor = Math.min(endFactor, 0.45 + 0.55 * (u * u * (3 - 2 * u)));
+          }
+
+          let bridgeFactor = 1.0;
+          if (pinchNearBridge && Math.abs(cur.z) < 12) {
+            const bx = getStarterVillageCreekEdges(cur.z).centerX;
+            const dxBridge = Math.abs(cur.x - bx);
+            if (dxBridge < 16) {
+              const t = Math.max(0, Math.min(1, (dxBridge - 7) / 9));
+              bridgeFactor = 0.62 + 0.38 * (t * t * (3 - 2 * t));
+            }
+          }
+
+          const lw =
+            (Math.sin(sDist * 0.085 + seedPhase + phaseShift) * 0.62 +
+              Math.cos(sDist * 0.21 + seedPhase * 1.7 + phaseShift) * 0.38) *
+            wobAmp;
+          const rw =
+            (Math.cos(sDist * 0.078 - seedPhase * 0.8 + phaseShift) * 0.62 +
+              Math.sin(sDist * 0.19 - seedPhase * 1.3 + phaseShift) * 0.38) *
+            wobAmp;
+          const hwL = Math.max(0.8, (baseHalfW + extraHalfW + lw) * endFactor * bridgeFactor);
+          const hwR = Math.max(0.8, (baseHalfW + extraHalfW + rw) * endFactor * bridgeFactor);
+          if (i === 0) {
+            startTx = -tx;
+            startTz = -tz;
+            startHw = (hwL + hwR) * 0.5;
+          }
+          if (i === sampled.length - 1) {
+            endTx = tx;
+            endTz = tz;
+            endHw = (hwL + hwR) * 0.5;
+          }
+          left.push(worldToIsoScreen(cur.x + nx * hwL, cur.z + nz * hwL));
+          right.push(worldToIsoScreen(cur.x - nx * hwR, cur.z - nz * hwR));
+        }
+
+        const endCap = taperEnd
+          ? buildCap(sampled[sampled.length - 1]!, endTx, endTz, -endTz, endTx, endHw)
+          : [];
+        const startCap = taperStart
+          ? buildCap(sampled[0]!, startTx, startTz, startTz, -startTx, startHw)
+          : [];
+        return [...left, ...endCap, ...right.reverse(), ...startCap];
+      };
+
+      const outerEdge = makeRibbon(2.1, 0.55, 0.0);
+      const midPoly = makeRibbon(0.85, 0.45, 1.3);
+      const corePoly = makeRibbon(-0.2, 0.32, 2.5);
+      const centerTrack = makeRibbon(-baseHalfW * 0.58, 0.18, 0.7);
+
+      underRoadG
+        .poly(outerEdge.map((p) => ({ x: p.sx, y: p.sy })))
+        .fill({ color: 0xb7a070, alpha: 0.18 });
+      if (earthTile) {
+        buildTiledRect(midPoly, earthTile, 0.42, 0.65);
+        buildTiledRect(corePoly, earthTile, 0.86, 0.65);
+      } else {
+        underRoadG
+          .poly(corePoly.map((p) => ({ x: p.sx, y: p.sy })))
+          .fill({ color: 0xcab082, alpha: 0.82 });
+      }
+      underRoadG
+        .poly(centerTrack.map((p) => ({ x: p.sx, y: p.sy })))
+        .fill({ color: 0xe2cfa4, alpha: 0.24 });
+    };
+
     const underRoadG = new Graphics();
     const creekG = new Graphics();
+    const creekLayers: Container[] = [];
     const creekShimmers: Graphics[] = [];
     const curbOverlays: Container[] = [];
     const plazaOverlays: Container[] = [];
     for (const d of data.decals) {
       if (d.kind === 'creek') {
-        const creekPts =
-          d.points && d.points.length >= 2
-            ? d.points
-            : (() => {
-                const pts: Array<{ x: number; z: number }> = [];
-                const zStart = d.z - d.d * 0.5;
-                const zEnd = d.z + d.d * 0.5;
-                for (let z = zStart; z < zEnd; z += 8) {
-                  pts.push({ x: d.x, z });
-                }
-                pts.push({ x: d.x, z: zEnd });
-                return pts;
-              })();
-        const makeRibbon = (extraHalfW: number) => {
-          const left = creekPts.map((p) => worldToIsoScreen(p.x - (d.w * 0.5 + extraHalfW), p.z));
-          const right = [...creekPts]
-            .reverse()
-            .map((p) => worldToIsoScreen(p.x + (d.w * 0.5 + extraHalfW), p.z));
-          return [...left, ...right].map((p) => ({ x: p.sx, y: p.sy }));
+        const isStarterCreek = data.mapId === 'starter_village';
+        const creekZList: number[] = [];
+        const zStart = d.z - d.d * 0.5;
+        const zEnd = d.z + d.d * 0.5;
+        for (let z = zStart; z < zEnd; z += 3) {
+          creekZList.push(z);
+        }
+        creekZList.push(zEnd);
+
+        const makeCreekRibbon = (
+          extraHalfW: number,
+          wobAmp: number,
+          phaseShift: number,
+        ) => {
+          const left: Array<{ x: number; y: number }> = [];
+          const right: Array<{ x: number; y: number }> = [];
+          for (let i = 0; i < creekZList.length; i++) {
+            const z = creekZList[i]!;
+            const lw =
+              (Math.sin(z * 0.085 + phaseShift) * 0.62 +
+                Math.cos(z * 0.19 + phaseShift * 1.4) * 0.38) *
+              wobAmp;
+            const rw =
+              (Math.cos(z * 0.079 - phaseShift * 0.9) * 0.62 +
+                Math.sin(z * 0.18 - phaseShift * 1.2) * 0.38) *
+              wobAmp;
+            let lx: number;
+            let rx: number;
+            if (isStarterCreek) {
+              const edges = getStarterVillageCreekEdges(z);
+              lx = edges.leftX - extraHalfW - lw;
+              rx = edges.rightX + extraHalfW + rw;
+            } else {
+              lx = d.x - d.w * 0.5 - extraHalfW - lw;
+              rx = d.x + d.w * 0.5 + extraHalfW + rw;
+            }
+            const pl = worldToIsoScreen(lx, z);
+            const pr = worldToIsoScreen(rx, z);
+            left.push({ x: pl.sx, y: pl.sy });
+            right.push({ x: pr.sx, y: pr.sy });
+          }
+          return [...left, ...right.reverse()];
         };
 
-        // 4-band painterly creek bed: soft grassy wet edge -> warm pebble sandbar -> shallow teal -> mid water -> deep core
+        // Organic painterly creek banks with independent wavy edges per layer
         creekG
-          .poly(makeRibbon(3.2))
-          .fill({ color: 0x769f68, alpha: 0.42 })
-          .poly(makeRibbon(1.8))
-          .fill({ color: 0xc8ba92, alpha: 0.78 })
-          .poly(makeRibbon(0.0))
-          .fill({ color: 0x7ed4df, alpha: 0.94 })
-          .poly(makeRibbon(-d.w * 0.14))
-          .fill({ color: 0x4caeca, alpha: 0.88 })
-          .poly(makeRibbon(-d.w * 0.3))
-          .fill({ color: 0x358eab, alpha: 0.68 });
+          .poly(makeCreekRibbon(4.2, 0.75, 0.4))
+          .fill({ color: 0x6f9458, alpha: 0.34 })
+          .poly(makeCreekRibbon(2.5, 0.6, 1.5))
+          .fill({ color: 0x9ab072, alpha: 0.46 })
+          .poly(makeCreekRibbon(1.4, 0.45, 2.7))
+          .fill({ color: 0xcab88c, alpha: 0.84 })
+          .poly(makeCreekRibbon(0.25, 0.25, 3.6))
+          .fill({ color: 0x7fd2da, alpha: 0.94 });
 
+        const waterPoly = makeCreekRibbon(0.0, 0.0, 0.0);
+        if (creekWaterTile) {
+          let minX = Infinity;
+          let maxX = -Infinity;
+          let minY = Infinity;
+          let maxY = -Infinity;
+          for (const p of waterPoly) {
+            if (p.x < minX) minX = p.x;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.y > maxY) maxY = p.y;
+          }
+          const waterTiling = new TilingSprite({
+            texture: creekWaterTile.texture,
+            width: Math.max(1, Math.ceil(maxX - minX)),
+            height: Math.max(1, Math.ceil(maxY - minY)),
+          });
+          waterTiling.position.set(minX, minY);
+          const wtScale = creekWaterTile.meta.tileScale ?? 0.65;
+          waterTiling.tileScale.set(wtScale, wtScale);
+          waterTiling.alpha = 0.95;
+          const waterMask = new Graphics().poly(waterPoly).fill({ color: 0xffffff });
+          waterTiling.mask = waterMask;
+          creekLayers.push(waterMask, waterTiling);
+          // Isometric downstream flow vector follows +Z -> screen (-ISO_HALF_W, +ISO_HALF_H)
+          this.creekWaterTilings.push({ tiling: waterTiling, speedX: -28, speedY: 14 });
+        } else {
+          creekG
+            .poly(waterPoly)
+            .fill({ color: 0x7ed4df, alpha: 0.94 })
+            .poly(makeCreekRibbon(-d.w * 0.14, 0.2, 0.9))
+            .fill({ color: 0x4caeca, alpha: 0.88 })
+            .poly(makeCreekRibbon(-d.w * 0.3, 0.12, 1.8))
+            .fill({ color: 0x358eab, alpha: 0.68 });
+        }
+
+        // Shallow foam line along meandering banks & sunlit caustic sparkles
         const shimmer = new Graphics();
-        for (let i = 0; i < creekPts.length; i += 2) {
-          const pt = worldToIsoScreen(creekPts[i]!.x + Math.sin(i * 0.9) * 1.1, creekPts[i]!.z);
-          shimmer
-            .ellipse(pt.sx, pt.sy, 24, 6.5)
-            .fill({ color: 0xe8fbff, alpha: 0.38 });
+        for (let i = 0; i < creekZList.length; i += 4) {
+          const z = creekZList[i]!;
+          const edges = isStarterCreek
+            ? getStarterVillageCreekEdges(z)
+            : { centerX: d.x, leftX: d.x - d.w * 0.5, rightX: d.x + d.w * 0.5 };
+          const pt = worldToIsoScreen(edges.centerX + Math.sin(i * 0.9) * 1.2, z);
+          shimmer.ellipse(pt.sx, pt.sy, 22, 5.5).fill({ color: 0xe8fbff, alpha: 0.28 });
+          if (i % 8 === 0) {
+            shimmer.ellipse(pt.sx + 9, pt.sy - 3, 12, 3).fill({ color: 0xffffff, alpha: 0.44 });
+          }
           if (i % 4 === 0) {
-            shimmer
-              .ellipse(pt.sx + 10, pt.sy - 4, 14, 3.5)
-              .fill({ color: 0xffffff, alpha: 0.48 });
+            const bl = worldToIsoScreen(edges.leftX + 0.85, z);
+            const br = worldToIsoScreen(edges.rightX - 0.85, z);
+            shimmer.ellipse(bl.sx, bl.sy, 11, 3.2).fill({ color: 0xf4feff, alpha: 0.26 });
+            shimmer.ellipse(br.sx, br.sy, 10, 3).fill({ color: 0xf4feff, alpha: 0.22 });
           }
         }
         this.creekShimmer = shimmer;
@@ -313,7 +595,7 @@ export class IsoMapRenderer {
           );
         }
         if (stoneTile) {
-          buildTiledRect(circlePts, stoneTile, d.alpha ?? 0.95, 0.78, plazaOverlays);
+          buildTiledRect(circlePts, stoneTile, d.alpha ?? 0.96, 0.42, plazaOverlays, 0.74);
         } else {
           const fillG = new Graphics()
             .poly(circlePts.map((p) => ({ x: p.sx, y: p.sy })))
@@ -338,9 +620,9 @@ export class IsoMapRenderer {
           medSp.position.set(ctr.sx, ctr.sy);
           const targetPxW = medallion.meta.worldUnitsWidth * PX_PER_WORLD_METER;
           const scaleX = targetPxW / Math.max(1, medallion.meta.width);
-          // 按完整可视轮廓纵横比 514/828 压回严格 2:1 等距圆，使圆盘四周与广场石沿等距同心
-          const MEDALLION_SILHOUETTE_ASPECT = 514 / 828;
-          const scaleY = scaleX * (ISO_HALF_H / ISO_HALF_W / MEDALLION_SILHOUETTE_ASPECT);
+          // 动态按贴图纵横比压回严格 2:1 等距圆，使圆盘四周与广场石沿完美同心
+          const medallionAspect = medallion.meta.height / Math.max(1, medallion.meta.width);
+          const scaleY = scaleX * (ISO_HALF_H / ISO_HALF_W / medallionAspect);
           medSp.scale.set(scaleX, scaleY);
           medSp.alpha = 0.96;
           const medWrap = new Graphics();
@@ -373,7 +655,7 @@ export class IsoMapRenderer {
           worldToIsoScreen(d.x - hw, d.z + hd),
         ];
         if (stoneTile) {
-          buildTiledRect(pts, stoneTile, d.alpha ?? 0.92, 0.78);
+          buildTiledRect(pts, stoneTile, d.alpha ?? 0.94, 0.42, undefined, 0.74);
         } else {
           groundG
             .poly(pts.map((p) => ({ x: p.sx, y: p.sy })))
@@ -403,7 +685,7 @@ export class IsoMapRenderer {
               worldToIsoScreen(wallR, d.z + d.d * 0.5),
               worldToIsoScreen(-wallR, d.z + d.d * 0.5),
             ];
-        buildTiledRect(innerPts, stoneTile, d.alpha ?? 0.94, 0.78);
+        buildTiledRect(innerPts, stoneTile, d.alpha ?? 0.95, 0.42, undefined, 0.74);
         const roadCurb = new Graphics();
         if (isVertical) {
           const l0 = worldToIsoScreen(d.x - d.w * 0.5, -wallR);
@@ -427,119 +709,74 @@ export class IsoMapRenderer {
         curbOverlays.push(roadCurb);
 
         const outerHalf = (isVertical ? d.d : d.w) * 0.5;
-        const outerSegments = isVertical
-          ? [
-              [
-                worldToIsoScreen(d.x - d.w * 0.45, -outerHalf),
-                worldToIsoScreen(d.x + d.w * 0.45, -outerHalf),
-                worldToIsoScreen(d.x + d.w * 0.45, -wallR),
-                worldToIsoScreen(d.x - d.w * 0.45, -wallR),
-              ],
-              [
-                worldToIsoScreen(d.x - d.w * 0.45, wallR),
-                worldToIsoScreen(d.x + d.w * 0.45, wallR),
-                worldToIsoScreen(d.x + d.w * 0.45, outerHalf),
-                worldToIsoScreen(d.x - d.w * 0.45, outerHalf),
-              ],
-            ]
-          : [
-              [
-                worldToIsoScreen(-outerHalf, d.z - d.d * 0.45),
-                worldToIsoScreen(-wallR, d.z - d.d * 0.45),
-                worldToIsoScreen(-wallR, d.z + d.d * 0.45),
-                worldToIsoScreen(-outerHalf, d.z + d.d * 0.45),
-              ],
-              [
-                worldToIsoScreen(wallR, d.z - d.d * 0.45),
-                worldToIsoScreen(outerHalf, d.z - d.d * 0.45),
-                worldToIsoScreen(outerHalf, d.z + d.d * 0.45),
-                worldToIsoScreen(wallR, d.z + d.d * 0.45),
-              ],
-            ];
-        const softSegments = isVertical
-          ? [
-              [
-                worldToIsoScreen(d.x - d.w * 0.6, -outerHalf),
-                worldToIsoScreen(d.x + d.w * 0.6, -outerHalf),
-                worldToIsoScreen(d.x + d.w * 0.6, -wallR),
-                worldToIsoScreen(d.x - d.w * 0.6, -wallR),
-              ],
-              [
-                worldToIsoScreen(d.x - d.w * 0.6, wallR),
-                worldToIsoScreen(d.x + d.w * 0.6, wallR),
-                worldToIsoScreen(d.x + d.w * 0.6, outerHalf),
-                worldToIsoScreen(d.x - d.w * 0.6, outerHalf),
-              ],
-            ]
-          : [
-              [
-                worldToIsoScreen(-outerHalf, d.z - d.d * 0.6),
-                worldToIsoScreen(-wallR, d.z - d.d * 0.6),
-                worldToIsoScreen(-wallR, d.z + d.d * 0.6),
-                worldToIsoScreen(-outerHalf, d.z + d.d * 0.6),
-              ],
-              [
-                worldToIsoScreen(wallR, d.z - d.d * 0.6),
-                worldToIsoScreen(outerHalf, d.z - d.d * 0.6),
-                worldToIsoScreen(outerHalf, d.z + d.d * 0.6),
-                worldToIsoScreen(wallR, d.z + d.d * 0.6),
-              ],
-            ];
-
-        for (const softPts of softSegments) {
-          underRoadG
-            .poly(softPts.map((p) => ({ x: p.sx, y: p.sy })))
-            .fill({ color: 0xc2ab7d, alpha: 0.34 });
-        }
-        for (const segPts of outerSegments) {
-          if (earthTile) {
-            buildTiledRect(segPts, earthTile, 0.9, 0.9);
-          } else {
-            underRoadG
-              .poly(segPts.map((p) => ({ x: p.sx, y: p.sy })))
-              .fill({ color: 0xcab082, alpha: 0.86 });
-          }
+        if (isVertical) {
+          renderOrganicDirtStrip(
+            [
+              { x: d.x, z: -wallR },
+              { x: d.x, z: -outerHalf * 0.65 },
+              { x: d.x, z: -outerHalf },
+            ],
+            d.w * 0.42,
+            false,
+            true,
+            false,
+            1.1,
+          );
+          renderOrganicDirtStrip(
+            [
+              { x: d.x, z: wallR },
+              { x: d.x, z: outerHalf * 0.65 },
+              { x: d.x, z: outerHalf },
+            ],
+            d.w * 0.42,
+            false,
+            true,
+            false,
+            2.3,
+          );
+        } else {
+          renderOrganicDirtStrip(
+            [
+              { x: -wallR, z: d.z },
+              { x: -outerHalf * 0.65, z: d.z },
+              { x: -outerHalf, z: d.z },
+            ],
+            d.d * 0.42,
+            false,
+            true,
+            false,
+            3.5,
+          );
+          renderOrganicDirtStrip(
+            [
+              { x: wallR, z: d.z },
+              { x: outerHalf * 0.65, z: d.z },
+              { x: outerHalf, z: d.z },
+            ],
+            d.d * 0.42,
+            false,
+            true,
+            true,
+            4.7,
+          );
         }
         continue;
       }
 
       if (d.kind === 'dirt_path' && d.points && d.points.length >= 2) {
-        const pathPts = d.points;
-        const makePathRibbon = (extraHalfW: number) => {
-          const left: Array<{ x: number; y: number }> = [];
-          const right: Array<{ x: number; y: number }> = [];
-          for (let i = 0; i < pathPts.length; i++) {
-            const cur = pathPts[i]!;
-            const prev = pathPts[Math.max(0, i - 1)]!;
-            const next = pathPts[Math.min(pathPts.length - 1, i + 1)]!;
-            let tx = next.x - prev.x;
-            let tz = next.z - prev.z;
-            const len = Math.hypot(tx, tz) || 1;
-            tx /= len;
-            tz /= len;
-            const nx = -tz;
-            const nz = tx;
-            const hw = d.w * 0.5 + extraHalfW;
-            const pl = worldToIsoScreen(cur.x + nx * hw, cur.z + nz * hw);
-            const pr = worldToIsoScreen(cur.x - nx * hw, cur.z - nz * hw);
-            left.push({ x: pl.sx, y: pl.sy });
-            right.push({ x: pr.sx, y: pr.sy });
-          }
-          return [...left, ...right.reverse()];
-        };
-        const softEdge = makePathRibbon(2.2);
-        underRoadG.poly(softEdge).fill({ color: 0xc2ab7d, alpha: 0.34 });
-        const innerPoly = makePathRibbon(0);
-        if (earthTile) {
-          buildTiledRect(
-            innerPoly.map((p) => ({ sx: p.x, sy: p.y })),
-            earthTile,
-            d.alpha ?? 0.88,
-            0.9,
-          );
-        } else {
-          underRoadG.poly(innerPoly).fill({ color: d.colorHex, alpha: d.alpha ?? 0.85 });
-        }
+        const first = d.points[0]!;
+        const last = d.points[d.points.length - 1]!;
+        const isJunctionPt = (p: { x: number; z: number }) =>
+          Math.abs(p.x) <= 18 || Math.abs(p.z) <= 18 || Math.abs(Math.abs(p.x) - 106) <= 6 || Math.abs(Math.abs(p.z) - 106) <= 6;
+        const seedPhase = (first.x * 0.03 + first.z * 0.05) % 6.28;
+        renderOrganicDirtStrip(
+          d.points,
+          d.w * 0.5,
+          !isJunctionPt(first),
+          !isJunctionPt(last),
+          false,
+          seedPhase,
+        );
         continue;
       }
 
@@ -549,12 +786,13 @@ export class IsoMapRenderer {
         const seedOffset = Math.round(d.x * 0.13 + d.z * 0.17);
         const makeOrganicPoly = (scale: number) => {
           const pts: Array<{ sx: number; sy: number }> = [];
-          for (let i = 0; i < 20; i++) {
-            const a = (i / 20) * Math.PI * 2;
+          for (let i = 0; i < 28; i++) {
+            const a = (i / 28) * Math.PI * 2;
             const wob =
               1.0 +
               0.08 * Math.sin(a * 3 + seedOffset) +
-              0.06 * Math.cos(a * 5 - seedOffset * 0.5);
+              0.055 * Math.cos(a * 5 - seedOffset * 0.5) +
+              0.03 * Math.sin(a * 7 + seedOffset * 1.3);
             pts.push(
               worldToIsoScreen(
                 d.x + Math.cos(a) * hw * scale * wob,
@@ -564,8 +802,9 @@ export class IsoMapRenderer {
           }
           return pts;
         };
-        const outerPoly = makeOrganicPoly(1.1);
-        const midPoly = makeOrganicPoly(1.0);
+        const outerPoly = makeOrganicPoly(1.16);
+        const midPoly = makeOrganicPoly(1.03);
+        const innerPoly = makeOrganicPoly(0.88);
         const tile =
           d.kind === 'biome_autumn'
             ? autumnTile
@@ -574,15 +813,18 @@ export class IsoMapRenderer {
               : bambooTile;
         const skirtColor =
           d.kind === 'biome_autumn'
-            ? 0xbe8e52
+            ? 0xc49558
             : d.kind === 'biome_barren'
-              ? 0xbba274
-              : 0x4e8549;
+              ? 0xc2a97d
+              : 0x55844d;
         underRoadG
           .poly(outerPoly.map((p) => ({ x: p.sx, y: p.sy })))
-          .fill({ color: skirtColor, alpha: 0.28 });
+          .fill({ color: skirtColor, alpha: 0.22 });
         if (tile) {
-          buildTiledRect(midPoly, tile, d.alpha ?? 0.9, 0.9);
+          // 3-pass feathered organic blend so biome borders dissolve smoothly into meadow grass
+          buildTiledRect(outerPoly, tile, 0.3, 0.52);
+          buildTiledRect(midPoly, tile, 0.68, 0.52);
+          buildTiledRect(innerPoly, tile, d.alpha ?? 0.96, 0.52);
         } else {
           underRoadG
             .poly(midPoly.map((p) => ({ x: p.sx, y: p.sy })))
@@ -708,6 +950,9 @@ export class IsoMapRenderer {
     const grassInsertIdx = Math.min(3, this.groundLayer.children.length);
     this.groundLayer.addChildAt(underRoadG, grassInsertIdx);
     this.groundLayer.addChild(creekG);
+    for (const cl of creekLayers) {
+      this.groundLayer.addChild(cl);
+    }
     for (const sh of creekShimmers) {
       this.groundLayer.addChild(sh);
     }
@@ -742,12 +987,139 @@ export class IsoMapRenderer {
       });
     }
 
-    // 6. Subtle atmospheric tint (kept sunny & crisp)
+    // 6. Subtle atmospheric tint + soft slow-drifting cloud shadows
     this.ambientOverlay.clear();
     if (data.ambientLight.darknessAlpha > 0) {
       this.ambientOverlay
         .poly(groundPoly.map((p) => ({ x: p.sx, y: p.sy })))
         .fill({ color: data.ambientLight.tintHex, alpha: data.ambientLight.darknessAlpha });
+    }
+    if (data.mapId === 'starter_village') {
+      const cloudDefs: Array<[number, number, number, number, number]> = [
+        [-2800, -1400, 680, 260, 18],
+        [400, -1800, 760, 280, 14],
+        [2400, -600, 640, 240, 20],
+        [-1600, 400, 820, 300, 16],
+        [1200, 1100, 720, 270, 15],
+        [-600, -400, 620, 230, 12],
+      ];
+      for (const [cx, cy, rw, rh, speed] of cloudDefs) {
+        const cg = new Graphics();
+        cg.ellipse(0, 0, rw, rh)
+          .fill({ color: 0x1d3428, alpha: 0.042 })
+          .ellipse(rw * 0.28, -rh * 0.14, rw * 0.65, rh * 0.68)
+          .fill({ color: 0x1d3428, alpha: 0.032 });
+        cg.position.set(cx, cy);
+        this.ambientLayer.addChild(cg);
+        this.cloudShadows.push({ node: cg, baseX: cx, baseY: cy, speed, span: 6800 });
+      }
+
+      // Ground micro-decals: fallen peach petals, autumn maple leaves & subtle path stepping stones
+      const microDecalG = new Graphics();
+      const randDet = (seed: number) => {
+        const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+        return s - Math.floor(s);
+      };
+      // Peach blossom petal carpets around town & Chunfeng Inn / south meadow
+      for (let i = 0; i < 140; i++) {
+        const angle = randDet(i * 3 + 1) * Math.PI * 2;
+        const dist = 16 + randDet(i * 3 + 2) * 105;
+        const px = Math.cos(angle) * dist + (i % 3 === 0 ? -36 : 0);
+        const pz = Math.sin(angle) * dist + (i % 3 === 0 ? 44 : 18);
+        const sp = worldToIsoScreen(px, pz);
+        microDecalG
+          .ellipse(sp.sx, sp.sy, 3.2 + randDet(i) * 2.2, 1.8)
+          .fill({ color: i % 2 === 0 ? 0xf7b2c4 : 0xfde2e8, alpha: 0.72 });
+      }
+      // Autumn maple fallen leaves across north & northeast groves
+      for (let i = 0; i < 130; i++) {
+        const mx = -95 + randDet(i * 5 + 11) * 320;
+        const mz = -245 + randDet(i * 5 + 12) * 185;
+        const sp = worldToIsoScreen(mx, mz);
+        const col = i % 3 === 0 ? 0xd95736 : i % 3 === 1 ? 0xeb9834 : 0xf0c954;
+        microDecalG
+          .ellipse(sp.sx, sp.sy, 3.8 + randDet(i + 7) * 2.4, 2.1)
+          .fill({ color: col, alpha: 0.75 });
+      }
+      // Barren highland scree pebbles & weathered earth shadows (NW & NE bull zones)
+      const screeZones: Array<[number, number, number, number, number]> = [
+        [-285, -155, -285, -155, 70],
+        [165, 292, -292, -168, 52],
+      ];
+      let screeIdx = 0;
+      for (const [x0, x1, z0, z1, count] of screeZones) {
+        for (let i = 0; i < count; i++) {
+          const sx = x0 + randDet(screeIdx * 7 + 31) * (x1 - x0);
+          const sz = z0 + randDet(screeIdx * 7 + 32) * (z1 - z0);
+          const sp = worldToIsoScreen(sx, sz);
+          if (i % 5 === 0) {
+            microDecalG
+              .ellipse(sp.sx, sp.sy, 16 + randDet(screeIdx) * 20, 7 + randDet(screeIdx + 2) * 8)
+              .fill({ color: i % 2 === 0 ? 0x87704e : 0xcfb98f, alpha: 0.2 });
+          } else {
+            const pCol = i % 3 === 0 ? 0x7a6a55 : i % 3 === 1 ? 0x9c8b70 : 0xb8a382;
+            microDecalG
+              .ellipse(sp.sx, sp.sy, 4 + randDet(screeIdx + 4) * 5.5, 2.2 + randDet(screeIdx + 5) * 2.4)
+              .fill({ color: pCol, alpha: 0.58 });
+          }
+          screeIdx++;
+        }
+      }
+      this.decalLayer.addChild(microDecalG);
+
+      // Pooled ambient particles: drifting peach petals, autumn maple leaves, Bailian forge smoke & embers
+      const addParticle = (
+        kind: 'petal' | 'leaf' | 'smoke' | 'ember',
+        wx: number,
+        wz: number,
+        vyOffset: number,
+        maxLife: number,
+        vx: number,
+        vy: number,
+        phase: number,
+      ) => {
+        const sc = worldToIsoScreen(wx, wz);
+        const g = new Graphics();
+        if (kind === 'petal') {
+          g.ellipse(0, 0, 4.2, 2.5).fill({ color: phase > 3 ? 0xfde2e8 : 0xf7a8be, alpha: 0.88 });
+        } else if (kind === 'leaf') {
+          g.ellipse(0, 0, 5.2, 3.0).fill({ color: phase > 3 ? 0xf0c248 : 0xde5b35, alpha: 0.88 });
+        } else if (kind === 'smoke') {
+          g.circle(0, 0, 12).fill({ color: 0xf4f0e8, alpha: 0.34 });
+        } else {
+          g.circle(0, 0, 2.6).fill({ color: 0xffb347, alpha: 0.92 });
+        }
+        g.position.set(sc.sx, sc.sy + vyOffset);
+        this.ambientLayer.addChild(g);
+        this.ambientParticles.push({
+          g,
+          kind,
+          originX: sc.sx,
+          originY: sc.sy + vyOffset,
+          life: (phase / (Math.PI * 2)) * maxLife,
+          maxLife,
+          vx,
+          vy,
+          phase,
+        });
+      };
+
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        const r = 18 + (i % 5) * 14;
+        addParticle('petal', Math.cos(a) * r - 12, Math.sin(a) * r + 18, -140, 6 + (i % 4), 22, 28, (i * 1.1) % (Math.PI * 2));
+      }
+      for (let i = 0; i < 18; i++) {
+        const mx = -65 + ((i * 37) % 245);
+        const mz = -215 + ((i * 29) % 130);
+        addParticle('leaf', mx, mz, -160, 7 + (i % 3), 26, 32, (i * 0.9) % (Math.PI * 2));
+      }
+      for (let i = 0; i < 6; i++) {
+        addParticle('smoke', -54, -2, -165, 3.8 + (i % 3) * 0.4, 8, -28, i * 1.05);
+      }
+      for (let i = 0; i < 6; i++) {
+        addParticle('ember', -38, -11, -38, 1.8 + (i % 3) * 0.3, 6, -34, i * 1.1);
+      }
     }
   }
 
@@ -766,14 +1138,59 @@ export class IsoMapRenderer {
           .fill({ color: 0x16201a, alpha: 0.16 });
         container.addChild(shadow);
 
-        const sp = new Sprite(baked.texture);
-        sp.anchor.set(baked.meta.anchorX, baked.meta.anchorY);
         const targetPxW = baked.meta.worldUnitsWidth * PX_PER_WORLD_METER;
         const scale = targetPxW / Math.max(1, baked.meta.width);
+
+        if (prop.kind === 'gate') {
+          // 宽城门按左翼墙 / 中央门楼 / 右翼墙三段无缝切片独立深度排序，防止角色站在翼墙外侧时被中心 zIndex 反向遮挡
+          const w = baked.texture.width;
+          const h = baked.texture.height;
+          const x1 = Math.round(w * 0.33);
+          const x2 = Math.round(w * 0.67);
+          const isNS = prop.assetKey === 'sv_town_gate_n' || prop.assetKey === 'sv_town_gate_s';
+          const slices = isNS
+            ? [
+                { x0: 0, sw: x1, zSy: worldToIsoScreen(prop.x - 5.0, prop.z + 0.5).sy },
+                { x0: x1, sw: x2 - x1, zSy: worldToIsoScreen(prop.x, prop.z + 0.2).sy },
+                { x0: x2, sw: w - x2, zSy: worldToIsoScreen(prop.x + 5.0, prop.z + 0.2).sy },
+              ]
+            : [
+                { x0: 0, sw: x1, zSy: worldToIsoScreen(prop.x + 0.5, prop.z + 5.0).sy },
+                { x0: x1, sw: x2 - x1, zSy: worldToIsoScreen(prop.x + 0.2, prop.z).sy },
+                { x0: x2, sw: w - x2, zSy: worldToIsoScreen(prop.x + 0.2, prop.z - 5.0).sy },
+              ];
+          const baseOriginX = -baked.meta.width * baked.meta.anchorX * scale;
+          const baseOriginY = -baked.meta.height * baked.meta.anchorY * scale;
+          for (const sl of slices) {
+            const seg = new Container();
+            seg.position.set(scr.sx, scr.sy);
+            seg.zIndex = Math.round(sl.zSy);
+            const sliceTex = new Texture({
+              source: baked.texture.source,
+              frame: new Rectangle(sl.x0, 0, sl.sw, h),
+            });
+            const sliceSp = new Sprite(sliceTex);
+            sliceSp.position.set(baseOriginX + sl.x0 * scale, baseOriginY);
+            sliceSp.scale.set(scale);
+            seg.addChild(sliceSp);
+            this.propNodes.push(seg);
+            this.worldSortableLayer.addChild(seg);
+            this.cullables.push({ node: seg, sx: scr.sx, sy: scr.sy, pad: 460 });
+          }
+          // 保留原 container 仅作底部柔和接地阴影
+          container.zIndex = Math.round(scr.sy) - 240;
+          this.propNodes.push(container);
+          this.worldSortableLayer.addChild(container);
+          this.cullables.push({ node: container, sx: scr.sx, sy: scr.sy, pad: 460 });
+          return;
+        }
+
+        const sp = new Sprite(baked.texture);
+        sp.anchor.set(baked.meta.anchorX, baked.meta.anchorY);
         sp.scale.set(scale);
         container.addChild(sp);
 
-        if (prop.label && prop.kind === 'building') {
+        if (prop.label && prop.kind === 'building' && !baked.meta.hasBakedPlaque) {
           const plaqueMeta = baked.meta.plaque;
           if (plaqueMeta) {
             const isDark = plaqueMeta.surface === 'dark';
@@ -844,8 +1261,8 @@ export class IsoMapRenderer {
         if (prop.kind !== 'bridge' && prop.kind !== 'waterwheel') {
           const shadow = new Graphics();
           shadow
-            .ellipse(0, 4, prop.w * 10, prop.d * 6)
-            .fill({ color: 0x16201a, alpha: 0.16 });
+            .ellipse(10, 6, prop.w * 11, prop.d * 6.2)
+            .fill({ color: 0x223026, alpha: 0.16 });
           container.addChild(shadow);
         }
         const sp = new Sprite(landmark.texture);
@@ -880,12 +1297,15 @@ export class IsoMapRenderer {
       const landmark = this.registry.getLandmark(prop.assetKey);
       if (landmark) {
         const isGroundOverlay =
-          prop.assetKey === 'sv_wetland_pond' || prop.assetKey === 'sv_low_hill';
+          prop.assetKey === 'sv_wetland_pond' ||
+          prop.assetKey === 'sv_low_hill' ||
+          prop.assetKey === 'sv_terrace_slope' ||
+          prop.assetKey === 'sv_plaza_flowerbed';
         if (!isGroundOverlay) {
           const shadow = new Graphics();
           shadow
-            .ellipse(0, 8, prop.w * 12, prop.d * 6.5)
-            .fill({ color: 0x16201a, alpha: 0.18 });
+            .ellipse(14, 10, prop.w * 12.5, prop.d * 6.8)
+            .fill({ color: 0x223026, alpha: 0.16 });
           container.addChild(shadow);
         }
         const sp = new Sprite(landmark.texture);
@@ -894,13 +1314,13 @@ export class IsoMapRenderer {
         sp.scale.set((targetPxW / Math.max(1, landmark.meta.width)) * (prop.scale ?? 1.0));
         container.addChild(sp);
 
-        if (isGroundOverlay) {
-          this.cullables.push({ node: container, sx: scr.sx, sy: scr.sy, pad: 460 });
+        if (isGroundOverlay && prop.assetKey !== 'sv_plaza_flowerbed') {
+          this.cullables.push({ node: container, sx: scr.sx, sy: scr.sy, pad: 520 });
           this.decalLayer.addChild(container);
           return;
         }
       }
-      this.cullables.push({ node: container, sx: scr.sx, sy: scr.sy, pad: 640 });
+      this.cullables.push({ node: container, sx: scr.sx, sy: scr.sy, pad: 760 });
     } else if (prop.kind === 'waypoint') {
       // Hero carved stone glowing teleport array (fallback vector dais if texture absent)
       const heroTeleport = this.registry.getLandmark('sv_teleport_circle');
@@ -980,7 +1400,12 @@ export class IsoMapRenderer {
         sp.anchor.set(propAsset.meta.anchorX, propAsset.meta.anchorY);
         const targetPxW = propAsset.meta.worldUnitsWidth * PX_PER_WORLD_METER;
         sp.scale.set((targetPxW / Math.max(1, propAsset.meta.width)) * (prop.scale ?? 1.0));
-        container.addChild(sp);
+        // Soft warm golden glow halo around carved stone lantern firebox
+        const halo = new Graphics();
+        halo.circle(0, -56, 34).fill({ color: 0xffd27a, alpha: 0.14 });
+        halo.circle(0, -56, 18).fill({ color: 0xffe8a6, alpha: 0.22 });
+        container.addChild(halo, sp);
+        this.lanternHalos.push({ g: halo, phase: prop.x * 0.21 + prop.z * 0.37 });
       } else {
         const tex = this.registry.getPropTexture('lantern');
         if (tex) {
@@ -1024,12 +1449,39 @@ export class IsoMapRenderer {
         addPlinthStrip(32, 130);
         container.addChild(shadow);
 
-        const sp = new Sprite(propAsset.texture);
-        sp.anchor.set(propAsset.meta.anchorX, propAsset.meta.anchorY);
-        sp.scale.set(scale);
-        // 原图墙基斜率约 98/256 (0.383)，施加 skew.y = 0.117 使墙柱保持竖直且墙基严丝合缝贴合 2:1 砖缝
-        sp.skew.y = 0.117;
-        container.addChild(sp);
+        // 月亮门按左翼 / 中拱 / 右翼三段无缝切片独立深度排序，确保门两侧遮挡准确
+        const w = propAsset.texture.width;
+        const h = propAsset.texture.height;
+        const x1 = Math.round(w * 0.33);
+        const x2 = Math.round(w * 0.67);
+        const slices = [
+          { x0: 0, sw: x1, zSy: worldToIsoScreen(prop.x - 4.0, prop.z + 0.2).sy },
+          { x0: x1, sw: x2 - x1, zSy: worldToIsoScreen(prop.x, prop.z + 0.2).sy },
+          { x0: x2, sw: w - x2, zSy: worldToIsoScreen(prop.x + 4.0, prop.z + 0.2).sy },
+        ];
+        const baseOriginX = -propAsset.meta.width * propAsset.meta.anchorX * scale;
+        const baseOriginY = -propAsset.meta.height * propAsset.meta.anchorY * scale;
+        for (const sl of slices) {
+          const seg = new Container();
+          seg.position.set(scr.sx, scr.sy);
+          seg.zIndex = Math.round(sl.zSy);
+          const sliceTex = new Texture({
+            source: propAsset.texture.source,
+            frame: new Rectangle(sl.x0, 0, sl.sw, h),
+          });
+          const sliceSp = new Sprite(sliceTex);
+          sliceSp.position.set(baseOriginX + sl.x0 * scale, baseOriginY);
+          sliceSp.scale.set(scale);
+          seg.addChild(sliceSp);
+          this.propNodes.push(seg);
+          this.worldSortableLayer.addChild(seg);
+          this.cullables.push({ node: seg, sx: scr.sx, sy: scr.sy, pad: 340 });
+        }
+        container.zIndex = Math.round(scr.sy) - 240;
+        this.propNodes.push(container);
+        this.worldSortableLayer.addChild(container);
+        this.cullables.push({ node: container, sx: scr.sx, sy: scr.sy, pad: 340 });
+        return;
       }
       this.cullables.push({ node: container, sx: scr.sx, sy: scr.sy, pad: 340 });
     } else {
@@ -1039,8 +1491,8 @@ export class IsoMapRenderer {
         if (propAsset.meta.worldUnitsWidth >= 2.2) {
           const shadow = new Graphics();
           shadow
-            .ellipse(0, 2, propAsset.meta.worldUnitsWidth * 9, propAsset.meta.worldUnitsWidth * 4.5)
-            .fill({ color: 0x16201a, alpha: 0.22 });
+            .ellipse(10, 5, propAsset.meta.worldUnitsWidth * 9.5, propAsset.meta.worldUnitsWidth * 4.6)
+            .fill({ color: 0x223026, alpha: 0.18 });
           container.addChild(shadow);
         }
         const sp = new Sprite(propAsset.texture);
@@ -1069,60 +1521,153 @@ export class IsoMapRenderer {
   }
 
   /**
-   * 沿 R=96m 环形安全区绘制真 3D 厚度青瓦白墙主城围墙（紧贴四门双柱留出通道，双坡琉璃瓦顶 + 立体石垛柱）
+   * 沿轴对齐切角八边形主城边界（|x|<=96, |z|<=96, |x|+|z|<=174）绘制零扭曲（skew=0）青瓦白墙围墙。
+   * 四类手绘模块 1:1 匹配屏幕正交方向：
+   * - 北/南直墙 (斜率 +0.5) -> sv_wall_seg_nw
+   * - 西/东直墙 (斜率 -0.5) -> sv_wall_seg_ne
+   * - 西北/东南 45° 斜切 (水平) -> sv_wall_seg_h
+   * - 东北/西南 45° 斜切 (竖直) -> sv_wall_seg_v
    */
   private buildStarterVillageWall(): void {
-    const rOut = 97.4;
-    const rMid = 96.0;
-    const rIn = 94.6;
-    const gateGapRad = 0.062;
-    const segsPerQuadrant = 12;
+    const H = STARTER_VILLAGE_WALL_HALF;
+    const E = STARTER_VILLAGE_WALL_STRAIGHT_END;
+    const G = 6.6;
+
+    const wallRuns: Array<{
+      x0: number;
+      z0: number;
+      x1: number;
+      z1: number;
+      kind: 'nw' | 'ne' | 'h' | 'v';
+      segs: number;
+    }> = [
+      // 北/南直墙 (8 段总长的一半 -> 4 条直段，每段 71.4m 分 10 节，斜率 +0.5)
+      { x0: -E, z0: -H, x1: -G, z1: -H, kind: 'nw', segs: 10 },
+      { x0: G, z0: -H, x1: E, z1: -H, kind: 'nw', segs: 10 },
+      { x0: -E, z0: H, x1: -G, z1: H, kind: 'nw', segs: 10 },
+      { x0: G, z0: H, x1: E, z1: H, kind: 'nw', segs: 10 },
+      // 西/东直墙 (4 条直段，每段 71.4m 分 10 节，斜率 -0.5)
+      { x0: -H, z0: -E, x1: -H, z1: -G, kind: 'ne', segs: 10 },
+      { x0: -H, z0: G, x1: -H, z1: E, kind: 'ne', segs: 10 },
+      { x0: H, z0: -E, x1: H, z1: -G, kind: 'ne', segs: 10 },
+      { x0: H, z0: G, x1: H, z1: E, kind: 'ne', segs: 10 },
+      // 西北/东南 45° 斜切 (屏幕严格水平 dx=1008px, dy=0 -> 4 节)
+      { x0: -H, z0: -E, x1: -E, z1: -H, kind: 'h', segs: 4 },
+      { x0: E, z0: H, x1: H, z1: E, kind: 'h', segs: 4 },
+      // 东北/西南 45° 斜切 (屏幕严格竖直 dx=0, dy=504px -> 2 节)
+      { x0: E, z0: -H, x1: H, z1: -E, kind: 'v', segs: 2 },
+      { x0: -H, z0: E, x1: -E, z1: H, kind: 'v', segs: 2 },
+    ];
+
+    const wallNe = this.registry.getLandmark('sv_wall_seg_ne');
+    const wallNw = this.registry.getLandmark('sv_wall_seg_nw');
+    const wallVert = this.registry.getLandmark('sv_wall_seg_v');
+    const wallHoriz = this.registry.getLandmark('sv_wall_seg_h');
+
+    if (wallNe && wallNw && wallVert && wallHoriz) {
+      for (const run of wallRuns) {
+        for (let i = 0; i < run.segs; i++) {
+          const t0 = i / run.segs;
+          const t1 = (i + 1) / run.segs;
+          const tMid = (t0 + t1) * 0.5;
+          const p0 = worldToIsoScreen(
+            run.x0 + (run.x1 - run.x0) * t0,
+            run.z0 + (run.z1 - run.z0) * t0,
+          );
+          const p1 = worldToIsoScreen(
+            run.x0 + (run.x1 - run.x0) * t1,
+            run.z0 + (run.z1 - run.z0) * t1,
+          );
+          const pMid = worldToIsoScreen(
+            run.x0 + (run.x1 - run.x0) * tMid,
+            run.z0 + (run.z1 - run.z0) * tMid,
+          );
+          const dx = Math.abs(p1.sx - p0.sx);
+          const dy = Math.abs(p1.sy - p0.sy);
+
+          const seg = new Container();
+          seg.position.set(pMid.sx, pMid.sy);
+          seg.zIndex = Math.round(pMid.sy);
+
+          if (run.kind === 'h') {
+            const sh = new Graphics();
+            sh.ellipse(6, 8, Math.max(24, dx * 0.54), 16).fill({ color: 0x223026, alpha: 0.16 });
+            seg.addChild(sh);
+
+            const sp = new Sprite(wallHoriz.texture);
+            sp.anchor.set(0.5, 0.9);
+            sp.scale.set(dx / Math.max(1, wallHoriz.meta.width * 0.88), 0.54);
+            sp.skew.set(0, 0);
+            seg.addChild(sp);
+          } else if (run.kind === 'v') {
+            const sh = new Graphics();
+            sh.ellipse(8, 8, 28, Math.max(30, dy * 0.54)).fill({ color: 0x223026, alpha: 0.16 });
+            seg.addChild(sh);
+
+            const sp = new Sprite(wallVert.texture);
+            sp.anchor.set(0.5, 0.62);
+            sp.scale.set(0.68, dy / Math.max(1, wallVert.meta.height * 0.72));
+            sp.skew.set(0, 0);
+            seg.addChild(sp);
+          } else {
+            const asset = run.kind === 'nw' ? wallNw : wallNe;
+            const sh = new Graphics();
+            sh.ellipse(8, 8, Math.max(24, dx * 0.54), 18).fill({ color: 0x223026, alpha: 0.16 });
+            seg.addChild(sh);
+
+            const sp = new Sprite(asset.texture);
+            sp.anchor.set(0.5, 0.72);
+            sp.scale.set(
+              dx / Math.max(1, asset.meta.width * 0.8),
+              dy / Math.max(1, asset.meta.height * 0.4),
+            );
+            sp.skew.set(0, 0);
+            seg.addChild(sp);
+          }
+
+          this.propNodes.push(seg);
+          this.worldSortableLayer.addChild(seg);
+          this.cullables.push({ node: seg, sx: pMid.sx, sy: pMid.sy, pad: 460 });
+        }
+      }
+      return;
+    }
+
+    // 程序化兜底渲染（与八边形贴图使用完全相同的 12 条线段）
     const plinthH = 16;
     const wallH = 58;
     const ridgeH = 78;
-
-    const quadrants: Array<[number, number]> = [
-      [gateGapRad, Math.PI * 0.5 - gateGapRad],
-      [Math.PI * 0.5 + gateGapRad, Math.PI - gateGapRad],
-      [Math.PI + gateGapRad, Math.PI * 1.5 - gateGapRad],
-      [Math.PI * 1.5 + gateGapRad, Math.PI * 2 - gateGapRad],
-    ];
-
-    const drawPillar = (
-      g: Graphics,
-      px: number,
-      py: number,
-      w: number,
-      h: number,
-    ) => {
+    const drawPillar = (g: Graphics, px: number, py: number, w: number, h: number) => {
       g.roundRect(px - w * 0.5, py - h, w, h, 2)
         .fill({ color: 0x9b9588 })
         .stroke({ color: 0x6f695e, width: 1.4, alpha: 0.75 });
-      g.poly([
-        px - w * 0.65,
-        py - h,
-        px,
-        py - h - 9,
-        px + w * 0.65,
-        py - h,
-      ])
+      g.poly([px - w * 0.65, py - h, px, py - h - 9, px + w * 0.65, py - h])
         .fill({ color: 0x3b819e })
         .stroke({ color: 0xd8b26a, width: 1.6, alpha: 0.9 });
     };
 
-    for (const [qStart, qEnd] of quadrants) {
-      for (let i = 0; i < segsPerQuadrant; i++) {
-        const a0 = qStart + ((qEnd - qStart) * i) / segsPerQuadrant;
-        const a1 = qStart + ((qEnd - qStart) * (i + 1)) / segsPerQuadrant;
-        const aMid = (a0 + a1) * 0.5;
-
-        const out0 = worldToIsoScreen(Math.cos(a0) * rOut, Math.sin(a0) * rOut);
-        const out1 = worldToIsoScreen(Math.cos(a1) * rOut, Math.sin(a1) * rOut);
-        const in0 = worldToIsoScreen(Math.cos(a0) * rIn, Math.sin(a0) * rIn);
-        const in1 = worldToIsoScreen(Math.cos(a1) * rIn, Math.sin(a1) * rIn);
-        const mid0 = worldToIsoScreen(Math.cos(a0) * rMid, Math.sin(a0) * rMid);
-        const mid1 = worldToIsoScreen(Math.cos(a1) * rMid, Math.sin(a1) * rMid);
-        const pMid = worldToIsoScreen(Math.cos(aMid) * rMid, Math.sin(aMid) * rMid);
+    for (const run of wallRuns) {
+      const len = Math.hypot(run.x1 - run.x0, run.z1 - run.z0);
+      const nx = (-(run.z1 - run.z0) / len) * 1.4;
+      const nz = ((run.x1 - run.x0) / len) * 1.4;
+      for (let i = 0; i < run.segs; i++) {
+        const t0 = i / run.segs;
+        const t1 = (i + 1) / run.segs;
+        const tMid = (t0 + t1) * 0.5;
+        const wx0 = run.x0 + (run.x1 - run.x0) * t0;
+        const wz0 = run.z0 + (run.z1 - run.z0) * t0;
+        const wx1 = run.x0 + (run.x1 - run.x0) * t1;
+        const wz1 = run.z0 + (run.z1 - run.z0) * t1;
+        const pMid = worldToIsoScreen(
+          run.x0 + (run.x1 - run.x0) * tMid,
+          run.z0 + (run.z1 - run.z0) * tMid,
+        );
+        const out0 = worldToIsoScreen(wx0 + nx, wz0 + nz);
+        const out1 = worldToIsoScreen(wx1 + nx, wz1 + nz);
+        const in0 = worldToIsoScreen(wx0 - nx, wz0 - nz);
+        const in1 = worldToIsoScreen(wx1 - nx, wz1 - nz);
+        const mid0 = worldToIsoScreen(wx0, wz0);
+        const mid1 = worldToIsoScreen(wx1, wz1);
 
         const seg = new Container();
         seg.position.set(pMid.sx, pMid.sy);
@@ -1141,7 +1686,6 @@ export class IsoMapRenderer {
         const mx1 = mid1.sx - pMid.sx;
         const my1 = mid1.sy - pMid.sy;
 
-        // Determine which vertical face is closer to camera (greater screen Y)
         const outIsFront = oy0 + oy1 >= iy0 + iy1;
         const fx0 = outIsFront ? ox0 : ix0;
         const fy0 = outIsFront ? oy0 : iy0;
@@ -1149,88 +1693,29 @@ export class IsoMapRenderer {
         const fy1 = outIsFront ? oy1 : iy1;
 
         const g = new Graphics();
-
-        // 1. Ground shadow footprint
         g.poly([ox0, oy0 + 4, ox1, oy1 + 4, ix1, iy1 + 4, ix0, iy0 + 4]).fill({
           color: 0x16201a,
           alpha: 0.2,
         });
-
-        // 2. End cap face (visible on left/right side edges of the circle)
-        g.poly([
-          ox0, oy0, ix0, iy0,
-          ix0, iy0 - wallH, ox0, oy0 - wallH,
-        ]).fill({ color: 0xd5ccb9 });
-        g.poly([
-          ox1, oy1, ix1, iy1,
-          ix1, iy1 - wallH, ox1, oy1 - wallH,
-        ]).fill({ color: 0xd5ccb9 });
-
-        // 3. Stone plinth base & warm white plaster wall body
         g.poly([fx0, fy0, fx1, fy1, fx1, fy1 - plinthH, fx0, fy0 - plinthH])
           .fill({ color: 0x8e897e })
           .stroke({ color: 0x6f695e, width: 1.4, alpha: 0.65 });
-
-        const wallColor = outIsFront ? 0xf3ede0 : 0xe4dccb;
-        g.poly([
-          fx0, fy0 - plinthH, fx1, fy1 - plinthH,
-          fx1, fy1 - wallH, fx0, fy0 - wallH,
-        ])
-          .fill({ color: wallColor })
+        g.poly([fx0, fy0 - plinthH, fx1, fy1 - plinthH, fx1, fy1 - wallH, fx0, fy0 - wallH])
+          .fill({ color: outIsFront ? 0xf3ede0 : 0xe4dccb })
           .stroke({ color: 0xc2b8a3, width: 1.2, alpha: 0.7 });
-
-        // Under-eave warm wooden shadow strip
         g.poly([
-          fx0, fy0 - wallH + 6, fx1, fy1 - wallH + 6,
-          fx1, fy1 - wallH, fx0, fy0 - wallH,
-        ]).fill({ color: 0x8e4b3a, alpha: 0.85 });
-
-        // 4. 3D double-pitched blue-grey glazed roof slopes (back slope first, then front slope)
-        const backSlope = [
-          outIsFront ? ix0 : ox0,
-          (outIsFront ? iy0 : oy0) - wallH,
-          outIsFront ? ix1 : ox1,
-          (outIsFront ? iy1 : oy1) - wallH,
-          mx1,
-          my1 - ridgeH,
-          mx0,
-          my0 - ridgeH,
-        ];
-        const frontSlope = [
-          fx0,
-          fy0 - wallH + 2,
-          fx1,
-          fy1 - wallH + 2,
-          mx1,
-          my1 - ridgeH,
-          mx0,
-          my0 - ridgeH,
-        ];
-        g.poly(backSlope).fill({ color: 0x2b6882 });
-        g.poly(frontSlope)
+          fx0, fy0 - wallH + 2, fx1, fy1 - wallH + 2,
+          mx1, my1 - ridgeH, mx0, my0 - ridgeH,
+        ])
           .fill({ color: outIsFront ? 0x458ea9 : 0x397f9a })
           .stroke({ color: 0x24556b, width: 1.4, alpha: 0.85 });
-
-        // Roof tile ribs
-        for (let t = 1; t < 4; t++) {
-          const u = t / 4;
-          const rx = fx0 + (fx1 - fx0) * u;
-          const ry = fy0 + (fy1 - fy0) * u - wallH + 2;
-          const tx = mx0 + (mx1 - mx0) * u;
-          const ty = my0 + (my1 - my0) * u - ridgeH;
-          g.moveTo(rx, ry).lineTo(tx, ty).stroke({ color: 0x2b6882, width: 1.3, alpha: 0.65 });
-        }
-
-        // Golden roof ridge line
         g.moveTo(mx0, my0 - ridgeH)
           .lineTo(mx1, my1 - ridgeH)
           .stroke({ color: 0xddb668, width: 4, alpha: 0.96 });
-
-        // Stone pillars every 2 segments and flanking each gate opening
         if (i % 2 === 0 || i === 0) {
           drawPillar(g, fx0, fy0, 11, wallH + 2);
         }
-        if (i === segsPerQuadrant - 1) {
+        if (i === run.segs - 1) {
           drawPillar(g, fx1, fy1, 11, wallH + 2);
         }
 
@@ -1386,10 +1871,42 @@ export class IsoMapRenderer {
     viewMinY: number,
     viewMaxY: number,
   ): void {
-    // Animate creek shimmer, glowing teleport rune circles, and waterwheel splash foam
+    // Animate scrolling hand-painted creek water, shimmer, cloud shadows, teleport rune circles, and waterwheel splash foam
+    for (const cw of this.creekWaterTilings) {
+      cw.tiling.tilePosition.x += cw.speedX * dt;
+      cw.tiling.tilePosition.y += cw.speedY * dt;
+    }
     if (this.creekShimmer) {
       this.creekShimmer.alpha = 0.68 + Math.sin(nowSec * 2.2) * 0.16;
       this.creekShimmer.position.y = Math.sin(nowSec * 1.4) * 3;
+    }
+    for (const cs of this.cloudShadows) {
+      const offset = ((nowSec * cs.speed) % cs.span) - cs.span * 0.5;
+      cs.node.position.set(cs.baseX + offset, cs.baseY + offset * 0.35);
+    }
+    for (const lh of this.lanternHalos) {
+      lh.g.alpha = 0.78 + Math.sin(nowSec * 3.2 + lh.phase) * 0.22;
+      lh.g.scale.set(0.95 + Math.sin(nowSec * 2.4 + lh.phase) * 0.06);
+    }
+    for (const p of this.ambientParticles) {
+      p.life += dt;
+      if (p.life >= p.maxLife) p.life -= p.maxLife;
+      const t = p.life / p.maxLife;
+      const sway = Math.sin(nowSec * 2.1 + p.phase) * (p.kind === 'smoke' ? 14 : 26);
+      p.g.position.set(
+        p.originX + p.vx * p.life + sway,
+        p.originY + p.vy * p.life,
+      );
+      if (p.kind === 'smoke') {
+        p.g.scale.set(0.55 + t * 1.45);
+        p.g.alpha = (1 - t) * 0.45;
+      } else if (p.kind === 'ember') {
+        p.g.scale.set(1.0 - t * 0.65);
+        p.g.alpha = Math.sin(t * Math.PI);
+      } else {
+        p.g.rotation = Math.sin(nowSec * 1.8 + p.phase) * 0.5;
+        p.g.alpha = Math.sin(t * Math.PI) * 0.9;
+      }
     }
     for (const tc of this.teleportCircles) {
       const pulse = 0.97 + Math.sin(nowSec * 3.1) * 0.04;

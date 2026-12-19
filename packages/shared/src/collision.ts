@@ -49,28 +49,56 @@ export const STARTER_VILLAGE_BUILDING_COLLIDERS: readonly MapStaticCollider[] = 
   { kind: 'box', id: 'sv_jinxiu_dye', minX: -51.0, maxX: -42.9, minZ: -47.5, maxZ: -37.2 },
   { kind: 'circle', id: 'sv_yizhan_pavilion', x: 48.4, z: -43.6, radius: 5.8 },
   { kind: 'circle', id: 'sv_gaze_pavilion', x: 44.2, z: 44.1, radius: 4.4 },
-  // 4 座城门左右柱础（中央官道完全留空可通行）
-  { kind: 'box', id: 'gate_north_l', minX: -4.0, maxX: -2.4, minZ: -97.2, maxZ: -92.4 },
-  { kind: 'box', id: 'gate_north_r', minX: 3.0, maxX: 4.6, minZ: -98.8, maxZ: -93.4 },
-  { kind: 'box', id: 'gate_south_l', minX: -4.0, maxX: -2.4, minZ: 94.8, maxZ: 99.6 },
-  { kind: 'box', id: 'gate_south_r', minX: 3.0, maxX: 4.6, minZ: 93.2, maxZ: 98.6 },
-  { kind: 'box', id: 'gate_west_s', minX: -98.8, maxX: -93.4, minZ: 3.0, maxZ: 4.6 },
-  { kind: 'box', id: 'gate_west_n', minX: -97.2, maxX: -92.4, minZ: -4.0, maxZ: -2.4 },
-  { kind: 'box', id: 'gate_east_s', minX: 93.2, maxX: 98.6, minZ: 3.0, maxZ: 4.6 },
-  { kind: 'box', id: 'gate_east_n', minX: 94.8, maxX: 99.6, minZ: -4.0, maxZ: -2.4 },
+  // 4 座城门左右翼墙与门墩（[-7.5,-1.9] 与 [1.9,7.5] 严丝合缝衔接围墙 ±6.4，中央 [-1.9,1.9] 拱门洞畅通）
+  { kind: 'box', id: 'gate_north_l', minX: -7.5, maxX: -1.9, minZ: -97.4, maxZ: -94.4 },
+  { kind: 'box', id: 'gate_north_r', minX: 1.9, maxX: 7.5, minZ: -97.4, maxZ: -94.6 },
+  { kind: 'box', id: 'gate_south_l', minX: -7.5, maxX: -1.9, minZ: 94.6, maxZ: 97.6 },
+  { kind: 'box', id: 'gate_south_r', minX: 1.9, maxX: 7.5, minZ: 94.6, maxZ: 97.4 },
+  { kind: 'box', id: 'gate_west_n', minX: -97.4, maxX: -94.6, minZ: -7.5, maxZ: -1.9 },
+  { kind: 'box', id: 'gate_west_s', minX: -97.4, maxX: -94.4, minZ: 1.9, maxZ: 7.5 },
+  { kind: 'box', id: 'gate_east_n', minX: 94.6, maxX: 97.4, minZ: -7.5, maxZ: -1.9 },
+  { kind: 'box', id: 'gate_east_s', minX: 94.6, maxX: 97.6, minZ: 1.9, maxZ: 7.5 },
   // 南大道跨街月亮门左右实墙（中央拱门洞通透可通行）
   { kind: 'box', id: 'moon_gate_l', minX: -6.1, maxX: -1.5, minZ: 58.3, maxZ: 59.7 },
   { kind: 'box', id: 'moon_gate_r', minX: 1.5, maxX: 6.1, minZ: 58.3, maxZ: 59.7 },
-  // 城外边脊大型岩崖/石台/苍松峰（严格避开全部 17 片刷怪区、官道、桥梁与 NPC）
-  { kind: 'circle', id: 'cliff_nw_summit', x: -296, z: -296, radius: 13 },
-  { kind: 'circle', id: 'cliff_nw_west', x: -300, z: -210, radius: 10 },
-  { kind: 'circle', id: 'cliff_nw_north', x: -195, z: -300, radius: 10 },
-  { kind: 'circle', id: 'plateau_ne_main', x: 298, z: -288, radius: 13 },
-  { kind: 'circle', id: 'plateau_ne_east', x: 300, z: -188, radius: 9 },
+  // 城外边脊与荒坡环抱岩崖/乱石台/苍松峰（与 starter_village_map.png 及 isoMap.ts 1:1 绑定）
+  { kind: 'circle', id: 'cliff_nw_summit', x: -286, z: -284, radius: 12 },
+  { kind: 'circle', id: 'cliff_nw_inner', x: -262, z: -268, radius: 9 },
+  { kind: 'circle', id: 'cliff_nw_west', x: -280, z: -218, radius: 10 },
+  { kind: 'circle', id: 'cliff_nw_sw', x: -242, z: -172, radius: 8.5 },
+  { kind: 'circle', id: 'cliff_nw_north', x: -218, z: -282, radius: 10 },
+  { kind: 'circle', id: 'cliff_nw_ne', x: -172, z: -244, radius: 8.5 },
+  { kind: 'circle', id: 'plateau_ne_west', x: 212, z: -268, radius: 11 },
+  { kind: 'circle', id: 'plateau_ne_main', x: 282, z: -274, radius: 12 },
+  { kind: 'circle', id: 'plateau_ne_east', x: 282, z: -198, radius: 9.5 },
   { kind: 'circle', id: 'peak_west_north', x: -300, z: -135, radius: 11 },
-  { kind: 'circle', id: 'peak_west_mid', x: -300, z: 18, radius: 10 },
   { kind: 'circle', id: 'peak_west_inner', x: -232, z: -132, radius: 9 },
+  { kind: 'circle', id: 'peak_west_south', x: -276, z: 42, radius: 10 },
+  { kind: 'circle', id: 'peak_west_mid', x: -300, z: 18, radius: 10 },
 ];
+
+export const STARTER_VILLAGE_WALL_HALF = 96;
+export const STARTER_VILLAGE_WALL_CHAMFER = 18;
+export const STARTER_VILLAGE_WALL_STRAIGHT_END = 78; // 96 - 18
+export const STARTER_VILLAGE_WALL_DIAG = 174; // 96 * 2 - 18 (|x| + |z| = 174)
+export const STARTER_VILLAGE_WALL_GATE_HALF = 6.4;
+export const STARTER_VILLAGE_WALL_THICKNESS_HALF = 1.4;
+
+export const STARTER_VILLAGE_BRIDGE_ZS = [-140, 0, 140] as const;
+export const STARTER_VILLAGE_BRIDGE_DECK_HALF_Z = 2.2;
+export const STARTER_VILLAGE_BRIDGE_RAIL_OUTER_Z = 4.2;
+export const STARTER_VILLAGE_BRIDGE_HALF_X = 8.8;
+
+/**
+ * 青墨镇轴对齐切角八边形围墙有符号距离函数（负值在城内，正值在城外，0 为墙中线）。
+ */
+export function getStarterVillageWallSignedDist(x: number, z: number): number {
+  const ax = Math.abs(x);
+  const az = Math.abs(z);
+  const dBox = Math.max(ax, az) - STARTER_VILLAGE_WALL_HALF;
+  const dDiag = (ax + az - STARTER_VILLAGE_WALL_DIAG) * Math.SQRT1_2;
+  return Math.max(dBox, dDiag);
+}
 
 const EMPTY_COLLIDERS: readonly MapStaticCollider[] = [];
 
@@ -107,7 +135,7 @@ export function isPointInsideStaticCollider(
  * 连续移动碰撞解算（前后端完全一致）：
  * - 对所有静态建筑/城门柱础/月亮门执行 3 轮圆-AABB 与圆-圆最小穿透滑行推离；
  * - 若实体起点已位于碰撞体内（如旧存档落点），沿最短轴平稳推出；
- * - 对青墨镇同步约束 R=96m 环形城墙（四门开口畅通）与东清溪水域（三座拱桥畅通）。
+ * - 对青墨镇同步约束轴对齐切角八边形城墙（四门开口畅通）与东清溪水域（三座拱桥畅通）。
  */
 export function resolveMapMovement(
   mapId: MapId,
@@ -138,16 +166,26 @@ export function resolveMapMovement(
             x += (dx / dist) * push;
             z += (dz / dist) * push;
           } else {
-            // 位于 AABB 内部：选择距四边最近的边缘沿最短法线推出
-            const dLeft = x - col.minX;
-            const dRight = col.maxX - x;
-            const dTop = z - col.minZ;
-            const dBottom = col.maxZ - z;
-            const minD = Math.min(dLeft, dRight, dTop, dBottom);
-            if (minD === dLeft) x = col.minX - entityRadius;
-            else if (minD === dRight) x = col.maxX + entityRadius;
-            else if (minD === dTop) z = col.minZ - entityRadius;
-            else z = col.maxZ + entityRadius;
+            // 位于 AABB 内部：若起点在盒外，优先推回起点所在侧防止单步穿薄墙；否则选择最近边缘推出
+            const prevLeft = prevX < col.minX;
+            const prevRight = prevX > col.maxX;
+            const prevTop = prevZ < col.minZ;
+            const prevBottom = prevZ > col.maxZ;
+            if (prevBottom) z = col.maxZ + entityRadius;
+            else if (prevTop) z = col.minZ - entityRadius;
+            else if (prevLeft) x = col.minX - entityRadius;
+            else if (prevRight) x = col.maxX + entityRadius;
+            else {
+              const dLeft = x - col.minX;
+              const dRight = col.maxX - x;
+              const dTop = z - col.minZ;
+              const dBottom = col.maxZ - z;
+              const minD = Math.min(dLeft, dRight, dTop, dBottom);
+              if (minD === dLeft) x = col.minX - entityRadius;
+              else if (minD === dRight) x = col.maxX + entityRadius;
+              else if (minD === dTop) z = col.minZ - entityRadius;
+              else z = col.maxZ + entityRadius;
+            }
           }
         } else {
           const dx = x - col.x;
@@ -176,29 +214,85 @@ export function resolveMapMovement(
   }
 
   if (mapId === 'starter_village') {
-    // 环形主城围墙 R=96m（四门通道 |x| < 6.4 或 |z| < 6.4 保持畅通）
-    const r = Math.hypot(x, z);
-    const inWallBand =
-      r > 94.6 - entityRadius &&
-      r < 97.4 + entityRadius &&
-      Math.abs(x) >= 6.4 &&
-      Math.abs(z) >= 6.4;
-    if (inWallBand && r > 1e-4) {
-      const prevR = Math.hypot(prevX, prevZ);
-      const targetR = prevR < 96 ? 94.6 - entityRadius : 97.4 + entityRadius;
-      x = (x / r) * targetR;
-      z = (z / r) * targetR;
+    // 轴对齐切角八边形主城围墙（|x|<=96, |z|<=96, |x|+|z|<=174；四门通道 |x|<6.4 或 |z|<6.4 畅通）
+    const halfBand = STARTER_VILLAGE_WALL_THICKNESS_HALF + entityRadius;
+    const prevD = getStarterVillageWallSignedDist(prevX, prevZ);
+    const pushInward = prevD < 0;
+    const targetD = pushInward ? -halfBand : halfBand;
+    for (let iter = 0; iter < 2; iter++) {
+      const inGateCorridor =
+        Math.abs(x) < STARTER_VILLAGE_WALL_GATE_HALF ||
+        Math.abs(z) < STARTER_VILLAGE_WALL_GATE_HALF;
+      if (inGateCorridor) break;
+      const ax = Math.abs(x);
+      const az = Math.abs(z);
+      const dBox = Math.max(ax, az) - STARTER_VILLAGE_WALL_HALF;
+      const dDiag = (ax + az - STARTER_VILLAGE_WALL_DIAG) * Math.SQRT1_2;
+      const dOct = Math.max(dBox, dDiag);
+      const crossedWall =
+        (pushInward && dOct > -halfBand) || (!pushInward && dOct < halfBand);
+      if (!crossedWall) break;
+      if (dBox >= dDiag) {
+        if (ax >= az) {
+          x = Math.sign(x || prevX || 1) * (STARTER_VILLAGE_WALL_HALF + targetD);
+        } else {
+          z = Math.sign(z || prevZ || 1) * (STARTER_VILLAGE_WALL_HALF + targetD);
+        }
+      } else {
+        const delta = (targetD - dDiag) * Math.SQRT1_2;
+        x += Math.sign(x || prevX || 1) * delta;
+        z += Math.sign(z || prevZ || 1) * delta;
+      }
     }
 
-    // 东清溪水体（z = -140 / 0 / 140 三座拱桥处放行）
-    const creekHalfW = 4.4 + entityRadius;
-    const onBridge =
-      Math.abs(z + 140) <= 4.5 || Math.abs(z) <= 4.5 || Math.abs(z - 140) <= 4.5;
-    if (!onBridge) {
-      const creekX = getStarterVillageCreekCenterX(z);
-      if (Math.abs(x - creekX) < creekHalfW) {
-        const prevCreekX = getStarterVillageCreekCenterX(prevZ);
-        x = prevX < prevCreekX ? creekX - creekHalfW : creekX + creekHalfW;
+    // 东清溪水体（z = -140 / 0 / 140 三座拱桥处按栏杆净宽放行，杜绝走进桥洞与踩水）
+    let nearBridgeZ: number | null = null;
+    for (const bz of STARTER_VILLAGE_BRIDGE_ZS) {
+      if (Math.abs(z - bz) <= 10 || Math.abs(prevZ - bz) <= 10) {
+        nearBridgeZ = bz;
+        break;
+      }
+    }
+    let onBridgeDeck = false;
+    if (nearBridgeZ !== null) {
+      const bz = nearBridgeZ;
+      const bridgeX = getStarterVillageCreekCenterX(bz);
+      const deckLimitZ =
+        STARTER_VILLAGE_BRIDGE_DECK_HALF_Z - Math.min(0.4, entityRadius * 0.5);
+      const prevOnBridgeDeck =
+        Math.abs(prevX - bridgeX) < STARTER_VILLAGE_BRIDGE_HALF_X &&
+        Math.abs(prevZ - bz) <= STARTER_VILLAGE_BRIDGE_DECK_HALF_Z + 0.35;
+      const enteringBridgeDeck =
+        !prevOnBridgeDeck &&
+        Math.abs(prevX - bridgeX) >= STARTER_VILLAGE_BRIDGE_HALF_X - 1.4 &&
+        Math.abs(z - bz) <= deckLimitZ &&
+        Math.abs(x - bridgeX) <= STARTER_VILLAGE_BRIDGE_HALF_X + 1.0;
+
+      if (prevOnBridgeDeck || enteringBridgeDeck) {
+        onBridgeDeck = true;
+        if (Math.abs(x - bridgeX) < STARTER_VILLAGE_BRIDGE_HALF_X - 0.6) {
+          z = Math.max(bz - deckLimitZ, Math.min(bz + deckLimitZ, z));
+        }
+      } else {
+        const railOuter = STARTER_VILLAGE_BRIDGE_RAIL_OUTER_Z + entityRadius;
+        if (
+          Math.abs(x - bridgeX) < STARTER_VILLAGE_BRIDGE_HALF_X - 0.8 &&
+          Math.abs(z - bz) < railOuter
+        ) {
+          z = prevZ < bz ? bz - railOuter : bz + railOuter;
+        }
+      }
+    }
+    if (!onBridgeDeck) {
+      const edges = getStarterVillageCreekEdges(z);
+      const prevEdges = getStarterVillageCreekEdges(prevZ);
+      const leftLimit = edges.leftX - entityRadius - 0.35;
+      const rightLimit = edges.rightX + entityRadius + 0.35;
+      const prevWest = prevX < prevEdges.centerX;
+      const crossedCreek =
+        (prevWest && x > leftLimit) || (!prevWest && x < rightLimit);
+      if ((x > leftLimit && x < rightLimit) || crossedCreek) {
+        x = prevWest ? leftLimit : rightLimit;
       }
     }
   }
@@ -238,11 +332,40 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 
 /**
  * 青墨镇村东清溪中心线 X 坐标（前后端共享）：
- * 以 x = 128 为基准做缓曲线蜿蜒（x ∈ [125.8, 130.2]），
- * 确保河道（x ∈ [122, 134]）避开 110m 安全区与东岸刷怪区（x ≥ 142）。
+ * 以 x = 129.5 为基准做自然双频 S 形蜿蜒（x ∈ [121.3, 137.7]），
+ * 保持西岸距城外环路（x = 106）充足净距、东岸避开野外刷怪区（x ≥ 148）。
  */
 export function getStarterVillageCreekCenterX(z: number): number {
-  return Number((128 + Math.sin(z * 0.015) * 2.2).toFixed(3));
+  return Number(
+    (129.5 + Math.sin(z * 0.036) * 5.8 + Math.sin(z * 0.088 + 1.2) * 2.4).toFixed(3),
+  );
+}
+
+/**
+ * 青墨镇村东清溪左右水岸边界 X 坐标（碰撞、导航与客户端渲染共享单一真值）。
+ * 在三座拱桥（z = -140 / 0 / 140）附近平滑收束微起伏以贴合桥墩。
+ */
+export function getStarterVillageCreekEdges(z: number): {
+  centerX: number;
+  leftX: number;
+  rightX: number;
+  halfWidth: number;
+} {
+  const centerX = getStarterVillageCreekCenterX(z);
+  const bridgeDist = Math.min(Math.abs(z + 140), Math.abs(z), Math.abs(z - 140));
+  const bridgePinch = Math.min(1, Math.max(0, (bridgeDist - 4) / 14));
+  const leftWob =
+    (Math.sin(z * 0.073 + 0.5) * 0.65 + Math.cos(z * 0.155 + 1.7) * 0.32) * bridgePinch;
+  const rightWob =
+    (Math.cos(z * 0.068 - 0.8) * 0.65 + Math.sin(z * 0.148 + 0.4) * 0.32) * bridgePinch;
+  const leftHalf = 4.7 + leftWob;
+  const rightHalf = 4.7 + rightWob;
+  return {
+    centerX,
+    leftX: Number((centerX - leftHalf).toFixed(3)),
+    rightX: Number((centerX + rightHalf).toFixed(3)),
+    halfWidth: Number(((leftHalf + rightHalf) * 0.5).toFixed(3)),
+  };
 }
 
 /**
