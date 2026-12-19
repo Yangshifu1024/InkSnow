@@ -47,6 +47,7 @@ export function buildCharacterSnapshotForDb(player: ServerPlayerRuntime) {
       hideCloak: player.hideCloak ? 1 : 0,
       cosmeticOverridesJson: JSON.stringify(player.cosmeticOverrides ?? {}),
       hotbarJson: JSON.stringify(player.hotbar),
+      autoSettingsJson: JSON.stringify({ ...player.autoSettings, autoHunt: false }),
       activeTitle: player.activeTitle,
     },
     items: findAllPlayerItems(player),

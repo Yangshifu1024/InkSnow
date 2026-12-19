@@ -130,4 +130,18 @@ describe('hudStore dual character & inventory panels', () => {
     useHudStore.getState().leaveWorld(null);
     expect(useHudStore.getState().navPath).toEqual([]);
   });
+
+  it('toggles auto_hunt modal and closes dual character/inventory panels', () => {
+    useHudStore.getState().toggleModal('inventory');
+    expect(useHudStore.getState().characterPanelOpen).toBe(true);
+    expect(useHudStore.getState().inventoryPanelOpen).toBe(true);
+
+    useHudStore.getState().toggleModal('auto_hunt');
+    expect(useHudStore.getState().activeModal).toBe('auto_hunt');
+    expect(useHudStore.getState().characterPanelOpen).toBe(false);
+    expect(useHudStore.getState().inventoryPanelOpen).toBe(false);
+
+    useHudStore.getState().toggleModal('auto_hunt');
+    expect(useHudStore.getState().activeModal).toBeNull();
+  });
 });

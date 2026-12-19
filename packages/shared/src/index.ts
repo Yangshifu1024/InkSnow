@@ -12,5 +12,6 @@ export * from './constants/sect_items.js';
 export * from './collision.js';
 export * from './isoMap.js';
 export * from './formulas.js';
+export * from './autoSettings.js';
 export * from './hotbar.js';
 export * from './protocol.js';

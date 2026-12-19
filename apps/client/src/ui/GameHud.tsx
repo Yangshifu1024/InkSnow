@@ -54,6 +54,7 @@ import {
   SealStamp,
 } from './components/WuxiaChrome.js';
 import { NavMedallionIcon, type NavIconKey } from './components/WuxiaHudIcons.js';
+import { AutoHuntSettingsModal } from './modals/AutoHuntSettingsModal.js';
 import { BagWorkspaceOverlay } from './modals/BagWorkspaceOverlay.js';
 import { EndgameModal } from './modals/EndgameModal.js';
 import { ForgeModal } from './modals/ForgeModal.js';
@@ -137,7 +138,6 @@ export function GameHud({
   const mails = useHudStore((s) => s.mails);
 
   const [nowMs, setNowMs] = useState(Date.now());
-  const [showAutoConfig, setShowAutoConfig] = useState(false);
   const [chatCollapsed, setChatCollapsed] = useState(false);
   const [chatTab, setChatTab] = useState<'world' | 'party' | 'guild' | 'combat'>('world');
   const [chatInput, setChatInput] = useState('');
@@ -344,8 +344,8 @@ export function GameHud({
         <div className="flex flex-col items-start gap-2">
           <PlayerUnitFrame
             self={self}
-            showAutoConfig={showAutoConfig}
-            onToggleAutoConfig={() => setShowAutoConfig((v) => !v)}
+            showAutoConfig={activeModal === 'auto_hunt'}
+            onToggleAutoConfig={() => toggleModal('auto_hunt')}
           />
           {self.party && (
             <PartyHudPanel
@@ -1737,6 +1737,7 @@ export function GameHud({
       {activeModal === 'map' && <WorldMapModal onMoveToWorld={onMinimapMove} />}
       {activeModal === 'npc' && <NpcModal />}
       {activeModal === 'stall' && <StallModal />}
+      {activeModal === 'auto_hunt' && <AutoHuntSettingsModal />}
       {activeModal === 'gm' && <GmModal />}
 
       <WuxiaFloatingTooltip

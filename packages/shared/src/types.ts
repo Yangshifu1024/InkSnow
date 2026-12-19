@@ -558,10 +558,52 @@ export interface ParagonAllocation {
   fortune: number;
 }
 
+export type AutoEquipAction = 'keep' | 'salvage' | 'sell';
+export type AutoLootMinRarity = 'all' | 'uncommon' | 'rare';
+export type AutoOutOfSupplyAction = 'stop' | 'recall' | 'none';
+export type AutoPotionTierChoice =
+  | 'auto'
+  | 'small'
+  | 'mid'
+  | 'large'
+  | 'xlarge'
+  | 'supreme';
+
+export interface AutoEquipPolicy {
+  common: AutoEquipAction;
+  uncommon: AutoEquipAction;
+  rare: AutoEquipAction;
+}
+
 export interface AutoSettings {
   autoPotionHpPct: number;
   autoPotionMpPct: number;
   autoHunt: boolean;
+
+  // 随身远程自动买药（按原价扣碎银）
+  autoBuyHpPotion: boolean;
+  autoBuyHpTier: AutoPotionTierChoice;
+  autoBuyHpMinQty: number;
+  autoBuyHpTargetQty: number;
+  autoBuyMpPotion: boolean;
+  autoBuyMpTier: AutoPotionTierChoice;
+  autoBuyMpMinQty: number;
+  autoBuyMpTargetQty: number;
+
+  // 拾取入包即时整理（三态互斥，杜绝拆卖冲突；史诗/绝世强制保留）
+  autoEquipPolicy: AutoEquipPolicy;
+  autoProcessOtherSectOnly: boolean;
+  autoSellJunk: boolean;
+
+  // 自动拾取过滤
+  autoLootEnabled: boolean;
+  autoLootMinRarity: AutoLootMinRarity;
+
+  // 战斗与安全策略
+  autoHuntRadius: 20 | 35 | 50;
+  autoUseSkills: boolean;
+  autoSkillMinMpPct: number;
+  autoOutOfSupplyAction: AutoOutOfSupplyAction;
 }
 
 export interface DerivedStats {

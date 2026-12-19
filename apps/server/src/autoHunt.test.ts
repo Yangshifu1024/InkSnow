@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { CombatEvent } from '@inksnow/shared';
+import { createDefaultAutoSettings, type CombatEvent } from '@inksnow/shared';
 import { MonsterSchema } from './schema/ZoneState.js';
 import type { GameRepository } from './db/repository.js';
 import {
@@ -101,7 +101,13 @@ function makePlayer(overrides: Partial<ServerPlayerRuntime> = {}): ServerPlayerR
       mpPotionId: 'mp_potion_small',
       hpPotionId: 'hp_potion_small',
     },
-    autoSettings: { autoPotionHpPct: 0, autoPotionMpPct: 0, autoHunt: true },
+    autoSettings: {
+      ...createDefaultAutoSettings(),
+      autoPotionHpPct: 0,
+      autoPotionMpPct: 0,
+      autoSkillMinMpPct: 0,
+      autoHunt: true,
+    },
     autoTargetMonsterId: null,
     autoHuntOrigin: { x: 0, z: -150 },
     autoHuntReturning: false,
@@ -357,7 +363,12 @@ describe('Auto-hunt hotbar-only skill picking and 35m origin leash', () => {
 
   it('clearPlayerAutoHunt resets flag, target, origin, and returning state', () => {
     const p = makePlayer({
-      autoSettings: { autoPotionHpPct: 50, autoPotionMpPct: 50, autoHunt: true },
+      autoSettings: {
+        ...createDefaultAutoSettings(),
+        autoPotionHpPct: 50,
+        autoPotionMpPct: 50,
+        autoHunt: true,
+      },
       autoTargetMonsterId: 'mob_1',
       autoHuntOrigin: { x: 10, z: -160 },
       autoHuntReturning: true,

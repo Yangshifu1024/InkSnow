@@ -3,6 +3,7 @@ import type {
   AnyQigongId,
   AnySkillId,
   AttackRequestMessage,
+  AutoSettings,
   BlacklistEntryDTO,
   ChatMessageDTO,
   CloakDye,
@@ -390,11 +391,7 @@ export class ColyseusZoneClient {
   sendPickupLoot(lootId?: string): void {
     this.room?.send('pickup_loot', lootId ? { lootId } : {});
   }
-  sendUpdateAutoSettings(patch: {
-    autoPotionHpPct?: number;
-    autoPotionMpPct?: number;
-    autoHunt?: boolean;
-  }): void {
+  sendUpdateAutoSettings(patch: Partial<AutoSettings>): void {
     this.room?.send('update_auto_settings', patch);
   }
   sendUpdateHotbar(patch: Partial<HotbarConfig>): void {

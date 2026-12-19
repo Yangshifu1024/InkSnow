@@ -7,6 +7,7 @@ import {
   SECT_CONFIGS,
   WORLD_MAPS,
   createDefaultParagon,
+  createDefaultAutoSettings,
   createDefaultQigongForSect,
   createDefaultHotbar,
   type AccountDTO,
@@ -300,6 +301,7 @@ export class GameRepository {
       hideCloak: 0,
       cosmeticOverridesJson: '{}',
       hotbarJson: JSON.stringify(createDefaultHotbar(cfg.id, 1, 0)),
+      autoSettingsJson: JSON.stringify(createDefaultAutoSettings()),
       activeTitle: '初入青墨',
       updatedAt: now,
     };

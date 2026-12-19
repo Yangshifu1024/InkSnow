@@ -63,6 +63,7 @@ export type ActiveModalType =
   | 'npc'
   | 'stall'
   | 'inspect'
+  | 'auto_hunt'
   | 'gm';
 
 export interface ToastNotice {

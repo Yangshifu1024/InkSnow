@@ -75,6 +75,8 @@ export interface ServerPlayerRuntime {
   autoHuntReturning?: boolean;
   lastAutoAttackAt: number;
   lastAutoPotionAt: number;
+  lastAutoBuyAt?: number;
+  lastAutoBuyWarnAt?: number;
   lastAutoLootFullAt?: number;
   lastUnderlevelWarnAt?: number;
   partyId: string | null;

@@ -22,6 +22,10 @@ import {
 } from '@inksnow/shared';
 import type { GameRepository } from '../db/repository.js';
 import type { MonsterSchema } from '../schema/ZoneState.js';
+import {
+  AUTO_BUY_COOLDOWN_MS,
+  tryAutoBuyPotions,
+} from './AutoHuntSystem.js';
 import { markMonsterDamaged } from './MonsterAISystem.js';
 import { handlePlayerDeath, recalculatePlayerStats } from './ProgressionSystem.js';
 import { useConsumableItem } from './ShopAndDyeSystem.js';
@@ -1287,8 +1291,9 @@ export function tickPlayerBuffsAndAuto(params: {
     findNearbyLoot: (maxRadius: number) => { id: string; x: number; z: number } | undefined;
     onPlayerMoved: () => void;
   };
+  onOutOfSupplyRecall?: () => void;
 }): void {
-  const { ctx, repo, monsterSchemas, player, dt, now, hooks, autoLoot } = params;
+  const { ctx, repo, monsterSchemas, player, dt, now, hooks, autoLoot, onOutOfSupplyRecall } = params;
 
   let statsDirty = false;
   if (player.isRageActive && now >= player.rageEndsAt) {
@@ -1324,11 +1329,23 @@ export function tickPlayerBuffsAndAuto(params: {
 
   if (player.isDead) return;
 
-  // 内置自动喝药（优先快捷栏绑定的药水，耗尽后按当前等级可用药水及宝壶兜底）
+  // 内置自动喝药（优先快捷栏绑定的药水，缺货时按随身远程买药设置原价自动补买）
   if (now - player.lastAutoPotionAt >= 1000) {
     let drankAutoPotion = false;
+    let outOfSupplyTriggered = false;
     const hpRatio = (player.hp / Math.max(1, player.stats.maxHp)) * 100;
     if (player.autoSettings.autoPotionHpPct > 0 && hpRatio < player.autoSettings.autoPotionHpPct) {
+      if (player.autoSettings.autoBuyHpPotion) {
+        const buyRes = tryAutoBuyPotions({
+          repo,
+          player,
+          kind: 'hp',
+          now,
+          onNotice: (m) => ctx.sendNotice(player, m),
+          onError: (m) => ctx.sendError(player, m),
+        });
+        if (buyRes.outOfGold) outOfSupplyTriggered = true;
+      }
       const hpCandidates = Array.from(
         new Set(
           [
@@ -1343,10 +1360,12 @@ export function tickPlayerBuffsAndAuto(params: {
           ].filter((x): x is string => Boolean(x)),
         ),
       );
+      let usedHp = false;
       for (const potId of hpCandidates) {
         const hpBefore = player.hp;
         const res = useConsumableItem({ repo, player, itemId: potId });
         if (res.ok) {
+          usedHp = true;
           player.lastAutoPotionAt = now;
           drankAutoPotion = true;
           const healed = Math.max(0, player.hp - hpBefore);
@@ -1365,9 +1384,23 @@ export function tickPlayerBuffsAndAuto(params: {
           break;
         }
       }
+      if (!usedHp && player.autoSettings.autoHunt && !player.autoSettings.autoBuyHpPotion) {
+        outOfSupplyTriggered = true;
+      }
     }
     const mpRatio = (player.mp / Math.max(1, player.stats.maxMp)) * 100;
     if (player.autoSettings.autoPotionMpPct > 0 && mpRatio < player.autoSettings.autoPotionMpPct) {
+      if (player.autoSettings.autoBuyMpPotion) {
+        const buyRes = tryAutoBuyPotions({
+          repo,
+          player,
+          kind: 'mp',
+          now,
+          onNotice: (m) => ctx.sendNotice(player, m),
+          onError: (m) => ctx.sendError(player, m),
+        });
+        if (buyRes.outOfGold) outOfSupplyTriggered = true;
+      }
       const mpCandidates = Array.from(
         new Set(
           [
@@ -1382,10 +1415,12 @@ export function tickPlayerBuffsAndAuto(params: {
           ].filter((x): x is string => Boolean(x)),
         ),
       );
+      let usedMp = false;
       for (const potId of mpCandidates) {
         const mpBefore = player.mp;
         const res = useConsumableItem({ repo, player, itemId: potId });
         if (res.ok) {
+          usedMp = true;
           player.lastAutoPotionAt = now;
           drankAutoPotion = true;
           const restored = Math.max(0, player.mp - mpBefore);
@@ -1404,9 +1439,53 @@ export function tickPlayerBuffsAndAuto(params: {
           break;
         }
       }
+      if (!usedMp && player.autoSettings.autoHunt && !player.autoSettings.autoBuyMpPotion) {
+        outOfSupplyTriggered = true;
+      }
+    }
+    if (
+      !drankAutoPotion &&
+      player.autoSettings.autoHunt &&
+      now - (player.lastAutoBuyAt ?? 0) >= AUTO_BUY_COOLDOWN_MS
+    ) {
+      if (player.autoSettings.autoBuyHpPotion) {
+        tryAutoBuyPotions({
+          repo,
+          player,
+          kind: 'hp',
+          now,
+          onNotice: (m) => ctx.sendNotice(player, m),
+          onError: (m) => ctx.sendError(player, m),
+        });
+      }
+      if (player.autoSettings.autoBuyMpPotion) {
+        tryAutoBuyPotions({
+          repo,
+          player,
+          kind: 'mp',
+          now,
+          onNotice: (m) => ctx.sendNotice(player, m),
+          onError: (m) => ctx.sendError(player, m),
+        });
+      }
     }
     if (drankAutoPotion) {
       ctx.syncPlayerState(player);
+    }
+    if (outOfSupplyTriggered && player.autoSettings.autoHunt) {
+      const action = player.autoSettings.autoOutOfSupplyAction;
+      if (action === 'stop') {
+        clearPlayerAutoHunt(player);
+        ctx.syncPlayerState(player);
+        ctx.sendError(player, '补给耗尽，已自动停止挂机');
+        return;
+      }
+      if (action === 'recall') {
+        clearPlayerAutoHunt(player);
+        onOutOfSupplyRecall?.();
+        ctx.syncPlayerState(player);
+        return;
+      }
     }
   }
 
@@ -1424,8 +1503,9 @@ export function tickPlayerBuffsAndAuto(params: {
     if (!player.autoHuntOrigin) {
       player.autoHuntOrigin = { x: player.x, z: player.z };
     }
+    const huntRadius = player.autoSettings.autoHuntRadius || AUTO_HUNT_MAX_LEASH_RADIUS;
     const distFromOrigin = distance2D(player, player.autoHuntOrigin);
-    if (distFromOrigin > AUTO_HUNT_MAX_LEASH_RADIUS) {
+    if (distFromOrigin > huntRadius) {
       player.autoHuntReturning = true;
       player.autoTargetMonsterId = null;
     }
@@ -1502,7 +1582,7 @@ export function tickPlayerBuffsAndAuto(params: {
         return;
       }
 
-      target = findNearestAliveMonster(ctx.monsters, player.x, player.z, 35, player.level);
+      target = findNearestAliveMonster(ctx.monsters, player.x, player.z, huntRadius, player.level);
       player.autoTargetMonsterId = target?.id ?? null;
     }
     syncAutoTargetIfChanged();
@@ -1589,6 +1669,14 @@ function findNearestAliveMonster(
 
 export function pickAutoSkill(player: ServerPlayerRuntime, now: number): AnySkillId {
   const order = SKILL_ORDER_BY_SECT[player.sect];
+  if (player.autoSettings?.autoUseSkills === false) {
+    return order[0];
+  }
+  const minMpPct = player.autoSettings?.autoSkillMinMpPct ?? 0;
+  const maxMp = Math.max(1, player.stats?.maxMp ?? 1);
+  if (minMpPct > 0 && (player.mp / maxMp) * 100 < minMpPct) {
+    return order[0];
+  }
   const slots = player.hotbar?.skills ?? [];
   // 仅读取放到快捷栏（1–5 槽位）的技能，按槽位顺序释放首个可用技能
   for (let i = 0; i < slots.length; i++) {

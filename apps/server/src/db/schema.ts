@@ -38,6 +38,7 @@ export const characters = sqliteTable('characters', {
   hideCloak: integer('hide_cloak').notNull(),
   cosmeticOverridesJson: text('cosmetic_overrides_json').notNull(),
   hotbarJson: text('hotbar_json').notNull(),
+  autoSettingsJson: text('auto_settings_json').notNull(),
   gender: text('gender').notNull(),
   activeTitle: text('active_title').notNull(),
   updatedAt: integer('updated_at').notNull(),

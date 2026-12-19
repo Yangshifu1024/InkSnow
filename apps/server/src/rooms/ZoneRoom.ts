@@ -19,14 +19,19 @@ import {
   distance2D,
   expRequiredForParagon,
   expToNextLevel,
+  hasAnyAutoDisposeRule,
+  isAutoLootItemAllowed,
   isInsideSafeZone,
   isLevelLockedByTier,
+  parsePersistedAutoSettings,
   resolveMapMovement,
+  sanitizeAutoSettingsPatch,
   sanitizeHotbarConfig,
   scaleMonsterTemplateForParagonTier,
   type AnyQigongId,
   type AnySkillId,
   type AttackRequestMessage,
+  type AutoSettings,
   type CloakDye,
   type CombatEvent,
   type CosmeticOverrides,
@@ -59,6 +64,10 @@ import {
 } from '../services/rateLimiter.js';
 import type { SessionRegistry } from '../services/sessionRegistry.js';
 import type { SocialService } from '../services/socialService.js';
+import {
+  collectActiveQuestItemIds,
+  processAutoDisposeItem,
+} from '../systems/AutoHuntSystem.js';
 import {
   activatePlayerRage,
   clearPlayerAutoHunt,
@@ -345,11 +354,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       cooldowns: {},
       stats: null as never,
       hotbar,
-      autoSettings: {
-        autoPotionHpPct: 50,
-        autoPotionMpPct: 50,
-        autoHunt: false,
-      },
+      autoSettings: parsePersistedAutoSettings(row.autoSettingsJson),
       autoTargetMonsterId: null,
       lastAutoAttackAt: 0,
       lastAutoPotionAt: 0,
@@ -975,23 +980,12 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       }
     });
 
-    handle<{
-      autoPotionHpPct?: number;
-      autoPotionMpPct?: number;
-      autoHunt?: boolean;
-    }>('update_auto_settings', (player, payload, ctx) => {
-      if (typeof payload?.autoPotionHpPct === 'number') {
-        player.autoSettings.autoPotionHpPct = Math.max(
-          0,
-          Math.min(95, Math.floor(payload.autoPotionHpPct)),
-        );
-      }
-      if (typeof payload?.autoPotionMpPct === 'number') {
-        player.autoSettings.autoPotionMpPct = Math.max(
-          0,
-          Math.min(95, Math.floor(payload.autoPotionMpPct)),
-        );
-      }
+    handle<Partial<AutoSettings>>('update_auto_settings', (player, payload, ctx) => {
+      const sanitized = sanitizeAutoSettingsPatch(player.autoSettings, payload);
+      player.autoSettings = {
+        ...sanitized,
+        autoHunt: player.autoSettings.autoHunt,
+      };
       if (typeof payload?.autoHunt === 'boolean') {
         if (payload.autoHunt && player.stall) {
           ctx.sendError(player, '摆摊中无法开启挂机，请先收摊');
@@ -1012,6 +1006,7 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
           }
         }
       }
+      persistFullPlayer(this.deps.repo, player);
       ctx.syncPlayerState(player);
     });
 
@@ -1759,13 +1754,27 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
     now: number,
     maxRadius: number,
   ): ServerLootRuntime | undefined {
+    if (!player.autoSettings.autoLootEnabled) return undefined;
     const skipItemsForFullBag =
       typeof player.lastAutoLootFullAt === 'number' && now - player.lastAutoLootFullAt < 5000;
+    const activeCollect = collectActiveQuestItemIds(player);
     let best: ServerLootRuntime | undefined;
     let bestDist = maxRadius;
     for (const loot of this.loots.values()) {
       if (!this.canPlayerClaimLoot(player, loot, now)) continue;
-      if (skipItemsForFullBag && loot.itemInstance) continue;
+      if (loot.itemInstance) {
+        if (skipItemsForFullBag) continue;
+        if (
+          !isAutoLootItemAllowed(
+            loot.itemInstance.itemId,
+            loot.itemInstance.rarity,
+            player.autoSettings,
+            activeCollect,
+          )
+        ) {
+          continue;
+        }
+      }
       const d = distance2D(player, loot);
       if (d <= bestDist) {
         bestDist = d;
@@ -1779,10 +1788,25 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
     player: ServerPlayerRuntime,
     targetLootId?: string,
     radius = ZoneRoom.LOOT_PICKUP_RADIUS,
+    isAutoMode = false,
   ): { ok: boolean; pickedCount: number; bagFull: boolean; message?: string } {
     const now = Date.now();
+    const activeCollect = collectActiveQuestItemIds(player);
+    const shouldAutoDispose = hasAnyAutoDisposeRule(player.autoSettings);
     const candidates: Array<{ loot: ServerLootRuntime; dist: number; isTarget: boolean }> = [];
     for (const loot of this.loots.values()) {
+      if (
+        isAutoMode &&
+        loot.itemInstance &&
+        !isAutoLootItemAllowed(
+          loot.itemInstance.itemId,
+          loot.itemInstance.rarity,
+          player.autoSettings,
+          activeCollect,
+        )
+      ) {
+        continue;
+      }
       const d = distance2D(player, loot);
       if (d <= radius) {
         candidates.push({
@@ -1821,12 +1845,19 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
     let pickedCount = 0;
     let totalGold = 0;
     let bagFull = false;
+    let autoSalvagedCount = 0;
+    let autoSalvagedFragments = 0;
+    let autoSoldCount = 0;
+    let autoSoldGold = 0;
     const itemCounts = new Map<string, number>();
 
     for (const { loot } of candidates) {
       if (!this.canPlayerClaimLoot(player, loot, now)) continue;
       if (loot.itemInstance) {
         const tpl = ITEM_TEMPLATES[loot.itemInstance.itemId];
+        const prevQtyByUid = shouldAutoDispose
+          ? new Map(player.inventory.map((it) => [it.uid, it.quantity]))
+          : null;
         const added = addInventoryById(
           player,
           loot.itemInstance.itemId,
@@ -1839,6 +1870,35 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
         }
         const label = tpl ? tpl.name : loot.itemInstance.itemId;
         itemCounts.set(label, (itemCounts.get(label) ?? 0) + loot.itemInstance.quantity);
+
+        if (prevQtyByUid) {
+          const targets: Array<{ uid: string; maxQty?: number }> = [];
+          for (const entry of player.inventory) {
+            const prevQty = prevQtyByUid.get(entry.uid);
+            if (prevQty === undefined) {
+              targets.push({ uid: entry.uid });
+            } else if (entry.quantity > prevQty) {
+              targets.push({ uid: entry.uid, maxQty: entry.quantity - prevQty });
+            }
+          }
+          for (const target of targets) {
+            const disposeRes = processAutoDisposeItem({
+              player,
+              itemUid: target.uid,
+              activeCollectItemIds: activeCollect,
+              ...(target.maxQty !== undefined ? { maxQty: target.maxQty } : {}),
+            });
+            if (disposeRes.action === 'salvage') {
+              autoSalvagedCount++;
+              autoSalvagedFragments += disposeRes.fragmentsGained;
+              totalGold += disposeRes.goldGained;
+            } else if (disposeRes.action === 'sell') {
+              autoSoldCount += Math.max(1, disposeRes.soldQty);
+              autoSoldGold += disposeRes.goldGained;
+              totalGold += disposeRes.goldGained;
+            }
+          }
+        }
       }
       if (loot.gold > 0) {
         player.gold += loot.gold;
@@ -1864,6 +1924,17 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
         parts.push(`等${entries.length}项物品`);
       }
       let msg = parts.length > 0 ? `拾取「${parts.join('、')}」` : `拾取 ${pickedCount} 份战利品`;
+      const autoNotes: string[] = [];
+      if (autoSalvagedCount > 0) {
+        autoNotes.push(`自动分解${autoSalvagedCount}件${autoSalvagedFragments > 0 ? `+${autoSalvagedFragments}碎片` : ''}`);
+      }
+      if (autoSoldCount > 0) {
+        autoNotes.push(`自动卖出${autoSoldCount}件+${autoSoldGold}两`);
+      }
+      if (autoNotes.length > 0) {
+        msg += `（${autoNotes.join('；')}）`;
+        persistFullPlayer(this.deps.repo, player);
+      }
       if (bagFull) {
         msg += '（背包已满，部分物品未拾取）';
       }
@@ -1973,8 +2044,9 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
         },
         autoLoot: {
           sweepInRange: () => {
+            if (!player.autoSettings.autoLootEnabled) return;
             if (!this.findNearestAutoLoot(player, now, ZoneRoom.LOOT_PICKUP_RADIUS)) return;
-            const res = this.pickupNearbyLoot(player);
+            const res = this.pickupNearbyLoot(player, undefined, ZoneRoom.LOOT_PICKUP_RADIUS, true);
             if (res.bagFull && res.pickedCount === 0) {
               player.lastAutoLootFullAt = now;
             }
@@ -1992,6 +2064,20 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
               z: player.z,
             });
           },
+        },
+        onOutOfSupplyRecall: () => {
+          if (player.activeCast || player.isDead || player.stall) return;
+          if (now < (player.recallCooldownEndsAt ?? 0)) {
+            ctx.sendError(player, '补给耗尽且回城调息冷却中，已停止挂机');
+            return;
+          }
+          player.activeCast = {
+            kind: 'recall',
+            label: '回城（补给耗尽）',
+            startedAt: now,
+            endsAt: now + RECALL_SKILL_CAST_MS,
+          };
+          ctx.sendNotice(player, '补给耗尽，已停止挂机并开始 5 秒安全回城');
         },
       });
 

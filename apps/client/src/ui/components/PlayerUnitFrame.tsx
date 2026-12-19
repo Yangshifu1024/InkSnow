@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   FACTION_LABELS,
   SECT_LABELS,
+  formatAutoSettingsSummary,
   type PlayerSelfSnapshot,
 } from '@inksnow/shared';
 import { zoneClient } from '../../net/colyseusClient.js';
@@ -234,7 +235,7 @@ export function PlayerUnitFrame({
         </div>
       </div>
 
-      {/* 正下方 3 枚竹玉小徽钮：和平/PK、自动吃药、一键挂机 */}
+      {/* 正下方 3 枚竹玉小徽钮：和平/PK、挂机设置、一键挂机 */}
       <div className="ml-[86px] mt-1.5 flex items-center gap-1.5">
         <button
           type="button"
@@ -257,7 +258,7 @@ export function PlayerUnitFrame({
         <button
           type="button"
           onClick={onToggleAutoConfig}
-          title="设置气血/内力自动补药阈值"
+          title={`挂机设置（${formatAutoSettingsSummary(self.autoSettings)}）`}
           className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-bold leading-none ${
             showAutoConfig
               ? 'inksnow-hud-medallion-active'
@@ -265,7 +266,7 @@ export function PlayerUnitFrame({
           }`}
         >
           <PotionGourdIcon className="h-3.5 w-3.5" />
-          <span>吃药 {self.autoSettings.autoPotionHpPct}%</span>
+          <span>挂机设置</span>
         </button>
 
         <button
@@ -275,7 +276,7 @@ export function PlayerUnitFrame({
               autoHunt: !self.autoSettings.autoHunt,
             })
           }
-          title="开启/停止围绕当前坐标 35m 范围自动挂机"
+          title={`开启/停止围绕当前坐标 ${self.autoSettings.autoHuntRadius}m 范围自动挂机`}
           className={`relative flex items-center gap-1 overflow-hidden rounded-full px-2.5 py-1 text-[10.5px] font-bold leading-none ${
             self.autoSettings.autoHunt
               ? 'inksnow-hud-medallion-active'
@@ -292,52 +293,6 @@ export function PlayerUnitFrame({
           <span>{self.autoSettings.autoHunt ? '挂机中' : '挂机'}</span>
         </button>
       </div>
-
-      {/* 自动吃药宣纸小浮笺 */}
-      {showAutoConfig && (
-        <div className="inksnow-paper-panel inksnow-fade-up ml-[86px] mt-1.5 w-[238px] rounded-xl p-3 text-[11px] text-[#2c2218]">
-          <label className="block font-medium">
-            气血低于{' '}
-            <span className="font-bold text-[#a82d20] tabular-nums">
-              {self.autoSettings.autoPotionHpPct}%
-            </span>{' '}
-            自动补血
-            <input
-              type="range"
-              min={0}
-              max={90}
-              step={5}
-              value={self.autoSettings.autoPotionHpPct}
-              onChange={(e) =>
-                zoneClient.sendUpdateAutoSettings({
-                  autoPotionHpPct: Number(e.target.value),
-                })
-              }
-              className="mt-1 w-full accent-[#b83324]"
-            />
-          </label>
-          <label className="mt-2 block font-medium">
-            内力低于{' '}
-            <span className="font-bold text-[#1d637f] tabular-nums">
-              {self.autoSettings.autoPotionMpPct}%
-            </span>{' '}
-            自动回蓝
-            <input
-              type="range"
-              min={0}
-              max={90}
-              step={5}
-              value={self.autoSettings.autoPotionMpPct}
-              onChange={(e) =>
-                zoneClient.sendUpdateAutoSettings({
-                  autoPotionMpPct: Number(e.target.value),
-                })
-              }
-              className="mt-1 w-full accent-[#2f7f9e]"
-            />
-          </label>
-        </div>
-      )}
     </div>
   );
 }

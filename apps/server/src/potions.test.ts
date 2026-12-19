@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   ITEM_TEMPLATES,
   computeItemUnitSellPrice,
+  createDefaultAutoSettings,
   createDefaultHotbar,
   formatPoolAmount,
 } from '@inksnow/shared';
@@ -83,11 +84,7 @@ function makeRuntime(
     quests: [],
     cooldowns: {},
     hotbar: createDefaultHotbar('blade', 80, 5),
-    autoSettings: {
-      autoPotionHpPct: 50,
-      autoPotionMpPct: 50,
-      autoHunt: false,
-    },
+    autoSettings: createDefaultAutoSettings(),
     autoTargetMonsterId: null,
     autoHuntOrigin: null,
     autoHuntReturning: false,
