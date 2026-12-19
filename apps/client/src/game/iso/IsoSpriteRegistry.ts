@@ -375,6 +375,8 @@ export class IsoSpriteRegistry {
   private cloakSheets = new Map<string, LoadedBakedCharacterSheet>();
   private cloakPromises = new Map<string, Promise<LoadedBakedCharacterSheet | null>>();
   private cloakTextures = new Map<string, Texture>();
+  private itemIconTextures = new Map<string, Texture>();
+  private itemIconPromises = new Map<string, Promise<Texture | null>>();
   private propTextures = new Map<string, Texture>();
   private initPromise: Promise<void> | null = null;
   private disposed = false;
@@ -697,6 +699,29 @@ export class IsoSpriteRegistry {
     return { texture, tier: info.tier, isLegendary: info.isLegendary };
   }
 
+  getItemIconTexture(url: string): Texture | null {
+    return this.itemIconTextures.get(url) ?? null;
+  }
+
+  ensureItemIconTexture(url: string): Promise<Texture | null> {
+    const cached = this.itemIconTextures.get(url);
+    if (cached) return Promise.resolve(cached);
+    const pending = this.itemIconPromises.get(url);
+    if (pending) return pending;
+
+    const loadUrl = url.startsWith('/') ? `.${url}` : url;
+    const promise = Assets.load<Texture>(loadUrl)
+      .then((tex) => {
+        if (!this.disposed && tex) {
+          this.itemIconTextures.set(url, tex);
+        }
+        return tex ?? null;
+      })
+      .catch(() => null);
+    this.itemIconPromises.set(url, promise);
+    return promise;
+  }
+
   getBuilding(assetKey: string): LoadedBakedBuilding | null {
     return this.buildingTextures.get(assetKey) ?? null;
   }
@@ -1009,5 +1034,7 @@ export class IsoSpriteRegistry {
     this.npcTextures.clear();
     this.monsterTextures.clear();
     this.cloakTextures.clear();
+    this.itemIconTextures.clear();
+    this.itemIconPromises.clear();
   }
 }

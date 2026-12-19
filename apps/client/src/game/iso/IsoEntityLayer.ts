@@ -4,6 +4,7 @@ import {
   ITEM_TEMPLATES,
   MONSTER_TEMPLATES,
   getEnhanceVfxSpec,
+  getItemDisplayName,
   getNpcsForMap,
   worldToIsoScreen,
   worldYawToIsoDir,
@@ -16,6 +17,7 @@ import {
   type SectId,
 } from '@inksnow/shared';
 import type { ZoneStateLike } from '../../net/colyseusClient.js';
+import { getItemIconUrl } from '../../ui/itemIcons.js';
 import {
   resolveMonsterDirectionRow,
   type BakedCharacterMeta,
@@ -298,6 +300,36 @@ export interface IsoNpcEntity {
   questIndicator: NpcQuestIndicatorKind;
 }
 
+export interface GroundLootVisualSpec {
+  kind: 'item' | 'silver';
+  iconUrl: string | null;
+  iconSizePx: number;
+  label: string;
+}
+
+export function resolveGroundLootVisualSpec(params: {
+  itemId: string;
+  gold: number;
+  rarity: ItemRarity;
+  faction: Faction;
+}): GroundLootVisualSpec {
+  const { itemId, gold, rarity, faction } = params;
+  if (itemId) {
+    const tpl = ITEM_TEMPLATES[itemId];
+    const iconSizePx =
+      rarity === 'legendary' || rarity === 'epic' ? 36 : rarity === 'rare' ? 33 : 30;
+    const label = tpl ? getItemDisplayName(tpl, faction) : itemId;
+    const iconUrl = getItemIconUrl(itemId, faction);
+    return { kind: 'item', iconUrl, iconSizePx, label };
+  }
+  return {
+    kind: 'silver',
+    iconUrl: null,
+    iconSizePx: 26,
+    label: `${gold} 碎银`,
+  };
+}
+
 export interface IsoLootEntity {
   id: string;
   itemId: string;
@@ -308,6 +340,8 @@ export interface IsoLootEntity {
   z: number;
   root: Container;
   glowG: Graphics;
+  iconContainer: Container;
+  baseIconY: number;
 }
 
 const RARITY_HEX: Record<ItemRarity, number> = {
@@ -650,7 +684,7 @@ export function pickIsoEntityAt(
   let bestLoot: { id: string; sy: number } | null = null;
   for (const l of entities.loots) {
     const scr = worldToIsoScreen(l.x, l.z);
-    if (Math.abs(sx - scr.sx) <= 38 && sy >= scr.sy - 42 && sy <= scr.sy + 18) {
+    if (Math.abs(sx - scr.sx) <= 38 && sy >= scr.sy - 56 && sy <= scr.sy + 18) {
       if (!bestLoot || scr.sy > bestLoot.sy) {
         bestLoot = { id: l.id, sy: scr.sy };
       }
@@ -717,6 +751,7 @@ export class IsoEntityLayer {
   readonly loots = new Map<string, IsoLootEntity>();
   private lastQuestSelf: QuestIndicatorSelfView | null = null;
   private localReturnCastActive = false;
+  private localFaction: Faction = 'none';
   private bridges: IsoBridgeSpan[] = [];
   private hills: IsoHillMound[] = [];
 
@@ -932,6 +967,10 @@ export class IsoEntityLayer {
   }
 
   syncState(state: ZoneStateLike, localSessionId: string): void {
+    const localPlayer = state.players?.get(localSessionId);
+    if (localPlayer) {
+      this.localFaction = safeFaction(localPlayer.faction);
+    }
     // 1. Players
     const activePlayers = new Set<string>();
     state.players.forEach((p, sid) => {
@@ -1434,31 +1473,97 @@ export class IsoEntityLayer {
     const rarity = (l.rarity as ItemRarity) || 'common';
     const color = RARITY_HEX[rarity] ?? 0xe2e8f0;
     const scr = worldToIsoScreen(l.x, l.z);
+    const terrainLift = Math.max(
+      computeBridgeArchLiftPx(l.x, l.z, this.bridges),
+      computeHillMoundLiftPx(l.x, l.z, this.hills),
+    );
     const root = new Container();
-    root.position.set(scr.sx, scr.sy);
+    root.position.set(scr.sx, scr.sy - terrainLift);
     root.zIndex = Math.round(scr.sy) - 2;
 
+    const spec = resolveGroundLootVisualSpec({
+      itemId: l.itemId,
+      gold: l.gold,
+      rarity,
+      faction: this.localFaction,
+    });
+
     const glowG = new Graphics();
-    glowG.ellipse(0, 0, 18, 9).fill({ color, alpha: 0.25 }).stroke({ color, width: 2, alpha: 0.85 });
+    glowG.ellipse(0, 2, 14, 6.5).fill({ color: 0x0f172a, alpha: 0.32 });
+    glowG
+      .ellipse(0, 0, 17, 8.5)
+      .fill({ color, alpha: 0.22 })
+      .stroke({ color, width: 1.8, alpha: 0.85 });
     if (rarity !== 'common') {
-      glowG.rect(-3, -46, 6, 46).fill({ color, alpha: 0.28 });
+      glowG.rect(-3, -52, 6, 52).fill({ color, alpha: 0.24 });
     }
     root.addChild(glowG);
 
-    const bag = new Graphics();
-    if (l.gold > 0 && !l.itemId) {
-      bag.circle(0, -7, 8).fill({ color: 0xfbbf24 }).stroke({ color: 0x78350f, width: 1.5 });
-    } else {
-      bag.roundRect(-9, -15, 18, 15, 5).fill({ color: 0x92400e }).stroke({ color, width: 2 });
-      bag.rect(-3, -17, 6, 4).fill({ color: 0xfde047 });
-    }
-    root.addChild(bag);
+    const baseIconY = spec.kind === 'item' ? -19 : -12;
+    const iconContainer = new Container();
+    iconContainer.position.set(0, baseIconY);
 
-    const labelStr = l.itemId
-      ? ITEM_TEMPLATES[l.itemId]?.name ?? l.itemId
-      : `${l.gold} 碎银`;
+    if (spec.kind === 'item' && spec.iconUrl) {
+      const halo = new Graphics();
+      halo
+        .circle(0, 0, spec.iconSizePx * 0.44)
+        .fill({ color, alpha: rarity === 'common' ? 0.14 : 0.24 });
+      iconContainer.addChild(halo);
+
+      const fallbackBag = new Graphics();
+      fallbackBag
+        .roundRect(-9, -7, 18, 15, 5)
+        .fill({ color: 0x92400e })
+        .stroke({ color, width: 2 });
+      fallbackBag.rect(-3, -9, 6, 4).fill({ color: 0xfde047 });
+      iconContainer.addChild(fallbackBag);
+
+      const iconSprite = new Sprite(Texture.EMPTY);
+      iconSprite.anchor.set(0.5, 0.5);
+      iconSprite.visible = false;
+      iconContainer.addChild(iconSprite);
+
+      const applyTex = (tex: Texture) => {
+        if (root.destroyed || iconSprite.destroyed) return;
+        iconSprite.texture = tex;
+        const maxSide = Math.max(1, tex.width, tex.height);
+        iconSprite.scale.set(spec.iconSizePx / maxSide);
+        iconSprite.visible = true;
+        fallbackBag.visible = false;
+      };
+
+      const cached = this.registry.getItemIconTexture(spec.iconUrl);
+      if (cached) {
+        applyTex(cached);
+      } else {
+        void this.registry.ensureItemIconTexture(spec.iconUrl).then((tex) => {
+          if (tex) applyTex(tex);
+        });
+      }
+    } else if (spec.kind === 'silver') {
+      const ingot = new Graphics();
+      // Faceted low-poly silver ingot (元宝)
+      ingot
+        .poly([-11, 2, -8, -5, 8, -5, 11, 2, 7, 7, -7, 7])
+        .fill({ color: 0xe2e8f0 })
+        .stroke({ color: 0x334155, width: 1.5 });
+      ingot.poly([-11, 2, -6, 1, 6, 1, 11, 2, 7, 7, -7, 7]).fill({ color: 0x94a3b8 });
+      ingot.poly([-5, -4, 0, -9, 5, -4, 4, 0, -4, 0]).fill({ color: 0xf8fafc });
+      ingot.poly([-2, -5, 0, -7, 2, -5, 0, -2]).fill({ color: 0xfde68a });
+      iconContainer.addChild(ingot);
+    } else {
+      const fallbackBag = new Graphics();
+      fallbackBag
+        .roundRect(-9, -7, 18, 15, 5)
+        .fill({ color: 0x92400e })
+        .stroke({ color, width: 2 });
+      fallbackBag.rect(-3, -9, 6, 4).fill({ color: 0xfde047 });
+      iconContainer.addChild(fallbackBag);
+    }
+    root.addChild(iconContainer);
+
     const lbl = new Text({
-      text: l.quantity > 1 ? `${labelStr}×${l.quantity}` : labelStr,
+      text: l.quantity > 1 ? `${spec.label}×${l.quantity}` : spec.label,
       style: {
         fontFamily: '"Microsoft YaHei", sans-serif',
         fontSize: 10,
@@ -1468,7 +1573,7 @@ export class IsoEntityLayer {
       },
     });
     lbl.anchor.set(0.5, 1);
-    lbl.position.set(0, -20);
+    lbl.position.set(0, spec.kind === 'item' ? -(spec.iconSizePx + 8) : -24);
     root.addChild(lbl);
 
     makeHitAreaEvent(root);
@@ -1484,6 +1589,8 @@ export class IsoEntityLayer {
       z: l.z,
       root,
       glowG,
+      iconContainer,
+      baseIconY,
     };
   }
 
@@ -2074,6 +2181,8 @@ export class IsoEntityLayer {
     // Gentle float on loots
     for (const l of this.loots.values()) {
       l.glowG.alpha = 0.65 + Math.sin(nowSec * 4.5 + l.x) * 0.25;
+      l.iconContainer.position.y =
+        l.baseIconY + Math.sin(nowSec * 3.8 + l.x * 1.3 + l.z) * 2.4;
     }
   }
 

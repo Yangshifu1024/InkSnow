@@ -11,6 +11,7 @@ import {
   computeOverheadBarWidths,
   computePlayerSpriteScale,
   pickIsoEntityAt,
+  resolveGroundLootVisualSpec,
 } from './IsoEntityLayer.js';
 import {
   AUTO_ATTACK_CD_BUFFER_MS,
@@ -1164,5 +1165,75 @@ describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
       showOverheadUi: true,
       shouldTriggerDespawnPuff: false,
     });
+  });
+
+  it('resolves ground loot item icons, faction-aware labels, rarity sizes, and silver ingots', () => {
+    // Material drop
+    expect(
+      resolveGroundLootVisualSpec({
+        itemId: 'boar_tusk',
+        gold: 0,
+        rarity: 'common',
+        faction: 'none',
+      }),
+    ).toEqual({
+      kind: 'item',
+      iconUrl: '/assets/iso/icons/materials/boar_tusk.png',
+      iconSizePx: 30,
+      label: '野猪獠牙',
+    });
+
+    // Rare armor drop
+    expect(
+      resolveGroundLootVisualSpec({
+        itemId: 'iron_armor',
+        gold: 0,
+        rarity: 'rare',
+        faction: 'righteous',
+      }),
+    ).toEqual({
+      kind: 'item',
+      iconUrl: '/assets/iso/icons/armors/iron_armor.png',
+      iconSizePx: 33,
+      label: '玄铁重甲',
+    });
+
+    // Legendary dual-faction weapon drop
+    const evilBlade = resolveGroundLootVisualSpec({
+      itemId: 'blade_wp_lv100',
+      gold: 0,
+      rarity: 'legendary',
+      faction: 'evil',
+    });
+    expect(evilBlade.kind).toBe('item');
+    expect(evilBlade.iconUrl).toBe('/assets/iso/icons/weapons/blade_wp_lv100_evil.png');
+    expect(evilBlade.iconSizePx).toBe(36);
+
+    // Pure silver drop
+    expect(
+      resolveGroundLootVisualSpec({
+        itemId: '',
+        gold: 88,
+        rarity: 'common',
+        faction: 'none',
+      }),
+    ).toEqual({
+      kind: 'silver',
+      iconUrl: null,
+      iconSizePx: 26,
+      label: '88 碎银',
+    });
+
+    // Clicking the raised loot label (-50px) picks the loot cleanly
+    const loot = { id: 'loot_icon_hit', x: 12, z: 12 };
+    const scr = worldToIsoScreen(loot.x, loot.z);
+    expect(
+      pickIsoEntityAt(scr.sx, scr.sy - 50, loot.x, loot.z, {
+        monsters: [],
+        npcs: [],
+        loots: [loot],
+        players: [],
+      }),
+    ).toEqual({ kind: 'loot', id: 'loot_icon_hit' });
   });
 });
