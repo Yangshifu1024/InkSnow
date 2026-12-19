@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isoScreenDirToWorld } from '@inksnow/shared';
 import {
+  buildProjectedNavPath,
   getIsoMapPixelsPerMeter,
   isoMapPointToWorld,
   isoRadarPointToWorld,
@@ -94,5 +95,35 @@ describe('@inksnow/client 2.5D isometric map projection', () => {
       radius * getIsoMapPixelsPerMeter(320, 500),
       5,
     );
+  });
+
+  it('projects auto-pathfinding routes consistently for empty, single, and multi-waypoint paths', () => {
+    const projectFull = (x: number, z: number) => worldToIsoMapPoint(x, z, 320, 500);
+    const projectRadar = (x: number, z: number) =>
+      worldToIsoRadarPoint(x, z, 0, 0, 130, 156);
+
+    expect(buildProjectedNavPath({ x: 0, z: 0 }, [], projectFull)).toBeNull();
+
+    const single = buildProjectedNavPath({ x: 0, z: 0 }, [{ x: 40, z: -20 }], projectFull);
+    expect(single).not.toBeNull();
+    expect(single!.points).toHaveLength(2);
+    expect(single!.dest).toEqual(projectFull(40, -20));
+    expect(single!.pointsAttr).toBe(
+      `0.0,0.0 ${single!.dest.mx.toFixed(1)},${single!.dest.my.toFixed(1)}`,
+    );
+
+    const multi = buildProjectedNavPath(
+      { x: 0, z: 0 },
+      [
+        { x: 20, z: 0 },
+        { x: 20, z: 30 },
+        { x: -10, z: 30 },
+      ],
+      projectRadar,
+    );
+    expect(multi).not.toBeNull();
+    expect(multi!.points).toHaveLength(4);
+    expect(multi!.dest).toEqual(projectRadar(-10, 30));
+    expect(multi!.pointsAttr.split(' ')).toHaveLength(4);
   });
 });

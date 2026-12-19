@@ -664,6 +664,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
       } else {
         this.waypoints = [clamped];
       }
+      this.lastHudSyncAt = 0;
       this.mapRenderer?.spawnClickRipple(clamped.x, clamped.z);
     };
 
@@ -853,6 +854,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
           break;
         case 'KeyX':
           this.waypoints = [];
+          this.lastHudSyncAt = 0;
           this.pursueRequest = null;
           this.autoAttackTarget = null;
           this.pendingLootId = null;
@@ -942,6 +944,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
     } else {
       this.waypoints = [{ x: npc.x, z: npc.z }];
     }
+    this.lastHudSyncAt = 0;
   }
 
   private pickupLootWithWalk(lootId: string): void {
@@ -968,6 +971,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
     } else {
       this.waypoints = [{ x: loot.x, z: loot.z }];
     }
+    this.lastHudSyncAt = 0;
     this.mapRenderer?.spawnClickRipple(loot.x, loot.z);
   }
 
@@ -990,6 +994,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
     } else {
       this.waypoints = [{ x: wp.x, z: wp.z }];
     }
+    this.lastHudSyncAt = 0;
     this.mapRenderer?.spawnClickRipple(wp.x, wp.z, 0x38bdf8);
   }
 
@@ -1026,6 +1031,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
         });
         const switchedTarget = this.autoAttackTarget?.targetId !== action.id;
         this.waypoints = [];
+        this.lastHudSyncAt = 0;
         this.pendingLootId = null;
         this.onArriveAction = null;
         this.autoAttackTarget = { targetType: 'monster', targetId: action.id };
@@ -1041,6 +1047,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
           target: { kind: 'player', id: action.id },
         });
         this.waypoints = [];
+        this.lastHudSyncAt = 0;
         this.pendingLootId = null;
         this.onArriveAction = null;
         this.autoAttackTarget = null;
@@ -1084,6 +1091,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
     if ((!wasAuto && meta.isAutoHunt) || meta.isDead || this.isStalling) {
       this.autoAttackTarget = null;
       this.waypoints = [];
+      this.lastHudSyncAt = 0;
       this.pendingLootId = null;
       this.onArriveAction = null;
       this.pursueRequest = null;
@@ -1123,6 +1131,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
       this.entityLayer?.setLocalReturnCastActive(nextCast?.kind === 'recall');
       if (nextCast?.kind === 'recall' && prevCast?.kind !== 'recall') {
         this.waypoints = [];
+        this.lastHudSyncAt = 0;
         this.pursueRequest = null;
         this.autoAttackTarget = null;
         this.pendingLootId = null;
@@ -1338,6 +1347,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
     this.autoAttackTarget = null;
     this.pendingSkillCooldowns.clear();
     this.waypoints = [];
+    this.lastHudSyncAt = 0;
     this.pendingLootId = null;
     this.onArriveAction = null;
 
@@ -1425,6 +1435,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
         }
       }
       this.waypoints = [];
+      this.lastHudSyncAt = 0;
       this.pursueRequest = null;
       this.pendingLootId = null;
       this.onArriveAction = null;
@@ -1475,6 +1486,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
 
     if (!targetId) return;
     this.waypoints = [];
+    this.lastHudSyncAt = 0;
     this.pendingLootId = null;
     this.onArriveAction = null;
     this.pursueRequest = {
@@ -1501,6 +1513,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
     } else {
       this.waypoints = [clamped];
     }
+    this.lastHudSyncAt = 0;
     this.mapRenderer?.spawnClickRipple(clamped.x, clamped.z);
   }
 
@@ -1663,6 +1676,13 @@ export class IsoWorldEngine implements WorldCanvasHandle {
       minimapDots,
       nearestLootId: this.findNearestLootId(local),
       castBar: hudCastBar,
+      navPath:
+        !this.isDead && !this.isStalling && this.waypoints.length > 0
+          ? this.waypoints.map((w) => ({
+              x: Number(w.x.toFixed(1)),
+              z: Number(w.z.toFixed(1)),
+            }))
+          : [],
     };
   }
 
@@ -1748,6 +1768,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
           if (!targetLoot) {
             this.pendingLootId = null;
             this.waypoints = [];
+            this.lastHudSyncAt = 0;
             this.onArriveAction = null;
           } else if (
             !shouldWalkToLoot(
@@ -1761,6 +1782,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
             const lootId = this.pendingLootId;
             this.pendingLootId = null;
             this.waypoints = [];
+            this.lastHudSyncAt = 0;
             this.onArriveAction = null;
             this.callbacks.onPickupLoot?.(lootId);
           }
@@ -1777,6 +1799,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
           if (dist <= stopDist) {
             this.waypoints.shift();
             if (this.waypoints.length === 0) {
+              this.lastHudSyncAt = 0;
               const fn = this.onArriveAction;
               this.onArriveAction = null;
               this.pendingLootId = null;
@@ -1936,7 +1959,11 @@ export class IsoWorldEngine implements WorldCanvasHandle {
 
       // HUD <=10Hz throttled sync
       const hudIntervalMs =
-        isMovingVisual || this.selectedTarget || this.autoAttackTarget || this.activeCastBar
+        isMovingVisual ||
+        this.waypoints.length > 0 ||
+        this.selectedTarget ||
+        this.autoAttackTarget ||
+        this.activeCastBar
           ? 140
           : 250;
       if (nowPerf - this.lastHudSyncAt >= hudIntervalMs) {
@@ -1952,7 +1979,10 @@ export class IsoWorldEngine implements WorldCanvasHandle {
         const dotsKey = snapshot.minimapDots
           .map((d) => `${d.id}:${Math.round(d.x)},${Math.round(d.z)}`)
           .join(';');
-        const fingerprint = `${snapshot.coords.x},${snapshot.coords.z}|${yawDeg}|${snapshot.visiblePlayerCount}|${selKey}|${snapshot.nearestLootId ?? ''}|${castKey}|${dotsKey}`;
+        const navPathKey = (snapshot.navPath ?? [])
+          .map((p) => `${Math.round(p.x)},${Math.round(p.z)}`)
+          .join(';');
+        const fingerprint = `${snapshot.coords.x},${snapshot.coords.z}|${yawDeg}|${snapshot.visiblePlayerCount}|${selKey}|${snapshot.nearestLootId ?? ''}|${castKey}|${navPathKey}|${dotsKey}`;
         if (fingerprint !== this.lastHudFingerprint) {
           this.lastHudFingerprint = fingerprint;
           this.callbacks.onHudTick(
@@ -1990,6 +2020,14 @@ export class IsoWorldEngine implements WorldCanvasHandle {
       }
     }
     this.mapRenderer.updateTargetRing(ringSpec, nowSec);
+    const localPlayer = this.entityLayer.players.get(this.localSessionId);
+    this.mapRenderer.updateNavPath(
+      localPlayer && !this.isDead && !this.isStalling && this.waypoints.length > 0
+        ? { x: localPlayer.x, z: localPlayer.z }
+        : null,
+      this.waypoints,
+      nowSec,
+    );
 
     // Update camera transform & frustum bounds
     if (Math.abs(this.targetZoom - this.zoom) < 0.0005) {

@@ -53,6 +53,7 @@ export interface EngineHudSnapshot {
   minimapDots: MinimapEntityDot[];
   nearestLootId: string | null;
   castBar?: CastBarHudState | null;
+  navPath?: Array<{ x: number; z: number }>;
 }
 
 export interface WorldSelfMeta {

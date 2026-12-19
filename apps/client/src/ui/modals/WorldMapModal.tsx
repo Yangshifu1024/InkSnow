@@ -11,6 +11,7 @@ import { zoneClient } from '../../net/colyseusClient.js';
 import { useHudStore } from '../../state/hudStore.js';
 import { ModalFrame, SealStamp } from '../components/WuxiaChrome.js';
 import {
+  buildProjectedNavPath,
   formatCompassDirection,
   getIsoMapPixelsPerMeter,
   isoMapPointToWorld,
@@ -55,7 +56,7 @@ interface WorldMapModalProps {
 }
 
 export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
-  const { self, coords, playerYaw, minimapDots, worldMapInitialTab, setActiveModal } =
+  const { self, coords, playerYaw, minimapDots, navPath, worldMapInitialTab, setActiveModal } =
     useHudStore();
   const [activeTab, setActiveTab] = useState<'zone' | 'world'>(worldMapInitialTab);
 
@@ -63,7 +64,6 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
     setActiveTab(worldMapInitialTab);
   }, [worldMapInitialTab]);
   const [hoverWorld, setHoverWorld] = useState<{ x: number; z: number } | null>(null);
-  const [destPin, setDestPin] = useState<{ x: number; z: number } | null>(null);
   const [selectedTier, setSelectedTier] = useState<number>(
     Math.max(1, self?.paragonTier || 1),
   );
@@ -85,14 +85,14 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
   const compassBearingDeg = yawToMapHeadingDeg(playerYaw);
   const compassDirLabel = formatCompassDirection(playerYaw);
   const safeZonePt = project(mapCfg.safeZone.x, mapCfg.safeZone.z);
-  const destMapPt = destPin ? project(destPin.x, destPin.z) : null;
+  const projectedNavPath = buildProjectedNavPath(coords, navPath, project);
+  const activeDest = navPath.length > 0 ? navPath[navPath.length - 1]! : null;
   const mapDiamondPoints = worldBoundsToIsoDiamondPoints(mapCfg.halfExtent, project);
   const gridSteps = [-200, -100, 0, 100, 200].filter(
     (v) => Math.abs(v) < mapCfg.halfExtent,
   );
 
   const navigateTo = (x: number, z: number) => {
-    setDestPin({ x: Number(x.toFixed(1)), z: Number(z.toFixed(1)) });
     onMoveToWorld?.(x, z);
   };
 
@@ -494,19 +494,54 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                   );
                 })}
 
-                {/* 目标寻路十字标 */}
-                {destMapPt && (
-                  <g
-                    transform={`translate(${destMapPt.mx}, ${destMapPt.my})`}
-                    className="pointer-events-none"
-                  >
-                    <circle
-                      r={7}
-                      fill="rgba(110, 198, 166, 0.18)"
-                      stroke="#6ec6a6"
-                      strokeWidth={1.4}
+                {/* 自动寻路实时路线、拐点与目标十字标 */}
+                {projectedNavPath && (
+                  <g className="pointer-events-none">
+                    <polyline
+                      points={projectedNavPath.pointsAttr}
+                      fill="none"
+                      stroke="rgba(12, 20, 22, 0.82)"
+                      strokeWidth={4.6}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
                     />
-                    <path d="M -9 0 H 9 M 0 -9 V 9" stroke="#6ec6a6" strokeWidth={1.1} />
+                    <polyline
+                      points={projectedNavPath.pointsAttr}
+                      fill="none"
+                      stroke="#7ef0c8"
+                      strokeWidth={2.2}
+                      strokeDasharray="6 4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    {projectedNavPath.points.slice(1, -1).map((pt, idx) => (
+                      <circle
+                        key={`nav_wp_${idx}`}
+                        cx={pt.mx}
+                        cy={pt.my}
+                        r={2.2}
+                        fill="#f2cf82"
+                        stroke="#0c1416"
+                        strokeWidth={0.8}
+                      />
+                    ))}
+                    <g
+                      transform={`translate(${projectedNavPath.dest.mx}, ${projectedNavPath.dest.my})`}
+                    >
+                      <circle
+                        r={7}
+                        fill="rgba(110, 198, 166, 0.18)"
+                        stroke="#7ef0c8"
+                        strokeWidth={1.4}
+                      />
+                      <path d="M -9 0 H 9 M 0 -9 V 9" stroke="#7ef0c8" strokeWidth={1.1} />
+                      <circle
+                        r={2.2}
+                        fill="#f2cf82"
+                        stroke="#0c1416"
+                        strokeWidth={0.8}
+                      />
+                    </g>
                   </g>
                 )}
 
@@ -540,9 +575,9 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                     '移动鼠标查看坐标'
                   )}
                 </span>
-                {destPin && (
+                {activeDest && (
                   <span className="text-[#9ae3c8]">
-                    寻路目标：({destPin.x}, {destPin.z})
+                    寻路目标：({activeDest.x}, {activeDest.z})
                   </span>
                 )}
               </div>

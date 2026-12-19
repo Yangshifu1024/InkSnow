@@ -217,3 +217,29 @@ export function worldBoundsToIsoDiamondPoints(
     })
     .join(' ');
 }
+
+export interface ProjectedNavPath {
+  points: MapPoint2D[];
+  pointsAttr: string;
+  dest: MapPoint2D;
+}
+
+/**
+ * 将角色当前位置与剩余寻路拐点序列投影为 SVG polyline 所需的点集与终点坐标。
+ */
+export function buildProjectedNavPath(
+  origin: WorldPoint2D,
+  waypoints: ReadonlyArray<WorldPoint2D>,
+  project: (x: number, z: number) => MapPoint2D,
+): ProjectedNavPath | null {
+  if (waypoints.length === 0) return null;
+  const points = [origin, ...waypoints].map((p) => project(p.x, p.z));
+  const pointsAttr = points
+    .map((pt) => `${pt.mx.toFixed(1)},${pt.my.toFixed(1)}`)
+    .join(' ');
+  return {
+    points,
+    pointsAttr,
+    dest: points[points.length - 1]!,
+  };
+}

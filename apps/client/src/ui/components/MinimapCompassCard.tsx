@@ -4,6 +4,7 @@ import { audioEngine, type AudioSettings } from '../../audio/AudioEngine.js';
 import { useHudStore } from '../../state/hudStore.js';
 import { CornerOrnaments } from './WuxiaChrome.js';
 import {
+  buildProjectedNavPath,
   getIsoMapPixelsPerMeter,
   isoMapPointToWorld,
   isoRadarPointToWorld,
@@ -46,6 +47,7 @@ export const MinimapCompassCard = memo(function MinimapCompassCard({
   const playerYaw = useHudStore((s) => s.playerYaw);
   const visiblePlayerCount = useHudStore((s) => s.visiblePlayerCount);
   const minimapDots = useHudStore((s) => s.minimapDots);
+  const navPath = useHudStore((s) => s.navPath);
   const fpsCap = useHudStore((s) => s.fpsCap);
   const cycleFpsCap = useHudStore((s) => s.cycleFpsCap);
   const [audioCfg, setAudioCfg] = useState<AudioSettings>(() => audioEngine.getSettings());
@@ -69,6 +71,7 @@ export const MinimapCompassCard = memo(function MinimapCompassCard({
   const selfHeadingDeg = yawToIsoMapHeadingDeg(playerYaw);
   const safeZonePt = project(mapCfg.safeZone.x, mapCfg.safeZone.z);
   const mapDiamondPoints = worldBoundsToIsoDiamondPoints(mapCfg.halfExtent, project);
+  const projectedNavPath = buildProjectedNavPath(coords, navPath, project);
 
   return (
     <div className="inksnow-lacquer-panel relative flex w-68 flex-col items-center gap-1.5 rounded-2xl p-3">
@@ -379,6 +382,45 @@ export const MinimapCompassCard = memo(function MinimapCompassCard({
                 </g>
               );
             })}
+
+            {/* 自动寻路实时路线与终点标记 */}
+            {projectedNavPath && (
+              <g className="pointer-events-none">
+                <polyline
+                  points={projectedNavPath.pointsAttr}
+                  fill="none"
+                  stroke="rgba(12, 20, 22, 0.78)"
+                  strokeWidth={3.2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <polyline
+                  points={projectedNavPath.pointsAttr}
+                  fill="none"
+                  stroke="#7ef0c8"
+                  strokeWidth={1.6}
+                  strokeDasharray="3.5 2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <circle
+                  cx={projectedNavPath.dest.mx}
+                  cy={projectedNavPath.dest.my}
+                  r={3.8}
+                  fill="rgba(110, 198, 166, 0.28)"
+                  stroke="#7ef0c8"
+                  strokeWidth={1.1}
+                />
+                <circle
+                  cx={projectedNavPath.dest.mx}
+                  cy={projectedNavPath.dest.my}
+                  r={1.7}
+                  fill="#f2cf82"
+                  stroke="#0c1416"
+                  strokeWidth={0.6}
+                />
+              </g>
+            )}
 
             {/* 本地玩家实时位置与 2.5D 屏幕朝向锥 */}
             <g transform={`translate(${selfMapPt.mx}, ${selfMapPt.my}) rotate(${selfHeadingDeg})`}>

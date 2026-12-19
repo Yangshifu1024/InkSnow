@@ -10,6 +10,7 @@ describe('hudStore dual character & inventory panels', () => {
       inventoryPanelOpen: false,
       npcDialogue: null,
       combatLogs: [],
+      navPath: [],
     });
   });
 
@@ -107,5 +108,26 @@ describe('hudStore dual character & inventory panels', () => {
 
     useHudStore.getState().setSession(null, null, []);
     expect(globalStore.getState().token).toBeNull();
+  });
+
+  it('updates, preserves when omitted, clears, and resets navPath on leaveWorld', () => {
+    const samplePath = [
+      { x: 10, z: 5 },
+      { x: 24, z: -8 },
+    ];
+    useHudStore.getState().updateHudTick({ x: 0, z: 0 }, 1, null, [], null, 0, null, samplePath);
+    expect(useHudStore.getState().navPath).toEqual(samplePath);
+
+    // Calling updateHudTick without navPath preserves existing path
+    useHudStore.getState().updateHudTick({ x: 2, z: 1 }, 1, null, [], null, 0, null);
+    expect(useHudStore.getState().navPath).toEqual(samplePath);
+
+    // Explicitly passing empty array clears path (arrival / cancel)
+    useHudStore.getState().updateHudTick({ x: 24, z: -8 }, 1, null, [], null, 0, null, []);
+    expect(useHudStore.getState().navPath).toEqual([]);
+
+    useHudStore.getState().updateHudTick({ x: 0, z: 0 }, 1, null, [], null, 0, null, samplePath);
+    useHudStore.getState().leaveWorld(null);
+    expect(useHudStore.getState().navPath).toEqual([]);
   });
 });

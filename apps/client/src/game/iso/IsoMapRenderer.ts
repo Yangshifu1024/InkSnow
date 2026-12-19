@@ -49,6 +49,7 @@ export class IsoMapRenderer {
   private ripples: RippleEffect[] = [];
   private teleportCircles: Array<{ ringOuter: Graphics; ringInner: Graphics; wisps: Graphics }> = [];
   private waterwheelEffects: Array<{ splashG: Graphics }> = [];
+  private navPathG: Graphics;
   private targetRing: Graphics;
   private ambientOverlay: Graphics;
   private buildToken = 0;
@@ -66,6 +67,10 @@ export class IsoMapRenderer {
       this.vfxLayer,
       this.ambientLayer,
     );
+
+    this.navPathG = new Graphics();
+    this.navPathG.visible = false;
+    this.decalLayer.addChild(this.navPathG);
 
     this.targetRing = new Graphics();
     this.targetRing.visible = false;
@@ -104,10 +109,11 @@ export class IsoMapRenderer {
     return data;
   }
 
-  private clearLayer(layer: Container, keep?: Container): void {
+  private clearLayer(layer: Container, keep?: Container | ReadonlyArray<Container>): void {
+    const kept = keep ? (Array.isArray(keep) ? keep : [keep]) : [];
     for (let i = layer.children.length - 1; i >= 0; i--) {
       const child = layer.children[i]!;
-      if (child === keep) continue;
+      if (kept.includes(child)) continue;
       layer.removeChild(child);
       child.destroy({ children: true });
     }
@@ -115,7 +121,9 @@ export class IsoMapRenderer {
 
   private rebuildVisuals(data: IsoMapData): void {
     this.clearLayer(this.groundLayer);
-    this.clearLayer(this.decalLayer, this.targetRing);
+    this.clearLayer(this.decalLayer, [this.navPathG, this.targetRing]);
+    this.navPathG.clear();
+    this.navPathG.visible = false;
     for (const n of this.propNodes) {
       this.worldSortableLayer.removeChild(n);
       n.destroy({ children: true });
@@ -1044,6 +1052,112 @@ export class IsoMapRenderer {
     this.decalLayer.addChild(g);
     this.ripples.push({ g, life: 0, maxLife: 0.45 });
     g.ellipse(0, 0, 14, 7).stroke({ color, width: 2.5, alpha: 0.9 });
+  }
+
+  updateNavPath(
+    origin: { x: number; z: number } | null,
+    waypoints: ReadonlyArray<{ x: number; z: number }>,
+    nowSec: number,
+  ): void {
+    if (!origin || waypoints.length === 0) {
+      if (this.navPathG.visible) {
+        this.navPathG.clear();
+        this.navPathG.visible = false;
+      }
+      return;
+    }
+
+    const pts = [origin, ...waypoints].map((p) => worldToIsoScreen(p.x, p.z));
+    let totalLen = 0;
+    const segLens: number[] = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const len = Math.hypot(pts[i + 1]!.sx - pts[i]!.sx, pts[i + 1]!.sy - pts[i]!.sy);
+      segLens.push(len);
+      totalLen += len;
+    }
+    if (totalLen < 8) {
+      if (this.navPathG.visible) {
+        this.navPathG.clear();
+        this.navPathG.visible = false;
+      }
+      return;
+    }
+
+    const g = this.navPathG;
+    g.visible = true;
+    g.clear();
+
+    const dashLen = 14;
+    const gapLen = 10;
+    const period = dashLen + gapLen;
+    // Animate dashes flowing from the player's feet toward the destination
+    const phase = ((nowSec * 36) % period + period) % period;
+
+    const drawDashPass = (color: number, width: number, alpha: number) => {
+      let localCum = 0;
+      for (let i = 0; i < segLens.length; i++) {
+        const len = segLens[i]!;
+        if (len < 0.5) {
+          localCum += len;
+          continue;
+        }
+        const a = pts[i]!;
+        const b = pts[i + 1]!;
+        const dx = b.sx - a.sx;
+        const dy = b.sy - a.sy;
+        const segStart = localCum;
+        const segEnd = localCum + len;
+        let d = Math.floor((segStart + phase - dashLen) / period) * period - phase;
+        while (d < segEnd) {
+          const s0 = Math.max(segStart, d);
+          const s1 = Math.min(segEnd, d + dashLen);
+          if (s1 > s0 + 0.5) {
+            const t0 = (s0 - segStart) / len;
+            const t1 = (s1 - segStart) / len;
+            g.moveTo(a.sx + dx * t0, a.sy + dy * t0).lineTo(a.sx + dx * t1, a.sy + dy * t1);
+          }
+          d += period;
+        }
+        localCum = segEnd;
+      }
+      g.stroke({ color, width, alpha, cap: 'round' });
+    };
+
+    // Ink underlay + bright jade highlight dashes
+    drawDashPass(0x0b1718, 6, 0.42);
+    drawDashPass(0x6ee7b7, 2.8, 0.92);
+
+    // Intermediate waypoint corner dots (skip overly dense points)
+    let lastDotX = pts[0]!.sx;
+    let lastDotY = pts[0]!.sy;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const p = pts[i]!;
+      if (Math.hypot(p.sx - lastDotX, p.sy - lastDotY) < 18) continue;
+      lastDotX = p.sx;
+      lastDotY = p.sy;
+      g.circle(p.sx, p.sy, 3.2)
+        .fill({ color: 0xf2cf82, alpha: 0.95 })
+        .stroke({ color: 0x0c1416, width: 1.2, alpha: 0.85 });
+    }
+
+    // Pulsing isometric destination ellipse & floating diamond beacon
+    const end = pts[pts.length - 1]!;
+    const pulse = 1 + Math.sin(nowSec * 4.8) * 0.08;
+    const floatY = -11 - Math.sin(nowSec * 4.2) * 3;
+    g.ellipse(end.sx, end.sy, 16 * pulse, 8 * pulse)
+      .fill({ color: 0x6ee7b7, alpha: 0.14 })
+      .stroke({ color: 0x6ee7b7, width: 2.2, alpha: 0.92 });
+    g.ellipse(end.sx, end.sy, 7 * pulse, 3.5 * pulse)
+      .fill({ color: 0xf2cf82, alpha: 0.42 })
+      .stroke({ color: 0x0c1416, width: 1, alpha: 0.7 });
+    g.poly([
+      { x: end.sx, y: end.sy + floatY - 7 },
+      { x: end.sx + 5, y: end.sy + floatY },
+      { x: end.sx, y: end.sy + floatY + 7 },
+      { x: end.sx - 5, y: end.sy + floatY },
+    ])
+      .fill({ color: 0xf6dfad, alpha: 0.95 })
+      .stroke({ color: 0x0c1416, width: 1.3, alpha: 0.9 });
   }
 
   updateTargetRing(

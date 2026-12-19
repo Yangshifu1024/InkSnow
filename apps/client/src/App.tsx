@@ -393,6 +393,7 @@ export function App() {
           detail?.nearestLootId ?? null,
           detail?.yaw,
           detail?.castBar ?? null,
+          detail?.navPath ?? [],
         ),
       onAttackRequest: (req) => zoneClient.sendAttack(req),
       onToggleQinggong: () => zoneClient.sendToggleQinggong(),

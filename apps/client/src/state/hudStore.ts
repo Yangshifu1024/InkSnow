@@ -82,6 +82,7 @@ interface HudStoreState {
   minimapDots: MinimapEntityDot[];
   nearestLootId: string | null;
   castBar: CastBarHudState | null;
+  navPath: Array<{ x: number; z: number }>;
 
   notice: string | null;
   toasts: ToastNotice[];
@@ -124,6 +125,7 @@ interface HudStoreState {
     nearestLootId?: string | null,
     playerYaw?: number,
     castBar?: CastBarHudState | null,
+    navPath?: Array<{ x: number; z: number }>,
   ) => void;
   setNotice: (notice: string | null) => void;
   pushToast: (level: 'info' | 'error', message: string) => void;
@@ -176,6 +178,7 @@ function buildInitialHudState(): HudStoreData {
     minimapDots: [] as MinimapEntityDot[],
     nearestLootId: null as string | null,
     castBar: null as CastBarHudState | null,
+    navPath: [] as Array<{ x: number; z: number }>,
     notice: null as string | null,
     toasts: [] as ToastNotice[],
     activeModal: null as ActiveModalType,
@@ -238,6 +241,7 @@ function buildHudStoreActions(set: StoreApi<HudStoreState>['setState']): HudStor
       inventoryPanelOpen: false,
       worldMapInitialTab: 'zone',
       combatLogs: [],
+      navPath: [],
     }),
 
   leaveWorld: (notice = null) =>
@@ -253,6 +257,7 @@ function buildHudStoreActions(set: StoreApi<HudStoreState>['setState']): HudStor
       npcDialogue: null,
       pendingPartyInvite: null,
       combatLogs: [],
+      navPath: [],
       inspectedStall: null,
       stallList: [],
       friends: [],
@@ -277,6 +282,7 @@ function buildHudStoreActions(set: StoreApi<HudStoreState>['setState']): HudStor
     nearestLootId = null,
     playerYaw,
     castBar = null,
+    navPath,
   ) =>
     set((state) => ({
       coords,
@@ -286,6 +292,7 @@ function buildHudStoreActions(set: StoreApi<HudStoreState>['setState']): HudStor
       nearestLootId,
       playerYaw: playerYaw ?? state.playerYaw,
       castBar,
+      ...(navPath !== undefined ? { navPath } : {}),
     })),
 
   setNotice: (notice) => set({ notice }),
