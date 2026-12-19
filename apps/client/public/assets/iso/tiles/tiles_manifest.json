@@ -54,5 +54,12 @@
     "height": 512,
     "tileScale": 0.56,
     "pixelArt": false
+  },
+  "waterfall_stone": {
+    "image": "./assets/iso/tiles/waterfall_stone_pattern.png",
+    "width": 512,
+    "height": 512,
+    "tileScale": 0.56,
+    "pixelArt": false
   }
 }

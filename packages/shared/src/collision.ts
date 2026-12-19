@@ -485,9 +485,45 @@ export const REDMAPLE_VALLEY_STATIC_COLLIDERS: readonly MapStaticCollider[] = [
   { kind: 'circle', id: 'rm_stele_e', x: 112, z: 12, radius: 2.2 },
 ];
 
+// ===== 05 飞瀑栈道（B 类，南麓营地 (0,195) + 中峡急流三吊桥 + 北端银练东西双瀑）=====
+export const WATERFALL_PLANK_RIVER: RiverChannelSpec = {
+  halfWidth: 4.8,
+  colorHex: '#47b8c9',
+  controlPoints: [
+    { x: -155, z: -236 },
+    { x: -115, z: -175 },
+    { x: -58, z: -116 },
+    { x: -12, z: -56 },
+    { x: 0, z: 8 },
+    { x: -8, z: 84 },
+    { x: -46, z: 132 },
+    { x: -96, z: 158 },
+    { x: -170, z: 162 },
+    { x: -242, z: 168 },
+  ],
+  bridges: [
+    { id: 'wf_bridge_mid', x: 0, z: 8, axis: 'ew', halfAlong: 8.8, deckHalfAcross: 2.5, railOuterAcross: 4.2, assetKey: 'wf_plank_bridge_ew' },
+    { id: 'wf_bridge_s_w', x: -88, z: 154, axis: 'ns', halfAlong: 8.8, deckHalfAcross: 2.5, railOuterAcross: 4.2, assetKey: 'wf_plank_bridge_ns' },
+    { id: 'wf_bridge_n_w', x: -64, z: -122, axis: 'ew', halfAlong: 8.8, deckHalfAcross: 2.5, railOuterAcross: 4.2, assetKey: 'wf_plank_bridge_ew' },
+  ],
+};
+
+export const WATERFALL_PLANK_STATIC_COLLIDERS: readonly MapStaticCollider[] = [
+  // 南麓听瀑营 (0, 195) 建筑（避开 5 位 NPC: (0,179),(14,191),(-14,191),(-12,207),(12,207) 与出生点 (0,198)）
+  { kind: 'box', id: 'wf_gate_l', minX: -12.0, maxX: -6.0, minZ: 215.5, maxZ: 219.5 },
+  { kind: 'box', id: 'wf_gate_r', minX: 6.0, maxX: 12.0, minZ: 215.5, maxZ: 219.5 },
+  { kind: 'box', id: 'wf_lotus_pavilion', minX: -24.5, maxX: -14.5, minZ: 205.5, maxZ: 214.5 },
+  { kind: 'box', id: 'wf_waterwheel_forge', minX: -25.5, maxX: -18.5, minZ: 184.5, maxZ: 192.5 },
+  { kind: 'box', id: 'wf_supply_stall', minX: 18.0, maxX: 25.0, minZ: 186.0, maxZ: 193.0 },
+  // 银练东西双瀑崖壁后景（留出 (-155,-196) 与 (155,-196) 首领水潭石台）
+  { kind: 'box', id: 'wf_cliff_nw', minX: -172, maxX: -138, minZ: -228, maxZ: -213 },
+  { kind: 'box', id: 'wf_cliff_ne', minX: 138, maxX: 172, minZ: -228, maxZ: -213 },
+];
+
 export function getMapRiverSpec(mapId: MapId): RiverChannelSpec | null {
   if (mapId === 'cuisong_forest') return CUISONG_FOREST_RIVER;
   if (mapId === 'redmaple_valley') return REDMAPLE_VALLEY_RIVER;
+  if (mapId === 'waterfall_plank') return WATERFALL_PLANK_RIVER;
   return null;
 }
 
@@ -517,6 +553,7 @@ export function getMapStaticColliders(mapId: MapId): readonly MapStaticCollider[
   if (mapId === 'taoxi_road') return TAOXI_ROAD_STATIC_COLLIDERS;
   if (mapId === 'cuisong_forest') return CUISONG_FOREST_STATIC_COLLIDERS;
   if (mapId === 'redmaple_valley') return REDMAPLE_VALLEY_STATIC_COLLIDERS;
+  if (mapId === 'waterfall_plank') return WATERFALL_PLANK_STATIC_COLLIDERS;
   return EMPTY_COLLIDERS;
 }
 

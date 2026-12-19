@@ -159,5 +159,40 @@
     "height": 260,
     "anchorX": 0.5,
     "anchorY": 0.94
+  },
+  "jiang_zhulang": {
+    "image": "./assets/iso/npcs/jiang_zhulang.png",
+    "width": 150,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "shui_ruyu": {
+    "image": "./assets/iso/npcs/shui_ruyu.png",
+    "width": 110,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "lei_zhenzi": {
+    "image": "./assets/iso/npcs/lei_zhenzi.png",
+    "width": 208,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "bai_hexian": {
+    "image": "./assets/iso/npcs/bai_hexian.png",
+    "width": 126,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "mo_canghai": {
+    "image": "./assets/iso/npcs/mo_canghai.png",
+    "width": 170,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
   }
 }

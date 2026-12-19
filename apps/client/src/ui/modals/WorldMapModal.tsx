@@ -31,6 +31,7 @@ const HAND_PAINTED_MAPS: Partial<Record<MapId, string>> = {
   taoxi_road: './assets/iso/ui/taoxi_road_map.png',
   cuisong_forest: './assets/iso/ui/cuisong_forest_map.png',
   redmaple_valley: './assets/iso/ui/redmaple_valley_map.png',
+  waterfall_plank: './assets/iso/ui/waterfall_plank_map.png',
 };
 
 const PARADIGM_LABELS: Record<string, string> = {
@@ -92,6 +93,14 @@ const REGION_PLAQUES_BY_MAP: Partial<Record<MapId, RegionPlaqueDef[]>> = {
     { id: 'pl_rm_mid_e', label: '东演武谷', levelText: 'Lv.34', x: 110, z: 12, tone: 'gold' },
     { id: 'pl_rm_south', label: '南枫前坡', levelText: 'Lv.32', x: 0, z: 112, tone: 'jade' },
   ],
+  waterfall_plank: [
+    { id: 'pl_wf_nw', label: '银练西瀑', levelText: 'Lv.50', x: -155, z: -196, tone: 'vermilion' },
+    { id: 'pl_wf_ne', label: '银练东瀑', levelText: 'Lv.50', x: 155, z: -196, tone: 'vermilion' },
+    { id: 'pl_wf_gorge', label: '激流悬潭', levelText: 'Lv.47', x: 0, z: -112, tone: 'vermilion' },
+    { id: 'pl_wf_crab_w', label: '西石滩', levelText: 'Lv.44', x: -110, z: 10, tone: 'gold' },
+    { id: 'pl_wf_crab_e', label: '东石滩', levelText: 'Lv.44', x: 110, z: 10, tone: 'gold' },
+    { id: 'pl_wf_snail', label: '浅滩湿石', levelText: 'Lv.42', x: 0, z: 112, tone: 'jade' },
+  ],
 };
 
 // 将各域安全营地 NPC 姓名错落排布在安全区内外缘（带细引线），彻底杜绝相互遮挡
@@ -122,6 +131,12 @@ const NPC_LABEL_POSITIONS: Record<string, { dx: number; dy: number; anchor?: 'st
   ding_liehuo: { dx: -42, dy: -14, anchor: 'end' },
   hong_xiuniang: { dx: -40, dy: 22, anchor: 'end' },
   situ_jian: { dx: 40, dy: 22, anchor: 'start' },
+  // 05 飞瀑栈道
+  jiang_zhulang: { dx: 0, dy: -34, anchor: 'middle' },
+  shui_ruyu: { dx: 42, dy: -14, anchor: 'start' },
+  lei_zhenzi: { dx: -42, dy: -14, anchor: 'end' },
+  bai_hexian: { dx: -40, dy: 22, anchor: 'end' },
+  mo_canghai: { dx: 40, dy: 22, anchor: 'start' },
 };
 
 interface WorldMapModalProps {

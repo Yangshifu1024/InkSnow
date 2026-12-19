@@ -235,5 +235,27 @@
     "worldUnitsWidth": 12.6,
     "pixelArt": false,
     "hasBakedPlaque": true
+  },
+  "wf_plank_gate": {
+    "image": "./assets/iso/buildings/wf_plank_gate.png",
+    "label": "飞瀑栈道",
+    "width": 484,
+    "height": 620,
+    "anchorX": 0.5,
+    "anchorY": 0.82,
+    "worldUnitsWidth": 13.5,
+    "pixelArt": false,
+    "hasBakedPlaque": true
+  },
+  "wf_lotus_pavilion": {
+    "image": "./assets/iso/buildings/wf_lotus_pavilion.png",
+    "label": "听瀑亭",
+    "width": 600,
+    "height": 535,
+    "anchorX": 0.5,
+    "anchorY": 0.80,
+    "worldUnitsWidth": 12.6,
+    "pixelArt": false,
+    "hasBakedPlaque": true
   }
 }

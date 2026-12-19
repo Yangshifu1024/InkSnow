@@ -2099,6 +2099,108 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
     clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, -155, -196, 4.0);
     clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 155, -196, 4.0);
     gameObjects.push({ id: 'redmaple_valley_waypoint', kind: 'waypoint', name: '红枫剑谷驿碑', x: 8, z: 181 });
+  } else if (mapId === 'waterfall_plank') {
+    const sx = cfg.safeZone.x;
+    const sz = cfg.safeZone.z;
+    const riverSpec = getMapRiverSpec(mapId)!;
+    const riverPoly = getMapRiverPolyline(mapId)!;
+
+    // 1) 南麓听瀑营 + 飞瀑急流河道 + 木索栈道 + 银练双瀑水潭
+    decals.push(
+      { kind: 'camp_pad', x: sx, z: sz, w: 56, d: 52, colorHex: '#cbd5d2', alpha: 0.96 },
+      { kind: 'creek', x: 0, z: 0, w: riverSpec.halfWidth * 2, d: 0, colorHex: '#47b8c9', points: riverPoly.map((p) => ({ x: p.x, z: p.z })) },
+      { kind: 'arena_ring', x: -155, z: -196, w: 48, d: 48, colorHex: '#a8dce0', alpha: 0.72 },
+      { kind: 'arena_ring', x: 155, z: -196, w: 48, d: 48, colorHex: '#a8dce0', alpha: 0.72 },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.5, d: 0, colorHex: '#b99b72', points: [{ x: 0, z: 170 }, { x: 46, z: 108 }, { x: 64, z: 12 }, { x: 88, z: -88 }, { x: 155, z: -172 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.0, d: 0, colorHex: '#b99b72', points: [{ x: 64, z: 12 }, { x: 0, z: 8 }, { x: -72, z: 12 }, { x: -88, z: 108 }, { x: -88, z: 154 }, { x: -32, z: 185 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.0, d: 0, colorHex: '#b99b72', points: [{ x: -72, z: 12 }, { x: -112, z: -64 }, { x: -64, z: -122 }, { x: -155, z: -172 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 7.5, d: 0, colorHex: '#b99b72', points: [{ x: -64, z: -122 }, { x: 42, z: -138 }, { x: 155, z: -172 }] },
+    );
+
+    for (let gz = 0; gz < gridDim; gz++) {
+      for (let gx = 0; gx < gridDim; gx++) {
+        const pt = { x: -halfExtent + (gx + 0.5) * cellSize, z: -halfExtent + (gz + 0.5) * cellSize };
+        const near = getPolylineNearest(riverPoly, pt.x, pt.z, riverSpec.halfWidth + 0.6);
+        if (!near.inWater) continue;
+        const onBridge = riverSpec.bridges.some((br) =>
+          br.axis === 'ew'
+            ? Math.abs(pt.x - br.x) <= br.halfAlong && Math.abs(pt.z - br.z) <= br.deckHalfAcross + 0.4
+            : Math.abs(pt.z - br.z) <= br.halfAlong && Math.abs(pt.x - br.x) <= br.deckHalfAcross + 0.4,
+        );
+        if (!onBridge) {
+          cellMap.set(gz * gridDim + gx, IsoCellFlag.WATER | IsoCellFlag.BLOCKED);
+        }
+      }
+    }
+
+    props.push(
+      { id: 'wf_plank_gate', kind: 'gate', assetKey: 'wf_plank_gate', x: 0, z: 217.5, w: 13.5, d: 4.5, label: '飞瀑栈道' },
+      { id: 'wf_lotus_pavilion', kind: 'building', assetKey: 'wf_lotus_pavilion', x: -19.5, z: 210, w: 10.5, d: 8.5, label: '听瀑亭', lightHex: '#fde68a' },
+      { id: 'wf_waterwheel_forge', kind: 'building', assetKey: 'wf_waterwheel_forge', x: -22.0, z: 188.5, w: 11.5, d: 8.0, label: '水力锻坊', lightHex: '#ffaa55' },
+      { id: 'wf_supply_stall', kind: 'stall', assetKey: 'sv_market_stall_tea', x: 21.5, z: 189.5, w: 6.5, d: 6.5, label: '瀑畔药摊' },
+      { id: 'wf_bounty_sign', kind: 'trail_sign', assetKey: 'prop_trail_sign', x: 18.5, z: 208, w: 2.2, d: 2.2 },
+      // 北端银练东西双瀑
+      { id: 'wf_cascade_nw', kind: 'terrain_landmark', assetKey: 'wf_cascade_cliff', x: -155, z: -214, w: 30, d: 18, label: '银练西瀑' },
+      { id: 'wf_cascade_ne', kind: 'terrain_landmark', assetKey: 'wf_cascade_cliff', x: 155, z: -214, w: 30, d: 18, label: '银练东瀑' },
+    );
+    for (const br of riverSpec.bridges) {
+      props.push({
+        id: br.id,
+        kind: 'bridge',
+        assetKey: br.assetKey,
+        x: br.x,
+        z: br.z,
+        w: br.axis === 'ew' ? 18 : 10,
+        d: br.axis === 'ew' ? 10 : 18,
+      });
+    }
+
+    const rand = makePrng(hashSeed('waterfall_plank_v2'));
+    for (let i = 0; i < 82; i++) {
+      const tx = Math.round((rand() * 2 - 1) * (halfExtent - 20));
+      const tz = Math.round((rand() * 2 - 1) * (halfExtent - 20));
+      if (Math.hypot(tx - sx, tz - sz) < 40) continue;
+      if (Math.hypot(tx + 155, tz + 196) < 34 || Math.hypot(tx - 155, tz + 196) < 34) continue;
+      if (getPolylineNearest(riverPoly, tx, tz, riverSpec.halfWidth + 8).inWater) continue;
+      if (!isClearOfPoints(tx, tz, npcs, 8)) continue;
+      const kind: IsoPropSpec['kind'] = i % 3 === 0 ? 'bamboo' : i % 3 === 1 ? 'pine_tree' : 'fern';
+      props.push({
+        id: `wf_flora_${i}`,
+        kind,
+        assetKey: `prop_${kind}`,
+        x: tx,
+        z: tz,
+        w: kind === 'fern' ? 2.4 : 4.4,
+        d: kind === 'fern' ? 2.4 : 4.4,
+        scale: 0.9 + rand() * 0.3,
+      });
+      if (kind !== 'fern') {
+        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, tx, tz, 1.0, 1.0, IsoCellFlag.BLOCKED);
+      }
+    }
+
+    const wfHorizon: Array<[string, string, number, number, number, number]> = [
+      ['wf_h_n1', 'wf_mist_cliff_1', -150, -268, 1.35, 42],
+      ['wf_h_n2', 'wf_mist_cliff_2', 0, -272, 1.45, 56],
+      ['wf_h_n3', 'wf_mist_cliff_1', 150, -268, 1.35, 42],
+      ['wf_h_e1', 'wf_mist_cliff_2', 268, -110, 1.3, 56],
+      ['wf_h_e2', 'wf_mist_cliff_1', 270, 95, 1.32, 42],
+      ['wf_h_w1', 'wf_mist_cliff_1', -268, -105, 1.32, 42],
+      ['wf_h_w2', 'wf_mist_cliff_2', -270, 98, 1.3, 56],
+      ['wf_h_s1', 'wf_mist_cliff_2', -125, 268, 1.3, 56],
+      ['wf_h_s2', 'wf_mist_cliff_2', 125, 268, 1.3, 56],
+    ];
+    for (const [id, key, x, z, sc, w] of wfHorizon) {
+      props.push({ id, kind: 'terrain_landmark', assetKey: key, x, z, w: w * sc, d: w * sc * 0.45, scale: sc });
+    }
+
+    for (const col of getMapStaticColliders(mapId)) {
+      stampStaticColliderBlocked(cellMap, gridDim, halfExtent, cellSize, col, IsoCellFlag.LOS_BLOCKED);
+    }
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 0, 198, 3.0);
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, -155, -196, 4.0);
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 155, -196, 4.0);
+    gameObjects.push({ id: 'waterfall_plank_waypoint', kind: 'waypoint', name: '飞瀑栈道驿碑', x: 8, z: 181 });
   } else {
     // Generic data-driven outdoor / camp layout (including taoxi_road and 03-10 extended maps)
     const sx = cfg.safeZone.x;

@@ -444,5 +444,33 @@
     "height": 320,
     "anchorX": 0.5,
     "anchorY": 0.92
+  },
+  "waterfall_snail": {
+    "image": "./assets/iso/monsters/waterfall_snail.png",
+    "width": 233,
+    "height": 240,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "waterfall_crab": {
+    "image": "./assets/iso/monsters/waterfall_crab.png",
+    "width": 260,
+    "height": 258,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "waterfall_swordfish": {
+    "image": "./assets/iso/monsters/waterfall_swordfish.png",
+    "width": 250,
+    "height": 270,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "waterfall_dragon": {
+    "image": "./assets/iso/monsters/waterfall_dragon.png",
+    "width": 272,
+    "height": 320,
+    "anchorX": 0.5,
+    "anchorY": 0.92
   }
 }
