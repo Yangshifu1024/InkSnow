@@ -1,0 +1,677 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans:
+    'Noto Serif SC',
+    'Source Han Serif SC',
+    'Source Han Serif CN',
+    'Songti SC',
+    'STSong',
+    'NSimSun',
+    'SimSun',
+    serif;
+  --font-serif:
+    'Noto Serif SC',
+    'Source Han Serif SC',
+    'Source Han Serif CN',
+    'Songti SC',
+    'STSong',
+    'NSimSun',
+    'SimSun',
+    serif;
+}
+
+:root {
+  --ink-font-songti:
+    'Noto Serif SC',
+    'Source Han Serif SC',
+    'Source Han Serif CN',
+    'Songti SC',
+    'STSong',
+    'NSimSun',
+    'SimSun',
+    serif;
+  --ink-bg: #141a1d;
+  --ink-lacquer: rgba(19, 25, 29, 0.84);
+  --ink-lacquer-strong: rgba(16, 22, 26, 0.94);
+  --ink-paper: rgba(252, 248, 239, 0.93);
+  --ink-paper-deep: rgba(242, 233, 216, 0.92);
+  --ink-gold: #d9a74a;
+  --ink-gold-soft: #f2cf82;
+  --ink-bronze: rgba(182, 138, 69, 0.42);
+  --ink-vermilion: #c84333;
+  --ink-vermilion-bright: #e05a47;
+  --ink-azure: #3a8fb0;
+  --ink-jade: #3f9275;
+  --ink-text: #f4ede0;
+  --ink-text-muted: #b6aa96;
+  --ink-on-paper: #1f272b;
+  --ink-on-paper-muted: #5b554b;
+
+  /* ===== 武侠主题自定义鼠标指针（32×32 Low-Poly 切面 SVG） ===== */
+  --cursor-default: url('./assets/cursors/cursor_default.svg') 4 2, default;
+  --cursor-pointer: url('./assets/cursors/cursor_pointer.svg') 10 3, pointer;
+  --cursor-attack: url('./assets/cursors/cursor_attack.svg') 5 4, crosshair;
+  --cursor-talk: url('./assets/cursors/cursor_talk.svg') 6 6, pointer;
+  --cursor-loot: url('./assets/cursors/cursor_loot.svg') 10 7, pointer;
+  --cursor-shop: url('./assets/cursors/cursor_shop.svg') 5 3, pointer;
+  --cursor-portal: url('./assets/cursors/cursor_portal.svg') 16 16, pointer;
+  --cursor-grab: url('./assets/cursors/cursor_grab.svg') 14 14, grab;
+  --cursor-grabbing: url('./assets/cursors/cursor_grabbing.svg') 14 15, grabbing;
+  --cursor-text: url('./assets/cursors/cursor_text.svg') 16 16, text;
+  --cursor-disabled: url('./assets/cursors/cursor_disabled.svg') 16 16, not-allowed;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--ink-bg);
+  color: var(--ink-text);
+  font-family: var(--ink-font-songti);
+  cursor: var(--cursor-default);
+}
+
+a,
+button:not(:disabled),
+[role='button']:not([aria-disabled='true']),
+select:not(:disabled),
+summary,
+label[for] {
+  cursor: var(--cursor-pointer);
+}
+
+input[type='text'],
+input[type='password'],
+input[type='number'],
+input[type='search'],
+input:not([type]),
+textarea {
+  cursor: var(--cursor-text);
+}
+
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled,
+[aria-disabled='true'] {
+  cursor: var(--cursor-disabled);
+}
+
+.cursor-default {
+  cursor: var(--cursor-default);
+}
+.cursor-pointer {
+  cursor: var(--cursor-pointer);
+}
+.cursor-text {
+  cursor: var(--cursor-text);
+}
+.cursor-grab {
+  cursor: var(--cursor-grab);
+}
+.cursor-grabbing,
+.active\:cursor-grabbing:active {
+  cursor: var(--cursor-grabbing);
+}
+.cursor-not-allowed,
+.disabled\:cursor-not-allowed:disabled {
+  cursor: var(--cursor-disabled);
+}
+.cursor-crosshair {
+  cursor: var(--cursor-portal);
+}
+
+[data-world-cursor='default'] {
+  cursor: var(--cursor-default);
+}
+[data-world-cursor='pointer'] {
+  cursor: var(--cursor-pointer);
+}
+[data-world-cursor='attack'] {
+  cursor: var(--cursor-attack);
+}
+[data-world-cursor='talk'] {
+  cursor: var(--cursor-talk);
+}
+[data-world-cursor='loot'] {
+  cursor: var(--cursor-loot);
+}
+[data-world-cursor='shop'] {
+  cursor: var(--cursor-shop);
+}
+[data-world-cursor='portal'] {
+  cursor: var(--cursor-portal);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+.font-calligraphy {
+  font-family:
+    'Ma Shan Zheng',
+    'Kaiti SC',
+    'STKaiti',
+    'Noto Serif SC',
+    'Songti SC',
+    serif;
+}
+
+.font-serif-wuxia {
+  font-family: var(--ink-font-songti);
+}
+
+/* ===== 宣纸画卷表面（登录 / 选角） ===== */
+.inksnow-paper-card {
+  position: relative;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.55), transparent 55%),
+    linear-gradient(165deg, var(--ink-paper), var(--ink-paper-deep));
+  color: var(--ink-on-paper);
+  border: 1px solid rgba(154, 114, 54, 0.52);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 251, 242, 0.72),
+    inset 0 0 28px rgba(182, 138, 69, 0.08),
+    0 24px 60px rgba(14, 19, 22, 0.34);
+  backdrop-filter: blur(12px);
+}
+
+/* ===== 松烟漆器表面（游戏内 HUD / 弹窗） ===== */
+.inksnow-lacquer-panel {
+  position: relative;
+  background:
+    radial-gradient(circle at 15% 0%, rgba(217, 167, 74, 0.08), transparent 52%),
+    linear-gradient(180deg, rgba(25, 34, 39, 0.87), rgba(16, 22, 26, 0.90));
+  color: var(--ink-text);
+  border: 1px solid rgba(216, 178, 108, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(242, 207, 130, 0.16),
+    inset 0 0 20px rgba(0, 0, 0, 0.25),
+    0 14px 36px rgba(6, 10, 12, 0.48);
+  backdrop-filter: blur(12px);
+}
+
+.inksnow-lacquer-subcard {
+  background: linear-gradient(180deg, rgba(27, 36, 42, 0.76), rgba(18, 24, 29, 0.84));
+  border: 1px solid rgba(216, 178, 108, 0.22);
+  box-shadow: inset 0 1px 0 rgba(244, 237, 224, 0.05);
+}
+
+/* ===== 演武台轻量磨砂浮卡（选角 / 创角） ===== */
+.inksnow-stage-glass {
+  position: relative;
+  background: linear-gradient(180deg, rgba(22, 30, 35, 0.78), rgba(15, 21, 25, 0.84));
+  color: var(--ink-text);
+  border: 1px solid rgba(216, 178, 108, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(242, 207, 130, 0.16),
+    0 12px 32px rgba(8, 12, 15, 0.34);
+  backdrop-filter: blur(14px);
+}
+
+.inksnow-nameplate {
+  background: linear-gradient(180deg, rgba(22, 30, 35, 0.82), rgba(14, 20, 24, 0.88));
+  border: 1px solid rgba(216, 178, 108, 0.38);
+  box-shadow: 0 4px 12px rgba(8, 12, 15, 0.34);
+  backdrop-filter: blur(8px);
+}
+
+.inksnow-nameplate-active {
+  background: linear-gradient(180deg, rgba(36, 44, 48, 0.92), rgba(20, 26, 30, 0.95));
+  border: 1px solid rgba(242, 207, 130, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 242, 205, 0.25),
+    0 0 18px rgba(217, 167, 74, 0.36),
+    0 6px 16px rgba(8, 12, 15, 0.45);
+  backdrop-filter: blur(10px);
+}
+
+.inksnow-modal-backdrop {
+  background: radial-gradient(
+    circle at center,
+    rgba(18, 24, 28, 0.62) 0%,
+    rgba(10, 14, 17, 0.8) 100%
+  );
+  backdrop-filter: blur(5px);
+}
+
+.inksnow-modal-shell {
+  position: relative;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(217, 167, 74, 0.1), transparent 55%),
+    linear-gradient(180deg, rgba(25, 33, 38, 0.96), rgba(16, 22, 26, 0.97));
+  color: var(--ink-text);
+  border: 1px solid rgba(216, 178, 108, 0.44);
+  box-shadow:
+    inset 0 1px 0 rgba(242, 207, 130, 0.24),
+    inset 0 0 0 1px rgba(216, 178, 108, 0.12),
+    0 28px 72px rgba(4, 7, 9, 0.72);
+}
+
+/* ===== 朱砂 / 青云 / 暖金 / 翠玉 印章 ===== */
+.inksnow-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--ink-font-songti);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  border-radius: 6px;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.inksnow-seal-vermilion {
+  background: linear-gradient(155deg, #d84b3a, #a72f22);
+  color: #fff8ee;
+  border: 1px solid rgba(255, 224, 198, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 230, 210, 0.28),
+    0 2px 8px rgba(167, 47, 34, 0.36);
+}
+
+.inksnow-seal-azure {
+  background: linear-gradient(155deg, rgba(58, 143, 176, 0.28), rgba(29, 86, 112, 0.42));
+  color: #9de1f5;
+  border: 1px solid rgba(94, 194, 220, 0.45);
+}
+
+.inksnow-seal-gold {
+  background: linear-gradient(155deg, rgba(217, 167, 74, 0.28), rgba(145, 102, 32, 0.36));
+  color: #f6dfad;
+  border: 1px solid rgba(242, 207, 130, 0.45);
+}
+
+.inksnow-seal-jade {
+  background: linear-gradient(155deg, rgba(63, 146, 117, 0.28), rgba(33, 94, 73, 0.38));
+  color: #9ae3c8;
+  border: 1px solid rgba(110, 198, 166, 0.45);
+}
+
+/* ===== 触感按钮体系 ===== */
+.inksnow-btn-vermilion {
+  background: linear-gradient(180deg, #dc5240 0%, #b53628 100%);
+  color: #fff9f0;
+  border: 1px solid rgba(242, 207, 130, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 234, 214, 0.34),
+    0 4px 14px rgba(181, 54, 40, 0.34);
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+.inksnow-btn-vermilion:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 234, 214, 0.45),
+    0 6px 18px rgba(181, 54, 40, 0.46);
+}
+.inksnow-btn-vermilion:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.inksnow-btn-gold {
+  background: linear-gradient(180deg, #ecc676 0%, #c89336 100%);
+  color: #1f1709;
+  border: 1px solid rgba(255, 240, 205, 0.62);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 230, 0.55),
+    0 4px 14px rgba(200, 147, 54, 0.28);
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+.inksnow-btn-gold:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 230, 0.68),
+    0 6px 18px rgba(217, 167, 74, 0.42);
+}
+.inksnow-btn-gold:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.inksnow-btn-enter-world {
+  background: linear-gradient(180deg, #ee5940 0%, #c73422 52%, #9a2014 100%);
+  color: #fff9ec;
+  border: 2px solid #f6dfad;
+  outline: 1px solid rgba(20, 14, 10, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 224, 0.5),
+    inset 0 -2px 0 rgba(92, 16, 8, 0.48),
+    0 10px 28px rgba(18, 10, 8, 0.48),
+    0 0 24px rgba(238, 134, 68, 0.38);
+  text-shadow: 0 1px 3px rgba(45, 10, 6, 0.72);
+  transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+}
+.inksnow-btn-enter-world::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 244, 210, 0.3) 48%,
+    transparent 76%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.55s ease;
+  pointer-events: none;
+}
+.inksnow-btn-enter-world:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 232, 0.65),
+    inset 0 -2px 0 rgba(92, 16, 8, 0.5),
+    0 14px 32px rgba(18, 10, 8, 0.52),
+    0 0 32px rgba(246, 200, 112, 0.55);
+}
+.inksnow-btn-enter-world:hover:not(:disabled)::after {
+  transform: translateX(120%);
+}
+.inksnow-btn-enter-world:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.98);
+}
+
+.inksnow-btn-jade {
+  background: linear-gradient(180deg, #49a483 0%, #2f7a60 100%);
+  color: #f4fbf8;
+  border: 1px solid rgba(154, 227, 200, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(218, 250, 238, 0.3),
+    0 3px 10px rgba(47, 122, 96, 0.3);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.inksnow-btn-jade:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.inksnow-btn-jade:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.inksnow-btn-azure {
+  background: linear-gradient(180deg, #449fc2 0%, #287694 100%);
+  color: #f2fbff;
+  border: 1px solid rgba(157, 225, 245, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(220, 245, 255, 0.3),
+    0 3px 10px rgba(40, 118, 148, 0.3);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.inksnow-btn-azure:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.inksnow-btn-azure:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.inksnow-btn-ink {
+  background: rgba(29, 39, 45, 0.86);
+  color: #ece3d3;
+  border: 1px solid rgba(216, 178, 108, 0.28);
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+.inksnow-btn-ink:hover:not(:disabled) {
+  background: rgba(40, 52, 59, 0.94);
+  border-color: rgba(242, 207, 130, 0.56);
+  color: #fff9ee;
+}
+
+.inksnow-btn-paper {
+  background: rgba(255, 251, 244, 0.72);
+  color: #3f382e;
+  border: 1px solid rgba(154, 114, 54, 0.35);
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.inksnow-btn-paper:hover:not(:disabled) {
+  background: rgba(255, 252, 247, 0.95);
+  border-color: rgba(154, 114, 54, 0.72);
+}
+
+/* ===== 输入框 ===== */
+.inksnow-input-paper {
+  background: rgba(255, 253, 248, 0.86);
+  color: #1f272b;
+  border: 1px solid rgba(154, 114, 54, 0.38);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.inksnow-input-paper::placeholder {
+  color: #938878;
+}
+.inksnow-input-paper:focus {
+  outline: none;
+  border-color: #c84333;
+  box-shadow: 0 0 0 3px rgba(200, 67, 51, 0.14);
+}
+
+.inksnow-input-ink {
+  background: rgba(14, 19, 23, 0.88);
+  color: #f4ede0;
+  border: 1px solid rgba(216, 178, 108, 0.26);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.inksnow-input-ink::placeholder {
+  color: #7c7467;
+}
+.inksnow-input-ink:focus {
+  outline: none;
+  border-color: #d9a74a;
+  box-shadow: 0 0 0 2px rgba(217, 167, 74, 0.18);
+}
+
+/* ===== 气血 / 内力 / 怒气 / 经验 进度条 ===== */
+.inksnow-gauge-track {
+  background: rgba(10, 14, 17, 0.85);
+  border: 1px solid rgba(216, 178, 108, 0.18);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+.inksnow-gauge-hp {
+  background: linear-gradient(90deg, #9d2820 0%, #d44537 55%, #ee6b5b 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 215, 210, 0.35);
+}
+
+.inksnow-gauge-mp {
+  background: linear-gradient(90deg, #1d5d7a 0%, #3187a8 55%, #5cc4e4 100%);
+  box-shadow: inset 0 1px 0 rgba(215, 245, 255, 0.35);
+}
+
+.inksnow-gauge-rage {
+  background: linear-gradient(90deg, #b85814 0%, #e07d24 55%, #f7b84b 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 238, 190, 0.4);
+}
+
+.inksnow-gauge-exp {
+  background: linear-gradient(90deg, #a67622 0%, #d9a74a 55%, #f6dc93 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 249, 224, 0.48);
+}
+
+/* ===== 技能槽 ===== */
+.inksnow-skill-slot {
+  background: linear-gradient(180deg, rgba(31, 41, 48, 0.92), rgba(16, 22, 27, 0.96));
+  border: 1px solid rgba(216, 178, 108, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(242, 207, 130, 0.16),
+    0 3px 8px rgba(0, 0, 0, 0.38);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.18s ease;
+}
+.inksnow-skill-slot:hover:not(:disabled) {
+  border-color: rgba(242, 207, 130, 0.82);
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(242, 207, 130, 0.34),
+    0 8px 18px rgba(217, 167, 74, 0.24);
+}
+.inksnow-skill-slot:active:not(:disabled) {
+  transform: translateY(0) scale(0.96);
+}
+.inksnow-skill-slot-faction-none:hover:not(:disabled) {
+  border-color: rgba(246, 217, 146, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 243, 208, 0.36),
+    0 0 0 1px rgba(242, 207, 130, 0.36),
+    0 8px 18px rgba(217, 167, 74, 0.32);
+}
+.inksnow-skill-slot-faction-righteous:hover:not(:disabled) {
+  border-color: rgba(125, 211, 252, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(224, 242, 254, 0.34),
+    0 0 0 1px rgba(125, 211, 252, 0.36),
+    0 8px 18px rgba(56, 189, 248, 0.32);
+}
+.inksnow-skill-slot-faction-evil:hover:not(:disabled) {
+  border-color: rgba(251, 146, 60, 0.94);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 237, 213, 0.34),
+    0 0 0 1px rgba(251, 146, 60, 0.38),
+    0 8px 18px rgba(249, 115, 22, 0.34);
+}
+.inksnow-slot-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  background: linear-gradient(
+    115deg,
+    transparent 22%,
+    rgba(255, 244, 210, 0.42) 50%,
+    transparent 78%
+  );
+  opacity: 0;
+  transform: translateX(-140%);
+}
+.group:hover:not(:disabled) .inksnow-slot-sheen {
+  animation: inksnowSlotSheen 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.inksnow-skill-slot-active {
+  background: linear-gradient(180deg, rgba(166, 118, 34, 0.36), rgba(84, 58, 14, 0.48));
+  border-color: rgba(242, 207, 130, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 242, 205, 0.35),
+    0 0 14px rgba(217, 167, 74, 0.32);
+}
+.inksnow-skill-slot-locked {
+  background: rgba(15, 20, 23, 0.78);
+  border-color: rgba(120, 114, 104, 0.22);
+  color: #6b655b;
+}
+
+/* ===== 滚动条 ===== */
+.inksnow-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.inksnow-scroll::-webkit-scrollbar-track {
+  background: rgba(12, 16, 20, 0.45);
+  border-radius: 999px;
+}
+.inksnow-scroll::-webkit-scrollbar-thumb {
+  background: rgba(216, 178, 108, 0.36);
+  border-radius: 999px;
+}
+.inksnow-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(216, 178, 108, 0.62);
+}
+
+/* ===== 动效 ===== */
+@keyframes inksnowBgDrift {
+  0% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.06) translate3d(-1%, -0.6%, 0);
+  }
+  100% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+}
+
+.inksnow-bg-drift {
+  animation: inksnowBgDrift 28s ease-in-out infinite;
+}
+
+@keyframes inksnowPetalFall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(70px, 108vh, 0) rotate(260deg);
+    opacity: 0;
+  }
+}
+
+.inksnow-petal {
+  animation-name: inksnowPetalFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes inksnowFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.inksnow-fade-up {
+  animation: inksnowFadeUp 0.18s ease-out both;
+}
+
+@keyframes inksnowSlotSheen {
+  0% {
+    opacity: 0;
+    transform: translateX(-140%);
+  }
+  28% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(150%);
+  }
+}
+
+@keyframes inksnowTooltipIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.inksnow-tooltip-enter {
+  animation: inksnowTooltipIn 120ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inksnow-bg-drift,
+  .inksnow-petal,
+  .inksnow-fade-up,
+  .inksnow-tooltip-enter {
+    animation: none !important;
+  }
+  .group:hover:not(:disabled) .inksnow-slot-sheen {
+    animation: none !important;
+  }
+}

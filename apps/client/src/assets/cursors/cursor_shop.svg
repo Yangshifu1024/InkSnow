@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- 鎏金古铜方孔钱 · 摆摊/交易指针 (hotspot 12,8) -->
+  <!-- 左上指引剑角 -->
+  <polygon points="5,3 14.5,6.8 9.2,9.2 6.8,14.5" fill="#fffaf0" stroke="#141a1d" stroke-width="1.4" stroke-linejoin="round"/>
+  <!-- 铜钱红穗 -->
+  <path d="M23.5 23.5 L27.5 27.5 M22 24.8 L25 28.8" stroke="#c84333" stroke-width="2" stroke-linecap="round"/>
+  <!-- 外圈铜钱 -->
+  <circle cx="17.5" cy="17.5" r="9.8" fill="#f0c15a" stroke="#141a1d" stroke-width="1.8"/>
+  <circle cx="17.5" cy="17.5" r="7.4" fill="#d99b38" stroke="#141a1d" stroke-width="1"/>
+  <!-- 切面高光 -->
+  <path d="M11.6 14.2 A6.8 6.8 0 0 1 20.8 11.2 L19.2 13.8 A4 4 0 0 0 14 15.6 Z" fill="#fff0bd"/>
+  <!-- 中心方孔 -->
+  <rect x="14.3" y="14.3" width="6.4" height="6.4" rx="0.8" fill="#1b262b" stroke="#141a1d" stroke-width="1.3"/>
+  <!-- 四向福纹点 -->
+  <rect x="16.7" y="10.9" width="1.6" height="2" fill="#fff6de"/>
+  <rect x="16.7" y="22.1" width="1.6" height="2" fill="#fff6de"/>
+  <rect x="10.9" y="16.7" width="2" height="1.6" fill="#fff6de"/>
+  <rect x="22.1" y="16.7" width="2" height="1.6" fill="#fff6de"/>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- 玉雪菱锋剑尖 · 默认指针 (hotspot 4,2) -->
+  <path d="M4 2 L19.5 11.5 L15.5 15 L23 22.5 L20.5 25 L13 17.5 L9.5 21.5 Z" fill="#141a1d" stroke="#141a1d" stroke-width="2" stroke-linejoin="round"/>
+  <!-- 剑刃左切面（晴雪白） -->
+  <polygon points="4,2 13,17.5 9.5,21.5" fill="#fffaf0"/>
+  <!-- 剑刃右切面（浅晴雪蓝灰） -->
+  <polygon points="4,2 19.5,11.5 15.5,15" fill="#cfe9f5"/>
+  <!-- 中脊高光 -->
+  <polygon points="4,2 15.5,15 13,17.5" fill="#e8f5fc"/>
+  <!-- 护手菱金 -->
+  <polygon points="10.2,20.2 14.2,16.2 15.8,14.6 18.2,12.2 19.2,13.6 13.6,19.2 11.4,21.4" fill="#e5b85c" stroke="#141a1d" stroke-width="1.2" stroke-linejoin="round"/>
+  <!-- 剑柄 -->
+  <polygon points="15.2,18.2 18.2,15.2 24,21 21,24" fill="#3b5e73" stroke="#141a1d" stroke-width="1.2" stroke-linejoin="round"/>
+  <!-- 柄尾金珠 -->
+  <circle cx="22.8" cy="22.8" r="2.2" fill="#f6dfad" stroke="#141a1d" stroke-width="1.2"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- 灰墨玉环朱砂斜杠 · 禁用指针 (hotspot 16,16) -->
+  <circle cx="16" cy="16" r="10.2" fill="rgba(26, 32, 36, 0.55)" stroke="#141a1d" stroke-width="3.2"/>
+  <circle cx="16" cy="16" r="10.2" fill="none" stroke="#b8afa0" stroke-width="1.8"/>
+  <line x1="9.2" y1="22.8" x2="22.8" y2="9.2" stroke="#141a1d" stroke-width="4.4" stroke-linecap="round"/>
+  <line x1="9.2" y1="22.8" x2="22.8" y2="9.2" stroke="#e05a47" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

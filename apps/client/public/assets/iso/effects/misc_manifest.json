@@ -1,0 +1,112 @@
+{
+  "quest_ready": {
+    "image": "./assets/iso/effects/quest_ready.png",
+    "frameWidth": 75,
+    "frameHeight": 75,
+    "cols": 6,
+    "frames": 30,
+    "fps": 18,
+    "anchorX": 0.5,
+    "anchorY": 0.9,
+    "pixelArt": false
+  },
+  "green_quest_ready": {
+    "image": "./assets/iso/effects/green_quest_ready.png",
+    "frameWidth": 75,
+    "frameHeight": 75,
+    "cols": 6,
+    "frames": 30,
+    "fps": 18,
+    "anchorX": 0.5,
+    "anchorY": 0.9,
+    "pixelArt": false
+  },
+  "quest_done": {
+    "image": "./assets/iso/effects/quest_done.png",
+    "frameWidth": 75,
+    "frameHeight": 75,
+    "cols": 6,
+    "frames": 30,
+    "fps": 18,
+    "anchorX": 0.5,
+    "anchorY": 0.9,
+    "pixelArt": false
+  },
+  "gowaypoint": {
+    "image": "./assets/iso/effects/gowaypoint.png",
+    "frameWidth": 256,
+    "frameHeight": 130,
+    "cols": 4,
+    "frames": 4,
+    "fps": 6,
+    "anchorX": 0.5,
+    "anchorY": 0.5,
+    "pixelArt": false
+  },
+  "slash_arc_frost": {
+    "image": "./assets/iso/effects/slash_arc_frost.png",
+    "frameWidth": 160,
+    "frameHeight": 128,
+    "cols": 9,
+    "frames": 9,
+    "fps": 26,
+    "anchorX": 0.45,
+    "anchorY": 0.55,
+    "pixelArt": false
+  },
+  "slash_cleave_frost": {
+    "image": "./assets/iso/effects/slash_cleave_frost.png",
+    "frameWidth": 160,
+    "frameHeight": 128,
+    "cols": 10,
+    "frames": 10,
+    "fps": 22,
+    "anchorX": 0.5,
+    "anchorY": 0.65,
+    "pixelArt": false
+  },
+  "slash_sweep_frost": {
+    "image": "./assets/iso/effects/slash_sweep_frost.png",
+    "frameWidth": 160,
+    "frameHeight": 128,
+    "cols": 9,
+    "frames": 9,
+    "fps": 22,
+    "anchorX": 0.5,
+    "anchorY": 0.58,
+    "pixelArt": false
+  },
+  "slash_arc_ember": {
+    "image": "./assets/iso/effects/slash_arc_ember.png",
+    "frameWidth": 160,
+    "frameHeight": 128,
+    "cols": 9,
+    "frames": 9,
+    "fps": 26,
+    "anchorX": 0.45,
+    "anchorY": 0.55,
+    "pixelArt": false
+  },
+  "slash_cleave_ember": {
+    "image": "./assets/iso/effects/slash_cleave_ember.png",
+    "frameWidth": 160,
+    "frameHeight": 128,
+    "cols": 10,
+    "frames": 10,
+    "fps": 22,
+    "anchorX": 0.5,
+    "anchorY": 0.65,
+    "pixelArt": false
+  },
+  "slash_sweep_ember": {
+    "image": "./assets/iso/effects/slash_sweep_ember.png",
+    "frameWidth": 160,
+    "frameHeight": 128,
+    "cols": 9,
+    "frames": 9,
+    "fps": 22,
+    "anchorX": 0.5,
+    "anchorY": 0.58,
+    "pixelArt": false
+  }
+}

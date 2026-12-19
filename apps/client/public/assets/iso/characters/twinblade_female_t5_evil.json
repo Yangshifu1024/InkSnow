@@ -1,0 +1,40 @@
+{
+  "key": "twinblade_female_t5_evil",
+  "image": "./assets/iso/characters/twinblade_female_t5_evil.png",
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "cols": 22,
+  "colsPerRow": 11,
+  "rows": 8,
+  "anchorX": 0.5,
+  "anchorY": 0.6617,
+  "standingHeightPx": 126,
+  "splitWeapon": true,
+  "states": {
+    "idle": {
+      "startCol": 0,
+      "count": 4,
+      "fps": 5
+    },
+    "run": {
+      "startCol": 4,
+      "count": 6,
+      "fps": 12
+    },
+    "slash": {
+      "startCol": 10,
+      "count": 6,
+      "fps": 12
+    },
+    "sit": {
+      "startCol": 16,
+      "count": 2,
+      "fps": 2
+    },
+    "fall": {
+      "startCol": 18,
+      "count": 4,
+      "fps": 6
+    }
+  }
+}

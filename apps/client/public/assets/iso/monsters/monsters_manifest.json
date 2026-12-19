@@ -1,0 +1,392 @@
+{
+  "boar": {
+    "image": "./assets/iso/monsters/boar.png",
+    "width": 86,
+    "height": 79,
+    "anchorX": 0.5,
+    "anchorY": 0.92,
+    "sheet": {
+      "image": "./assets/iso/monsters/boar_sheet.png",
+      "frameWidth": 192,
+      "frameHeight": 192,
+      "cols": 20,
+      "rows": 8,
+      "anchorX": 0.5,
+      "anchorY": 0.6207,
+      "targetHeightPx": 152,
+      "states": {
+        "idle": {
+          "startCol": 0,
+          "count": 4,
+          "fps": 5
+        },
+        "run": {
+          "startCol": 4,
+          "count": 6,
+          "fps": 10
+        },
+        "attack": {
+          "startCol": 10,
+          "count": 6,
+          "fps": 12
+        },
+        "death": {
+          "startCol": 16,
+          "count": 4,
+          "fps": 6
+        }
+      }
+    }
+  },
+  "fox": {
+    "image": "./assets/iso/monsters/fox.png",
+    "width": 101,
+    "height": 98,
+    "anchorX": 0.5,
+    "anchorY": 0.92,
+    "sheet": {
+      "image": "./assets/iso/monsters/fox_sheet.png",
+      "frameWidth": 192,
+      "frameHeight": 192,
+      "cols": 20,
+      "rows": 8,
+      "anchorX": 0.5,
+      "anchorY": 0.6207,
+      "targetHeightPx": 118,
+      "states": {
+        "idle": {
+          "startCol": 0,
+          "count": 4,
+          "fps": 5
+        },
+        "run": {
+          "startCol": 4,
+          "count": 6,
+          "fps": 10
+        },
+        "attack": {
+          "startCol": 10,
+          "count": 6,
+          "fps": 12
+        },
+        "death": {
+          "startCol": 16,
+          "count": 4,
+          "fps": 6
+        }
+      }
+    }
+  },
+  "grey_wolf": {
+    "image": "./assets/iso/monsters/grey_wolf.png",
+    "width": 90,
+    "height": 91,
+    "anchorX": 0.5,
+    "anchorY": 0.92,
+    "sheet": {
+      "image": "./assets/iso/monsters/grey_wolf_sheet.png",
+      "frameWidth": 192,
+      "frameHeight": 192,
+      "cols": 20,
+      "rows": 8,
+      "anchorX": 0.5,
+      "anchorY": 0.6207,
+      "targetHeightPx": 138,
+      "states": {
+        "idle": {
+          "startCol": 0,
+          "count": 4,
+          "fps": 5
+        },
+        "run": {
+          "startCol": 4,
+          "count": 6,
+          "fps": 10
+        },
+        "attack": {
+          "startCol": 10,
+          "count": 6,
+          "fps": 12
+        },
+        "death": {
+          "startCol": 16,
+          "count": 4,
+          "fps": 6
+        }
+      }
+    }
+  },
+  "mad_bull": {
+    "image": "./assets/iso/monsters/mad_bull.png",
+    "width": 89,
+    "height": 74,
+    "anchorX": 0.5,
+    "anchorY": 0.92,
+    "sheet": {
+      "image": "./assets/iso/monsters/mad_bull_sheet.png",
+      "frameWidth": 192,
+      "frameHeight": 192,
+      "cols": 20,
+      "rows": 8,
+      "anchorX": 0.5,
+      "anchorY": 0.6207,
+      "targetHeightPx": 180,
+      "states": {
+        "idle": {
+          "startCol": 0,
+          "count": 4,
+          "fps": 5
+        },
+        "run": {
+          "startCol": 4,
+          "count": 6,
+          "fps": 10
+        },
+        "attack": {
+          "startCol": 10,
+          "count": 6,
+          "fps": 12
+        },
+        "death": {
+          "startCol": 16,
+          "count": 4,
+          "fps": 6
+        }
+      }
+    }
+  },
+  "toad": {
+    "image": "./assets/iso/monsters/toad.png",
+    "width": 105,
+    "height": 95,
+    "anchorX": 0.5,
+    "anchorY": 0.92,
+    "sheet": {
+      "image": "./assets/iso/monsters/toad_sheet.png",
+      "frameWidth": 192,
+      "frameHeight": 192,
+      "cols": 20,
+      "rows": 8,
+      "anchorX": 0.5,
+      "anchorY": 0.6207,
+      "targetHeightPx": 132,
+      "states": {
+        "idle": {
+          "startCol": 0,
+          "count": 4,
+          "fps": 5
+        },
+        "run": {
+          "startCol": 4,
+          "count": 6,
+          "fps": 10
+        },
+        "attack": {
+          "startCol": 10,
+          "count": 6,
+          "fps": 12
+        },
+        "death": {
+          "startCol": 16,
+          "count": 4,
+          "fps": 6
+        }
+      }
+    }
+  },
+  "wild_cat": {
+    "image": "./assets/iso/monsters/wild_cat.png",
+    "width": 100,
+    "height": 96,
+    "anchorX": 0.5,
+    "anchorY": 0.92,
+    "sheet": {
+      "image": "./assets/iso/monsters/wild_cat_sheet.png",
+      "frameWidth": 192,
+      "frameHeight": 192,
+      "cols": 20,
+      "rows": 8,
+      "anchorX": 0.5,
+      "anchorY": 0.6207,
+      "targetHeightPx": 114,
+      "states": {
+        "idle": {
+          "startCol": 0,
+          "count": 4,
+          "fps": 5
+        },
+        "run": {
+          "startCol": 4,
+          "count": 6,
+          "fps": 10
+        },
+        "attack": {
+          "startCol": 10,
+          "count": 6,
+          "fps": 12
+        },
+        "death": {
+          "startCol": 16,
+          "count": 4,
+          "fps": 6
+        }
+      }
+    }
+  },
+  "taoxi_bandit": {
+    "image": "./assets/iso/monsters/taoxi_bandit.png",
+    "width": 56,
+    "height": 105,
+    "anchorX": 0.5,
+    "anchorY": 0.92,
+    "sheet": {
+      "image": "./assets/iso/monsters/taoxi_bandit_sheet.png",
+      "frameWidth": 192,
+      "frameHeight": 192,
+      "cols": 20,
+      "rows": 8,
+      "anchorX": 0.5,
+      "anchorY": 0.6207,
+      "targetHeightPx": 155,
+      "states": {
+        "idle": {
+          "startCol": 0,
+          "count": 4,
+          "fps": 5
+        },
+        "run": {
+          "startCol": 4,
+          "count": 6,
+          "fps": 10
+        },
+        "attack": {
+          "startCol": 10,
+          "count": 6,
+          "fps": 12
+        },
+        "death": {
+          "startCol": 16,
+          "count": 4,
+          "fps": 6
+        }
+      }
+    }
+  },
+  "taoxi_chieftain": {
+    "image": "./assets/iso/monsters/taoxi_chieftain.png",
+    "width": 60,
+    "height": 108,
+    "anchorX": 0.5,
+    "anchorY": 0.92,
+    "sheet": {
+      "image": "./assets/iso/monsters/taoxi_chieftain_sheet.png",
+      "frameWidth": 192,
+      "frameHeight": 192,
+      "cols": 20,
+      "rows": 8,
+      "anchorX": 0.5,
+      "anchorY": 0.6207,
+      "targetHeightPx": 110,
+      "states": {
+        "idle": {
+          "startCol": 0,
+          "count": 4,
+          "fps": 5
+        },
+        "run": {
+          "startCol": 4,
+          "count": 6,
+          "fps": 10
+        },
+        "attack": {
+          "startCol": 10,
+          "count": 6,
+          "fps": 12
+        },
+        "death": {
+          "startCol": 16,
+          "count": 4,
+          "fps": 6
+        }
+      }
+    }
+  },
+  "taoxi_leopard": {
+    "image": "./assets/iso/monsters/taoxi_leopard.png",
+    "width": 95,
+    "height": 96,
+    "anchorX": 0.5,
+    "anchorY": 0.92,
+    "sheet": {
+      "image": "./assets/iso/monsters/taoxi_leopard_sheet.png",
+      "frameWidth": 192,
+      "frameHeight": 192,
+      "cols": 20,
+      "rows": 8,
+      "anchorX": 0.5,
+      "anchorY": 0.6207,
+      "targetHeightPx": 118,
+      "states": {
+        "idle": {
+          "startCol": 0,
+          "count": 4,
+          "fps": 5
+        },
+        "run": {
+          "startCol": 4,
+          "count": 6,
+          "fps": 10
+        },
+        "attack": {
+          "startCol": 10,
+          "count": 6,
+          "fps": 12
+        },
+        "death": {
+          "startCol": 16,
+          "count": 4,
+          "fps": 6
+        }
+      }
+    }
+  },
+  "taoxi_patrol": {
+    "image": "./assets/iso/monsters/taoxi_patrol.png",
+    "width": 52,
+    "height": 109,
+    "anchorX": 0.5,
+    "anchorY": 0.92,
+    "sheet": {
+      "image": "./assets/iso/monsters/taoxi_patrol_sheet.png",
+      "frameWidth": 192,
+      "frameHeight": 192,
+      "cols": 20,
+      "rows": 8,
+      "anchorX": 0.5,
+      "anchorY": 0.6207,
+      "targetHeightPx": 140,
+      "states": {
+        "idle": {
+          "startCol": 0,
+          "count": 4,
+          "fps": 5
+        },
+        "run": {
+          "startCol": 4,
+          "count": 6,
+          "fps": 10
+        },
+        "attack": {
+          "startCol": 10,
+          "count": 6,
+          "fps": 12
+        },
+        "death": {
+          "startCol": 16,
+          "count": 4,
+          "fps": 6
+        }
+      }
+    }
+  }
+}

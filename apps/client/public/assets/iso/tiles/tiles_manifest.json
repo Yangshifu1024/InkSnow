@@ -1,0 +1,23 @@
+{
+    "grass":  {
+                  "image":  "./assets/iso/tiles/grass_pattern.png",
+                  "width":  256,
+                  "height":  256,
+                  "tileScale":  0.9,
+                  "pixelArt":  false
+              },
+    "stone":  {
+                  "image":  "./assets/iso/tiles/stone_pattern.png",
+                  "width":  256,
+                  "height":  256,
+                  "tileScale":  0.78,
+                  "pixelArt":  false
+              },
+    "earth":  {
+                  "image":  "./assets/iso/tiles/earth_pattern.png",
+                  "width":  256,
+                  "height":  256,
+                  "tileScale":  0.9,
+                  "pixelArt":  false
+              }
+}

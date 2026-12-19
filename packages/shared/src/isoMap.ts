@@ -1,0 +1,1495 @@
+import {
+  clampToMap,
+  getStarterVillageCreekCenterX,
+  isInsideSafeZone,
+} from './collision.js';
+import { WORLD_MAPS, getNpcsForMap } from './constants/maps.js';
+import type { MapId } from './types.js';
+
+export const ISO_HALF_W = 28;
+export const ISO_HALF_H = 14;
+export const ISO_DEFAULT_CELL_SIZE = 2;
+
+export const IsoCellFlag = {
+  WALKABLE: 0x00,
+  BLOCKED: 0x20,
+  WATER: 0x40,
+  LOS_BLOCKED: 0x60,
+} as const;
+
+export type IsoCellFlagValue = number;
+
+export interface IsoScreenPoint {
+  sx: number;
+  sy: number;
+}
+
+export interface IsoWorldPoint {
+  x: number;
+  z: number;
+}
+
+export interface IsoZoneRegion {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  radius: number;
+  isSafe: boolean;
+  tintHex: string;
+}
+
+export interface IsoDecalSpec {
+  kind:
+    | 'plaza'
+    | 'road'
+    | 'courtyard'
+    | 'creek'
+    | 'bridge'
+    | 'wetland'
+    | 'arena_ring'
+    | 'camp_pad'
+    | 'bamboo_grove'
+    | 'hill_mound';
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  colorHex: string;
+  alpha?: number;
+  points?: Array<{ x: number; z: number }>;
+}
+
+export interface IsoPropSpec {
+  id: string;
+  kind:
+    | 'building'
+    | 'gate'
+    | 'peach_tree'
+    | 'pine_tree'
+    | 'maple_tree'
+    | 'oak_tree'
+    | 'willow_tree'
+    | 'bamboo'
+    | 'reed'
+    | 'tall_grass'
+    | 'fern'
+    | 'flower_shrub'
+    | 'wildflower_yellow'
+    | 'camellia_bush'
+    | 'moss_rock'
+    | 'boulder'
+    | 'lantern'
+    | 'red_lantern'
+    | 'stone_lion_l'
+    | 'stone_lion_r'
+    | 'moon_gate'
+    | 'bronze_ding'
+    | 'drum_stand'
+    | 'wine_jar'
+    | 'goods_chest'
+    | 'plum_bonsai'
+    | 'lotus_bowl'
+    | 'peony_pot'
+    | 'trail_sign'
+    | 'water_bucket'
+    | 'camp_fire'
+    | 'firewood'
+    | 'tea_table'
+    | 'weapon_rack'
+    | 'banner'
+    | 'furnace'
+    | 'stall'
+    | 'dye_rack'
+    | 'waterwheel'
+    | 'bridge'
+    | 'waypoint';
+  assetKey: string;
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  label?: string;
+  rotationYaw?: number;
+  scale?: number;
+  lightHex?: string;
+  isOpenPavilion?: boolean;
+}
+
+export interface IsoGameObjectSpec {
+  id: string;
+  kind: 'waypoint' | 'portal' | 'chest' | 'camp_fire';
+  name: string;
+  x: number;
+  z: number;
+  targetMapId?: MapId;
+}
+
+export interface IsoMapData {
+  version: 1;
+  mapId: MapId;
+  name: string;
+  subtitle: string;
+  cellSize: number;
+  halfExtent: number;
+  gridDim: number;
+  theme: {
+    skyHex: string;
+    groundHex: string;
+    accentHex: string;
+    foliageHex: string;
+    waterHex: string;
+  };
+  ambientLight: {
+    tintHex: string;
+    darknessAlpha: number;
+  };
+  zones: IsoZoneRegion[];
+  /** Sparse blocked/water/LOS cells: [gx, gz, flags] */
+  blockedCells: Array<[number, number, number]>;
+  decals: IsoDecalSpec[];
+  props: IsoPropSpec[];
+  gameObjects: IsoGameObjectSpec[];
+}
+
+export function worldToIsoScreen(x: number, z: number): IsoScreenPoint {
+  return {
+    sx: (x - z) * ISO_HALF_W,
+    sy: (x + z) * ISO_HALF_H,
+  };
+}
+
+export function isoScreenToWorld(sx: number, sy: number): IsoWorldPoint {
+  const sum = sy / ISO_HALF_H;
+  const diff = sx / ISO_HALF_W;
+  return {
+    x: (sum + diff) * 0.5,
+    z: (sum - diff) * 0.5,
+  };
+}
+
+/**
+ * Converts screen-space directional input (e.g. W=(0,-1), S=(0,1), A=(-1,0), D=(1,0))
+ * into a unit world-space (moveX, moveZ) vector in the isometric projection.
+ */
+export function isoScreenDirToWorld(screenDx: number, screenDy: number): IsoWorldPoint {
+  if (screenDx === 0 && screenDy === 0) {
+    return { x: 0, z: 0 };
+  }
+  const wx = screenDx / ISO_HALF_W + screenDy / ISO_HALF_H;
+  const wz = screenDy / ISO_HALF_H - screenDx / ISO_HALF_W;
+  const len = Math.hypot(wx, wz);
+  if (len < 1e-6) {
+    return { x: 0, z: 0 };
+  }
+  return {
+    x: wx / len,
+    z: wz / len,
+  };
+}
+
+/**
+ * Maps an isometric direction index (0..7 clockwise starting from screen-down/front)
+ * to a Three.js world yaw in radians where forward is (sin(yaw), 0, cos(yaw)).
+ */
+export function isoDirToWorldYaw(dir: number): number {
+  const d = ((Math.round(dir) % 8) + 8) % 8;
+  return Math.PI / 4 - d * (Math.PI / 4);
+}
+
+/**
+ * Quantizes a Three.js world yaw (radians) into 8 isometric sprite directions:
+ * 0=S (front), 1=SW, 2=W, 3=NW, 4=N (back), 5=NE, 6=E, 7=SE.
+ */
+export function worldYawToIsoDir(yaw: number): number {
+  const twoPi = Math.PI * 2;
+  let diff = (Math.PI / 4 - yaw) % twoPi;
+  if (diff < 0) diff += twoPi;
+  return Math.round(diff / (Math.PI / 4)) % 8;
+}
+
+function hashSeed(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function makePrng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+interface TownBuildingDef {
+  assetKey: string;
+  label: string;
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  faceX: number;
+  faceZ: number;
+  isOpenPavilion?: boolean;
+}
+
+const STARTER_BUILDINGS: readonly TownBuildingDef[] = [
+  { assetKey: 'sv_moxue_hall', label: '墨雪堂', x: 0, z: -54, w: 26, d: 14, faceX: 0, faceZ: -36 },
+  { assetKey: 'sv_bailian_forge', label: '百炼坊', x: -54, z: -2, w: 24, d: 14, faceX: -38, faceZ: -2 },
+  { assetKey: 'sv_jubao_shop', label: '聚宝斋', x: 54, z: -2, w: 24, d: 14, faceX: 38, faceZ: -2 },
+  { assetKey: 'sv_chunfeng_inn', label: '春风楼', x: -46, z: 44, w: 18, d: 14, faceX: -30, faceZ: 42 },
+  { assetKey: 'sv_jinxiu_dye', label: '霓裳染坊', x: -46, z: -42, w: 14, d: 12, faceX: -30, faceZ: -34 },
+  { assetKey: 'sv_yizhan_pavilion', label: '江湖驿站', x: 48, z: -44, w: 14, d: 12, faceX: 36, faceZ: -34 },
+  {
+    assetKey: 'sv_gaze_pavilion',
+    label: '晴雪亭',
+    x: 44,
+    z: 44,
+    w: 10,
+    d: 10,
+    faceX: 0,
+    faceZ: 0,
+    isOpenPavilion: true,
+  },
+];
+
+function stampBoxBlocked(
+  cellMap: Map<number, number>,
+  gridDim: number,
+  halfExtent: number,
+  cellSize: number,
+  cx: number,
+  cz: number,
+  halfW: number,
+  halfD: number,
+  flag: number,
+  yaw = 0,
+): void {
+  const cosY = Math.cos(yaw);
+  const sinY = Math.sin(yaw);
+  const bound = Math.hypot(halfW, halfD) + cellSize;
+  const minGx = Math.max(0, Math.floor((cx - bound + halfExtent) / cellSize));
+  const maxGx = Math.min(gridDim - 1, Math.floor((cx + bound + halfExtent) / cellSize));
+  const minGz = Math.max(0, Math.floor((cz - bound + halfExtent) / cellSize));
+  const maxGz = Math.min(gridDim - 1, Math.floor((cz + bound + halfExtent) / cellSize));
+
+  for (let gz = minGz; gz <= maxGz; gz++) {
+    for (let gx = minGx; gx <= maxGx; gx++) {
+      const wx = -halfExtent + (gx + 0.5) * cellSize;
+      const wz = -halfExtent + (gz + 0.5) * cellSize;
+      const dx = wx - cx;
+      const dz = wz - cz;
+      const localX = dx * cosY - dz * sinY;
+      const localZ = dx * sinY + dz * cosY;
+      if (Math.abs(localX) <= halfW && Math.abs(localZ) <= halfD) {
+        const key = gz * gridDim + gx;
+        cellMap.set(key, (cellMap.get(key) ?? 0) | flag);
+      }
+    }
+  }
+}
+
+function clearCircleWalkable(
+  cellMap: Map<number, number>,
+  gridDim: number,
+  halfExtent: number,
+  cellSize: number,
+  cx: number,
+  cz: number,
+  radius: number,
+): void {
+  const minGx = Math.max(0, Math.floor((cx - radius + halfExtent) / cellSize));
+  const maxGx = Math.min(gridDim - 1, Math.floor((cx + radius + halfExtent) / cellSize));
+  const minGz = Math.max(0, Math.floor((cz - radius + halfExtent) / cellSize));
+  const maxGz = Math.min(gridDim - 1, Math.floor((cz + radius + halfExtent) / cellSize));
+  for (let gz = minGz; gz <= maxGz; gz++) {
+    for (let gx = minGx; gx <= maxGx; gx++) {
+      const wx = -halfExtent + (gx + 0.5) * cellSize;
+      const wz = -halfExtent + (gz + 0.5) * cellSize;
+      if (Math.hypot(wx - cx, wz - cz) <= radius) {
+        cellMap.delete(gz * gridDim + gx);
+      }
+    }
+  }
+}
+
+function isClearOfPoints(
+  x: number,
+  z: number,
+  points: ReadonlyArray<{ x: number; z: number }>,
+  minDist: number,
+): boolean {
+  for (const p of points) {
+    if (Math.hypot(x - p.x, z - p.z) < minDist) return false;
+  }
+  return true;
+}
+
+export function buildIsoMapData(mapId: MapId): IsoMapData {
+  const cfg = WORLD_MAPS[mapId];
+  const cellSize = ISO_DEFAULT_CELL_SIZE;
+  const halfExtent = cfg.halfExtent;
+  const gridDim = Math.round((halfExtent * 2) / cellSize);
+  const cellMap = new Map<number, number>();
+  const decals: IsoDecalSpec[] = [];
+  const props: IsoPropSpec[] = [];
+  const gameObjects: IsoGameObjectSpec[] = [];
+  const zones: IsoZoneRegion[] = [
+    {
+      id: `${mapId}_safe`,
+      name: mapId === 'starter_village' ? '青墨主城安全区' : `${cfg.name} · 安全营地`,
+      x: cfg.safeZone.x,
+      z: cfg.safeZone.z,
+      radius: cfg.safeZone.radius,
+      isSafe: true,
+      tintHex: '#fbbf24',
+    },
+  ];
+
+  const npcs = getNpcsForMap(mapId).map((n) => ({ x: n.x, z: n.z }));
+
+  if (mapId === 'starter_village') {
+    decals.push(
+      { kind: 'plaza', x: 0, z: 0, w: 58, d: 58, colorHex: '#d5ccb8', alpha: 0.94 },
+      { kind: 'road', x: 0, z: 0, w: 11, d: 520, colorHex: '#c7bdab', alpha: 0.9 },
+      { kind: 'road', x: 0, z: 0, w: 520, d: 11, colorHex: '#c7bdab', alpha: 0.9 },
+      // 六大功能区石板庭院底座，确保每座建筑稳坐石坪并与官道平滑衔接
+      { kind: 'courtyard', x: 0, z: -47, w: 34, d: 24, colorHex: '#d5ccb8', alpha: 0.94 },
+      { kind: 'courtyard', x: 47, z: 7, w: 30, d: 34, colorHex: '#d5ccb8', alpha: 0.92 },
+      { kind: 'courtyard', x: -46, z: -2, w: 28, d: 24, colorHex: '#cfc7b5', alpha: 0.92 },
+      { kind: 'courtyard', x: -45, z: -40, w: 30, d: 24, colorHex: '#d5ccb8', alpha: 0.9 },
+      { kind: 'courtyard', x: -42, z: 44, w: 26, d: 22, colorHex: '#d5ccb8', alpha: 0.9 },
+      { kind: 'courtyard', x: 40, z: -36, w: 28, d: 24, colorHex: '#d5ccb8', alpha: 0.92 },
+      { kind: 'wetland', x: 0, z: 154, w: 132, d: 62, colorHex: '#63945f', alpha: 0.45 },
+      { kind: 'wetland', x: 169, z: 0, w: 56, d: 140, colorHex: '#63945f', alpha: 0.45 },
+      { kind: 'wetland', x: -163, z: 0, w: 66, d: 140, colorHex: '#63945f', alpha: 0.45 },
+    );
+
+    const creekPts: Array<{ x: number; z: number }> = [];
+    for (let z = -316; z <= 316; z += 8) {
+      creekPts.push({ x: getStarterVillageCreekCenterX(z), z });
+    }
+    decals.push({
+      kind: 'creek',
+      x: 128,
+      z: 0,
+      w: 10,
+      d: 632,
+      colorHex: cfg.theme.waterHex ?? '#5cb3c9',
+      alpha: 0.9,
+      points: creekPts,
+    });
+
+    for (const bz of [-140, 0, 140]) {
+      const bx = getStarterVillageCreekCenterX(bz);
+      decals.push({
+        kind: 'bridge',
+        x: bx,
+        z: bz,
+        w: 17,
+        d: 9,
+        colorHex: '#9c6e44',
+        alpha: 0.98,
+      });
+    }
+
+    // Mark creek cells blocked + water except on the 3 wooden bridges
+    for (let gz = 0; gz < gridDim; gz++) {
+      const wz = -halfExtent + (gz + 0.5) * cellSize;
+      const creekX = getStarterVillageCreekCenterX(wz);
+      const nearBridge =
+        Math.abs(wz + 140) <= 4.5 || Math.abs(wz) <= 4.5 || Math.abs(wz - 140) <= 4.5;
+      if (nearBridge) continue;
+      for (let gx = 0; gx < gridDim; gx++) {
+        const wx = -halfExtent + (gx + 0.5) * cellSize;
+        if (Math.abs(wx - creekX) <= 4.4) {
+          cellMap.set(gz * gridDim + gx, IsoCellFlag.BLOCKED | IsoCellFlag.WATER);
+        }
+      }
+    }
+
+    // 7 main town buildings
+    for (const b of STARTER_BUILDINGS) {
+      const yaw = Math.atan2(b.faceX - b.x, b.faceZ - b.z);
+      props.push({
+        id: `prop_${b.assetKey}`,
+        kind: 'building',
+        assetKey: b.assetKey,
+        x: b.x,
+        z: b.z,
+        w: b.w,
+        d: b.d,
+        label: b.label,
+        rotationYaw: yaw,
+        isOpenPavilion: b.isOpenPavilion,
+        lightHex: b.assetKey === 'sv_bailian_forge' ? '#fb923c' : '#fde68a',
+      });
+      if (!b.isOpenPavilion) {
+        stampBoxBlocked(
+          cellMap,
+          gridDim,
+          halfExtent,
+          cellSize,
+          b.x,
+          b.z,
+          Math.max(2, b.w * 0.42),
+          Math.max(2, b.d * 0.4),
+          IsoCellFlag.LOS_BLOCKED,
+          yaw,
+        );
+      }
+    }
+
+    // 4 town gates with gate pillars blocked on sides and road archway open
+    const gates: Array<{ id: string; key: string; x: number; z: number; yaw: number; pillarSide: 'x' | 'z' }> = [
+      { id: 'gate_north', key: 'sv_town_gate_n', x: 0, z: -96, yaw: 0, pillarSide: 'x' },
+      { id: 'gate_south', key: 'sv_town_gate_s', x: 0, z: 96, yaw: Math.PI, pillarSide: 'x' },
+      { id: 'gate_west', key: 'sv_town_gate_w', x: -96, z: 0, yaw: -Math.PI / 2, pillarSide: 'z' },
+      { id: 'gate_east', key: 'sv_town_gate_e', x: 96, z: 0, yaw: Math.PI / 2, pillarSide: 'z' },
+    ];
+    for (const g of gates) {
+      props.push({
+        id: g.id,
+        kind: 'gate',
+        assetKey: g.key,
+        x: g.x,
+        z: g.z,
+        w: 18,
+        d: 8,
+        label: '青墨城门',
+        rotationYaw: g.yaw,
+      });
+      if (g.pillarSide === 'x') {
+        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, g.x - 8, g.z, 2.2, 2.5, IsoCellFlag.LOS_BLOCKED);
+        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, g.x + 8, g.z, 2.2, 2.5, IsoCellFlag.LOS_BLOCKED);
+      } else {
+        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, g.x, g.z - 8, 2.5, 2.2, IsoCellFlag.LOS_BLOCKED);
+        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, g.x, g.z + 8, 2.5, 2.2, IsoCellFlag.LOS_BLOCKED);
+      }
+    }
+
+    // 4.2 Circular perimeter wall collision (R = 96m, matching 13.2m wide gates at N/S/W/E)
+    const wallRadius = 96;
+    const wallStepRad = 0.008;
+    for (let a = 0; a < Math.PI * 2; a += wallStepRad) {
+      const wx = Math.cos(a) * wallRadius;
+      const wz = Math.sin(a) * wallRadius;
+      if (Math.abs(wx) < 6.4 || Math.abs(wz) < 6.4) continue;
+      stampBoxBlocked(
+        cellMap,
+        gridDim,
+        halfExtent,
+        cellSize,
+        wx,
+        wz,
+        1.4,
+        1.4,
+        IsoCellFlag.LOS_BLOCKED,
+      );
+    }
+
+    // 4.5 Starter village 2D landmarks (bridges, forge furnaces, market stalls, dye racks, dual banners & waterwheel)
+    for (const bz of [-140, 0, 140]) {
+      props.push({
+        id: `bridge_prop_${bz}`,
+        kind: 'bridge',
+        assetKey: bz === 0 ? 'sv_stone_bridge' : 'sv_wood_bridge',
+        x: getStarterVillageCreekCenterX(bz),
+        z: bz,
+        w: 16,
+        d: 9,
+      });
+    }
+    const landmarkPlacements: Array<{
+      id: string;
+      kind: 'furnace' | 'stall' | 'dye_rack' | 'banner' | 'waterwheel';
+      assetKey: string;
+      x: number;
+      z: number;
+      w: number;
+      d: number;
+    }> = [
+      { id: 'sv_banner_righteous_hall', kind: 'banner', assetKey: 'sv_banner_righteous', x: -9.5, z: -42, w: 2.6, d: 2.6 },
+      { id: 'sv_banner_evil_hall', kind: 'banner', assetKey: 'sv_banner_evil', x: 9.5, z: -42, w: 2.6, d: 2.6 },
+      { id: 'sv_furnace_n', kind: 'furnace', assetKey: 'sv_forge_furnace', x: -38, z: -11, w: 4, d: 4 },
+      { id: 'sv_stall_1', kind: 'stall', assetKey: 'sv_market_stall', x: 35, z: 6, w: 6, d: 5 },
+      { id: 'sv_stall_2', kind: 'stall', assetKey: 'sv_market_stall', x: 40, z: 16, w: 6, d: 5 },
+      { id: 'sv_stall_3', kind: 'stall', assetKey: 'sv_market_stall', x: 51, z: 18, w: 6, d: 5 },
+      { id: 'sv_dye_rack_e', kind: 'dye_rack', assetKey: 'sv_dye_rack', x: -34, z: -45, w: 5, d: 4 },
+      { id: 'sv_dye_rack_w', kind: 'dye_rack', assetKey: 'sv_dye_rack', x: -54, z: -35, w: 5, d: 4 },
+      {
+        id: 'sv_waterwheel_se',
+        kind: 'waterwheel',
+        assetKey: 'sv_waterwheel',
+        x: Number((getStarterVillageCreekCenterX(46) - 3.9).toFixed(2)),
+        z: 46,
+        w: 6,
+        d: 5,
+      },
+    ];
+    for (const lm of landmarkPlacements) {
+      props.push({
+        id: lm.id,
+        kind: lm.kind,
+        assetKey: lm.assetKey,
+        x: lm.x,
+        z: lm.z,
+        w: lm.w,
+        d: lm.d,
+      });
+    }
+
+    // Ensure all 4 gate corridors & NPC spots stay cleanly walkable
+    for (const g of gates) {
+      clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, g.x, g.z, 5.5);
+    }
+    for (const npc of npcs) {
+      clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, npc.x, npc.z, 2.0);
+    }
+
+    // Curated HD town & gate props (aligned strictly with concept art, zero overlap with NPCs/buildings/bridges)
+    const curatedTownProps: Array<{
+      kind: IsoPropSpec['kind'];
+      x: number;
+      z: number;
+      w?: number;
+      d?: number;
+      scale?: number;
+    }> = [
+      // 墨雪堂双侧礼仪石狮与青瓷梅花盆景
+      { kind: 'stone_lion_l', x: -15, z: -44 },
+      { kind: 'stone_lion_r', x: 15, z: -44 },
+      { kind: 'stone_lion_l', x: -9, z: -104 },
+      { kind: 'stone_lion_r', x: 9, z: -104 },
+      { kind: 'stone_lion_l', x: -9, z: 104 },
+      { kind: 'stone_lion_r', x: 9, z: 104 },
+      { kind: 'plum_bonsai', x: -20, z: -47 },
+      { kind: 'plum_bonsai', x: 20, z: -47 },
+      // 春风楼桃花酒肆户外茶桌茶凳
+      { kind: 'tea_table', x: -34, z: 47 },
+      { kind: 'tea_table', x: -40, z: 54 },
+      // 百炼坊实木兵器架
+      { kind: 'weapon_rack', x: -44, z: 8 },
+      { kind: 'weapon_rack', x: -36, z: -16 },
+      // 聚宝斋货箱酒坛与牡丹盆景
+      { kind: 'goods_chest', x: 60, z: -8 },
+      { kind: 'goods_chest', x: 38, z: 20 },
+      // 霓裳染坊牡丹盆栽
+      { kind: 'peony_pot', x: -36, z: -38 },
+      { kind: 'peony_pot', x: -53, z: -42 },
+      // 晴雪亭旁翠竹丛；月亮门移至南街正中 (0, 59)
+      { kind: 'moon_gate', x: 0, z: 59, w: 6, d: 3 },
+      { kind: 'bamboo', x: 52, z: 38, w: 3.8, d: 3.8 },
+      { kind: 'bamboo', x: 51, z: 52, w: 3.8, d: 3.8 },
+      { kind: 'bamboo', x: 38, z: 53, w: 3.8, d: 3.8 },
+      { kind: 'bamboo', x: 56, z: 46, w: 3.8, d: 3.8 },
+      // 广场外圈四季花灌木点缀
+      { kind: 'flower_shrub', x: -21, z: -22 },
+      { kind: 'flower_shrub', x: 21, z: -22 },
+      { kind: 'camellia_bush', x: -21, z: 22 },
+      { kind: 'camellia_bush', x: 21, z: 22 },
+      { kind: 'wildflower_yellow', x: -27, z: 14 },
+      { kind: 'wildflower_yellow', x: 27, z: 14 },
+      { kind: 'wildflower_yellow', x: -14, z: 27 },
+      { kind: 'wildflower_yellow', x: 14, z: 27 },
+      // 东溪水车岸边河石点缀
+      { kind: 'boulder', x: 120, z: 41 },
+      { kind: 'moss_rock', x: 121, z: 51 },
+      { kind: 'reed', x: 121, z: 56 },
+      { kind: 'reed', x: 135, z: 40 },
+      // 四门外木指路牌（避开东门拱桥灯柱）与驿道营火
+      { kind: 'trail_sign', x: 9, z: -112 },
+      { kind: 'trail_sign', x: -9, z: 112 },
+      { kind: 'trail_sign', x: -112, z: 9 },
+      { kind: 'trail_sign', x: 110, z: -8 },
+      { kind: 'camp_fire', x: 15, z: 118 },
+      { kind: 'camp_fire', x: -118, z: -15 },
+    ];
+    curatedTownProps.forEach((tp, i) => {
+      if (!isClearOfPoints(tp.x, tp.z, npcs, 3.2)) return;
+      props.push({
+        id: `town_deco_${i}`,
+        kind: tp.kind,
+        assetKey: `prop_${tp.kind}`,
+        x: tp.x,
+        z: tp.z,
+        w: tp.w ?? 2,
+        d: tp.d ?? 2,
+        scale: tp.scale ?? 1.0,
+      });
+    });
+
+    // Creek-side weeping willows, bamboo & moss rocks (keeping bridge corridors wide open)
+    for (let cz = -240; cz <= 240; cz += 32) {
+      if (Math.abs(cz) < 16 || Math.abs(Math.abs(cz) - 140) < 16) continue;
+      const cx = getStarterVillageCreekCenterX(cz);
+      const side = Math.abs(cz) % 64 === 0 ? -1 : 1;
+      const wx = Math.round(cx + side * 10);
+      if (isClearOfPoints(wx, cz, npcs, 6) && Math.hypot(wx, cz) > 103) {
+        const creekKind: IsoPropSpec['kind'] = Math.abs(cz) % 64 === 0 ? 'willow_tree' : 'bamboo';
+        props.push({
+          id: `creek_flora_${cz}`,
+          kind: creekKind,
+          assetKey: `prop_${creekKind}`,
+          x: wx,
+          z: cz,
+          w: 4.5,
+          d: 4.5,
+        });
+      }
+      const rx = Math.round(cx - side * 8);
+      if (isClearOfPoints(rx, cz + 7, npcs, 5) && Math.hypot(rx, cz + 7) > 102) {
+        props.push({
+          id: `creek_rock_${cz}`,
+          kind: Math.abs(cz) % 64 === 0 ? 'moss_rock' : 'reed',
+          assetKey: Math.abs(cz) % 64 === 0 ? 'prop_moss_rock' : 'prop_reed',
+          x: rx,
+          z: cz + 7,
+          w: 2.2,
+          d: 2.2,
+        });
+      }
+    }
+
+    // Wetland reeds, tall grass & ferns across the 3 toad wetlands
+    const wetlandZones: Array<{ xMin: number; xMax: number; zMin: number; zMax: number; count: number }> = [
+      { xMin: -58, xMax: 58, zMin: 128, zMax: 180, count: 18 },
+      { xMin: 145, xMax: 192, zMin: -64, zMax: 64, count: 14 },
+      { xMin: -190, xMax: -136, zMin: -64, zMax: 64, count: 14 },
+    ];
+    const decoRand = makePrng(hashSeed('starter_village_pixel_decos_v1'));
+    let wetlandIdx = 0;
+    for (const wz of wetlandZones) {
+      for (let i = 0; i < wz.count; i++) {
+        const px = Math.round(wz.xMin + decoRand() * (wz.xMax - wz.xMin));
+        const pz = Math.round(wz.zMin + decoRand() * (wz.zMax - wz.zMin));
+        if (Math.abs(px) < 10 || Math.abs(pz) < 10) continue;
+        if (!isClearOfPoints(px, pz, npcs, 6)) continue;
+        const rKind: IsoPropSpec['kind'] =
+          i % 3 === 0 ? 'reed' : i % 3 === 1 ? 'tall_grass' : 'fern';
+        props.push({
+          id: `wetland_deco_${wetlandIdx++}`,
+          kind: rKind,
+          assetKey: `prop_${rKind}`,
+          x: px,
+          z: pz,
+          w: 2,
+          d: 2,
+          scale: 0.9 + decoRand() * 0.25,
+        });
+      }
+    }
+
+    // Boss clearing boulders & moss rocks (NW & NE bull clearings)
+    const bossRocks: Array<[number, number, IsoPropSpec['kind']]> = [
+      [-182, -182, 'boulder'], [-245, -195, 'boulder'], [-205, -252, 'moss_rock'], [-260, -245, 'boulder'],
+      [188, -192, 'boulder'], [255, -205, 'boulder'], [210, -260, 'moss_rock'], [265, -250, 'boulder'],
+    ];
+    bossRocks.forEach(([bx, bz, kind], i) => {
+      props.push({
+        id: `boss_rock_${i}`,
+        kind,
+        assetKey: `prop_${kind}`,
+        x: bx,
+        z: bz,
+        w: 3.4,
+        d: 3.4,
+      });
+    });
+
+    // Stone lanterns along main roads & circular plaza perimeter (R=29m)
+    const lanternCoords: Array<[number, number]> = [
+      [-17, -23], [17, -23], [-23, 17], [23, 17],
+      [-7, -80], [7, -80], [-7, 80], [7, 80],
+      [-80, -7], [-80, 7], [80, -7], [80, 7],
+    ];
+    lanternCoords.forEach(([lx, lz], i) => {
+      props.push({
+        id: `lantern_${i}`,
+        kind: 'lantern',
+        assetKey: 'prop_stone_lantern',
+        x: lx,
+        z: lz,
+        w: 2,
+        d: 2,
+        lightHex: '#ffd166',
+      });
+    });
+
+    // Peach trees inside town (plaza quarters, Chunfeng Inn blossoms, corners)
+    const rand = makePrng(hashSeed('starter_village_foliage_v2'));
+    const townPeach: Array<[number, number]> = [
+      [-24, -22], [24, -22], [-24, 22], [24, 22],
+      [-27, -69], [27, -69], [-76, -42], [76, -42],
+      [-62, 34], [-58, 58], [-28, 62], [76, 42],
+      [-46, 76], [46, 76],
+    ];
+    townPeach.forEach(([tx, tz], i) => {
+      props.push({
+        id: `town_peach_${i}`,
+        kind: 'peach_tree',
+        assetKey: 'prop_peach_tree',
+        x: tx,
+        z: tz,
+        w: 4.5,
+        d: 4.5,
+        scale: 0.92 + rand() * 0.22,
+      });
+    });
+
+    // Concept-art perimeter framing rings just outside R=96m city wall:
+    // South/SW/SE: lush pink peach groves; West/NW: pine & mountain boulders; East/NE: autumn maple & creek willows
+    const ringTrees: Array<[number, number, IsoPropSpec['kind'], number]> = [
+      // South & Southeast peach groves
+      [-72, 82, 'peach_tree', 1.05], [-42, 102, 'peach_tree', 1.1], [-18, 108, 'peach_tree', 1.05],
+      [18, 108, 'peach_tree', 1.1], [44, 102, 'peach_tree', 1.05], [72, 84, 'peach_tree', 1.12],
+      [-92, 54, 'peach_tree', 1.0], [-108, 22, 'peach_tree', 1.05], [88, 64, 'peach_tree', 1.08],
+      [-60, 118, 'peach_tree', 1.15], [60, 118, 'peach_tree', 1.12], [-104, 72, 'peach_tree', 1.05],
+      [104, 72, 'peach_tree', 1.1], [116, 28, 'peach_tree', 1.0],
+      // West & Northwest pines + boulders
+      [-108, -22, 'pine_tree', 1.1], [-106, -48, 'pine_tree', 1.15], [-92, -68, 'pine_tree', 1.05],
+      [-72, -88, 'pine_tree', 1.12], [-46, -104, 'pine_tree', 1.08], [-118, -68, 'pine_tree', 1.18],
+      [-124, -18, 'pine_tree', 1.1], [-88, -108, 'pine_tree', 1.12], [-114, 42, 'oak_tree', 1.05],
+      [-118, -42, 'boulder', 1.15], [-102, -82, 'boulder', 1.05], [-126, -86, 'moss_rock', 1.1],
+      // North & Northeast autumn red maples + pines
+      [42, -104, 'maple_tree', 1.08], [72, -88, 'maple_tree', 1.12], [96, -64, 'maple_tree', 1.1],
+      [108, -32, 'maple_tree', 1.06], [116, -54, 'maple_tree', 1.15], [84, -108, 'maple_tree', 1.1],
+      [20, -114, 'pine_tree', 1.05], [-20, -114, 'oak_tree', 1.05],
+    ];
+    ringTrees.forEach(([tx, tz, kind, sc], i) => {
+      if (Math.abs(tx - getStarterVillageCreekCenterX(tz)) < 8) return;
+      props.push({
+        id: `ring_flora_${i}`,
+        kind,
+        assetKey: `prop_${kind}`,
+        x: tx,
+        z: tz,
+        w: kind === 'boulder' || kind === 'moss_rock' ? 3.6 : 5.0,
+        d: kind === 'boulder' || kind === 'moss_rock' ? 3.6 : 5.0,
+        scale: sc,
+      });
+    });
+
+    // Two lush bamboo groves covering both adjusted boar zones (SE & SW)
+    decals.push(
+      { kind: 'bamboo_grove', x: 231, z: 196, w: 144, d: 216, colorHex: '#5f9c54', alpha: 0.34 },
+      { kind: 'bamboo_grove', x: -227, z: 207.5, w: 128, d: 183, colorHex: '#5f9c54', alpha: 0.34 },
+    );
+    const inBambooGrove = (x: number, z: number) =>
+      (x >= 159 && x <= 303 && z >= 88 && z <= 304) ||
+      (x >= -291 && x <= -163 && z >= 116 && z <= 299);
+
+    for (let i = 0; i < 120; i++) {
+      const tx = Math.round((rand() * 2 - 1) * (halfExtent - 20));
+      const tz = Math.round((rand() * 2 - 1) * (halfExtent - 20));
+      if (Math.hypot(tx, tz) < 122) continue;
+      if (Math.abs(tx) < 12 || Math.abs(tz) < 12) continue;
+      if (Math.abs(tx - getStarterVillageCreekCenterX(tz)) < 14) continue;
+      if (!isClearOfPoints(tx, tz, npcs, 8)) continue;
+      const kind: IsoPropSpec['kind'] = inBambooGrove(tx, tz)
+        ? 'bamboo'
+        : tx < -140 || tz < -195
+          ? 'pine_tree'
+          : tz < -110 || (tx > 60 && tz < 20)
+            ? 'maple_tree'
+            : tz > 40 || rand() < 0.45
+              ? 'peach_tree'
+              : 'oak_tree';
+      props.push({
+        id: `wild_tree_${i}`,
+        kind,
+        assetKey: `prop_${kind}`,
+        x: tx,
+        z: tz,
+        w: kind === 'bamboo' ? 4.2 : 4.8,
+        d: kind === 'bamboo' ? 4.2 : 4.8,
+        scale: 0.9 + rand() * 0.3,
+      });
+      stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, tx, tz, 1.0, 1.0, IsoCellFlag.BLOCKED);
+    }
+
+    // Curated dense bamboo forest clusters across SE (sv_boar_se) and SW (sv_boar_sw)
+    const bambooRand = makePrng(hashSeed('starter_village_bamboo_groves_v1'));
+    const bambooZones = [
+      { tag: 'se', xMin: 164, xMax: 296, zMin: 96, zMax: 296, bambooCount: 34, accentCount: 16 },
+      { tag: 'sw', xMin: -286, xMax: -168, zMin: 122, zMax: 292, bambooCount: 30, accentCount: 14 },
+    ];
+    for (const bz of bambooZones) {
+      const placed: Array<{ x: number; z: number }> = [];
+      let tries = 0;
+      while (placed.length < bz.bambooCount && tries < 600) {
+        tries++;
+        const bx = Math.round(bz.xMin + bambooRand() * (bz.xMax - bz.xMin));
+        const bzCoord = Math.round(bz.zMin + bambooRand() * (bz.zMax - bz.zMin));
+        if (Math.abs(bx) < 14 || Math.abs(bzCoord) < 14) continue;
+        if (Math.abs(bx - getStarterVillageCreekCenterX(bzCoord)) < 14) continue;
+        if (placed.some((p) => Math.hypot(p.x - bx, p.z - bzCoord) < 16)) continue;
+        placed.push({ x: bx, z: bzCoord });
+        props.push({
+          id: `bamboo_${bz.tag}_${placed.length - 1}`,
+          kind: 'bamboo',
+          assetKey: 'prop_bamboo',
+          x: bx,
+          z: bzCoord,
+          w: 4.2,
+          d: 4.2,
+          scale: 0.92 + bambooRand() * 0.36,
+        });
+        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, bx, bzCoord, 0.9, 0.9, IsoCellFlag.BLOCKED);
+      }
+      for (let i = 0; i < bz.accentCount; i++) {
+        const ax = Math.round(bz.xMin + bambooRand() * (bz.xMax - bz.xMin));
+        const az = Math.round(bz.zMin + bambooRand() * (bz.zMax - bz.zMin));
+        if (Math.abs(ax - getStarterVillageCreekCenterX(az)) < 12) continue;
+        const aKind: IsoPropSpec['kind'] = i % 3 === 0 ? 'moss_rock' : 'fern';
+        props.push({
+          id: `bamboo_${bz.tag}_accent_${i}`,
+          kind: aKind,
+          assetKey: `prop_${aKind}`,
+          x: ax,
+          z: az,
+          w: 2.2,
+          d: 2.2,
+          scale: 0.9 + bambooRand() * 0.25,
+        });
+      }
+    }
+
+    // Scenic low-poly terraced hill mounds across West Pine Forest (sv_wolf_west)
+    const westPineHills: Array<{ x: number; z: number; w: number; d: number }> = [
+      { x: -252, z: -76, w: 48, d: 38 },
+      { x: -210, z: -48, w: 38, d: 30 },
+      { x: -268, z: -26, w: 36, d: 28 },
+      { x: -248, z: 54, w: 50, d: 38 },
+      { x: -206, z: 74, w: 36, d: 28 },
+    ];
+    westPineHills.forEach((h, idx) => {
+      decals.push({
+        kind: 'hill_mound',
+        x: h.x,
+        z: h.z,
+        w: h.w,
+        d: h.d,
+        colorHex: '#73995b',
+        alpha: 0.95,
+      });
+      const rx = h.w * 0.34;
+      const rz = h.d * 0.34;
+      const decoSet: Array<{ ox: number; oz: number; kind: IsoPropSpec['kind']; block: boolean; sc: number }> = [
+        { ox: -rx, oz: -rz * 0.4, kind: 'pine_tree', block: true, sc: 1.05 },
+        { ox: rx * 0.85, oz: -rz * 0.55, kind: 'boulder', block: true, sc: 0.95 },
+        { ox: -rx * 0.3, oz: rz * 0.85, kind: 'moss_rock', block: false, sc: 1.0 },
+        { ox: rx * 0.5, oz: rz * 0.65, kind: 'tall_grass', block: false, sc: 1.05 },
+      ];
+      decoSet.forEach((dc, j) => {
+        const px = Math.round(h.x + dc.ox);
+        const pz = Math.round(h.z + dc.oz);
+        if (Math.abs(pz) < 15) return;
+        props.push({
+          id: `west_hill_${idx}_${j}`,
+          kind: dc.kind,
+          assetKey: `prop_${dc.kind}`,
+          x: px,
+          z: pz,
+          w: dc.kind === 'pine_tree' ? 4.8 : 2.6,
+          d: dc.kind === 'pine_tree' ? 4.8 : 2.6,
+          scale: dc.sc,
+        });
+        if (dc.block) {
+          stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, px, pz, 1.0, 1.0, IsoCellFlag.BLOCKED);
+        }
+      });
+    });
+
+    gameObjects.push({
+      id: 'sv_waypoint',
+      kind: 'waypoint',
+      name: '青墨驿碑',
+      x: 32,
+      z: -30,
+    });
+    zones.push(
+      { id: 'sv_south_wetland', name: '南门清莲湿地 · Lv.1 蛤蟆', x: 0, z: 154, radius: 46, isSafe: false, tintHex: '#5fa35b' },
+      { id: 'sv_east_fox', name: '赤狐红枫坡 · Lv.4 狐狸', x: 190, z: -100, radius: 52, isSafe: false, tintHex: '#d95d39' },
+      { id: 'sv_west_pine', name: '苍松古林 · Lv.8 灰狼', x: -235, z: 0, radius: 58, isSafe: false, tintHex: '#64748b' },
+      { id: 'sv_nw_bull', name: '荒坡石坪 · Lv.10 狂牛首领', x: -225, z: -225, radius: 55, isSafe: false, tintHex: '#ef4444' },
+    );
+  } else {
+    // Generic data-driven outdoor / camp layout (including taoxi_road and 03-10 extended maps)
+    const sx = cfg.safeZone.x;
+    const sz = cfg.safeZone.z;
+    decals.push(
+      { kind: 'camp_pad', x: sx, z: sz, w: cfg.safeZone.radius * 1.6, d: cfg.safeZone.radius * 1.6, colorHex: '#d4c8b2', alpha: 0.85 },
+      { kind: 'road', x: sx, z: 0, w: 9, d: halfExtent * 1.85, colorHex: '#c6b497', alpha: 0.78 },
+      { kind: 'road', x: 0, z: sz, w: halfExtent * 1.85, d: 9, colorHex: '#c6b497', alpha: 0.78 },
+    );
+
+    if (mapId === 'taoxi_road') {
+      decals.push(
+        { kind: 'creek', x: -165, z: 0, w: 9, d: 460, colorHex: cfg.theme.waterHex ?? '#5cb3c9', alpha: 0.85 },
+        { kind: 'bridge', x: -165, z: 0, w: 16, d: 10, colorHex: '#9c6e44', alpha: 0.96 },
+      );
+      zones.push(
+        { id: 'tx_nw_stronghold', name: '青峰寨前哨 · Lv.20 三当家', x: -185, z: -185, radius: 42, isSafe: false, tintHex: '#f43f5e' },
+        { id: 'tx_ne_stronghold', name: '青峰聚义坪 · Lv.20 三当家', x: 185, z: -185, radius: 42, isSafe: false, tintHex: '#f43f5e' },
+      );
+
+      // Safe camp tents & functional props beside the 5 Taoxi NPCs
+      const taoxiTents = [
+        { id: 'tx_camp_tent_w', x: -22, z: -16, label: '桃溪西帐' },
+        { id: 'tx_camp_tent_e', x: 24, z: -12, label: '桃溪东帐' },
+      ];
+      for (const tent of taoxiTents) {
+        props.push({
+          id: tent.id,
+          kind: 'building',
+          assetKey: 'tx_camp_tent',
+          x: tent.x,
+          z: tent.z,
+          w: 9,
+          d: 7,
+          label: tent.label,
+          lightHex: '#fde68a',
+        });
+        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, tent.x, tent.z, 4.2, 3.0, IsoCellFlag.LOS_BLOCKED);
+      }
+      props.push(
+        { id: 'tx_west_bridge', kind: 'bridge', assetKey: 'sv_wood_bridge', x: -165, z: 0, w: 16, d: 9 },
+        { id: 'tx_camp_furnace', kind: 'furnace', assetKey: 'sv_forge_furnace', x: -20, z: -4, w: 3.5, d: 3.5 },
+        { id: 'tx_camp_tea_table', kind: 'tea_table', assetKey: 'prop_tea_table', x: -18, z: 12, w: 2.2, d: 2.2 },
+        { id: 'tx_camp_goods', kind: 'goods_chest', assetKey: 'prop_goods_chest', x: 19, z: -6, w: 2.2, d: 2.2 },
+        { id: 'tx_camp_fire', kind: 'camp_fire', assetKey: 'prop_camp_fire', x: 0, z: 14, w: 2, d: 2, lightHex: '#fbbf24' },
+        { id: 'tx_sign_n', kind: 'trail_sign', assetKey: 'prop_trail_sign', x: 9, z: -34, w: 2, d: 2 },
+        { id: 'tx_sign_s', kind: 'trail_sign', assetKey: 'prop_trail_sign', x: -9, z: 34, w: 2, d: 2 },
+      );
+
+      // NW & NE bandit strongholds
+      for (const sh of [
+        { prefix: 'tx_nw', cx: -185, cz: -185 },
+        { prefix: 'tx_ne', cx: 185, cz: -185 },
+      ]) {
+        const gateZ = sh.cz + 33;
+        props.push(
+          {
+            id: `${sh.prefix}_gate`,
+            kind: 'gate',
+            assetKey: 'tx_bandit_gate',
+            x: sh.cx,
+            z: gateZ,
+            w: 14,
+            d: 6,
+            label: '青峰寨门',
+          },
+          {
+            id: `${sh.prefix}_tower_l`,
+            kind: 'building',
+            assetKey: 'tx_watchtower',
+            x: sh.cx - 21,
+            z: sh.cz + 23,
+            w: 7,
+            d: 7,
+            label: '青峰哨塔',
+          },
+          {
+            id: `${sh.prefix}_tower_r`,
+            kind: 'building',
+            assetKey: 'tx_watchtower',
+            x: sh.cx + 21,
+            z: sh.cz - 21,
+            w: 7,
+            d: 7,
+            label: '青峰哨塔',
+          },
+          {
+            id: `${sh.prefix}_banner_l`,
+            kind: 'banner',
+            assetKey: 'tx_bandit_banner',
+            x: sh.cx - 9,
+            z: gateZ + 2,
+            w: 2.5,
+            d: 2.5,
+          },
+          {
+            id: `${sh.prefix}_banner_r`,
+            kind: 'banner',
+            assetKey: 'tx_bandit_banner',
+            x: sh.cx + 9,
+            z: gateZ + 2,
+            w: 2.5,
+            d: 2.5,
+          },
+          {
+            id: `${sh.prefix}_fire`,
+            kind: 'camp_fire',
+            assetKey: 'prop_camp_fire',
+            x: sh.cx,
+            z: sh.cz + 13,
+            w: 2.2,
+            d: 2.2,
+            lightHex: '#fb923c',
+          },
+          {
+            id: `${sh.prefix}_rack`,
+            kind: 'weapon_rack',
+            assetKey: 'prop_weapon_rack',
+            x: sh.cx - 11,
+            z: sh.cz + 1,
+            w: 2.5,
+            d: 2,
+          },
+        );
+        // Gate palisade side wings blocked, center archway kept open
+        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, sh.cx - 5.2, gateZ, 2.6, 2.2, IsoCellFlag.LOS_BLOCKED);
+        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, sh.cx + 5.2, gateZ, 2.6, 2.2, IsoCellFlag.LOS_BLOCKED);
+        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, sh.cx - 21, sh.cz + 23, 3.0, 3.0, IsoCellFlag.LOS_BLOCKED);
+        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, sh.cx + 21, sh.cz - 21, 3.0, 3.0, IsoCellFlag.LOS_BLOCKED);
+      }
+    }
+
+    // Camp pavilion & lantern markers around safe zone
+    props.push(
+      {
+        id: `${mapId}_camp_pavilion`,
+        kind: 'building',
+        assetKey: 'sv_gaze_pavilion',
+        x: sx,
+        z: sz - 24,
+        w: 10,
+        d: 10,
+        label: `${cfg.name.split('·')[0].trim()}营地`,
+        isOpenPavilion: true,
+        lightHex: '#fde68a',
+      },
+      {
+        id: `${mapId}_camp_lantern_w`,
+        kind: 'lantern',
+        assetKey: 'prop_stone_lantern',
+        x: sx - 16,
+        z: sz - 10,
+        w: 2,
+        d: 2,
+        lightHex: '#ffd166',
+      },
+      {
+        id: `${mapId}_camp_lantern_e`,
+        kind: 'lantern',
+        assetKey: 'prop_stone_lantern',
+        x: sx + 16,
+        z: sz - 10,
+        w: 2,
+        d: 2,
+        lightHex: '#ffd166',
+      },
+    );
+
+    const rand = makePrng(hashSeed(`${mapId}_foliage_v1`));
+    const treeKind: IsoPropSpec['kind'] =
+      mapId === 'taoxi_road'
+        ? 'peach_tree'
+        : mapId === 'redmaple_valley'
+          ? 'maple_tree'
+          : mapId === 'bamboo_mist'
+            ? 'bamboo'
+            : mapId === 'snowlisten_pass' || mapId === 'snow_summit' || mapId === 'paragon_realm'
+              ? 'pine_tree'
+              : 'oak_tree';
+
+    for (let i = 0; i < 85; i++) {
+      const tx = Math.round((rand() * 2 - 1) * (halfExtent - 16));
+      const tz = Math.round((rand() * 2 - 1) * (halfExtent - 16));
+      if (Math.hypot(tx - sx, tz - sz) < cfg.safeZone.radius + 10) continue;
+      if (Math.abs(tx - sx) < 9 || Math.abs(tz - sz) < 9) continue;
+      if (
+        mapId === 'taoxi_road' &&
+        (Math.abs(tx + 165) < 10 ||
+          Math.hypot(tx + 185, tz + 185) < 42 ||
+          Math.hypot(tx - 185, tz + 185) < 42)
+      ) {
+        continue;
+      }
+      if (!isClearOfPoints(tx, tz, npcs, 7)) continue;
+      props.push({
+        id: `${mapId}_tree_${i}`,
+        kind: treeKind,
+        assetKey: `prop_${treeKind}`,
+        x: tx,
+        z: tz,
+        w: 4.5,
+        d: 4.5,
+        scale: 0.9 + rand() * 0.28,
+      });
+      stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, tx, tz, 1.0, 1.0, IsoCellFlag.BLOCKED);
+    }
+
+    gameObjects.push({
+      id: `${mapId}_waypoint`,
+      kind: 'waypoint',
+      name: `${cfg.name.split('·')[0].trim()}驿碑`,
+      x: sx + 8,
+      z: sz - 14,
+    });
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, sx + 8, sz - 14, 3);
+  }
+
+  // Ensure every NPC position and spawnPoint is strictly walkable
+  clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, cfg.spawnPoint.x, cfg.spawnPoint.z, 4);
+  for (const n of npcs) {
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, n.x, n.z, 3);
+  }
+
+  const blockedCells: Array<[number, number, number]> = [];
+  for (const [key, flag] of cellMap.entries()) {
+    const gx = key % gridDim;
+    const gz = Math.floor(key / gridDim);
+    blockedCells.push([gx, gz, flag]);
+  }
+
+  return {
+    version: 1,
+    mapId,
+    name: cfg.name,
+    subtitle: cfg.subtitle,
+    cellSize,
+    halfExtent,
+    gridDim,
+    theme: {
+      skyHex: cfg.theme.skyHex,
+      groundHex: cfg.theme.groundHex,
+      accentHex: cfg.theme.accentHex,
+      foliageHex: cfg.theme.foliageHex,
+      waterHex: cfg.theme.waterHex ?? '#5cb3c9',
+    },
+    ambientLight: {
+      tintHex: mapId === 'snow_summit' || mapId === 'paragon_realm' ? '#e0f2fe' : '#fff8eb',
+      darknessAlpha: mapId === 'starter_village' ? 0.02 : 0.06,
+    },
+    zones,
+    blockedCells,
+    decals,
+    props,
+    gameObjects,
+  };
+}
+
+export class IsoNavGrid {
+  readonly mapId: MapId;
+  readonly cellSize: number;
+  readonly halfExtent: number;
+  readonly gridDim: number;
+  private readonly cells: Uint8Array;
+
+  constructor(data: IsoMapData) {
+    this.mapId = data.mapId;
+    this.cellSize = data.cellSize;
+    this.halfExtent = data.halfExtent;
+    this.gridDim = data.gridDim;
+    this.cells = new Uint8Array(this.gridDim * this.gridDim);
+    for (const [gx, gz, flag] of data.blockedCells) {
+      if (gx >= 0 && gx < this.gridDim && gz >= 0 && gz < this.gridDim) {
+        this.cells[gz * this.gridDim + gx] = flag;
+      }
+    }
+  }
+
+  worldToCell(x: number, z: number): { gx: number; gz: number } {
+    const gx = Math.max(
+      0,
+      Math.min(this.gridDim - 1, Math.floor((x + this.halfExtent) / this.cellSize)),
+    );
+    const gz = Math.max(
+      0,
+      Math.min(this.gridDim - 1, Math.floor((z + this.halfExtent) / this.cellSize)),
+    );
+    return { gx, gz };
+  }
+
+  cellToWorld(gx: number, gz: number): IsoWorldPoint {
+    return {
+      x: -this.halfExtent + (gx + 0.5) * this.cellSize,
+      z: -this.halfExtent + (gz + 0.5) * this.cellSize,
+    };
+  }
+
+  getCellFlag(gx: number, gz: number): number {
+    if (gx < 0 || gx >= this.gridDim || gz < 0 || gz >= this.gridDim) {
+      return IsoCellFlag.LOS_BLOCKED;
+    }
+    return this.cells[gz * this.gridDim + gx] ?? 0;
+  }
+
+  getFlag(x: number, z: number): number {
+    const { gx, gz } = this.worldToCell(x, z);
+    return this.getCellFlag(gx, gz);
+  }
+
+  isCellWalkable(gx: number, gz: number): boolean {
+    return (this.getCellFlag(gx, gz) & IsoCellFlag.BLOCKED) === 0;
+  }
+
+  isWalkable(x: number, z: number): boolean {
+    return (this.getFlag(x, z) & IsoCellFlag.BLOCKED) === 0;
+  }
+
+  hasLineOfSight(x1: number, z1: number, x2: number, z2: number): boolean {
+    const c1 = this.worldToCell(x1, z1);
+    const c2 = this.worldToCell(x2, z2);
+    let x = c1.gx;
+    let z = c1.gz;
+    const dx = Math.abs(c2.gx - c1.gx);
+    const dz = Math.abs(c2.gz - c1.gz);
+    const sx = c1.gx < c2.gx ? 1 : -1;
+    const sz = c1.gz < c2.gz ? 1 : -1;
+    let err = dx - dz;
+
+    while (true) {
+      if ((this.getCellFlag(x, z) & IsoCellFlag.LOS_BLOCKED) === IsoCellFlag.LOS_BLOCKED) {
+        return false;
+      }
+      if (x === c2.gx && z === c2.gz) break;
+      const e2 = 2 * err;
+      if (e2 > -dz) {
+        err -= dz;
+        x += sx;
+      }
+      if (e2 < dx) {
+        err += dx;
+        z += sz;
+      }
+    }
+    return true;
+  }
+
+  findNearestWalkableCell(gx: number, gz: number, maxRadius = 10): { gx: number; gz: number } | null {
+    if (this.isCellWalkable(gx, gz)) return { gx, gz };
+    for (let r = 1; r <= maxRadius; r++) {
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.abs(dx) !== r && Math.abs(dz) !== r) continue;
+          const nx = gx + dx;
+          const nz = gz + dz;
+          if (this.isCellWalkable(nx, nz)) {
+            return { gx: nx, gz: nz };
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * 8-direction Octile A* pathfinding with line-of-sight string-pulling smoothing.
+   */
+  findPath(
+    startX: number,
+    startZ: number,
+    goalX: number,
+    goalZ: number,
+    maxExpansions = 1800,
+  ): IsoWorldPoint[] {
+    const clampedGoal = clampToMap(this.mapId, goalX, goalZ, 2);
+    const startCellRaw = this.worldToCell(startX, startZ);
+    const goalCellRaw = this.worldToCell(clampedGoal.x, clampedGoal.z);
+
+    const startCell = this.findNearestWalkableCell(startCellRaw.gx, startCellRaw.gz, 8);
+    const goalCell = this.findNearestWalkableCell(goalCellRaw.gx, goalCellRaw.gz, 10);
+    if (!startCell || !goalCell) {
+      return [{ x: clampedGoal.x, z: clampedGoal.z }];
+    }
+    if (startCell.gx === goalCell.gx && startCell.gz === goalCell.gz) {
+      return [{ x: clampedGoal.x, z: clampedGoal.z }];
+    }
+
+    // Fast path: direct clear walk
+    if (this.isWalkableLine(startCell.gx, startCell.gz, goalCell.gx, goalCell.gz)) {
+      const targetPt =
+        goalCell.gx === goalCellRaw.gx && goalCell.gz === goalCellRaw.gz
+          ? clampedGoal
+          : this.cellToWorld(goalCell.gx, goalCell.gz);
+      return [targetPt];
+    }
+
+    const dim = this.gridDim;
+    const startKey = startCell.gz * dim + startCell.gx;
+    const goalKey = goalCell.gz * dim + goalCell.gx;
+
+    const gScore = new Map<number, number>([[startKey, 0]]);
+    const cameFrom = new Map<number, number>();
+    const closed = new Set<number>();
+
+    const octile = (ax: number, az: number, bx: number, bz: number) => {
+      const dx = Math.abs(ax - bx);
+      const dz = Math.abs(az - bz);
+      return dx + dz + (Math.SQRT2 - 2) * Math.min(dx, dz);
+    };
+
+    // Binary min-heap [f, key]
+    const heap: Array<[number, number]> = [[octile(startCell.gx, startCell.gz, goalCell.gx, goalCell.gz), startKey]];
+    const pushHeap = (item: [number, number]) => {
+      heap.push(item);
+      let idx = heap.length - 1;
+      while (idx > 0) {
+        const p = (idx - 1) >> 1;
+        if (heap[p]![0] <= heap[idx]![0]) break;
+        const tmp = heap[p]!;
+        heap[p] = heap[idx]!;
+        heap[idx] = tmp;
+        idx = p;
+      }
+    };
+    const popHeap = (): [number, number] | undefined => {
+      const top = heap[0];
+      const last = heap.pop();
+      if (heap.length > 0 && last) {
+        heap[0] = last;
+        let idx = 0;
+        while (true) {
+          const l = idx * 2 + 1;
+          const r = l + 1;
+          let smallest = idx;
+          if (l < heap.length && heap[l]![0] < heap[smallest]![0]) smallest = l;
+          if (r < heap.length && heap[r]![0] < heap[smallest]![0]) smallest = r;
+          if (smallest === idx) break;
+          const tmp = heap[idx]!;
+          heap[idx] = heap[smallest]!;
+          heap[smallest] = tmp;
+          idx = smallest;
+        }
+      }
+      return top;
+    };
+
+    const dirs: Array<[number, number, number]> = [
+      [1, 0, 1],
+      [-1, 0, 1],
+      [0, 1, 1],
+      [0, -1, 1],
+      [1, 1, Math.SQRT2],
+      [1, -1, Math.SQRT2],
+      [-1, 1, Math.SQRT2],
+      [-1, -1, Math.SQRT2],
+    ];
+
+    let expansions = 0;
+    let bestKey = startKey;
+    let bestH = octile(startCell.gx, startCell.gz, goalCell.gx, goalCell.gz);
+    let found = false;
+
+    while (heap.length > 0 && expansions < maxExpansions) {
+      const entry = popHeap();
+      if (!entry) break;
+      const curKey = entry[1];
+      if (closed.has(curKey)) continue;
+      closed.add(curKey);
+      expansions++;
+
+      if (curKey === goalKey) {
+        found = true;
+        break;
+      }
+
+      const cx = curKey % dim;
+      const cz = Math.floor(curKey / dim);
+      const curG = gScore.get(curKey) ?? Infinity;
+
+      for (const [dx, dz, cost] of dirs) {
+        const nx = cx + dx;
+        const nz = cz + dz;
+        if (!this.isCellWalkable(nx, nz)) continue;
+        // Prevent corner-cutting through diagonal obstacles
+        if (dx !== 0 && dz !== 0) {
+          if (!this.isCellWalkable(cx + dx, cz) || !this.isCellWalkable(cx, cz + dz)) {
+            continue;
+          }
+        }
+        const nKey = nz * dim + nx;
+        if (closed.has(nKey)) continue;
+        const tentativeG = curG + cost;
+        if (tentativeG < (gScore.get(nKey) ?? Infinity)) {
+          cameFrom.set(nKey, curKey);
+          gScore.set(nKey, tentativeG);
+          const h = octile(nx, nz, goalCell.gx, goalCell.gz);
+          if (h < bestH) {
+            bestH = h;
+            bestKey = nKey;
+          }
+          pushHeap([tentativeG + h, nKey]);
+        }
+      }
+    }
+
+    const endKey = found ? goalKey : bestKey;
+    if (endKey === startKey) {
+      return [];
+    }
+
+    const rawCells: Array<{ gx: number; gz: number }> = [];
+    let trace: number | undefined = endKey;
+    while (trace !== undefined && trace !== startKey) {
+      rawCells.push({ gx: trace % dim, gz: Math.floor(trace / dim) });
+      trace = cameFrom.get(trace);
+    }
+    rawCells.reverse();
+
+    // String-pull smoothing on cell grid
+    const smoothed: IsoWorldPoint[] = [];
+    let anchor = startCell;
+    let i = 0;
+    while (i < rawCells.length) {
+      let furthest = i;
+      for (let j = rawCells.length - 1; j > i; j--) {
+        if (this.isWalkableLine(anchor.gx, anchor.gz, rawCells[j]!.gx, rawCells[j]!.gz)) {
+          furthest = j;
+          break;
+        }
+      }
+      const chosen = rawCells[furthest]!;
+      const isFinalGoal =
+        found &&
+        furthest === rawCells.length - 1 &&
+        goalCell.gx === goalCellRaw.gx &&
+        goalCell.gz === goalCellRaw.gz;
+      smoothed.push(isFinalGoal ? clampedGoal : this.cellToWorld(chosen.gx, chosen.gz));
+      anchor = chosen;
+      i = furthest + 1;
+    }
+
+    return smoothed;
+  }
+
+  private isWalkableLine(gx1: number, gz1: number, gx2: number, gz2: number): boolean {
+    let x = gx1;
+    let z = gz1;
+    const dx = Math.abs(gx2 - gx1);
+    const dz = Math.abs(gz2 - gz1);
+    const sx = gx1 < gx2 ? 1 : -1;
+    const sz = gz1 < gz2 ? 1 : -1;
+    let err = dx - dz;
+
+    while (true) {
+      if (!this.isCellWalkable(x, z)) return false;
+      if (x === gx2 && z === gz2) break;
+      const e2 = 2 * err;
+      if (e2 > -dz) {
+        err -= dz;
+        x += sx;
+      }
+      if (e2 < dx) {
+        err += dx;
+        z += sz;
+      }
+    }
+    return true;
+  }
+}
+
+export function resolveIsoSafePoint(mapId: MapId, x: number, z: number): IsoWorldPoint {
+  const clamped = clampToMap(mapId, x, z, 2);
+  if (isInsideSafeZone(mapId, clamped.x, clamped.z)) {
+    return clamped;
+  }
+  return clamped;
+}

@@ -1,0 +1,1947 @@
+import { Container, Graphics, Rectangle, Sprite, Text, Texture } from 'pixi.js';
+import {
+  CLOAK_DYE_PALETTE,
+  ITEM_TEMPLATES,
+  MONSTER_TEMPLATES,
+  getEnhanceVfxSpec,
+  getNpcsForMap,
+  worldToIsoScreen,
+  worldYawToIsoDir,
+  type CloakDye,
+  type Faction,
+  type Gender,
+  type ItemRarity,
+  type MapId,
+  type NpcDef,
+  type SectId,
+} from '@inksnow/shared';
+import type { ZoneStateLike } from '../../net/colyseusClient.js';
+import {
+  resolveMonsterDirectionRow,
+  type BakedCharacterMeta,
+  type IsoCharacterStateKey,
+  type IsoSpriteRegistry,
+  type LoadedAnimatedMonster,
+  type LoadedBakedCharacterSheet,
+  type MonsterAnimStateKey,
+} from './IsoSpriteRegistry.js';
+import {
+  resolveNpcQuestIndicator,
+  type NpcQuestIndicatorKind,
+  type QuestIndicatorSelfView,
+} from './npcQuestIndicator.js';
+
+export type IsoPickTarget =
+  | { kind: 'monster'; id: string }
+  | { kind: 'player'; id: string }
+  | { kind: 'npc'; id: string }
+  | { kind: 'loot'; id: string }
+  | { kind: 'waypoint'; id: string }
+  | { kind: 'stall'; id: string };
+
+export function computeOverheadBarWidths(params: {
+  hp: number;
+  maxHp: number;
+  mp: number;
+  maxMp: number;
+  maxWidth: number;
+}): { hpWidth: number; mpWidth: number } {
+  const hpPct = Math.max(0, Math.min(1, params.hp / Math.max(1, params.maxHp)));
+  const mpPct = Math.max(0, Math.min(1, params.mp / Math.max(1, params.maxMp)));
+  return {
+    hpWidth: params.maxWidth * hpPct,
+    mpWidth: params.maxWidth * mpPct,
+  };
+}
+
+export interface IsoBridgeSpan {
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+}
+
+/**
+ * Computes smooth cosine vertical lift (in CSS pixels) while an entity walks across an arched bridge.
+ * Keeps world-space sorting depth (`scr.sy`) untouched so draw order stays stable.
+ */
+export function computeBridgeArchLiftPx(
+  worldX: number,
+  worldZ: number,
+  bridges: readonly IsoBridgeSpan[],
+  maxLiftPx = 22,
+): number {
+  for (const b of bridges) {
+    const isEastWest = b.w >= b.d;
+    const halfAlong = Math.max(0.5, (isEastWest ? b.w : b.d) * 0.5);
+    const halfAcross = Math.max(0.5, (isEastWest ? b.d : b.w) * 0.5);
+    const along = Math.abs((isEastWest ? worldX : worldZ) - (isEastWest ? b.x : b.z)) / halfAlong;
+    const across = Math.abs((isEastWest ? worldZ : worldX) - (isEastWest ? b.z : b.x)) / halfAcross;
+    if (along < 1 && across <= 1.05) {
+      return maxLiftPx * 0.5 * (1 + Math.cos(Math.PI * along));
+    }
+  }
+  return 0;
+}
+
+export interface IsoHillMound {
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+}
+
+/**
+ * Computes smooth cosine vertical lift (in CSS pixels) while an entity walks over a low-poly hill mound.
+ */
+export function computeHillMoundLiftPx(
+  worldX: number,
+  worldZ: number,
+  hills: readonly IsoHillMound[],
+  maxLiftPx = 22,
+): number {
+  let maxLift = 0;
+  for (const h of hills) {
+    const rx = Math.max(0.5, h.w * 0.5);
+    const rz = Math.max(0.5, h.d * 0.5);
+    const r = Math.hypot((worldX - h.x) / rx, (worldZ - h.z) / rz);
+    if (r < 1) {
+      const lift = maxLiftPx * 0.5 * (1 + Math.cos(Math.PI * r));
+      if (lift > maxLift) maxLift = lift;
+    }
+  }
+  return maxLift;
+}
+
+export interface IsoPlayerEntity {
+  sessionId: string;
+  charId: string;
+  isLocal: boolean;
+  name: string;
+  sect: SectId;
+  gender: Gender;
+  jobTier: number;
+  faction: Faction;
+  level: number;
+  x: number;
+  z: number;
+  targetX: number;
+  targetZ: number;
+  yaw: number;
+  hp: number;
+  maxHp: number;
+  mp: number;
+  maxMp: number;
+  isDead: boolean;
+  pkMode: boolean;
+  cloakId: string;
+  cloakDye: CloakDye;
+  hideCloak: boolean;
+  weaponItemId: string;
+  weaponEnhance: number;
+  isQinggong: boolean;
+  isRage: boolean;
+  isMeditating: boolean;
+  isDancing: boolean;
+  localMoving: boolean;
+  activeTitle: string;
+  stallTitle: string;
+  slashUntil: number;
+  heavyStrikeStartedAt: number;
+  heavyStrikeUntil: number;
+  heavyStrikeDirX: number;
+  heavyStrikeDirY: number;
+  animTime: number;
+  sheetKey: string;
+  root: Container;
+  sprite: Sprite;
+  weaponSprite: Sprite;
+  cloakContainer: Container;
+  cloakG: Graphics;
+  cloakSprite: Sprite;
+  auraG: Graphics;
+  returnPortalSprite: Sprite | null;
+  hpFill: Graphics;
+  mpFill: Graphics;
+  nameText: Text;
+  stallBanner: Container | null;
+}
+
+export interface IsoMonsterEntity {
+  id: string;
+  templateId: string;
+  name: string;
+  level: number;
+  x: number;
+  z: number;
+  targetX: number;
+  targetZ: number;
+  yaw: number;
+  hp: number;
+  maxHp: number;
+  isBoss: boolean;
+  isAggressive: boolean;
+  state: string;
+  scale: number;
+  primaryColor: string;
+  accentColor: string;
+  hitFlashUntil: number;
+  lungeUntil: number;
+  heavyHitUntil: number;
+  deadSince: number | null;
+  root: Container;
+  bodyContainer: Container;
+  animSprite: Sprite | null;
+  animSheet: LoadedAnimatedMonster | null;
+  animTime: number;
+  lastAnimState: MonsterAnimStateKey;
+  hpFill: Graphics;
+}
+
+export interface IsoNpcEntity {
+  id: string;
+  def: NpcDef;
+  x: number;
+  z: number;
+  root: Container;
+  body: Container;
+  serviceBadge: Container;
+  questSprite: Sprite;
+  questIndicator: NpcQuestIndicatorKind;
+}
+
+export interface IsoLootEntity {
+  id: string;
+  itemId: string;
+  quantity: number;
+  gold: number;
+  rarity: ItemRarity;
+  x: number;
+  z: number;
+  root: Container;
+  glowG: Graphics;
+}
+
+const RARITY_HEX: Record<ItemRarity, number> = {
+  common: 0xe2e8f0,
+  uncommon: 0x4ade80,
+  rare: 0x38bdf8,
+  epic: 0xfbbf24,
+  legendary: 0xff6e40,
+};
+
+const TARGET_PLAYER_HEIGHT_PX = 80;
+
+/**
+ * Scales baked character spritesheets so visible standing height matches NPCs (~80px),
+ * downsampling crisp 256×256 HD sheets cleanly (~0.57x).
+ */
+export function computePlayerSpriteScale(
+  meta: Pick<BakedCharacterMeta, 'frameHeight' | 'standingHeightPx'>,
+): number {
+  const standingPx =
+    meta.standingHeightPx && meta.standingHeightPx > 0
+      ? meta.standingHeightPx
+      : meta.frameHeight * 0.48;
+  return TARGET_PLAYER_HEIGHT_PX / Math.max(1, standingPx);
+}
+
+function safeFaction(v?: string): Faction {
+  return v === 'righteous' || v === 'evil' ? v : 'none';
+}
+
+function safeGender(v?: string): Gender {
+  return v === 'female' ? 'female' : 'male';
+}
+
+function safeSect(v?: string): SectId {
+  return v === 'sword' ||
+    v === 'spear' ||
+    v === 'medic' ||
+    v === 'bow' ||
+    v === 'twinblade'
+    ? v
+    : 'blade';
+}
+
+function safeCloakDye(v?: string): CloakDye {
+  if (v && v in CLOAK_DYE_PALETTE) {
+    return v as CloakDye;
+  }
+  return 'default';
+}
+
+const TARGET_CLOAK_HEIGHT_BY_TIER: Record<number, number> = {
+  1: 35,
+  2: 38,
+  3: 40,
+  4: 43,
+  5: 45,
+  6: 48,
+};
+
+function scaleTintHex(hex: number, factor: number): number {
+  const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 255) * factor)));
+  const g = Math.max(0, Math.min(255, Math.round(((hex >> 8) & 255) * factor)));
+  const b = Math.max(0, Math.min(255, Math.round((hex & 255) * factor)));
+  return (r << 16) | (g << 8) | b;
+}
+
+function blendTintHex(baseHex: number, dyeHexStr: string, weight: number): number {
+  const clean = dyeHexStr.startsWith('#') ? dyeHexStr.slice(1) : dyeHexStr;
+  const dyeNum = parseInt(clean, 16);
+  const br = (baseHex >> 16) & 255;
+  const bg = (baseHex >> 8) & 255;
+  const bb = baseHex & 255;
+  const dr = (dyeNum >> 16) & 255;
+  const dg = (dyeNum >> 8) & 255;
+  const db = dyeNum & 255;
+  const r = Math.round(br * (1 - weight) + dr * weight);
+  const g = Math.round(bg * (1 - weight) + dg * weight);
+  const b = Math.round(bb * (1 - weight) + db * weight);
+  return (r << 16) | (g << 8) | b;
+}
+
+function drawLegendaryCloakAura(
+  g: Graphics,
+  faction: Faction,
+  cloakDye: CloakDye,
+  nowSec: number,
+  centerY: number,
+): void {
+  const dye = CLOAK_DYE_PALETTE[cloakDye] ?? CLOAK_DYE_PALETTE.default;
+  const mainColor =
+    cloakDye === 'default'
+      ? faction === 'evil'
+        ? 0xfb7185
+        : 0x7dd3fc
+      : dye.emissiveHex;
+  const accentColor = faction === 'evil' ? 0xfbbf24 : 0xfef08a;
+  const cy = centerY;
+  const pulse = 0.68 + Math.sin(nowSec * 3.8) * 0.22;
+
+  g.poly([0, cy - 19, 17, cy, 0, cy + 19, -17, cy]).stroke({
+    color: mainColor,
+    width: 1.5,
+    alpha: 0.65 * pulse,
+  });
+
+  for (let i = 0; i < 2; i++) {
+    const phase = nowSec * 2.2 + i * Math.PI;
+    const sx = Math.cos(phase) * 18;
+    const sy = cy + Math.sin(phase * 1.3) * 7 - 2;
+    g.poly([sx, sy - 4, sx + 3.2, sy, sx, sy + 4, sx - 3.2, sy]).fill({
+      color: i === 0 ? accentColor : mainColor,
+      alpha: 0.92 * pulse,
+    });
+  }
+}
+
+function shadeHexColor(hex: string, factor: number): number {
+  const clean = hex.startsWith('#') ? hex.slice(1) : hex;
+  const num = parseInt(clean, 16);
+  const r = Math.max(0, Math.min(255, Math.round(((num >> 16) & 255) * factor)));
+  const g = Math.max(0, Math.min(255, Math.round(((num >> 8) & 255) * factor)));
+  const b = Math.max(0, Math.min(255, Math.round((num & 255) * factor)));
+  return (r << 16) | (g << 8) | b;
+}
+
+function drawIsoCloak(
+  g: Graphics,
+  dir: number,
+  cloakDye: CloakDye,
+  faction: Faction,
+  nowSec: number,
+  moving: boolean,
+  yOff: number,
+): void {
+  const dye = CLOAK_DYE_PALETTE[cloakDye] ?? CLOAK_DYE_PALETTE.default;
+  const cloakColor =
+    cloakDye === 'default'
+      ? faction === 'evil'
+        ? '#b91c1c'
+        : '#3b82f6'
+      : dye.hex;
+  const litHex = shadeHexColor(cloakColor, 1.24);
+  const midHex = shadeHexColor(cloakColor, 1.0);
+  const darkHex = shadeHexColor(cloakColor, 0.72);
+  const hemHex = shadeHexColor(cloakColor, 0.56);
+  const sway = Math.sin(nowSec * (moving ? 9.5 : 2.6)) * (moving ? 3.2 : 1.6);
+  const hemLift = moving ? Math.abs(Math.sin(nowSec * 9.5)) * 2.4 : 0;
+
+  if (dir === 3 || dir === 4 || dir === 5) {
+    // Back / oblique back facing: full Low-Poly cape draped from shoulders (y≈-46) to lower calves (y≈-11)
+    const xShift = dir === 3 ? 3 : dir === 5 ? -3 : 0;
+    const topY = -46 + yOff;
+    const hemY = -12 + yOff - hemLift;
+    g.poly([
+      xShift - 10, topY,
+      xShift - 3, topY + 1,
+      xShift - 6 + sway * 0.85, hemY - 2,
+      xShift - 16 + sway, hemY - 5,
+    ])
+      .fill({ color: darkHex, alpha: 0.95 })
+      .poly([
+        xShift + 3, topY + 1,
+        xShift + 10, topY,
+        xShift + 16 + sway, hemY - 5,
+        xShift + 6 + sway * 0.85, hemY - 2,
+      ])
+      .fill({ color: midHex, alpha: 0.95 })
+      .poly([
+        xShift - 3, topY + 1,
+        xShift + 3, topY + 1,
+        xShift + 6 + sway * 0.85, hemY - 2,
+        xShift + sway * 0.9, hemY + 1,
+        xShift - 6 + sway * 0.85, hemY - 2,
+      ])
+      .fill({ color: litHex, alpha: 0.96 })
+      .poly([xShift - 9, topY, xShift, topY - 3, xShift + 9, topY, xShift, topY + 4])
+      .fill({ color: litHex, alpha: 0.97 })
+      .poly([
+        xShift - 16 + sway, hemY - 5,
+        xShift + sway * 0.9, hemY + 1,
+        xShift + 16 + sway, hemY - 5,
+        xShift + 13 + sway * 0.92, hemY,
+        xShift + sway * 0.9, hemY + 4,
+        xShift - 13 + sway * 0.92, hemY,
+      ])
+      .fill({ color: hemHex, alpha: 0.92 })
+      .poly([xShift - 9, topY, xShift - 6.5, topY + 2, xShift - 9, topY + 4, xShift - 11.5, topY + 2])
+      .fill({ color: dye.emissiveHex, alpha: 0.96 })
+      .poly([xShift + 9, topY, xShift + 11.5, topY + 2, xShift + 9, topY + 4, xShift + 6.5, topY + 2])
+      .fill({ color: dye.emissiveHex, alpha: 0.96 });
+  } else if (dir === 2 || dir === 6) {
+    // Pure side facing: cape trails behind the hero's back
+    const trail = dir === 2 ? 1 : -1;
+    const topY = -45 + yOff;
+    const hemY = -13 + yOff - hemLift;
+    const tail = moving ? 6 : 2;
+    g.poly([
+      trail * 2, topY,
+      trail * 9, topY + 3,
+      trail * (17 + tail) + sway * 0.6, hemY - 4,
+      trail * (7 + tail * 0.4) + sway * 0.4, hemY,
+    ])
+      .fill({ color: midHex, alpha: 0.92 })
+      .poly([
+        trail * 5, topY + 1,
+        trail * 10, topY + 4,
+        trail * (19 + tail) + sway * 0.7, hemY - 5,
+        trail * (12 + tail * 0.5) + sway * 0.5, hemY - 2,
+      ])
+      .fill({ color: litHex, alpha: 0.94 })
+      .poly([
+        trail * 7 + tail * 0.4 + sway * 0.4, hemY,
+        trail * (19 + tail) + sway * 0.7, hemY - 5,
+        trail * (16 + tail * 0.8) + sway * 0.6, hemY + 2,
+        trail * (5 + tail * 0.3) + sway * 0.35, hemY + 3,
+      ])
+      .fill({ color: hemHex, alpha: 0.9 })
+      .poly([trail * 4, topY, trail * 6.5, topY + 2, trail * 4, topY + 4, trail * 1.5, topY + 2])
+      .fill({ color: dye.emissiveHex, alpha: 0.95 });
+  } else {
+    // Front / oblique front facing: visible side cape wings & collar clasps behind shoulders
+    const xShift = dir === 1 ? 3 : dir === 7 ? -3 : 0;
+    const topY = -44 + yOff;
+    const hemY = -14 + yOff - hemLift;
+    g.poly([
+      xShift - 11, topY + 1,
+      xShift - 6, topY - 1,
+      xShift - 8 + sway * 0.7, hemY,
+      xShift - 17 + sway, hemY - 3,
+    ])
+      .fill({ color: midHex, alpha: 0.88 })
+      .poly([
+        xShift - 14, topY + 2,
+        xShift - 10, topY + 1,
+        xShift - 12 + sway * 0.8, hemY - 1,
+        xShift - 17 + sway, hemY - 3,
+      ])
+      .fill({ color: darkHex, alpha: 0.88 })
+      .poly([
+        xShift + 6, topY - 1,
+        xShift + 11, topY + 1,
+        xShift + 17 + sway, hemY - 3,
+        xShift + 8 + sway * 0.7, hemY,
+      ])
+      .fill({ color: litHex, alpha: 0.88 })
+      .poly([
+        xShift + 10, topY + 1,
+        xShift + 14, topY + 2,
+        xShift + 17 + sway, hemY - 3,
+        xShift + 12 + sway * 0.8, hemY - 1,
+      ])
+      .fill({ color: midHex, alpha: 0.86 })
+      .poly([xShift - 9, topY, xShift - 7, topY + 2, xShift - 9, topY + 4, xShift - 11, topY + 2])
+      .fill({ color: dye.emissiveHex, alpha: 0.92 })
+      .poly([xShift + 9, topY, xShift + 11, topY + 2, xShift + 9, topY + 4, xShift + 7, topY + 2])
+      .fill({ color: dye.emissiveHex, alpha: 0.92 });
+  }
+}
+
+export interface PickableEntitiesView {
+  monsters: Iterable<{
+    id: string;
+    x: number;
+    z: number;
+    hp: number;
+    state: string;
+    scale: number;
+    isBoss: boolean;
+  }>;
+  npcs: Iterable<{ id: string; x: number; z: number }>;
+  loots: Iterable<{ id: string; x: number; z: number }>;
+  waypoints?: Iterable<{ id: string; x: number; z: number }>;
+  players: Iterable<{
+    charId: string;
+    isLocal: boolean;
+    x: number;
+    z: number;
+    stallTitle: string;
+  }>;
+}
+
+/**
+ * Deterministic screen-space + world-proximity entity picker (front-to-back by screen Y).
+ */
+export function pickIsoEntityAt(
+  sx: number,
+  sy: number,
+  worldX: number,
+  worldZ: number,
+  entities: PickableEntitiesView,
+): IsoPickTarget | null {
+  // 1. Stall banners
+  let bestStall: { id: string; sy: number } | null = null;
+  for (const p of entities.players) {
+    if (!p.stallTitle) continue;
+    const scr = worldToIsoScreen(p.x, p.z);
+    if (Math.abs(sx - scr.sx) <= 44 && sy >= scr.sy - 128 && sy <= scr.sy - 100) {
+      if (!bestStall || scr.sy > bestStall.sy) {
+        bestStall = { id: p.charId, sy: scr.sy };
+      }
+    }
+  }
+  if (bestStall) return { kind: 'stall', id: bestStall.id };
+
+  // 2. Alive monsters (front-to-back by screen Y, tie-broken by distance to visual center)
+  let bestMonster: { id: string; sy: number; dist: number } | null = null;
+  for (const m of entities.monsters) {
+    if (m.state === 'dead' || m.hp <= 0) continue;
+    const scr = worldToIsoScreen(m.x, m.z);
+    const halfW = (m.isBoss ? 48 : 40) * m.scale;
+    const topY = -(m.isBoss ? 102 : 84) * m.scale;
+    const bottomY = 20 * m.scale;
+    if (Math.abs(sx - scr.sx) <= halfW && sy >= scr.sy + topY && sy <= scr.sy + bottomY) {
+      const dist = Math.hypot(sx - scr.sx, sy - (scr.sy - 28 * m.scale));
+      if (
+        !bestMonster ||
+        scr.sy > bestMonster.sy + 0.5 ||
+        (Math.abs(scr.sy - bestMonster.sy) <= 0.5 && dist < bestMonster.dist)
+      ) {
+        bestMonster = { id: m.id, sy: scr.sy, dist };
+      }
+    }
+  }
+  if (bestMonster) return { kind: 'monster', id: bestMonster.id };
+
+  // 3. NPCs
+  let bestNpc: { id: string; sy: number } | null = null;
+  for (const npc of entities.npcs) {
+    const scr = worldToIsoScreen(npc.x, npc.z);
+    if (Math.abs(sx - scr.sx) <= 34 && sy >= scr.sy - 112 && sy <= scr.sy + 16) {
+      if (!bestNpc || scr.sy > bestNpc.sy) {
+        bestNpc = { id: npc.id, sy: scr.sy };
+      }
+    }
+  }
+  if (bestNpc) return { kind: 'npc', id: bestNpc.id };
+
+  // 4. Loots
+  let bestLoot: { id: string; sy: number } | null = null;
+  for (const l of entities.loots) {
+    const scr = worldToIsoScreen(l.x, l.z);
+    if (Math.abs(sx - scr.sx) <= 38 && sy >= scr.sy - 42 && sy <= scr.sy + 18) {
+      if (!bestLoot || scr.sy > bestLoot.sy) {
+        bestLoot = { id: l.id, sy: scr.sy };
+      }
+    }
+  }
+  if (bestLoot) return { kind: 'loot', id: bestLoot.id };
+
+  // 5. Waypoints / obelisks
+  if (entities.waypoints) {
+    let bestWaypoint: { id: string; sy: number } | null = null;
+    for (const wp of entities.waypoints) {
+      const scr = worldToIsoScreen(wp.x, wp.z);
+      if (Math.abs(sx - scr.sx) <= 46 && sy >= scr.sy - 106 && sy <= scr.sy + 26) {
+        if (!bestWaypoint || scr.sy > bestWaypoint.sy) {
+          bestWaypoint = { id: wp.id, sy: scr.sy };
+        }
+      }
+    }
+    if (bestWaypoint) return { kind: 'waypoint', id: bestWaypoint.id };
+  }
+
+  // 6. Other players
+  let bestPlayer: { id: string; sy: number } | null = null;
+  for (const p of entities.players) {
+    if (p.isLocal) continue;
+    const scr = worldToIsoScreen(p.x, p.z);
+    if (Math.abs(sx - scr.sx) <= 30 && sy >= scr.sy - 100 && sy <= scr.sy + 16) {
+      if (!bestPlayer || scr.sy > bestPlayer.sy) {
+        bestPlayer = { id: p.charId, sy: scr.sy };
+      }
+    }
+  }
+  if (bestPlayer) return { kind: 'player', id: bestPlayer.id };
+
+  // 6. World-space proximity fallback for alive monsters
+  let nearMonster: { id: string; dist: number } | null = null;
+  for (const m of entities.monsters) {
+    if (m.state === 'dead' || m.hp <= 0) continue;
+    const dist = Math.hypot(m.x - worldX, m.z - worldZ);
+    if (dist <= 1.65 && (!nearMonster || dist < nearMonster.dist)) {
+      nearMonster = { id: m.id, dist };
+    }
+  }
+  if (nearMonster) return { kind: 'monster', id: nearMonster.id };
+
+  return null;
+}
+
+function makeHitAreaEvent(node: Container): void {
+  node.eventMode = 'static';
+  node.on('pointerover', () => {
+    node.alpha = 1;
+    node.scale.set(1.03);
+  });
+  node.on('pointerout', () => {
+    node.scale.set(1.0);
+  });
+}
+
+export class IsoEntityLayer {
+  readonly players = new Map<string, IsoPlayerEntity>();
+  readonly monsters = new Map<string, IsoMonsterEntity>();
+  readonly npcs = new Map<string, IsoNpcEntity>();
+  readonly loots = new Map<string, IsoLootEntity>();
+  private lastQuestSelf: QuestIndicatorSelfView | null = null;
+  private localReturnCastActive = false;
+  private bridges: IsoBridgeSpan[] = [];
+  private hills: IsoHillMound[] = [];
+
+  setBridges(bridges: IsoBridgeSpan[]): void {
+    this.bridges = bridges;
+  }
+
+  setHills(hills: IsoHillMound[]): void {
+    this.hills = hills;
+  }
+
+  constructor(
+    private readonly sortableLayer: Container,
+    private readonly registry: IsoSpriteRegistry,
+  ) {}
+
+  pickEntityAt(
+    sx: number,
+    sy: number,
+    worldX: number,
+    worldZ: number,
+    waypoints?: Iterable<{ id: string; x: number; z: number }>,
+  ): IsoPickTarget | null {
+    return pickIsoEntityAt(sx, sy, worldX, worldZ, {
+      monsters: this.monsters.values(),
+      npcs: this.npcs.values(),
+      loots: this.loots.values(),
+      waypoints,
+      players: this.players.values(),
+    });
+  }
+
+  updateNpcQuestIndicators(self: QuestIndicatorSelfView | null): void {
+    this.lastQuestSelf = self;
+    for (const npc of this.npcs.values()) {
+      const kind = resolveNpcQuestIndicator(npc.id, self);
+      npc.questIndicator = kind;
+      if (kind) {
+        const anim = this.registry.getMiscAnim(kind);
+        if (anim && anim.frames.length > 0) {
+          npc.questSprite.texture = anim.frames[0]!;
+        }
+        npc.questSprite.visible = true;
+        npc.serviceBadge.visible = false;
+      } else {
+        npc.questSprite.visible = false;
+        npc.serviceBadge.visible = npc.serviceBadge.children.length > 0;
+      }
+    }
+  }
+
+  setLocalReturnCastActive(active: boolean): void {
+    this.localReturnCastActive = active;
+    for (const vis of this.players.values()) {
+      if (vis.isLocal && vis.returnPortalSprite) {
+        vis.returnPortalSprite.visible = active;
+      }
+    }
+  }
+
+  buildNpcs(mapId: MapId): void {
+    for (const npc of this.npcs.values()) {
+      this.sortableLayer.removeChild(npc.root);
+      npc.root.destroy({ children: true });
+    }
+    this.npcs.clear();
+
+    for (const def of getNpcsForMap(mapId)) {
+      const scr = worldToIsoScreen(def.x, def.z);
+      const root = new Container();
+      root.position.set(scr.sx, scr.sy);
+      root.zIndex = Math.round(scr.sy);
+
+      const shadow = new Graphics();
+      shadow.ellipse(0, 2, 20, 9).fill({ color: 0x16201a, alpha: 0.28 });
+      root.addChild(shadow);
+
+      const body = this.createNpcVisual(def);
+      root.addChild(body);
+
+      const titleText = new Text({
+        text: `${def.name} · ${def.title}`,
+        style: {
+          fontFamily: '"Microsoft YaHei", sans-serif',
+          fontSize: 11,
+          fontWeight: 'bold',
+          fill: def.factionScope === 'righteous' ? 0xbae6fd : def.factionScope === 'evil' ? 0xfecaca : 0xfef08a,
+          stroke: { color: 0x111827, width: 3 },
+        },
+      });
+      titleText.anchor.set(0.5, 1);
+      titleText.position.set(0, -82);
+      root.addChild(titleText);
+
+      const serviceBadge = new Container();
+      const badgeLabel = def.services.includes('forge')
+        ? '⚒'
+        : def.services.includes('shop')
+          ? '宝'
+          : def.services.includes('heal')
+            ? '茶'
+            : def.services.includes('dye')
+              ? '染'
+              : def.services.includes('teleport')
+                ? '驿'
+                : '';
+      if (badgeLabel) {
+        const badgeBg = new Graphics();
+        badgeBg.circle(0, -104, 10).fill({ color: 0x1f2937, alpha: 0.9 }).stroke({ color: 0xf2cf82, width: 1.5 });
+        const badgeText = new Text({
+          text: badgeLabel,
+          style: {
+            fontFamily: '"Microsoft YaHei", sans-serif',
+            fontSize: 11,
+            fontWeight: 'bold',
+            fill: 0xfde047,
+          },
+        });
+        badgeText.anchor.set(0.5, 0.5);
+        badgeText.position.set(0, -104);
+        serviceBadge.addChild(badgeBg, badgeText);
+      } else {
+        serviceBadge.visible = false;
+      }
+      root.addChild(serviceBadge);
+
+      const questSprite = new Sprite(Texture.EMPTY);
+      questSprite.anchor.set(0.5, 0.9);
+      questSprite.position.set(0, -96);
+      questSprite.scale.set(0.46);
+      questSprite.visible = false;
+      root.addChild(questSprite);
+
+      makeHitAreaEvent(root);
+      this.sortableLayer.addChild(root);
+      this.npcs.set(def.id, {
+        id: def.id,
+        def,
+        x: def.x,
+        z: def.z,
+        root,
+        body,
+        serviceBadge,
+        questSprite,
+        questIndicator: null,
+      });
+    }
+
+    this.updateNpcQuestIndicators(this.lastQuestSelf);
+  }
+
+  private createNpcVisual(def: NpcDef): Container {
+    const c = new Container();
+    const cutout = this.registry.getNpc(def.id);
+    if (cutout) {
+      const sp = new Sprite(cutout.texture);
+      sp.anchor.set(cutout.meta.anchorX, cutout.meta.anchorY);
+      const targetHeight = 80;
+      const scale = targetHeight / Math.max(1, cutout.meta.height);
+      sp.scale.set(scale);
+      c.addChild(sp);
+      return c;
+    }
+
+    const g = new Graphics();
+    let robeColor = 0x3b82f6;
+    let trimColor = 0xf2cf82;
+    if (def.factionScope === 'righteous') {
+      robeColor = 0x2563eb;
+      trimColor = 0x93c5fd;
+    } else if (def.factionScope === 'evil') {
+      robeColor = 0xb91c1c;
+      trimColor = 0xfca5a5;
+    } else if (def.services.includes('forge')) {
+      robeColor = 0x78350f;
+      trimColor = 0xfb923c;
+    } else if (def.services.includes('heal')) {
+      robeColor = 0xec4899;
+      trimColor = 0xfbcfe8;
+    } else if (def.services.includes('shop')) {
+      robeColor = 0xb45309;
+      trimColor = 0xfde047;
+    } else if (def.services.includes('dye')) {
+      robeColor = 0x7c3aed;
+      trimColor = 0xddd6fe;
+    } else if (def.services.includes('teleport')) {
+      robeColor = 0x0f766e;
+      trimColor = 0x99f6e4;
+    }
+
+    // Robe & body
+    g.roundRect(-14, -44, 28, 38, 8).fill({ color: robeColor }).stroke({ color: trimColor, width: 2 });
+    // Sash
+    g.rect(-13, -24, 26, 5).fill({ color: trimColor });
+    // Head
+    g.circle(0, -56, 13).fill({ color: 0xfde2c8 }).stroke({ color: 0x3f2a1d, width: 1.5 });
+    // Eyes
+    g.circle(-4, -56, 1.8).fill({ color: 0x1f2937 });
+    g.circle(4, -56, 1.8).fill({ color: 0x1f2937 });
+    // Hair / Hat
+    g.ellipse(0, -68, 13, 6).fill({ color: 0x1f2937 });
+    g.circle(0, -73, 5).fill({ color: trimColor });
+    if (def.services.includes('forge')) {
+      // Blacksmith hammer
+      g.roundRect(14, -40, 4, 22, 1).fill({ color: 0x78350f });
+      g.roundRect(10, -45, 12, 7, 2).fill({ color: 0x94a3b8 });
+    }
+    c.addChild(g);
+    return c;
+  }
+
+  syncState(state: ZoneStateLike, localSessionId: string): void {
+    // 1. Players
+    const activePlayers = new Set<string>();
+    state.players.forEach((p, sid) => {
+      activePlayers.add(sid);
+      const isLocal = sid === localSessionId;
+      let vis = this.players.get(sid);
+      if (!vis) {
+        vis = this.createPlayerEntity(sid, p, isLocal);
+        this.players.set(sid, vis);
+      } else {
+        vis.isLocal = isLocal;
+        vis.name = p.name;
+        vis.level = p.level;
+        vis.sect = safeSect(p.sect);
+        vis.gender = safeGender(p.gender);
+        vis.faction = safeFaction(p.faction);
+        vis.jobTier = p.jobTier ?? 0;
+        vis.hp = p.hp;
+        vis.maxHp = Math.max(1, p.maxHp);
+        vis.mp = p.mp ?? 0;
+        vis.maxMp = Math.max(1, p.maxMp ?? 1);
+        vis.isDead = p.hp <= 0;
+        vis.pkMode = p.pkMode;
+        vis.cloakId = p.cloakId || '';
+        vis.cloakDye = safeCloakDye(p.cloakDye);
+        vis.hideCloak = Boolean(p.hideCloak);
+        vis.weaponItemId = p.weaponItemId || 'wood_blade';
+        vis.weaponEnhance = p.weaponEnhance ?? 0;
+        vis.isQinggong = Boolean(p.isQinggong);
+        vis.isRage = Boolean(p.isRage);
+        vis.isMeditating = Boolean(p.isMeditating);
+        vis.isDancing = Boolean(p.isDancing);
+        vis.activeTitle = p.activeTitle || '';
+        vis.stallTitle = p.stallTitle || '';
+        if (!isLocal) {
+          vis.targetX = p.x;
+          vis.targetZ = p.z;
+          vis.yaw = p.yaw;
+        }
+      }
+      this.refreshPlayerDecorations(vis);
+    });
+    for (const [sid, vis] of this.players.entries()) {
+      if (!activePlayers.has(sid)) {
+        this.sortableLayer.removeChild(vis.root);
+        vis.root.destroy({ children: true });
+        this.players.delete(sid);
+      }
+    }
+
+    // 2. Monsters
+    const activeMonsters = new Set<string>();
+    state.monsters?.forEach((m, mid) => {
+      activeMonsters.add(mid);
+      let vis = this.monsters.get(mid);
+      if (!vis) {
+        vis = this.createMonsterEntity(mid, m);
+        this.monsters.set(mid, vis);
+      } else {
+        vis.targetX = m.x;
+        vis.targetZ = m.z;
+        vis.yaw = m.yaw;
+        vis.hp = m.hp;
+        vis.maxHp = Math.max(1, m.maxHp);
+        vis.state = m.state;
+        if (m.state === 'dead' || m.hp <= 0) {
+          if (vis.deadSince === null) vis.deadSince = performance.now();
+        } else {
+          vis.deadSince = null;
+        }
+        const isDead = m.state === 'dead' || m.hp <= 0;
+        vis.root.eventMode = isDead ? 'none' : 'static';
+      }
+      const pct = Math.max(0, Math.min(1, vis.hp / Math.max(1, vis.maxHp)));
+      vis.hpFill.clear();
+      vis.hpFill.roundRect(-22, -62 * vis.scale, 44 * pct, 5, 2).fill({
+        color: vis.isBoss ? 0xfbbf24 : vis.isAggressive ? 0xf87171 : 0xfacc15,
+      });
+    });
+    for (const [mid, vis] of this.monsters.entries()) {
+      if (!activeMonsters.has(mid)) {
+        this.sortableLayer.removeChild(vis.root);
+        vis.root.destroy({ children: true });
+        this.monsters.delete(mid);
+      }
+    }
+
+    // 3. Loots
+    const activeLoots = new Set<string>();
+    state.loots?.forEach((l, lid) => {
+      activeLoots.add(lid);
+      if (!this.loots.has(lid)) {
+        this.loots.set(lid, this.createLootEntity(lid, l));
+      }
+    });
+    for (const [lid, vis] of this.loots.entries()) {
+      if (!activeLoots.has(lid)) {
+        this.sortableLayer.removeChild(vis.root);
+        vis.root.destroy({ children: true });
+        this.loots.delete(lid);
+      }
+    }
+  }
+
+  private createPlayerEntity(
+    sid: string,
+    p: ZoneStateLike['players'] extends Map<string, infer V> ? V : never,
+    isLocal: boolean,
+  ): IsoPlayerEntity {
+    const scr = worldToIsoScreen(p.x, p.z);
+    const root = new Container();
+    root.position.set(scr.sx, scr.sy);
+    root.zIndex = Math.round(scr.sy);
+
+    const shadow = new Graphics();
+    shadow.ellipse(0, 2, 20, 9).fill({ color: 0x16201a, alpha: 0.3 });
+    root.addChild(shadow);
+
+    const auraG = new Graphics();
+    root.addChild(auraG);
+
+    let returnPortalSprite: Sprite | null = null;
+    if (isLocal) {
+      const portalAnim = this.registry.getMiscAnim('gowaypoint');
+      returnPortalSprite = new Sprite(portalAnim?.frames[0] ?? Texture.EMPTY);
+      returnPortalSprite.anchor.set(portalAnim?.meta.anchorX ?? 0.5, portalAnim?.meta.anchorY ?? 0.5);
+      const portalBaseScale = portalAnim ? 0.72 * (128 / Math.max(1, portalAnim.meta.frameWidth)) : 0.72;
+      returnPortalSprite.scale.set(portalBaseScale);
+      returnPortalSprite.visible = this.localReturnCastActive;
+      root.addChild(returnPortalSprite);
+    }
+
+    const cloakContainer = new Container();
+    const cloakG = new Graphics();
+    const cloakSprite = new Sprite(Texture.EMPTY);
+    cloakSprite.anchor.set(0.5, 0.16);
+    cloakSprite.visible = false;
+    cloakContainer.addChild(cloakG, cloakSprite);
+    root.addChild(cloakContainer);
+
+    const sprite = new Sprite(Texture.EMPTY);
+    sprite.anchor.set(0.5, 0.84);
+    sprite.scale.set(0.57);
+    root.addChild(sprite);
+
+    const weaponSprite = new Sprite(Texture.EMPTY);
+    weaponSprite.anchor.set(0.5, 0.84);
+    weaponSprite.visible = false;
+    root.addChild(weaponSprite);
+
+    const barsBg = new Graphics();
+    barsBg.roundRect(-25, -96, 50, 12, 3).fill({ color: 0x0f172a, alpha: 0.86 });
+    barsBg.roundRect(-24, -95, 48, 5, 1.5).fill({ color: 0x1e293b, alpha: 0.9 });
+    barsBg.roundRect(-24, -89, 48, 4, 1.5).fill({ color: 0x1e293b, alpha: 0.9 });
+    const hpFill = new Graphics();
+    const mpFill = new Graphics();
+    root.addChild(barsBg, hpFill, mpFill);
+
+    const nameText = new Text({
+      text: p.name,
+      style: {
+        fontFamily: '"Microsoft YaHei", sans-serif',
+        fontSize: 12,
+        fontWeight: 'bold',
+        fill: 0xffffff,
+        stroke: { color: 0x0f172a, width: 3 },
+      },
+    });
+    nameText.anchor.set(0.5, 1);
+    nameText.position.set(0, -99);
+    root.addChild(nameText);
+
+    if (!isLocal) {
+      makeHitAreaEvent(root);
+    }
+
+    this.sortableLayer.addChild(root);
+
+    return {
+      sessionId: sid,
+      charId: p.id,
+      isLocal,
+      name: p.name,
+      sect: safeSect(p.sect),
+      gender: safeGender(p.gender),
+      jobTier: p.jobTier ?? 0,
+      faction: safeFaction(p.faction),
+      level: p.level,
+      x: p.x,
+      z: p.z,
+      targetX: p.x,
+      targetZ: p.z,
+      yaw: p.yaw,
+      hp: p.hp,
+      maxHp: Math.max(1, p.maxHp),
+      mp: p.mp ?? 0,
+      maxMp: Math.max(1, p.maxMp ?? 1),
+      isDead: p.hp <= 0,
+      pkMode: p.pkMode,
+      cloakId: p.cloakId || '',
+      cloakDye: safeCloakDye(p.cloakDye),
+      hideCloak: Boolean(p.hideCloak),
+      weaponItemId: p.weaponItemId || 'wood_blade',
+      weaponEnhance: p.weaponEnhance ?? 0,
+      isQinggong: Boolean(p.isQinggong),
+      isRage: Boolean(p.isRage),
+      isMeditating: Boolean(p.isMeditating),
+      isDancing: Boolean(p.isDancing),
+      localMoving: false,
+      activeTitle: p.activeTitle || '',
+      stallTitle: p.stallTitle || '',
+      slashUntil: 0,
+      heavyStrikeStartedAt: 0,
+      heavyStrikeUntil: 0,
+      heavyStrikeDirX: 0,
+      heavyStrikeDirY: 0,
+      animTime: 0,
+      sheetKey: '',
+      root,
+      sprite,
+      weaponSprite,
+      cloakContainer,
+      cloakG,
+      cloakSprite,
+      auraG,
+      returnPortalSprite,
+      hpFill,
+      mpFill,
+      nameText,
+      stallBanner: null,
+    };
+  }
+
+  private refreshPlayerDecorations(vis: IsoPlayerEntity): void {
+    const { hpWidth, mpWidth } = computeOverheadBarWidths({
+      hp: vis.hp,
+      maxHp: vis.maxHp,
+      mp: vis.mp,
+      maxMp: vis.maxMp,
+      maxWidth: 48,
+    });
+    vis.hpFill.clear();
+    if (hpWidth > 0) {
+      vis.hpFill
+        .roundRect(-24, -95, hpWidth, 5, Math.min(1.5, hpWidth / 2))
+        .fill({
+          color: vis.isLocal ? 0x4ade80 : vis.pkMode ? 0xf87171 : 0x34d399,
+        });
+    }
+    vis.mpFill.clear();
+    if (mpWidth > 0) {
+      vis.mpFill
+        .roundRect(-24, -89, mpWidth, 4, Math.min(1.5, mpWidth / 2))
+        .fill({ color: 0x38bdf8 });
+    }
+
+    const titlePrefix = vis.activeTitle ? `[${vis.activeTitle}] ` : '';
+    vis.nameText.text = `${titlePrefix}${vis.name} Lv.${vis.level}`;
+    vis.nameText.style.fill =
+      vis.pkMode && !vis.isLocal
+        ? 0xfca5a5
+        : vis.faction === 'righteous'
+          ? 0xbae6fd
+          : vis.faction === 'evil'
+            ? 0xfecaca
+            : 0xfef3c7;
+
+    // Stall sign
+    if (vis.stallTitle && !vis.stallBanner) {
+      const banner = new Container();
+      const bg = new Graphics();
+      bg.roundRect(-42, -130, 84, 20, 5)
+        .fill({ color: 0x3b2314, alpha: 0.94 })
+        .stroke({ color: 0xf2cf82, width: 1.5 });
+      const txt = new Text({
+        text: `摊: ${vis.stallTitle.slice(0, 8)}`,
+        style: { fontFamily: '"Microsoft YaHei", sans-serif', fontSize: 10, fill: 0xfef08a },
+      });
+      txt.anchor.set(0.5, 0.5);
+      txt.position.set(0, -120);
+      banner.addChild(bg, txt);
+      makeHitAreaEvent(banner);
+      vis.root.addChild(banner);
+      vis.stallBanner = banner;
+    } else if (!vis.stallTitle && vis.stallBanner) {
+      vis.root.removeChild(vis.stallBanner);
+      vis.stallBanner.destroy({ children: true });
+      vis.stallBanner = null;
+    }
+  }
+
+  private createMonsterEntity(
+    id: string,
+    m: NonNullable<ZoneStateLike['monsters']> extends Map<string, infer V> ? V : never,
+  ): IsoMonsterEntity {
+    const tpl = MONSTER_TEMPLATES[m.templateId];
+    const scale = tpl?.scale ?? (m.isBoss ? 1.45 : 1.0);
+    const primaryColor = tpl?.primaryColor ?? '#6d4c41';
+    const accentColor = tpl?.accentColor ?? '#fef3c7';
+
+    const scr = worldToIsoScreen(m.x, m.z);
+    const root = new Container();
+    root.position.set(scr.sx, scr.sy);
+    root.zIndex = Math.round(scr.sy);
+
+    const shadow = new Graphics();
+    shadow.ellipse(0, 2, 20 * scale, 9 * scale).fill({ color: 0x16201a, alpha: 0.3 });
+    root.addChild(shadow);
+
+    if (m.isBoss) {
+      const bossRing = new Graphics();
+      bossRing.ellipse(0, 0, 28 * scale, 14 * scale).stroke({ color: 0xfbbf24, width: 2.5, alpha: 0.85 });
+      root.addChild(bossRing);
+    }
+
+    const animSheet = this.registry.getAnimatedMonster(m.templateId);
+    let bodyContainer: Container;
+    let animSprite: Sprite | null = null;
+    if (animSheet && animSheet.frames[0]?.[0]) {
+      bodyContainer = new Container();
+      animSprite = new Sprite(animSheet.frames[0][0]);
+      animSprite.anchor.set(animSheet.meta.anchorX, animSheet.meta.anchorY);
+      const s = (animSheet.meta.targetHeightPx * scale) / Math.max(1, animSheet.meta.frameHeight);
+      animSprite.scale.set(s);
+      bodyContainer.addChild(animSprite);
+    } else {
+      bodyContainer = this.buildMonsterArt(m.templateId, primaryColor, accentColor, scale, m.isBoss);
+    }
+    root.addChild(bodyContainer);
+
+    const hpBg = new Graphics();
+    hpBg.roundRect(-22, -62 * scale, 44, 5, 2).fill({ color: 0x111827, alpha: 0.82 });
+    const hpFill = new Graphics();
+    hpFill.roundRect(-22, -62 * scale, 44, 5, 2).fill({
+      color: m.isBoss ? 0xfbbf24 : m.isAggressive ? 0xf87171 : 0xfacc15,
+    });
+    root.addChild(hpBg, hpFill);
+
+    const nameText = new Text({
+      text: `${m.isBoss ? '★ ' : ''}${m.name} Lv.${m.level}`,
+      style: {
+        fontFamily: '"Microsoft YaHei", sans-serif',
+        fontSize: m.isBoss ? 12 : 11,
+        fontWeight: 'bold',
+        fill: m.isBoss ? 0xfde047 : m.isAggressive ? 0xfecaca : 0xfef9c3,
+        stroke: { color: 0x0f172a, width: 3 },
+      },
+    });
+    nameText.anchor.set(0.5, 1);
+    nameText.position.set(0, -65 * scale);
+    root.addChild(nameText);
+
+    const hitW = (m.isBoss ? 68 : 56) * scale;
+    const hitH = (m.isBoss ? 96 : 78) * scale;
+    root.hitArea = new Rectangle(-hitW * 0.5, -hitH + 12 * scale, hitW, hitH);
+
+    makeHitAreaEvent(root);
+    const isDead = m.state === 'dead' || m.hp <= 0;
+    root.eventMode = isDead ? 'none' : 'static';
+    this.sortableLayer.addChild(root);
+
+    return {
+      id,
+      templateId: m.templateId,
+      name: m.name,
+      level: m.level,
+      x: m.x,
+      z: m.z,
+      targetX: m.x,
+      targetZ: m.z,
+      yaw: m.yaw,
+      hp: m.hp,
+      maxHp: Math.max(1, m.maxHp),
+      isBoss: m.isBoss,
+      isAggressive: m.isAggressive,
+      state: m.state,
+      scale,
+      primaryColor,
+      accentColor,
+      hitFlashUntil: 0,
+      lungeUntil: 0,
+      heavyHitUntil: 0,
+      deadSince: m.state === 'dead' || m.hp <= 0 ? performance.now() : null,
+      root,
+      bodyContainer,
+      animSprite,
+      animSheet,
+      animTime: 0,
+      lastAnimState: m.state === 'dead' || m.hp <= 0 ? 'death' : 'idle',
+      hpFill,
+    };
+  }
+
+  private buildMonsterArt(
+    templateId: string,
+    primaryHex: string,
+    accentHex: string,
+    scale: number,
+    isBoss: boolean,
+  ): Container {
+    const c = new Container();
+    const cutout = this.registry.getMonster(templateId);
+    if (cutout) {
+      const sp = new Sprite(cutout.texture);
+      sp.anchor.set(cutout.meta.anchorX, cutout.meta.anchorY);
+      const targetHeight = (isBoss ? 86 : 68) * scale;
+      const s = targetHeight / Math.max(1, cutout.meta.height);
+      sp.scale.set(s);
+      c.addChild(sp);
+      return c;
+    }
+
+    const g = new Graphics();
+
+    if (templateId === 'toad') {
+      g.ellipse(0, -14, 18, 13).fill({ color: primaryHex }).stroke({ color: 0x2f4f2f, width: 2 });
+      g.ellipse(0, -10, 11, 7).fill({ color: accentHex });
+      g.circle(-7, -25, 4.5).fill({ color: 0xffffff });
+      g.circle(7, -25, 4.5).fill({ color: 0xffffff });
+      g.circle(-7, -25, 2).fill({ color: 0x111827 });
+      g.circle(7, -25, 2).fill({ color: 0x111827 });
+    } else if (templateId === 'wild_cat' || templateId === 'fox' || templateId === 'taoxi_leopard') {
+      g.ellipse(0, -17, 16, 12).fill({ color: primaryHex });
+      g.circle(0, -31, 11).fill({ color: primaryHex });
+      g.poly([-10, -38, -5, -49, -1, -40]).fill({ color: primaryHex });
+      g.poly([10, -38, 5, -49, 1, -40]).fill({ color: primaryHex });
+      g.ellipse(0, -28, 6, 4).fill({ color: accentHex });
+      g.circle(-4, -32, 1.8).fill({ color: 0x111827 });
+      g.circle(4, -32, 1.8).fill({ color: 0x111827 });
+      g.roundRect(10, -22, 14, 5, 2.5).fill({ color: accentHex });
+    } else if (templateId === 'boar' || templateId === 'mad_bull') {
+      g.ellipse(0, -20, 22, 15).fill({ color: primaryHex }).stroke({ color: 0x2b1d17, width: 2 });
+      g.circle(0, -28, 13).fill({ color: primaryHex });
+      g.ellipse(0, -24, 7, 4.5).fill({ color: accentHex });
+      if (templateId === 'mad_bull' || isBoss) {
+        g.poly([-10, -38, -20, -47, -11, -33]).fill({ color: 0xfef3c7 });
+        g.poly([10, -38, 20, -47, 11, -33]).fill({ color: 0xfef3c7 });
+      }
+      g.circle(-5, -31, 2).fill({ color: isBoss ? 0xef4444 : 0x111827 });
+      g.circle(5, -31, 2).fill({ color: isBoss ? 0xef4444 : 0x111827 });
+    } else if (templateId === 'grey_wolf') {
+      g.ellipse(0, -19, 18, 13).fill({ color: primaryHex });
+      g.circle(0, -33, 12).fill({ color: primaryHex });
+      g.poly([-9, -41, -6, -52, -1, -42]).fill({ color: primaryHex });
+      g.poly([9, -41, 6, -52, 1, -42]).fill({ color: primaryHex });
+      g.circle(-4, -34, 2).fill({ color: 0xfacc15 });
+      g.circle(4, -34, 2).fill({ color: 0xfacc15 });
+    } else {
+      // Humanoid bandits / sect foes / extended monsters
+      g.roundRect(-13, -42, 26, 36, 7).fill({ color: primaryHex }).stroke({ color: accentHex, width: 2 });
+      g.circle(0, -52, 11).fill({ color: 0xfde2c8 });
+      g.rect(-10, -56, 20, 5).fill({ color: isBoss ? 0xfbbf24 : 0x991b1b });
+      g.circle(-4, -52, 1.8).fill({ color: 0x111827 });
+      g.circle(4, -52, 1.8).fill({ color: 0x111827 });
+    }
+
+    c.addChild(g);
+    c.scale.set(scale);
+    return c;
+  }
+
+  private createLootEntity(
+    id: string,
+    l: NonNullable<ZoneStateLike['loots']> extends Map<string, infer V> ? V : never,
+  ): IsoLootEntity {
+    const rarity = (l.rarity as ItemRarity) || 'common';
+    const color = RARITY_HEX[rarity] ?? 0xe2e8f0;
+    const scr = worldToIsoScreen(l.x, l.z);
+    const root = new Container();
+    root.position.set(scr.sx, scr.sy);
+    root.zIndex = Math.round(scr.sy) - 2;
+
+    const glowG = new Graphics();
+    glowG.ellipse(0, 0, 18, 9).fill({ color, alpha: 0.25 }).stroke({ color, width: 2, alpha: 0.85 });
+    if (rarity !== 'common') {
+      glowG.rect(-3, -46, 6, 46).fill({ color, alpha: 0.28 });
+    }
+    root.addChild(glowG);
+
+    const bag = new Graphics();
+    if (l.gold > 0 && !l.itemId) {
+      bag.circle(0, -7, 8).fill({ color: 0xfbbf24 }).stroke({ color: 0x78350f, width: 1.5 });
+    } else {
+      bag.roundRect(-9, -15, 18, 15, 5).fill({ color: 0x92400e }).stroke({ color, width: 2 });
+      bag.rect(-3, -17, 6, 4).fill({ color: 0xfde047 });
+    }
+    root.addChild(bag);
+
+    const labelStr = l.itemId
+      ? ITEM_TEMPLATES[l.itemId]?.name ?? l.itemId
+      : `${l.gold} 碎银`;
+    const lbl = new Text({
+      text: l.quantity > 1 ? `${labelStr}×${l.quantity}` : labelStr,
+      style: {
+        fontFamily: '"Microsoft YaHei", sans-serif',
+        fontSize: 10,
+        fontWeight: 'bold',
+        fill: color,
+        stroke: { color: 0x0f172a, width: 2.5 },
+      },
+    });
+    lbl.anchor.set(0.5, 1);
+    lbl.position.set(0, -20);
+    root.addChild(lbl);
+
+    makeHitAreaEvent(root);
+    this.sortableLayer.addChild(root);
+
+    return {
+      id,
+      itemId: l.itemId,
+      quantity: l.quantity,
+      gold: l.gold,
+      rarity,
+      x: l.x,
+      z: l.z,
+      root,
+      glowG,
+    };
+  }
+
+  triggerPlayerSlash(sessionId: string, durationMs = 520): void {
+    const vis = this.players.get(sessionId);
+    if (!vis) return;
+    vis.slashUntil = performance.now() + durationMs;
+    vis.animTime = 0;
+  }
+
+  triggerPlayerHeavyStrike(
+    sessionId: string,
+    targetX?: number,
+    targetZ?: number,
+    durationMs = 560,
+  ): void {
+    const vis = this.players.get(sessionId);
+    if (!vis) return;
+    const now = performance.now();
+    vis.slashUntil = now + durationMs;
+    vis.animTime = 0;
+    vis.heavyStrikeStartedAt = now;
+    vis.heavyStrikeUntil = now + durationMs;
+
+    if (targetX !== undefined && targetZ !== undefined) {
+      const dx = targetX - vis.x;
+      const dz = targetZ - vis.z;
+      if (Math.hypot(dx, dz) > 0.05) {
+        vis.yaw = Math.atan2(dx, dz);
+      }
+      const fromScr = worldToIsoScreen(vis.x, vis.z);
+      const toScr = worldToIsoScreen(targetX, targetZ);
+      const sdx = toScr.sx - fromScr.sx;
+      const sdy = toScr.sy - fromScr.sy;
+      const slen = Math.hypot(sdx, sdy);
+      if (slen > 1) {
+        vis.heavyStrikeDirX = sdx / slen;
+        vis.heavyStrikeDirY = sdy / slen;
+        return;
+      }
+    }
+
+    const fwd = worldToIsoScreen(Math.sin(vis.yaw), Math.cos(vis.yaw));
+    const flen = Math.hypot(fwd.sx, fwd.sy) || 1;
+    vis.heavyStrikeDirX = fwd.sx / flen;
+    vis.heavyStrikeDirY = fwd.sy / flen;
+  }
+
+  triggerMonsterHitFlash(monsterId: string): void {
+    const m = this.monsters.get(monsterId);
+    if (m) m.hitFlashUntil = performance.now() + 140;
+  }
+
+  triggerMonsterHeavyHit(monsterId: string, durationMs = 240): void {
+    const m = this.monsters.get(monsterId);
+    if (!m) return;
+    const now = performance.now();
+    m.hitFlashUntil = Math.max(m.hitFlashUntil, now + 180);
+    m.heavyHitUntil = Math.max(m.heavyHitUntil, now + durationMs);
+  }
+
+  triggerMonsterLunge(monsterId: string): void {
+    const m = this.monsters.get(monsterId);
+    if (!m) return;
+    if (m.animSheet) {
+      if (m.lastAnimState !== 'attack') {
+        m.animTime = 0;
+      }
+      m.lungeUntil = performance.now() + 500;
+    } else {
+      m.lungeUntil = performance.now() + 240;
+    }
+  }
+
+  update(dt: number, nowMs: number, nowSec: number): void {
+    // Players interpolation, 8-dir baked animation, aura & cloak
+    for (const vis of this.players.values()) {
+      let moving = false;
+      if (!vis.isLocal) {
+        const dx = vis.targetX - vis.x;
+        const dz = vis.targetZ - vis.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.04) {
+          moving = true;
+          const step = Math.min(dist, dist * Math.min(1, dt * 14));
+          vis.x += (dx / dist) * step;
+          vis.z += (dz / dist) * step;
+          vis.yaw = Math.atan2(dx, dz);
+        } else {
+          vis.x = vis.targetX;
+          vis.z = vis.targetZ;
+        }
+      } else {
+        moving = vis.localMoving;
+      }
+
+      const scr = worldToIsoScreen(vis.x, vis.z);
+      const terrainLift = Math.max(
+        computeBridgeArchLiftPx(vis.x, vis.z, this.bridges),
+        computeHillMoundLiftPx(vis.x, vis.z, this.hills),
+      );
+      vis.root.position.set(scr.sx, scr.sy - terrainLift);
+      vis.root.zIndex = Math.round(scr.sy);
+
+      const sheet: LoadedBakedCharacterSheet | null = this.registry.getCharacterSheetSync(
+        vis.sect,
+        vis.gender,
+        vis.jobTier,
+        vis.faction,
+      );
+      const dir = worldYawToIsoDir(vis.yaw);
+      let stateKey: IsoCharacterStateKey = 'idle';
+      if (vis.isDead) stateKey = 'fall';
+      else if (nowMs < vis.slashUntil) stateKey = 'slash';
+      else if (moving) stateKey = 'run';
+      else if (vis.isMeditating) stateKey = 'sit';
+
+      if (sheet) {
+        const stateSpec = sheet.meta.states[stateKey] ?? sheet.meta.states.idle;
+        vis.animTime += dt * stateSpec.fps;
+        const frameIdx =
+          stateKey === 'fall'
+            ? Math.min(stateSpec.count - 1, Math.floor(vis.animTime))
+            : Math.floor(vis.animTime) % stateSpec.count;
+        const col = stateSpec.startCol + Math.max(0, frameIdx);
+        const tex = sheet.frames[dir]?.[col] ?? sheet.frames[0]?.[0];
+        if (tex) {
+          vis.sprite.texture = tex;
+          vis.sprite.anchor.set(sheet.meta.anchorX, sheet.meta.anchorY);
+        }
+        const baseScale = computePlayerSpriteScale(sheet.meta);
+        if (nowMs < vis.heavyStrikeUntil && vis.heavyStrikeUntil > vis.heavyStrikeStartedAt) {
+          const p = Math.max(
+            0,
+            Math.min(1, (nowMs - vis.heavyStrikeStartedAt) / (vis.heavyStrikeUntil - vis.heavyStrikeStartedAt)),
+          );
+          if (p < 0.18) {
+            const e = p / 0.18;
+            vis.sprite.scale.set(baseScale * (1 + 0.08 * e), baseScale * (1 - 0.09 * e));
+            vis.sprite.position.set(
+              -vis.heavyStrikeDirX * 3 * e,
+              -vis.heavyStrikeDirY * 3 * e - 4 * e,
+            );
+          } else if (p < 0.42) {
+            const e = (p - 0.18) / 0.24;
+            const lunge = Math.sin(e * Math.PI * 0.85);
+            vis.sprite.scale.set(baseScale * (1 - 0.04 * lunge), baseScale * (1 + 0.09 * lunge));
+            vis.sprite.position.set(
+              vis.heavyStrikeDirX * 10 * lunge,
+              vis.heavyStrikeDirY * 10 * lunge - 2 * (1 - e),
+            );
+          } else {
+            const e = (p - 0.42) / 0.58;
+            const settle = 1 - e;
+            vis.sprite.scale.set(
+              baseScale * (1 - 0.02 * settle),
+              baseScale * (1 + 0.03 * settle),
+            );
+            vis.sprite.position.set(
+              vis.heavyStrikeDirX * 3 * settle,
+              vis.heavyStrikeDirY * 3 * settle,
+            );
+          }
+        } else {
+          vis.sprite.position.set(0, 0);
+          vis.sprite.scale.set(baseScale);
+        }
+
+        if (sheet.meta.splitWeapon) {
+          const wpSheet = this.registry.getWeaponSheetSync(
+            vis.weaponItemId,
+            vis.sect,
+            vis.faction,
+          );
+          if (wpSheet) {
+            const wpStateSpec = wpSheet.meta.states[stateKey] ?? wpSheet.meta.states.idle;
+            const wpFrameIdx =
+              stateKey === 'fall'
+                ? Math.min(wpStateSpec.count - 1, Math.floor(vis.animTime))
+                : Math.floor(vis.animTime) % wpStateSpec.count;
+            const wpCol = wpStateSpec.startCol + Math.max(0, wpFrameIdx);
+            const wpTex = wpSheet.frames[dir]?.[wpCol] ?? wpSheet.frames[0]?.[0];
+            if (wpTex) {
+              vis.weaponSprite.visible = true;
+              vis.weaponSprite.texture = wpTex;
+              vis.weaponSprite.anchor.set(wpSheet.meta.anchorX, wpSheet.meta.anchorY);
+              vis.weaponSprite.position.set(vis.sprite.position.x, vis.sprite.position.y);
+              const wpRatio = sheet.meta.frameHeight / Math.max(1, wpSheet.meta.frameHeight);
+              vis.weaponSprite.scale.set(
+                vis.sprite.scale.x * wpRatio,
+                vis.sprite.scale.y * wpRatio,
+              );
+            } else {
+              vis.weaponSprite.visible = false;
+            }
+          } else {
+            vis.weaponSprite.visible = false;
+          }
+        } else {
+          vis.weaponSprite.visible = false;
+        }
+      } else {
+        vis.weaponSprite.visible = false;
+      }
+
+      // Enhance glow + qinggong + rage aura
+      vis.auraG.clear();
+      if (nowMs < vis.heavyStrikeUntil && vis.heavyStrikeUntil > vis.heavyStrikeStartedAt) {
+        const p = Math.max(
+          0,
+          Math.min(1, (nowMs - vis.heavyStrikeStartedAt) / (vis.heavyStrikeUntil - vis.heavyStrikeStartedAt)),
+        );
+        if (p < 0.22) {
+          const e = p / 0.22;
+          const auraColor =
+            vis.faction === 'evil'
+              ? 0xff5722
+              : vis.faction === 'righteous'
+                ? 0x7dd3fc
+                : 0xf2cf82;
+          const radius = 34 - 16 * e;
+          vis.auraG
+            .ellipse(0, 0, radius, radius * 0.46)
+            .stroke({ color: auraColor, width: 2.2, alpha: 0.85 });
+        }
+      }
+      const enhance = getEnhanceVfxSpec(vis.weaponEnhance, vis.faction);
+      if (enhance.tier >= 1) {
+        const pulse = 0.65 + Math.sin(nowSec * 4) * 0.25;
+        vis.auraG
+          .ellipse(0, 0, 24, 11)
+          .stroke({ color: enhance.primaryHex, width: enhance.tier >= 5 ? 2.5 : 1.6, alpha: 0.7 * pulse });
+        if (enhance.auraRing === 'double') {
+          vis.auraG
+            .ellipse(0, 0, 30, 14)
+            .stroke({ color: enhance.secondaryHex, width: 1.5, alpha: 0.55 * pulse });
+        }
+      }
+      if (vis.isQinggong) {
+        const qColor = vis.faction === 'evil' ? 0xfb923c : vis.faction === 'righteous' ? 0x67e8f9 : 0xfef08a;
+        const qPulse = 0.62 + Math.sin(nowSec * 9) * 0.25;
+        const qSpin = nowSec * 6;
+        vis.auraG
+          .ellipse(0, 1, 20 + Math.sin(qSpin) * 2.5, 9 + Math.sin(qSpin) * 1.1)
+          .stroke({ color: qColor, width: 1.9, alpha: 0.78 * qPulse });
+        if (moving) {
+          const fwd = worldToIsoScreen(Math.sin(vis.yaw), Math.cos(vis.yaw));
+          const fl = Math.hypot(fwd.sx, fwd.sy) || 1;
+          const bx = -fwd.sx / fl;
+          const by = -fwd.sy / fl;
+          for (let s = -1; s <= 1; s++) {
+            const oy = -10 + s * 10;
+            const len = 18 + (Math.abs(s) === 0 ? 10 : 0);
+            vis.auraG
+              .moveTo(bx * 6, oy + by * 4)
+              .lineTo(bx * len, oy + by * len)
+              .stroke({ color: qColor, width: 2.0, alpha: 0.65 * qPulse });
+          }
+        }
+      }
+      if (vis.isRage) {
+        const rMain = vis.faction === 'righteous' ? 0x38bdf8 : 0xff5722;
+        const rCore = vis.faction === 'righteous' ? 0xe0f2fe : 0xfde047;
+        const rPulse = 0.72 + Math.sin(nowSec * 8) * 0.24;
+        vis.auraG.ellipse(0, -32, 24, 34).fill({ color: rMain, alpha: 0.16 * rPulse });
+        vis.auraG
+          .ellipse(0, 0, 27 + Math.sin(nowSec * 7) * 2, 12.5 + Math.sin(nowSec * 7) * 1)
+          .stroke({ color: rMain, width: 2.4, alpha: 0.84 * rPulse });
+        vis.auraG
+          .ellipse(0, 0, 19, 8.8)
+          .stroke({ color: rCore, width: 1.6, alpha: 0.82 * rPulse });
+        for (let w = 0; w < 4; w++) {
+          const phase = nowSec * 5 + (w * Math.PI) / 2;
+          const wx = Math.cos(phase) * 17;
+          const wy = -((nowSec * 38 + w * 14) % 52) - 4;
+          vis.auraG.circle(wx, wy, 2.2).fill({ color: rCore, alpha: 0.85 });
+        }
+      }
+      if (vis.isMeditating) {
+        vis.auraG
+          .ellipse(0, 2, 28, 13)
+          .stroke({ color: 0x5eead4, width: 2, alpha: 0.75 });
+      }
+      if (vis.isLocal && vis.returnPortalSprite) {
+        vis.returnPortalSprite.visible = this.localReturnCastActive;
+        if (this.localReturnCastActive) {
+          const portalAnim = this.registry.getMiscAnim('gowaypoint');
+          if (portalAnim && portalAnim.frames.length > 0) {
+            const pIdx =
+              Math.floor(nowSec * portalAnim.meta.fps) % portalAnim.frames.length;
+            vis.returnPortalSprite.texture = portalAnim.frames[pIdx]!;
+          }
+          const portalResScale = 128 / Math.max(1, portalAnim?.meta.frameWidth ?? 128);
+          vis.returnPortalSprite.scale.set((0.72 + Math.sin(nowSec * 5) * 0.04) * portalResScale);
+        }
+      }
+
+      // Tiered dual-faction Low-Poly cloak rendering:
+      // Prefer true 8-dir×22-frame depth-occluded baked sheets when available;
+      // fall back cleanly to 10-cloak 2D cutouts + geometric cloak while loading.
+      vis.cloakG.clear();
+      vis.cloakSprite.visible = false;
+      const yOff = vis.isMeditating ? 10 : 0;
+      vis.cloakContainer.position.set(vis.sprite.position.x, vis.sprite.position.y);
+      if (vis.cloakId && !vis.hideCloak && !vis.isDead) {
+        const spriteIdx = vis.root.getChildIndex(vis.sprite);
+        const cloakIdx = vis.root.getChildIndex(vis.cloakContainer);
+        const cloakInFront = dir === 3 || dir === 4 || dir === 5;
+        if (cloakInFront && cloakIdx < spriteIdx) {
+          vis.root.setChildIndex(vis.cloakContainer, spriteIdx);
+        } else if (!cloakInFront && cloakIdx > spriteIdx) {
+          vis.root.setChildIndex(vis.cloakContainer, spriteIdx);
+        }
+        const bakedCloak = this.registry.getCloakSheetSync(vis.cloakId, vis.faction);
+        if (bakedCloak) {
+          const cloakStateSpec =
+            bakedCloak.sheet.meta.states[stateKey] ?? bakedCloak.sheet.meta.states.idle;
+          const cloakFrameIdx =
+            stateKey === 'fall'
+              ? Math.min(cloakStateSpec.count - 1, Math.floor(vis.animTime))
+              : Math.floor(vis.animTime) % Math.max(1, cloakStateSpec.count);
+          const cloakCol = cloakStateSpec.startCol + Math.max(0, cloakFrameIdx);
+          const cloakTex =
+            bakedCloak.sheet.frames[dir]?.[cloakCol] ?? bakedCloak.sheet.frames[0]?.[0];
+          if (cloakTex) {
+            vis.cloakSprite.visible = true;
+            vis.cloakSprite.texture = cloakTex;
+            vis.cloakSprite.anchor.set(
+              bakedCloak.sheet.meta.anchorX,
+              bakedCloak.sheet.meta.anchorY,
+            );
+            const cloakRatio = sheet
+              ? sheet.meta.frameHeight / Math.max(1, bakedCloak.sheet.meta.frameHeight)
+              : 1;
+            vis.cloakSprite.scale.set(
+              vis.sprite.scale.x * cloakRatio,
+              vis.sprite.scale.y * cloakRatio,
+            );
+            vis.cloakSprite.skew.set(0, 0);
+            vis.cloakSprite.tint =
+              vis.cloakDye === 'default'
+                ? 0xffffff
+                : blendTintHex(
+                    0xffffff,
+                    (CLOAK_DYE_PALETTE[vis.cloakDye] ?? CLOAK_DYE_PALETTE.default).hex,
+                    0.58,
+                  );
+            if (bakedCloak.isLegendary) {
+              drawLegendaryCloakAura(vis.cloakG, vis.faction, vis.cloakDye, nowSec, -28 + yOff);
+            }
+          }
+        } else {
+          vis.cloakSprite.anchor.set(0.5, 0.16);
+
+          const cloakAsset = this.registry.getCloakTexture(vis.cloakId, vis.faction);
+          if (cloakAsset) {
+            const { texture, tier, isLegendary } = cloakAsset;
+            const targetH = isLegendary
+              ? 48
+              : (TARGET_CLOAK_HEIGHT_BY_TIER[tier] ?? 35);
+            const baseScale = targetH / Math.max(1, texture.height * 0.72);
+            const swaySkew =
+              Math.sin(nowSec * (moving ? 9.5 : 2.6)) * (moving ? 0.08 : 0.035);
+            const hemSquash = moving ? 1 - Math.abs(Math.sin(nowSec * 9.5)) * 0.06 : 1;
+            const shoulderY = (isLegendary ? -49 : -48) + yOff;
+
+            vis.cloakSprite.visible = true;
+            vis.cloakSprite.texture = texture;
+
+            const baseTint =
+              vis.cloakDye === 'default'
+                ? 0xffffff
+                : blendTintHex(
+                    0xffffff,
+                    (CLOAK_DYE_PALETTE[vis.cloakDye] ?? CLOAK_DYE_PALETTE.default).hex,
+                    0.58,
+                  );
+            const isFrontLining = dir === 0 || dir === 1 || dir === 7;
+            vis.cloakSprite.tint = isFrontLining ? scaleTintHex(baseTint, 0.86) : baseTint;
+
+            if (dir === 3 || dir === 4 || dir === 5) {
+              const xShift = dir === 3 ? 3 : dir === 5 ? -3 : 0;
+              const widthFactor = dir === 4 ? 0.96 : 0.88;
+              const dirSkewX = dir === 3 ? 0.09 : dir === 5 ? -0.09 : 0;
+              const dirSkewY = dir === 3 ? 0.04 : dir === 5 ? -0.04 : 0;
+              vis.cloakContainer.position.set(
+                vis.sprite.position.x + xShift,
+                vis.sprite.position.y + shoulderY,
+              );
+              vis.cloakSprite.scale.set(
+                baseScale * widthFactor,
+                baseScale * hemSquash,
+              );
+              vis.cloakSprite.skew.set(dirSkewX + swaySkew, dirSkewY);
+            } else if (dir === 2 || dir === 6) {
+              const trail = dir === 2 ? 1 : -1;
+              vis.cloakContainer.position.set(
+                vis.sprite.position.x + trail * 5,
+                vis.sprite.position.y + shoulderY + 1,
+              );
+              vis.cloakSprite.scale.set(
+                baseScale * 0.62,
+                baseScale * 0.96 * hemSquash,
+              );
+              vis.cloakSprite.skew.set(
+                trail * (0.28 + (moving ? 0.14 : 0)) + swaySkew * 0.5,
+                trail * 0.05,
+              );
+            } else {
+              const xShift = dir === 1 ? 3 : dir === 7 ? -3 : 0;
+              const dirSkewX = dir === 1 ? 0.08 : dir === 7 ? -0.08 : 0;
+              vis.cloakContainer.position.set(
+                vis.sprite.position.x + xShift,
+                vis.sprite.position.y + shoulderY + 1,
+              );
+              vis.cloakSprite.scale.set(
+                baseScale * 1.06,
+                baseScale * 0.95 * hemSquash,
+              );
+              vis.cloakSprite.skew.set(dirSkewX + swaySkew * 0.65, 0);
+            }
+
+            if (isLegendary) {
+              drawLegendaryCloakAura(vis.cloakG, vis.faction, vis.cloakDye, nowSec, targetH * 0.48);
+            }
+          } else {
+            drawIsoCloak(
+              vis.cloakG,
+              dir,
+              vis.cloakDye,
+              vis.faction,
+              nowSec,
+              moving,
+              yOff,
+            );
+          }
+        }
+      }
+    }
+
+    // Monsters interpolation & state animation
+    for (const m of this.monsters.values()) {
+      const dx = m.targetX - m.x;
+      const dz = m.targetZ - m.z;
+      const dist = Math.hypot(dx, dz);
+      let moving = false;
+      if (dist > 0.04 && m.state !== 'dead') {
+        moving = true;
+        const step = Math.min(dist, dist * Math.min(1, dt * 12));
+        m.x += (dx / dist) * step;
+        m.z += (dz / dist) * step;
+        m.yaw = Math.atan2(dx, dz);
+        if (!m.animSheet) {
+          // Auto-flip static 2D monster sprite horizontally based on isometric screen travel direction
+          const screenDx = dx - dz;
+          if (Math.abs(screenDx) > 0.02) {
+            const absScaleX = Math.abs(m.bodyContainer.scale.x) || 1;
+            m.bodyContainer.scale.x = screenDx < 0 ? -absScaleX : absScaleX;
+          }
+        }
+      } else {
+        m.x = m.targetX;
+        m.z = m.targetZ;
+      }
+
+      const scr = worldToIsoScreen(m.x, m.z);
+      const terrainLift = Math.max(
+        computeBridgeArchLiftPx(m.x, m.z, this.bridges),
+        computeHillMoundLiftPx(m.x, m.z, this.hills),
+      );
+      m.root.position.set(scr.sx, scr.sy - terrainLift);
+      m.root.zIndex = Math.round(scr.sy);
+
+      const isDead = m.state === 'dead' || m.hp <= 0;
+      if (m.animSheet && m.animSprite) {
+        const animState: MonsterAnimStateKey = isDead
+          ? 'death'
+          : nowMs < m.lungeUntil
+            ? 'attack'
+            : moving
+              ? 'run'
+              : 'idle';
+        if (animState !== m.lastAnimState) {
+          m.animTime = 0;
+          m.lastAnimState = animState;
+        }
+        const stateSpec = m.animSheet.meta.states[animState] ?? m.animSheet.meta.states.idle;
+        m.animTime += dt * stateSpec.fps;
+        const frameIdx =
+          animState === 'death' || animState === 'attack'
+            ? Math.min(stateSpec.count - 1, Math.floor(m.animTime))
+            : Math.floor(m.animTime) % stateSpec.count;
+        const col = stateSpec.startCol + Math.max(0, frameIdx);
+        const dir8 = worldYawToIsoDir(m.yaw);
+        const row = resolveMonsterDirectionRow(dir8, m.animSheet.meta.rows);
+        const tex = m.animSheet.frames[row]?.[col] ?? m.animSheet.frames[0]?.[0];
+        if (tex) {
+          m.animSprite.texture = tex;
+        }
+
+        m.bodyContainer.rotation = 0;
+        m.bodyContainer.position.y = 0;
+        m.root.alpha = isDead ? 0.7 : 1;
+        if (isDead) {
+          m.bodyContainer.position.x = 0;
+          m.bodyContainer.scale.y = 1;
+          m.bodyContainer.tint = 0xffffff;
+        } else if (nowMs < m.heavyHitUntil) {
+          const remainRatio = Math.max(0, Math.min(1, (m.heavyHitUntil - nowMs) / 240));
+          m.bodyContainer.scale.y = 0.84 + 0.16 * (1 - remainRatio);
+          m.bodyContainer.position.x = Math.sin(nowMs * 0.09) * 3.5 * remainRatio;
+          m.bodyContainer.tint = 0xfff3c4;
+        } else {
+          m.bodyContainer.scale.y = 1;
+          m.bodyContainer.position.x = 0;
+          m.bodyContainer.tint = nowMs < m.hitFlashUntil ? 0xffaaaa : 0xffffff;
+        }
+      } else if (isDead) {
+        m.bodyContainer.rotation = Math.PI * 0.45;
+        m.bodyContainer.position.x = 0;
+        m.bodyContainer.scale.y = 1;
+        m.root.alpha = 0.4;
+      } else {
+        m.bodyContainer.rotation = 0;
+        m.root.alpha = 1;
+        const bounce = moving
+          ? Math.abs(Math.sin(nowSec * 11)) * 6
+          : Math.sin(nowSec * 3.2 + m.x) * 1.6;
+        const lungeY = nowMs < m.lungeUntil ? -6 : 0;
+        m.bodyContainer.position.y = -bounce + lungeY;
+        if (nowMs < m.heavyHitUntil) {
+          const remainRatio = Math.max(0, Math.min(1, (m.heavyHitUntil - nowMs) / 240));
+          m.bodyContainer.scale.y = 0.84 + 0.16 * (1 - remainRatio);
+          m.bodyContainer.position.x = Math.sin(nowMs * 0.09) * 3.5 * remainRatio;
+          m.bodyContainer.tint = 0xfff3c4;
+        } else {
+          m.bodyContainer.scale.y = 1;
+          m.bodyContainer.position.x = 0;
+          m.bodyContainer.tint = nowMs < m.hitFlashUntil ? 0xffaaaa : 0xffffff;
+        }
+      }
+    }
+
+    // Gentle breathing animation & animated quest indicators on NPCs
+    for (const npc of this.npcs.values()) {
+      npc.body.scale.y = 1 + Math.sin(nowSec * 2.4 + npc.x * 0.2) * 0.015;
+      if (npc.questIndicator && npc.questSprite.visible) {
+        const qAnim = this.registry.getMiscAnim(npc.questIndicator);
+        if (qAnim && qAnim.frames.length > 0) {
+          const qIdx =
+            Math.floor((nowSec + npc.x * 0.07) * qAnim.meta.fps) % qAnim.frames.length;
+          npc.questSprite.texture = qAnim.frames[qIdx]!;
+        }
+        npc.questSprite.position.y = -96 + Math.sin(nowSec * 3.6 + npc.x) * 2.5;
+      }
+    }
+
+    // Gentle float on loots
+    for (const l of this.loots.values()) {
+      l.glowG.alpha = 0.65 + Math.sin(nowSec * 4.5 + l.x) * 0.25;
+    }
+  }
+
+  dispose(): void {
+    for (const v of this.players.values()) {
+      this.sortableLayer.removeChild(v.root);
+      v.root.destroy({ children: true });
+    }
+    this.players.clear();
+    for (const v of this.monsters.values()) {
+      this.sortableLayer.removeChild(v.root);
+      v.root.destroy({ children: true });
+    }
+    this.monsters.clear();
+    for (const v of this.npcs.values()) {
+      this.sortableLayer.removeChild(v.root);
+      v.root.destroy({ children: true });
+    }
+    this.npcs.clear();
+    for (const v of this.loots.values()) {
+      this.sortableLayer.removeChild(v.root);
+      v.root.destroy({ children: true });
+    }
+    this.loots.clear();
+  }
+}

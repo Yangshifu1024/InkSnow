@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- 晴雪青玉罗盘星阵 · 传送/路标/大地图定位指针 (hotspot 16,16) -->
+  <!-- 外鎏金星环 -->
+  <circle cx="16" cy="16" r="10.5" fill="rgba(20, 26, 29, 0.28)" stroke="#141a1d" stroke-width="3.2"/>
+  <circle cx="16" cy="16" r="10.5" fill="none" stroke="#f2cf82" stroke-width="1.6"/>
+  <!-- 四向青玉芒 -->
+  <polygon points="16,2 18.6,12.4 16,10.8 13.4,12.4" fill="#7dd3fc" stroke="#141a1d" stroke-width="1.3" stroke-linejoin="round"/>
+  <polygon points="16,30 18.6,19.6 16,21.2 13.4,19.6" fill="#3a8fb0" stroke="#141a1d" stroke-width="1.3" stroke-linejoin="round"/>
+  <polygon points="2,16 12.4,13.4 10.8,16 12.4,18.6" fill="#7dd3fc" stroke="#141a1d" stroke-width="1.3" stroke-linejoin="round"/>
+  <polygon points="30,16 19.6,13.4 21.2,16 19.6,18.6" fill="#3a8fb0" stroke="#141a1d" stroke-width="1.3" stroke-linejoin="round"/>
+  <!-- 中心定位玉芯 -->
+  <circle cx="16" cy="16" r="3.4" fill="#fffaf0" stroke="#141a1d" stroke-width="1.3"/>
+  <circle cx="16" cy="16" r="1.6" fill="#3a8fb0"/>
+</svg>

@@ -1,0 +1,346 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ITEM_TEMPLATES,
+  MAX_INVENTORY_SLOTS,
+  RARITY_COLORS,
+  formatPoolAmount,
+  getItemDisplayName,
+} from '@inksnow/shared';
+import { zoneClient } from '../../net/colyseusClient.js';
+import { useHudStore } from '../../state/hudStore.js';
+import { CornerOrnaments, SealStamp } from '../components/WuxiaChrome.js';
+import { getItemIconUrl } from '../itemIcons.js';
+import {
+  ItemDetailCard,
+  getItemFallbackGlyph,
+  isEquippableCategory,
+} from './bagItemShared.js';
+import {
+  compareEquipmentToEquipped,
+  isEquipmentUsableBySect,
+  resolveInventoryTooltipTarget,
+} from './inventoryHelpers.js';
+
+const TOOLTIP_WIDTH = 296;
+const TOOLTIP_GAP = 10;
+const TOOLTIP_VIEWPORT_MARGIN = 12;
+const TOOLTIP_ESTIMATED_HEIGHT = 360;
+
+interface TooltipAnchor {
+  left: number;
+  top: number;
+}
+
+function computeTooltipPosition(
+  panelRect: DOMRect | undefined,
+  slotRect: DOMRect,
+): TooltipAnchor {
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
+
+  let left = panelRect
+    ? panelRect.left - TOOLTIP_WIDTH - TOOLTIP_GAP
+    : slotRect.left - TOOLTIP_WIDTH - TOOLTIP_GAP;
+  if (left < TOOLTIP_VIEWPORT_MARGIN) {
+    const rightSide = (panelRect ? panelRect.right : slotRect.right) + TOOLTIP_GAP;
+    if (rightSide + TOOLTIP_WIDTH <= vw - TOOLTIP_VIEWPORT_MARGIN) {
+      left = rightSide;
+    } else {
+      left = Math.max(TOOLTIP_VIEWPORT_MARGIN, vw - TOOLTIP_WIDTH - TOOLTIP_VIEWPORT_MARGIN);
+    }
+  }
+
+  const maxTop = Math.max(
+    TOOLTIP_VIEWPORT_MARGIN,
+    vh - TOOLTIP_ESTIMATED_HEIGHT - TOOLTIP_VIEWPORT_MARGIN,
+  );
+  const top = Math.max(TOOLTIP_VIEWPORT_MARGIN, Math.min(maxTop, slotRect.top - 8));
+  return { left, top };
+}
+
+export function InventoryPanel() {
+  const { self, setInventoryPanelOpen } = useHudStore();
+  const [hoveredUid, setHoveredUid] = useState<string | null>(null);
+  const [pinnedUid, setPinnedUid] = useState<string | null>(null);
+  const [anchor, setAnchor] = useState<TooltipAnchor>({ left: 16, top: 96 });
+
+  const panelRef = useRef<HTMLElement | null>(null);
+  const tooltipRef = useRef<HTMLDivElement | null>(null);
+
+  const updateAnchorFromElement = useCallback((el: HTMLElement) => {
+    const panelRect = panelRef.current?.getBoundingClientRect();
+    const slotRect = el.getBoundingClientRect();
+    setAnchor(computeTooltipPosition(panelRect, slotRect));
+  }, []);
+
+  // 物品被消耗/穿戴/出售离开背包时自动清理失效的固定或悬停 ID
+  useEffect(() => {
+    if (!self) return;
+    if (pinnedUid && !self.inventory.some((x) => x.uid === pinnedUid)) {
+      setPinnedUid(null);
+    }
+    if (hoveredUid && !self.inventory.some((x) => x.uid === hoveredUid)) {
+      setHoveredUid(null);
+    }
+  }, [self, pinnedUid, hoveredUid]);
+
+  // 固定态下点击背包面板与信息框外部区域时取消固定
+  useEffect(() => {
+    if (!pinnedUid) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (panelRef.current?.contains(target)) return;
+      if (tooltipRef.current?.contains(target)) return;
+      setPinnedUid(null);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, [pinnedUid]);
+
+  if (!self) return null;
+
+  const tooltipTarget = resolveInventoryTooltipTarget(
+    self.inventory,
+    hoveredUid,
+    pinnedUid,
+  );
+
+  const slots = Array.from(
+    { length: MAX_INVENTORY_SLOTS },
+    (_, idx) => self.inventory[idx] ?? null,
+  );
+
+  return (
+    <>
+      <section
+        ref={panelRef}
+        role="dialog"
+        aria-label="背包面板"
+        className="inksnow-modal-shell inksnow-fade-up pointer-events-auto relative flex h-auto max-h-[calc(100vh-5.5rem)] w-[368px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl"
+      >
+        <CornerOrnaments tone="gold" />
+
+        <div className="relative flex shrink-0 items-center justify-between gap-2 border-b border-[rgba(216,178,108,0.22)] px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <SealStamp text="行囊" tone="gold" />
+            <div className="min-w-0">
+              <h2 className="font-serif-wuxia truncate text-base font-bold tracking-wide text-[#f6dfad]">
+                随身背包
+              </h2>
+              <p className="mt-0.5 truncate text-[11px] text-[#b6aa96]">
+                格位 {self.inventory.length} / {MAX_INVENTORY_SLOTS} · 碎银{' '}
+                <span className="font-semibold text-[#f2cf82]">
+                  {self.gold.toLocaleString()} 两
+                </span>
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setInventoryPanelOpen(false)}
+            className="inksnow-btn-ink shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium"
+          >
+            关闭
+          </button>
+        </div>
+
+        {/* 固定 60 格（6 列 × 10 行） */}
+        <div
+          className="inksnow-scroll min-h-0 flex-1 overflow-y-auto px-4 py-3"
+          onMouseLeave={() => setHoveredUid(null)}
+        >
+          <div className="grid grid-cols-6 gap-[5px]">
+            {slots.map((item, idx) => {
+              if (!item) {
+                return (
+                  <button
+                    key={`empty-${idx}`}
+                    type="button"
+                    aria-label={`空格子 ${idx + 1}`}
+                    onClick={() => setPinnedUid(null)}
+                    onMouseEnter={() => {
+                      if (!pinnedUid) setHoveredUid(null);
+                    }}
+                    className="h-[46px] rounded-lg border border-[rgba(216,178,108,0.12)] bg-[#0d1216]/65 transition hover:border-[rgba(216,178,108,0.26)]"
+                  />
+                );
+              }
+
+              const tpl = ITEM_TEMPLATES[item.itemId];
+              const displayName = tpl ? getItemDisplayName(tpl, self.faction) : item.itemId;
+              const iconUrl = getItemIconUrl(item.itemId, self.faction);
+              const isPinned = pinnedUid === item.uid;
+              const isHovered = !pinnedUid && hoveredUid === item.uid;
+              const rarityHex = RARITY_COLORS[item.rarity];
+              const isEquip = Boolean(tpl && isEquippableCategory(tpl.category));
+              const sectUnusable = Boolean(
+                tpl && isEquip && !isEquipmentUsableBySect(tpl, self.sect),
+              );
+              const compare = compareEquipmentToEquipped(
+                item,
+                self.sect,
+                self.equipped,
+              );
+
+              const borderColor = sectUnusable
+                ? isPinned
+                  ? '#ff7b6b'
+                  : '#e05a47'
+                : isPinned
+                  ? '#f2cf82'
+                  : isHovered
+                    ? '#f2cf82aa'
+                    : `${rarityHex}66`;
+
+              const slotBgClass = sectUnusable
+                ? isPinned
+                  ? 'bg-[#a62c22]/50 shadow-[0_0_10px_rgba(224,90,71,0.4)]'
+                  : 'bg-[#8f241c]/35 hover:bg-[#a62c22]/45'
+                : isPinned
+                  ? 'bg-[#d9a74a]/20 shadow-[0_0_10px_rgba(242,207,130,0.28)]'
+                  : 'bg-[#12181d]/90 hover:bg-[#1a2229]';
+
+              return (
+                <button
+                  key={item.uid}
+                  type="button"
+                  aria-label={`${item.enhanceLevel > 0 ? `+${item.enhanceLevel} ` : ''}${displayName}${sectUnusable ? '（当前门派无法穿戴）' : ''}`}
+                  onMouseEnter={(e) => {
+                    if (!pinnedUid) {
+                      setHoveredUid(item.uid);
+                      updateAnchorFromElement(e.currentTarget);
+                    }
+                  }}
+                  onMouseLeave={() => {
+                    setHoveredUid((cur) => (cur === item.uid ? null : cur));
+                  }}
+                  onClick={(e) => {
+                    if (pinnedUid === item.uid) {
+                      setPinnedUid(null);
+                    } else {
+                      setPinnedUid(item.uid);
+                      updateAnchorFromElement(e.currentTarget);
+                    }
+                  }}
+                  onDoubleClick={() => {
+                    if (!tpl) return;
+                    if (tpl.category === 'consumable') {
+                      zoneClient.sendUseItem(item.itemId);
+                    } else if (isEquippableCategory(tpl.category)) {
+                      zoneClient.sendEquipItem(item.uid);
+                    }
+                  }}
+                  style={{ borderColor }}
+                  className={`relative flex h-[46px] items-center justify-center rounded-lg border transition ${slotBgClass}`}
+                >
+                  {iconUrl ? (
+                    <img
+                      src={iconUrl}
+                      alt={displayName}
+                      className="h-8 w-8 object-contain"
+                    />
+                  ) : (
+                    <span
+                      className="font-serif-wuxia text-sm font-bold"
+                      style={{ color: rarityHex }}
+                    >
+                      {tpl ? getItemFallbackGlyph(tpl.category) : '物'}
+                    </span>
+                  )}
+
+                  {item.enhanceLevel > 0 && (
+                    <span className="pointer-events-none absolute left-0.5 top-0.5 rounded bg-[#0c1114]/85 px-1 text-[9px] font-bold leading-tight text-[#f6dfad]">
+                      +{item.enhanceLevel}
+                    </span>
+                  )}
+
+                  {compare === 'better' && (
+                    <span
+                      aria-label="优于当前装备"
+                      className="pointer-events-none absolute right-0.5 top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#091812]/85 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+                    >
+                      <svg viewBox="0 0 12 12" className="h-2.5 w-2.5" aria-hidden="true">
+                        <path d="M6 1.5L10.5 7H7.4V10.5H4.6V7H1.5L6 1.5Z" fill="#4ade80" />
+                      </svg>
+                    </span>
+                  )}
+
+                  {compare === 'worse' && (
+                    <span
+                      aria-label="弱于当前装备"
+                      className="pointer-events-none absolute right-0.5 top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#200b0a]/85 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+                    >
+                      <svg viewBox="0 0 12 12" className="h-2.5 w-2.5" aria-hidden="true">
+                        <path d="M6 10.5L1.5 5H4.6V1.5H7.4V5H10.5L6 10.5Z" fill="#f87171" />
+                      </svg>
+                    </span>
+                  )}
+
+                  {item.quantity > 1 && (
+                    <span className="pointer-events-none absolute bottom-0.5 right-0.5 rounded bg-[#0c1114]/85 px-1 text-[9px] font-bold leading-tight text-[#f2cf82] tabular-nums">
+                      {item.quantity}
+                    </span>
+                  )}
+
+                  {tpl?.poolCapacity && tpl.poolCapacity > 0 && (() => {
+                    const rem = Math.max(
+                      0,
+                      Math.min(tpl.poolCapacity, item.poolRemaining ?? tpl.poolCapacity),
+                    );
+                    const pct = Math.max(0, Math.min(100, (rem / tpl.poolCapacity) * 100));
+                    const isHpPool = tpl.consumableEffect === 'hp_pool';
+                    return (
+                      <>
+                        <span
+                          className={`pointer-events-none absolute bottom-1.5 right-0.5 rounded bg-[#0c1114]/88 px-1 text-[8px] font-bold leading-tight tabular-nums ${
+                            isHpPool ? 'text-[#ff9c90]' : 'text-[#8adcf5]'
+                          }`}
+                        >
+                          {formatPoolAmount(rem)}
+                        </span>
+                        <span className="pointer-events-none absolute bottom-0.5 left-1 right-1 h-1 overflow-hidden rounded-full bg-[#090e12]/90">
+                          <span
+                            className={`block h-full ${
+                              isHpPool ? 'bg-[#ef5d4f]' : 'bg-[#45bae0]'
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </span>
+                      </>
+                    );
+                  })()}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {tooltipTarget && (
+        <div
+          ref={tooltipRef}
+          role="tooltip"
+          style={{
+            left: anchor.left,
+            top: anchor.top,
+            width: TOOLTIP_WIDTH,
+          }}
+          className={`fixed z-[60] max-h-[calc(100vh-24px)] overflow-y-auto inksnow-scroll shadow-[0_16px_40px_rgba(0,0,0,0.65)] rounded-xl ${
+            tooltipTarget.pinned ? 'pointer-events-auto' : 'pointer-events-none'
+          }`}
+        >
+          <ItemDetailCard
+            item={tooltipTarget.item}
+            faction={self.faction}
+            equipped={self.equipped}
+            sect={self.sect}
+            pinned={tooltipTarget.pinned}
+            interactive={tooltipTarget.pinned}
+            onDismiss={tooltipTarget.pinned ? () => setPinnedUid(null) : undefined}
+          />
+        </div>
+      )}
+    </>
+  );
+}

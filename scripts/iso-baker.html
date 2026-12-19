@@ -1,0 +1,1297 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>InkSnow Isometric 2D Sprite Baker</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/node_modules/three/build/three.module.js",
+          "three/examples/jsm/": "/node_modules/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <pre id="log">Starting isometric baker...</pre>
+    <script type="module">
+      import * as THREE from 'three';
+      import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+      import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+
+      const logEl = document.getElementById('log');
+      const log = (msg) => {
+        logEl.textContent += '\n' + msg;
+        console.log('[baker]', msg);
+      };
+
+      async function postJson(url, data) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+        if (!res.ok) {
+          throw new Error(`POST ${url} failed: ${res.status} ${await res.text()}`);
+        }
+        return res.json();
+      }
+
+      async function savePng(relPath, canvas) {
+        const dataUrl = canvas.toDataURL('image/png');
+        return postJson(`/save?rel=${encodeURIComponent(relPath)}`, {
+          encoding: 'base64',
+          content: dataUrl.split(',')[1],
+        });
+      }
+
+      async function saveJson(relPath, obj) {
+        return postJson(`/save?rel=${encodeURIComponent(relPath)}`, {
+          encoding: 'utf8',
+          content: JSON.stringify(obj, null, 2),
+        });
+      }
+
+      function cloneGltfScene(gltf) {
+        // Skeleton-preserving clone via SkeletonUtils-compatible bone rebinding
+        const source = gltf.scene;
+        const clone = source.clone(true);
+        const sourceLookup = new Map();
+        const cloneLookup = new Map();
+        source.traverse((o) => {
+          if (o.name) sourceLookup.set(o.name, o);
+        });
+        clone.traverse((o) => {
+          if (o.name) cloneLookup.set(o.name, o);
+        });
+        clone.traverse((obj) => {
+          if (obj.isSkinnedMesh && obj.skeleton) {
+            const origBones = obj.skeleton.bones;
+            const newBones = origBones.map((b) => cloneLookup.get(b.name) || b);
+            obj.bind(new THREE.Skeleton(newBones, obj.skeleton.boneInverses), obj.bindMatrix);
+          }
+        });
+        return clone;
+      }
+
+      function resolveHumanoidFacingYaw(modelRoot) {
+        const candidatesLeft = ['mixamorigLeftHand', 'L_Hand'];
+        const candidatesRight = ['mixamorigRightHand', 'R_Hand'];
+        let lHand = null;
+        let rHand = null;
+        let hasMixamo = false;
+        modelRoot.traverse((obj) => {
+          if (!obj.name) return;
+          const bare = obj.name.replace(/:/g, '');
+          if (bare.includes('mixamorig')) hasMixamo = true;
+          if (!lHand && (candidatesLeft.includes(obj.name) || candidatesLeft.includes(bare))) {
+            lHand = obj;
+          }
+          if (!rHand && (candidatesRight.includes(obj.name) || candidatesRight.includes(bare))) {
+            rHand = obj;
+          }
+        });
+        if (lHand && rHand) {
+          modelRoot.updateMatrixWorld(true);
+          const lPos = new THREE.Vector3();
+          const rPos = new THREE.Vector3();
+          lHand.getWorldPosition(lPos);
+          rHand.getWorldPosition(rPos);
+          const spanX = lPos.x - rPos.x;
+          const spanZ = lPos.z - rPos.z;
+          if (Math.abs(spanZ) > Math.abs(spanX)) {
+            return spanZ < 0 ? -Math.PI / 2 : Math.PI / 2;
+          }
+          return spanX >= 0 ? 0 : Math.PI;
+        }
+        return hasMixamo ? 0 : -Math.PI / 2;
+      }
+
+      function collectNodeNameMap(root) {
+        const map = new Map();
+        root.traverse((obj) => {
+          if (!obj.name) return;
+          const bare = obj.name.replace(/:/g, '');
+          map.set(obj.name, obj.name);
+          if (!map.has(bare)) map.set(bare, obj.name);
+        });
+        return map;
+      }
+
+      function buildClipFromRaw(raw, root, clipName) {
+        if (!raw || !Array.isArray(raw.tracks)) return null;
+        const nodeNameMap = collectNodeNameMap(root);
+        const tracks = [];
+        for (const track of raw.tracks) {
+          const dotIdx = track.name.lastIndexOf('.');
+          if (dotIdx === -1) continue;
+          const rawBone = track.name.slice(0, dotIdx);
+          const prop = track.name.slice(dotIdx + 1);
+          const matchedName = nodeNameMap.get(rawBone) ?? nodeNameMap.get(rawBone.replace(/:/g, ''));
+          if (!matchedName || !track.times?.length) continue;
+          if (prop === 'quaternion' && track.type === 'quaternion') {
+            tracks.push(
+              new THREE.QuaternionKeyframeTrack(`${matchedName}.quaternion`, track.times, track.values),
+            );
+          } else if (prop === 'position' && track.type === 'vector') {
+            tracks.push(
+              new THREE.VectorKeyframeTrack(`${matchedName}.position`, track.times, track.values),
+            );
+          }
+        }
+        if (!tracks.length) return null;
+        return new THREE.AnimationClip(clipName, raw.duration, tracks);
+      }
+
+      function findBone(root, names) {
+        let hit = null;
+        root.traverse((obj) => {
+          if (hit || !obj.name) return;
+          const bare = obj.name.replace(/:/g, '');
+          if (names.includes(obj.name) || names.includes(bare)) {
+            hit = obj;
+          }
+        });
+        return hit;
+      }
+
+      function tuneSunnyMaterials(root, isBuilding = false, clearBrokenPbrMaps = false) {
+        root.traverse((obj) => {
+          if (!obj.isMesh || !obj.material) return;
+          if (obj.geometry?.attributes?.tangent) {
+            obj.geometry.deleteAttribute('tangent');
+          }
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const mat of mats) {
+            if (mat.isMeshStandardMaterial) {
+              if (isBuilding) {
+                mat.color.setRGB(1.06, 1.05, 1.02);
+                mat.metalness = 0.05;
+                mat.roughness = 0.76;
+              } else {
+                mat.color.setRGB(1.06, 1.06, 1.04);
+                mat.metalness = 0.04;
+                mat.roughness = 0.84;
+                mat.metalnessMap = null;
+                mat.roughnessMap = null;
+              }
+              if (clearBrokenPbrMaps) {
+                mat.normalMap = null;
+              }
+              mat.emissiveMap = null;
+              mat.emissive.setHex(0x000000);
+              mat.needsUpdate = true;
+            }
+          }
+        });
+      }
+
+      function cropOpaqueCanvas(srcCanvas, padding = 6) {
+        const w = srcCanvas.width;
+        const h = srcCanvas.height;
+        const tmp = document.createElement('canvas');
+        tmp.width = w;
+        tmp.height = h;
+        const ctx = tmp.getContext('2d');
+        ctx.drawImage(srcCanvas, 0, 0);
+        const img = ctx.getImageData(0, 0, w, h).data;
+        let minX = w, minY = h, maxX = -1, maxY = -1;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const a = img[(y * w + x) * 4 + 3];
+            if (a > 8) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX < minX || maxY < minY) {
+          return { canvas: srcCanvas, minX: 0, minY: 0, width: w, height: h };
+        }
+        minX = Math.max(0, minX - padding);
+        minY = Math.max(0, minY - padding);
+        maxX = Math.min(w - 1, maxX + padding);
+        maxY = Math.min(h - 1, maxY + padding);
+        const cw = maxX - minX + 1;
+        const ch = maxY - minY + 1;
+        const out = document.createElement('canvas');
+        out.width = cw;
+        out.height = ch;
+        out.getContext('2d').drawImage(srcCanvas, minX, minY, cw, ch, 0, 0, cw, ch);
+        return { canvas: out, minX, minY, width: cw, height: ch };
+      }
+
+      function createIsoRig(size, pixelRatio = 1, antialias = true) {
+        const renderer = new THREE.WebGLRenderer({
+          antialias,
+          alpha: true,
+          preserveDrawingBuffer: true,
+        });
+        renderer.setPixelRatio(pixelRatio);
+        renderer.setSize(size, size);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.NeutralToneMapping;
+        renderer.toneMappingExposure = antialias ? 1.16 : 1.24;
+        renderer.setClearColor(0x000000, 0);
+
+        const scene = new THREE.Scene();
+        const ambient = new THREE.AmbientLight(0xfffdf8, 0.65);
+        scene.add(ambient);
+        const hemi = new THREE.HemisphereLight(0xffffff, 0xcad6c6, 1.45);
+        scene.add(hemi);
+        const sun = new THREE.DirectionalLight(0xfff6e5, 1.65);
+        sun.position.set(20, 26, 18);
+        scene.add(sun);
+        const fill = new THREE.DirectionalLight(0xdff2ff, 0.75);
+        fill.position.set(-14, 14, 20);
+        scene.add(fill);
+        const rim = new THREE.DirectionalLight(0xe6f4ff, 0.55);
+        rim.position.set(-16, 14, -18);
+        scene.add(rim);
+
+        // Exact 2:1 isometric orthographic view:
+        // Camera looks from (+D, +D*sqrt(2/3), +D) -> pitch 30deg, +X down-right, +Z down-left
+        const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 300);
+        const D = 60;
+        camera.position.set(D, D * Math.sqrt(2 / 3), D);
+        camera.lookAt(0, 0, 0);
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld(true);
+
+        return { renderer, scene, camera };
+      }
+
+      async function main() {
+        await MeshoptDecoder.ready;
+        const loader = new GLTFLoader();
+        loader.setMeshoptDecoder(MeshoptDecoder);
+
+        const loadGltf = async (url) =>
+          new Promise((resolve, reject) => {
+            loader.load(url, resolve, undefined, reject);
+          });
+
+        const loadJson = async (url) => {
+          const r = await fetch(url);
+          if (!r.ok) throw new Error(`Failed fetch ${url}: ${r.status}`);
+          return r.json();
+        };
+
+        const gltfCache = new Map();
+        const getGltf = async (url) => {
+          if (!gltfCache.has(url)) {
+            gltfCache.set(url, await loadGltf(url));
+          }
+          return gltfCache.get(url);
+        };
+
+        // Note: Static buildings/props follow Track 1 (pure 2D via scripts/process-iso-buildings.mjs, zero GLB).
+        // This baker handles Track 2: 8-direction humanoid character spritesheets.
+        // ------------------------------------------------------------------
+        // Bake 8-direction character spritesheets (offline GLB mold + weapon + Mixamo clips)
+        // ------------------------------------------------------------------
+        const specsPayload = await loadJson('/specs');
+        const charSpecs = Array.isArray(specsPayload?.specs) ? specsPayload.specs : [];
+        const weaponSpecs = Array.isArray(specsPayload?.weaponSpecs) ? specsPayload.weaponSpecs : [];
+        const cloakSpecs = Array.isArray(specsPayload?.cloakSpecs) ? specsPayload.cloakSpecs : [];
+        const wantCloakPreview = Boolean(specsPayload?.wantCloakPreview);
+        const pixelArt = Boolean(specsPayload?.pixelArt);
+        const splitWeapon = Boolean(specsPayload?.splitWeapon);
+        const FRAME_SIZE = Number(specsPayload?.frameSize) || (pixelArt ? 96 : 256);
+        log(
+          `Discovered ${charSpecs.length} character specs, ${weaponSpecs.length} weapon specs, ${cloakSpecs.length} cloak specs (filter=${specsPayload?.filter || 'none'}, pixelArt=${pixelArt}, splitWeapon=${splitWeapon}, frameSize=${FRAME_SIZE})`,
+        );
+
+        const maskCanvas = document.createElement('canvas');
+        maskCanvas.width = FRAME_SIZE;
+        maskCanvas.height = FRAME_SIZE;
+        const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+        maskCtx.imageSmoothingEnabled = false;
+
+        const extractOpaqueMask = (srcCanvas, frameSize) => {
+          maskCtx.clearRect(0, 0, frameSize, frameSize);
+          maskCtx.drawImage(srcCanvas, 0, 0, srcCanvas.width, srcCanvas.height, 0, 0, frameSize, frameSize);
+          const img = maskCtx.getImageData(0, 0, frameSize, frameSize).data;
+          const total = frameSize * frameSize;
+          const mask = new Uint8Array(total);
+          for (let i = 0; i < total; i++) {
+            if (img[i * 4 + 3] >= 128) {
+              mask[i] = 1;
+            }
+          }
+          return mask;
+        };
+
+        const pixelizeCanvas = document.createElement('canvas');
+        pixelizeCanvas.width = FRAME_SIZE;
+        pixelizeCanvas.height = FRAME_SIZE;
+        const pixelizeCtx = pixelizeCanvas.getContext('2d', { willReadFrequently: true });
+        pixelizeCtx.imageSmoothingEnabled = false;
+
+        const pixelizeFrameCanvas = (
+          srcCanvas,
+          frameSize,
+          excludeOutlineMask = null,
+          colorGrade = null,
+        ) => {
+          pixelizeCtx.clearRect(0, 0, frameSize, frameSize);
+          pixelizeCtx.drawImage(srcCanvas, 0, 0, srcCanvas.width, srcCanvas.height, 0, 0, frameSize, frameSize);
+          const imageData = pixelizeCtx.getImageData(0, 0, frameSize, frameSize);
+          const data = imageData.data;
+          const total = frameSize * frameSize;
+          const opaque = new Uint8Array(total);
+          const pass1Rgb = new Uint8ClampedArray(total * 3);
+
+          // Pass 1: Hard alpha cutout + optional variant color grade + saturation + quantization
+          for (let i = 0; i < total; i++) {
+            const p = i * 4;
+            if (data[p + 3] < 128) {
+              data[p] = 0;
+              data[p + 1] = 0;
+              data[p + 2] = 0;
+              data[p + 3] = 0;
+              continue;
+            }
+            opaque[i] = 1;
+            let r0 = data[p];
+            let g0 = data[p + 1];
+            let b0 = data[p + 2];
+            if (colorGrade) {
+              const lum0 = 0.299 * r0 + 0.587 * g0 + 0.114 * b0;
+              const desat = Math.max(0, Math.min(1, colorGrade.desaturate ?? 0));
+              const add = colorGrade.add ?? 0;
+              const clampCh = (v) => Math.max(0, Math.min(255, v));
+              r0 = clampCh((r0 + (lum0 - r0) * desat) * (colorGrade.mulR ?? 1) + add);
+              g0 = clampCh((g0 + (lum0 - g0) * desat) * (colorGrade.mulG ?? 1) + add);
+              b0 = clampCh((b0 + (lum0 - b0) * desat) * (colorGrade.mulB ?? 1) + add);
+            }
+            const lum = 0.299 * r0 + 0.587 * g0 + 0.114 * b0;
+            const sat = colorGrade && (colorGrade.desaturate ?? 0) >= 0.5 ? 1.0 : 1.16;
+            const quant = (v) => Math.max(0, Math.min(255, Math.round(v / 16) * 16));
+            const r = quant(lum + (r0 - lum) * sat);
+            const g = quant(lum + (g0 - lum) * sat);
+            const b = quant(lum + (b0 - lum) * sat);
+            data[p] = r;
+            data[p + 1] = g;
+            data[p + 2] = b;
+            data[p + 3] = 255;
+            pass1Rgb[i * 3] = r;
+            pass1Rgb[i * 3 + 1] = g;
+            pass1Rgb[i * 3 + 2] = b;
+          }
+
+          // Pass 2: 1px tinted dark exterior outline (4-connected neighbors)
+          for (let y = 0; y < frameSize; y++) {
+            for (let x = 0; x < frameSize; x++) {
+              const i = y * frameSize + x;
+              if (opaque[i] || (excludeOutlineMask && excludeOutlineMask[i])) continue;
+              let sr = 0;
+              let sg = 0;
+              let sb = 0;
+              let count = 0;
+              const neighbors = [
+                x > 0 ? i - 1 : -1,
+                x + 1 < frameSize ? i + 1 : -1,
+                y > 0 ? i - frameSize : -1,
+                y + 1 < frameSize ? i + frameSize : -1,
+              ];
+              for (const ni of neighbors) {
+                if (ni >= 0 && opaque[ni]) {
+                  sr += pass1Rgb[ni * 3];
+                  sg += pass1Rgb[ni * 3 + 1];
+                  sb += pass1Rgb[ni * 3 + 2];
+                  count++;
+                }
+              }
+              if (count > 0) {
+                const clampOut = (v) => Math.max(26, Math.min(64, Math.round((v / count) * 0.30)));
+                const p = i * 4;
+                data[p] = clampOut(sr);
+                data[p + 1] = clampOut(sg);
+                data[p + 2] = clampOut(sb);
+                data[p + 3] = 255;
+              }
+            }
+          }
+
+          pixelizeCtx.putImageData(imageData, 0, 0);
+          return pixelizeCanvas;
+        };
+
+        const gradeCanvas = document.createElement('canvas');
+        gradeCanvas.width = FRAME_SIZE;
+        gradeCanvas.height = FRAME_SIZE;
+        const gradeCtx = gradeCanvas.getContext('2d', { willReadFrequently: true });
+        gradeCtx.imageSmoothingEnabled = true;
+        gradeCtx.imageSmoothingQuality = 'high';
+
+        const gradeFrameCanvas = (srcCanvas, frameSize, colorGrade) => {
+          gradeCtx.clearRect(0, 0, frameSize, frameSize);
+          gradeCtx.drawImage(srcCanvas, 0, 0, srcCanvas.width, srcCanvas.height, 0, 0, frameSize, frameSize);
+          if (!colorGrade) return gradeCanvas;
+          const imageData = gradeCtx.getImageData(0, 0, frameSize, frameSize);
+          const data = imageData.data;
+          const total = frameSize * frameSize;
+          const desat = Math.max(0, Math.min(1, colorGrade.desaturate ?? 0));
+          const add = colorGrade.add ?? 0;
+          const mulR = colorGrade.mulR ?? 1;
+          const mulG = colorGrade.mulG ?? 1;
+          const mulB = colorGrade.mulB ?? 1;
+          const clampCh = (v) => Math.max(0, Math.min(255, v));
+          for (let i = 0; i < total; i++) {
+            const p = i * 4;
+            if (data[p + 3] === 0) continue;
+            const r0 = data[p];
+            const g0 = data[p + 1];
+            const b0 = data[p + 2];
+            const lum0 = 0.299 * r0 + 0.587 * g0 + 0.114 * b0;
+            data[p] = clampCh((r0 + (lum0 - r0) * desat) * mulR + add);
+            data[p + 1] = clampCh((g0 + (lum0 - g0) * desat) * mulG + add);
+            data[p + 2] = clampCh((b0 + (lum0 - b0) * desat) * mulB + add);
+          }
+          gradeCtx.putImageData(imageData, 0, 0);
+          return gradeCanvas;
+        };
+
+        const STATES = [
+          { name: 'idle', clipKey: 'idle', count: 4, fps: 5, times: [0.05, 0.35, 0.65, 0.95] },
+          { name: 'run', clipKey: 'run', count: 6, fps: 12, ratios: [0.0, 0.17, 0.34, 0.5, 0.67, 0.84] },
+          { name: 'slash', clipKey: 'slash_01', count: 6, fps: 12, ratios: [0.1, 0.25, 0.42, 0.58, 0.74, 0.9] },
+          { name: 'sit', clipKey: 'sit', count: 2, fps: 2, ratios: [0.45, 0.75] },
+          { name: 'fall', clipKey: 'fall', count: 4, fps: 6, ratios: [0.15, 0.4, 0.7, 0.95] },
+        ];
+        const TOTAL_COLS = STATES.reduce((s, st) => s + st.count, 0); // 22
+        const COLS_PER_ROW = 11;
+        const ROWS_PER_DIR = Math.ceil(TOTAL_COLS / COLS_PER_ROW);
+
+        const baseAnims = {
+          idle: await loadJson('/assets/animations/humanoid/shared/idle.json'),
+          run: await loadJson('/assets/animations/humanoid/shared/run.json'),
+          sit: await loadJson('/assets/animations/humanoid/shared/sit.json'),
+          fall: await loadJson('/assets/animations/humanoid/shared/fall.json'),
+        };
+        const slashAnimCache = new Map();
+        const getSlashAnim = async (slashUrl) => {
+          const url = slashUrl || '/assets/animations/humanoid/blade/slash_01.json';
+          if (!slashAnimCache.has(url)) {
+            slashAnimCache.set(url, await loadJson(url));
+          }
+          return slashAnimCache.get(url);
+        };
+
+        const cRig = createIsoRig(FRAME_SIZE, pixelArt ? 1 : 2, !pixelArt);
+        const charHalfSpan = 1.50;
+        cRig.camera.left = -charHalfSpan;
+        cRig.camera.right = charHalfSpan;
+        cRig.camera.top = charHalfSpan;
+        cRig.camera.bottom = -charHalfSpan;
+        const cD = 20;
+        const cCenterY = 0.56;
+        cRig.camera.position.set(cD, cCenterY + cD * Math.sqrt(2 / 3), cD);
+        cRig.camera.lookAt(0, cCenterY, 0);
+        cRig.camera.updateProjectionMatrix();
+        cRig.camera.updateMatrixWorld(true);
+
+        const originCharProj = new THREE.Vector3(0, 0, 0).project(cRig.camera);
+        const charAnchorX = Number((originCharProj.x * 0.5 + 0.5).toFixed(4));
+        const charAnchorY = Number((1 - (originCharProj.y * 0.5 + 0.5)).toFixed(4));
+
+        const charactersManifest = await loadJson('/assets/iso/characters/characters_manifest.json').catch(() => ({}));
+
+        const attachWeaponToHand = (charMesh, wpGltf, side, normScale, scaleMultiplier = 1) => {
+          const socketName = side === 'left' ? 'weapon_socket_l' : 'weapon_socket_r';
+          const boneNames =
+            side === 'left' ? ['mixamorigLeftHand', 'L_Hand'] : ['mixamorigRightHand', 'R_Hand'];
+          const socket = findBone(charMesh, [socketName]);
+          const handBone = findBone(charMesh, boneNames);
+          const wpHolder = socket || handBone;
+          if (!wpHolder) return null;
+
+          const wpClone = cloneGltfScene(wpGltf);
+          tuneSunnyMaterials(wpClone, false);
+
+          const mount = new THREE.Group();
+          mount.rotation.order = 'YXZ';
+          if (socket) {
+            mount.position.set(0, 0, 0);
+            mount.rotation.set(0, 0, 0);
+            mount.scale.setScalar(scaleMultiplier);
+          } else if (side === 'left') {
+            mount.position.set(0, 0.045, 0.015);
+            mount.rotation.set((-75 * Math.PI) / 180, (-135 * Math.PI) / 180, 0);
+            mount.scale.setScalar((0.72 / normScale) * scaleMultiplier);
+          } else {
+            mount.position.set(0, 0.045, 0.015);
+            mount.rotation.set((-75 * Math.PI) / 180, -Math.PI / 2, 0);
+            mount.scale.setScalar((0.72 / normScale) * scaleMultiplier);
+          }
+          mount.add(wpClone);
+          wpHolder.add(mount);
+          return mount;
+        };
+
+        let bakedCount = 0;
+        for (const spec of charSpecs) {
+          const rawAnims = {
+            ...baseAnims,
+            slash_01: await getSlashAnim(spec.slashUrl),
+          };
+
+          const gltf = await getGltf(spec.charUrl);
+          const charMesh = cloneGltfScene(gltf);
+          tuneSunnyMaterials(charMesh, false);
+
+          // Normalize standing character height to ~1.58m and feet at y=0
+          const box = new THREE.Box3().setFromObject(charMesh);
+          const sz = new THREE.Vector3();
+          box.getSize(sz);
+          const normScale = 1.58 / Math.max(0.2, sz.y);
+
+          const modelRoot = new THREE.Group();
+          charMesh.scale.setScalar(normScale);
+          charMesh.position.y = -box.min.y * normScale;
+          modelRoot.add(charMesh);
+
+          const facingYaw = resolveHumanoidFacingYaw(modelRoot);
+          modelRoot.rotation.y = facingYaw;
+
+          // Attach calibrated weapon(s) to RightHand / LeftHand / weapon_socket_r/l
+          if (!splitWeapon && spec.weaponUrl) {
+            const wpGltf = await getGltf(spec.weaponUrl);
+            const handMode = spec.weaponHand || 'right';
+            if (handMode === 'dual') {
+              attachWeaponToHand(charMesh, wpGltf, 'right', normScale);
+              attachWeaponToHand(charMesh, wpGltf, 'left', normScale);
+            } else if (handMode === 'left') {
+              attachWeaponToHand(charMesh, wpGltf, 'left', normScale);
+            } else {
+              attachWeaponToHand(charMesh, wpGltf, 'right', normScale);
+            }
+          }
+
+          const yawWrapper = new THREE.Group();
+          yawWrapper.add(modelRoot);
+          cRig.scene.add(yawWrapper);
+
+          const mixer = new THREE.AnimationMixer(charMesh);
+          const hipBone = findBone(charMesh, ['mixamorigHips', 'Hip']);
+          const restHipX = hipBone ? hipBone.position.x : 0;
+          const restHipZ = hipBone ? hipBone.position.z : 0;
+
+          const sheet = document.createElement('canvas');
+          sheet.width = COLS_PER_ROW * FRAME_SIZE;
+          sheet.height = 8 * ROWS_PER_DIR * FRAME_SIZE;
+          const sheetCtx = sheet.getContext('2d');
+          sheetCtx.imageSmoothingEnabled = !pixelArt;
+          if (!pixelArt) {
+            sheetCtx.imageSmoothingQuality = 'high';
+          }
+
+          const builtClips = {};
+          for (const st of STATES) {
+            builtClips[st.name] = buildClipFromRaw(rawAnims[st.clipKey], charMesh, st.name);
+          }
+
+          // Render columns state-by-state, across all 8 directions
+          let colOffset = 0;
+          let standingHeightPx = Math.round(FRAME_SIZE * 0.55);
+          const stateMeta = {};
+          for (const st of STATES) {
+            stateMeta[st.name] = { startCol: colOffset, count: st.count, fps: st.fps };
+            const clip = builtClips[st.name];
+            let action = null;
+            if (clip) {
+              action = mixer.clipAction(clip);
+              action.reset().play();
+            }
+
+            for (let f = 0; f < st.count; f++) {
+              const t = st.times
+                ? st.times[f] % (clip?.duration || 1)
+                : (st.ratios[f] ?? 0) * Math.max(0.1, clip?.duration || 1);
+              if (action && clip) {
+                mixer.setTime(t);
+                // Strip horizontal Hip root motion so character never drifts inside frame
+                if (hipBone) {
+                  hipBone.position.x = restHipX;
+                  hipBone.position.z = restHipZ;
+                }
+              }
+
+              const absCol = colOffset + f;
+              const gridCol = absCol % COLS_PER_ROW;
+              const gridRowOffset = Math.floor(absCol / COLS_PER_ROW);
+              for (let dir = 0; dir < 8; dir++) {
+                // isoDirToWorldYaw(dir) = PI/4 - dir * PI/4
+                yawWrapper.rotation.y = Math.PI / 4 - dir * (Math.PI / 4);
+                yawWrapper.updateMatrixWorld(true);
+                cRig.renderer.render(cRig.scene, cRig.camera);
+                const dx = gridCol * FRAME_SIZE;
+                const dy = (dir * ROWS_PER_DIR + gridRowOffset) * FRAME_SIZE;
+                const frameSrc = pixelArt
+                  ? pixelizeFrameCanvas(cRig.renderer.domElement, FRAME_SIZE)
+                  : cRig.renderer.domElement;
+                sheetCtx.drawImage(
+                  frameSrc,
+                  0,
+                  0,
+                  frameSrc.width,
+                  frameSrc.height,
+                  dx,
+                  dy,
+                  FRAME_SIZE,
+                  FRAME_SIZE,
+                );
+                if (st.name === 'idle' && f === 0 && dir === 0) {
+                  const frameData = sheetCtx.getImageData(dx, dy, FRAME_SIZE, FRAME_SIZE).data;
+                  let minY = FRAME_SIZE;
+                  let maxY = -1;
+                  for (let py = 0; py < FRAME_SIZE; py++) {
+                    for (let px = 0; px < FRAME_SIZE; px++) {
+                      if (frameData[(py * FRAME_SIZE + px) * 4 + 3] > 20) {
+                        if (py < minY) minY = py;
+                        if (py > maxY) maxY = py;
+                      }
+                    }
+                  }
+                  if (maxY >= minY) {
+                    standingHeightPx = maxY - minY + 1;
+                  }
+                }
+              }
+            }
+
+            if (action) action.stop();
+            colOffset += st.count;
+          }
+
+          cRig.scene.remove(yawWrapper);
+
+          const meta = {
+            key: spec.key,
+            image: `./assets/iso/characters/${spec.key}.png`,
+            frameWidth: FRAME_SIZE,
+            frameHeight: FRAME_SIZE,
+            cols: TOTAL_COLS,
+            colsPerRow: COLS_PER_ROW,
+            rows: 8,
+            anchorX: charAnchorX,
+            anchorY: charAnchorY,
+            standingHeightPx,
+            ...(pixelArt ? { pixelArt: true } : {}),
+            ...(splitWeapon ? { splitWeapon: true } : {}),
+            states: stateMeta,
+          };
+
+          await savePng(`characters/${spec.key}.png`, sheet);
+          await saveJson(`characters/${spec.key}.json`, meta);
+          charactersManifest[spec.key] = `./assets/iso/characters/${spec.key}.json`;
+          bakedCount++;
+          log(`Baked character sheet ${spec.key} (${sheet.width}x${sheet.height})`);
+        }
+
+        if (bakedCount > 0) {
+          await saveJson('characters/characters_manifest.json', charactersManifest);
+        }
+
+        // ------------------------------------------------------------------
+        // Bake 8-direction depth-occluded weapon overlay spritesheets
+        // ------------------------------------------------------------------
+        let bakedWeaponsCount = 0;
+        const weaponsManifest = await loadJson('/assets/iso/weapons/weapons_manifest.json').catch(() => ({}));
+        if (weaponSpecs.length > 0) {
+          const maskMat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            side: THREE.DoubleSide,
+            transparent: false,
+            depthTest: true,
+            depthWrite: true,
+            colorWrite: true,
+          });
+          const occluderMat = new THREE.MeshBasicMaterial({
+            color: 0x000000,
+            side: THREE.DoubleSide,
+            transparent: false,
+            depthTest: true,
+            depthWrite: true,
+            colorWrite: false,
+          });
+
+          for (const wSpec of weaponSpecs) {
+            const rawAnims = {
+              ...baseAnims,
+              slash_01: await getSlashAnim(wSpec.slashUrl),
+            };
+
+            const gltf = await getGltf(wSpec.driverCharUrl);
+            const charMesh = cloneGltfScene(gltf);
+            const bodyMeshes = [];
+            charMesh.traverse((obj) => {
+              if (obj.isMesh) {
+                obj.renderOrder = 0;
+                bodyMeshes.push(obj);
+              }
+            });
+
+            const box = new THREE.Box3().setFromObject(charMesh);
+            const sz = new THREE.Vector3();
+            box.getSize(sz);
+            const normScale = 1.58 / Math.max(0.2, sz.y);
+
+            const modelRoot = new THREE.Group();
+            charMesh.scale.setScalar(normScale);
+            charMesh.position.y = -box.min.y * normScale;
+            modelRoot.add(charMesh);
+
+            const facingYaw = resolveHumanoidFacingYaw(modelRoot);
+            modelRoot.rotation.y = facingYaw;
+
+            const wpGltf = await getGltf(wSpec.weaponUrl);
+            const handMode = wSpec.weaponHand || 'right';
+            const wpScaleMult = wSpec.scaleMultiplier ?? 1;
+            const wpColorGrade = wSpec.colorGrade ?? null;
+            const weaponMounts = [];
+            if (handMode === 'dual') {
+              const mR = attachWeaponToHand(charMesh, wpGltf, 'right', normScale, wpScaleMult);
+              const mL = attachWeaponToHand(charMesh, wpGltf, 'left', normScale, wpScaleMult);
+              if (mR) weaponMounts.push(mR);
+              if (mL) weaponMounts.push(mL);
+            } else if (handMode === 'left') {
+              const mL = attachWeaponToHand(charMesh, wpGltf, 'left', normScale, wpScaleMult);
+              if (mL) weaponMounts.push(mL);
+            } else {
+              const mR = attachWeaponToHand(charMesh, wpGltf, 'right', normScale, wpScaleMult);
+              if (mR) weaponMounts.push(mR);
+            }
+            for (const mount of weaponMounts) {
+              mount.traverse((obj) => {
+                if (obj.isMesh) {
+                  obj.renderOrder = 10;
+                }
+              });
+            }
+
+            const yawWrapper = new THREE.Group();
+            yawWrapper.add(modelRoot);
+            cRig.scene.add(yawWrapper);
+
+            const mixer = new THREE.AnimationMixer(charMesh);
+            const hipBone = findBone(charMesh, ['mixamorigHips', 'Hip']);
+            const restHipX = hipBone ? hipBone.position.x : 0;
+            const restHipZ = hipBone ? hipBone.position.z : 0;
+
+            const sheet = document.createElement('canvas');
+            sheet.width = COLS_PER_ROW * FRAME_SIZE;
+            sheet.height = 8 * ROWS_PER_DIR * FRAME_SIZE;
+            const sheetCtx = sheet.getContext('2d');
+            sheetCtx.imageSmoothingEnabled = !pixelArt;
+            if (!pixelArt) {
+              sheetCtx.imageSmoothingQuality = 'high';
+            }
+
+            const builtClips = {};
+            for (const st of STATES) {
+              builtClips[st.name] = buildClipFromRaw(rawAnims[st.clipKey], charMesh, st.name);
+            }
+
+            let colOffset = 0;
+            const stateMeta = {};
+            for (const st of STATES) {
+              stateMeta[st.name] = { startCol: colOffset, count: st.count, fps: st.fps };
+              const clip = builtClips[st.name];
+              let action = null;
+              if (clip) {
+                action = mixer.clipAction(clip);
+                action.reset().play();
+              }
+
+              for (let f = 0; f < st.count; f++) {
+                const t = st.times
+                  ? st.times[f] % (clip?.duration || 1)
+                  : (st.ratios[f] ?? 0) * Math.max(0.1, clip?.duration || 1);
+                if (action && clip) {
+                  mixer.setTime(t);
+                  if (hipBone) {
+                    hipBone.position.x = restHipX;
+                    hipBone.position.z = restHipZ;
+                  }
+                }
+
+                const absCol = colOffset + f;
+                const gridCol = absCol % COLS_PER_ROW;
+                const gridRowOffset = Math.floor(absCol / COLS_PER_ROW);
+                for (let dir = 0; dir < 8; dir++) {
+                  yawWrapper.rotation.y = Math.PI / 4 - dir * (Math.PI / 4);
+                  yawWrapper.updateMatrixWorld(true);
+
+                  let bodyMask = null;
+                  if (pixelArt) {
+                    for (const bm of bodyMeshes) {
+                      bm.material = maskMat;
+                      bm.renderOrder = 0;
+                    }
+                    for (const mount of weaponMounts) mount.visible = false;
+                    cRig.renderer.render(cRig.scene, cRig.camera);
+                    bodyMask = extractOpaqueMask(cRig.renderer.domElement, FRAME_SIZE);
+                  }
+
+                  for (const bm of bodyMeshes) {
+                    bm.material = occluderMat;
+                    bm.renderOrder = 0;
+                  }
+                  for (const mount of weaponMounts) mount.visible = true;
+                  cRig.renderer.render(cRig.scene, cRig.camera);
+
+                  const dx = gridCol * FRAME_SIZE;
+                  const dy = (dir * ROWS_PER_DIR + gridRowOffset) * FRAME_SIZE;
+                  const frameSrc = pixelArt
+                    ? pixelizeFrameCanvas(cRig.renderer.domElement, FRAME_SIZE, bodyMask, wpColorGrade)
+                    : wpColorGrade
+                      ? gradeFrameCanvas(cRig.renderer.domElement, FRAME_SIZE, wpColorGrade)
+                      : cRig.renderer.domElement;
+                  sheetCtx.drawImage(
+                    frameSrc,
+                    0,
+                    0,
+                    frameSrc.width,
+                    frameSrc.height,
+                    dx,
+                    dy,
+                    FRAME_SIZE,
+                    FRAME_SIZE,
+                  );
+                }
+              }
+
+              if (action) action.stop();
+              colOffset += st.count;
+            }
+
+            cRig.scene.remove(yawWrapper);
+
+            const wMeta = {
+              key: wSpec.key,
+              image: `./assets/iso/weapons/${wSpec.key}.png`,
+              frameWidth: FRAME_SIZE,
+              frameHeight: FRAME_SIZE,
+              cols: TOTAL_COLS,
+              colsPerRow: COLS_PER_ROW,
+              rows: 8,
+              anchorX: charAnchorX,
+              anchorY: charAnchorY,
+              ...(pixelArt ? { pixelArt: true } : {}),
+              states: stateMeta,
+            };
+
+            await savePng(`weapons/${wSpec.key}.png`, sheet);
+            await saveJson(`weapons/${wSpec.key}.json`, wMeta);
+            weaponsManifest[wSpec.key] = `./assets/iso/weapons/${wSpec.key}.json`;
+            bakedWeaponsCount++;
+            log(`Baked weapon sheet ${wSpec.key} (${sheet.width}x${sheet.height})`);
+          }
+
+          if (bakedWeaponsCount > 0) {
+            await saveJson('weapons/weapons_manifest.json', weaponsManifest);
+          }
+          maskMat.dispose();
+          occluderMat.dispose();
+        }
+
+        // ------------------------------------------------------------------
+        // Bake 8-direction depth-occluded cloak overlay spritesheets
+        // ------------------------------------------------------------------
+        let bakedCloaksCount = 0;
+        const cloaksManifest = await loadJson('/assets/iso/cloaks/cloaks_manifest.json').catch(() => ({}));
+        if (cloakSpecs.length > 0) {
+          const cloakMaskMat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            side: THREE.DoubleSide,
+            transparent: false,
+            depthTest: true,
+            depthWrite: true,
+            colorWrite: true,
+          });
+          const cloakOccluderMat = new THREE.MeshBasicMaterial({
+            color: 0x000000,
+            side: THREE.DoubleSide,
+            transparent: false,
+            depthTest: true,
+            depthWrite: true,
+            colorWrite: false,
+          });
+          const cloakPreviewRows = [];
+
+          for (const cSpec of cloakSpecs) {
+            const rawAnims = {
+              ...baseAnims,
+              slash_01: await getSlashAnim(cSpec.slashUrl),
+            };
+
+            const gltf = await getGltf(cSpec.driverCharUrl);
+            const charMesh = cloneGltfScene(gltf);
+            tuneSunnyMaterials(charMesh, false);
+            const bodyMeshes = [];
+            const origBodyMaterials = new Map();
+            charMesh.traverse((obj) => {
+              if (obj.isMesh) {
+                obj.renderOrder = 0;
+                bodyMeshes.push(obj);
+                origBodyMaterials.set(obj, obj.material);
+              }
+            });
+
+            const box = new THREE.Box3().setFromObject(charMesh);
+            const sz = new THREE.Vector3();
+            box.getSize(sz);
+            const normScale = 1.58 / Math.max(0.2, sz.y);
+
+            const modelRoot = new THREE.Group();
+            charMesh.scale.setScalar(normScale);
+            charMesh.position.y = -box.min.y * normScale;
+            modelRoot.add(charMesh);
+
+            const facingYaw = resolveHumanoidFacingYaw(modelRoot);
+            modelRoot.rotation.y = facingYaw;
+
+            const yawWrapper = new THREE.Group();
+            yawWrapper.add(modelRoot);
+            cRig.scene.add(yawWrapper);
+
+            const mixer = new THREE.AnimationMixer(charMesh);
+            const hipBone = findBone(charMesh, ['mixamorigHips', 'Hip']);
+            const restHipX = hipBone ? hipBone.position.x : 0;
+            const restHipZ = hipBone ? hipBone.position.z : 0;
+
+            const builtClips = {};
+            for (const st of STATES) {
+              builtClips[st.name] = buildClipFromRaw(rawAnims[st.clipKey], charMesh, st.name);
+            }
+
+            // Pose character in standing idle t=0.05 before computing shoulder mount
+            if (builtClips.idle) {
+              const initAction = mixer.clipAction(builtClips.idle);
+              initAction.reset().play();
+              mixer.setTime(0.05);
+              if (hipBone) {
+                hipBone.position.x = restHipX;
+                hipBone.position.z = restHipZ;
+              }
+              initAction.stop();
+            }
+            yawWrapper.rotation.y = 0;
+            yawWrapper.updateMatrixWorld(true);
+
+            const spineBone = findBone(charMesh, [
+              'mixamorigSpine2',
+              'Spine02',
+              'mixamorigSpine1',
+              'Spine01',
+            ]);
+            const neckBone = findBone(charMesh, ['mixamorigNeck', 'Neck', 'mixamorigHead', 'Head']);
+            const spinePos = new THREE.Vector3();
+            const neckPos = new THREE.Vector3();
+            if (spineBone) spineBone.getWorldPosition(spinePos);
+            if (neckBone) neckBone.getWorldPosition(neckPos);
+            const anchorY = neckBone ? neckPos.y - 0.02 : spineBone ? spinePos.y + 0.08 : 0.85;
+            const anchorZ = (spineBone ? spinePos.z : 0) - 0.22;
+
+            const cloakGltf = await getGltf(cSpec.cloakUrl);
+            const cloakClone = cloneGltfScene(cloakGltf);
+            tuneSunnyMaterials(cloakClone, false);
+            cloakClone.traverse((obj) => {
+              if (obj.isMesh) {
+                obj.renderOrder = 10;
+                const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                for (const m of mats) {
+                  if (m) m.side = THREE.DoubleSide;
+                }
+              }
+            });
+
+            const cBox = new THREE.Box3().setFromObject(cloakClone);
+            const cSize = new THREE.Vector3();
+            const cCenter = new THREE.Vector3();
+            cBox.getSize(cSize);
+            cBox.getCenter(cCenter);
+            const cScale = (cSpec.targetHeightM || 0.64) / Math.max(0.1, cSize.y);
+
+            const cloakYawGroup = new THREE.Group();
+            cloakYawGroup.rotation.order = 'YXZ';
+            cloakClone.scale.setScalar(cScale);
+            cloakClone.position.set(
+              -cCenter.x * cScale,
+              -cBox.max.y * cScale,
+              -cCenter.z * cScale,
+            );
+            cloakYawGroup.rotation.y = cSpec.cloakYawOffset ?? -Math.PI / 2;
+            cloakYawGroup.add(cloakClone);
+
+            const CLOAK_BASE_WIDTH = 0.88;
+            const CLOAK_BASE_DEPTH = 0.85;
+            const cloakPivot = new THREE.Group();
+            cloakPivot.rotation.order = 'YXZ';
+            cloakPivot.scale.set(CLOAK_BASE_WIDTH, 1.0, CLOAK_BASE_DEPTH);
+            cloakPivot.rotation.x = 0.16;
+            cloakPivot.add(cloakYawGroup);
+
+            const cloakMount = new THREE.Group();
+            cloakMount.rotation.order = 'YXZ';
+            cloakMount.position.set(0, anchorY, anchorZ);
+            cloakMount.rotation.set(0, 0, 0);
+            cloakMount.scale.set(1, 1, 1);
+            cloakMount.add(cloakPivot);
+            cRig.scene.add(cloakMount);
+            yawWrapper.updateMatrixWorld(true);
+            (spineBone || charMesh).attach(cloakMount);
+
+            const sheet = document.createElement('canvas');
+            sheet.width = COLS_PER_ROW * FRAME_SIZE;
+            sheet.height = 8 * ROWS_PER_DIR * FRAME_SIZE;
+            const sheetCtx = sheet.getContext('2d');
+            sheetCtx.imageSmoothingEnabled = !pixelArt;
+            if (!pixelArt) {
+              sheetCtx.imageSmoothingQuality = 'high';
+            }
+
+            const previewSamples = wantCloakPreview ? new Map() : null;
+            const previewTargetKeys = new Set([
+              'idle:0:0',
+              'idle:0:1',
+              'idle:0:2',
+              'idle:0:3',
+              'idle:0:4',
+              'idle:0:5',
+              'idle:0:6',
+              'idle:0:7',
+              'run:2:1',
+              'run:2:4',
+              'slash:3:1',
+              'sit:0:4',
+            ]);
+
+            let colOffset = 0;
+            const stateMeta = {};
+            for (const st of STATES) {
+              stateMeta[st.name] = { startCol: colOffset, count: st.count, fps: st.fps };
+              const clip = builtClips[st.name];
+              let action = null;
+              if (clip) {
+                action = mixer.clipAction(clip);
+                action.reset().play();
+              }
+
+              for (let f = 0; f < st.count; f++) {
+                const t = st.times
+                  ? st.times[f] % (clip?.duration || 1)
+                  : (st.ratios[f] ?? 0) * Math.max(0.1, clip?.duration || 1);
+                if (action && clip) {
+                  mixer.setTime(t);
+                  if (hipBone) {
+                    hipBone.position.x = restHipX;
+                    hipBone.position.z = restHipZ;
+                  }
+                }
+                if (st.name === 'run') {
+                  cloakPivot.scale.set(CLOAK_BASE_WIDTH, 1.0, CLOAK_BASE_DEPTH);
+                  cloakPivot.rotation.x = 0.28 + Math.sin((f / st.count) * Math.PI * 2) * 0.07;
+                } else if (st.name === 'slash') {
+                  cloakPivot.scale.set(CLOAK_BASE_WIDTH, 1.0, CLOAK_BASE_DEPTH);
+                  cloakPivot.rotation.x = 0.22;
+                } else if (st.name === 'sit') {
+                  cloakPivot.scale.set(CLOAK_BASE_WIDTH, 0.68, CLOAK_BASE_DEPTH);
+                  cloakPivot.rotation.x = 0.28;
+                } else if (st.name === 'fall') {
+                  cloakPivot.scale.set(CLOAK_BASE_WIDTH, 0.76, CLOAK_BASE_DEPTH);
+                  cloakPivot.rotation.x = 0.20;
+                } else {
+                  cloakPivot.scale.set(CLOAK_BASE_WIDTH, 1.0, CLOAK_BASE_DEPTH);
+                  cloakPivot.rotation.x = 0.16;
+                }
+
+                const absCol = colOffset + f;
+                const gridCol = absCol % COLS_PER_ROW;
+                const gridRowOffset = Math.floor(absCol / COLS_PER_ROW);
+                for (let dir = 0; dir < 8; dir++) {
+                  yawWrapper.rotation.y = Math.PI / 4 - dir * (Math.PI / 4);
+                  yawWrapper.updateMatrixWorld(true);
+
+                  const pKey = `${st.name}:${f}:${dir}`;
+                  if (previewSamples && previewTargetKeys.has(pKey)) {
+                    for (const bm of bodyMeshes) {
+                      bm.visible = true;
+                      bm.material = origBodyMaterials.get(bm);
+                      bm.renderOrder = 0;
+                    }
+                    cloakMount.visible = true;
+                    cRig.renderer.render(cRig.scene, cRig.camera);
+                    const pCan = document.createElement('canvas');
+                    pCan.width = 112;
+                    pCan.height = 112;
+                    const pCtx = pCan.getContext('2d');
+                    pCtx.imageSmoothingEnabled = true;
+                    pCtx.imageSmoothingQuality = 'high';
+                    pCtx.drawImage(
+                      cRig.renderer.domElement,
+                      0,
+                      0,
+                      cRig.renderer.domElement.width,
+                      cRig.renderer.domElement.height,
+                      0,
+                      0,
+                      112,
+                      112,
+                    );
+                    previewSamples.set(pKey, pCan);
+                  }
+
+                  let bodyMask = null;
+                  if (pixelArt) {
+                    for (const bm of bodyMeshes) {
+                      bm.visible = true;
+                      bm.material = cloakMaskMat;
+                      bm.renderOrder = 0;
+                    }
+                    cloakMount.visible = false;
+                    cRig.renderer.render(cRig.scene, cRig.camera);
+                    bodyMask = extractOpaqueMask(cRig.renderer.domElement, FRAME_SIZE);
+                  }
+
+                  const isBackView = dir === 3 || dir === 4 || dir === 5;
+                  for (const bm of bodyMeshes) {
+                    bm.visible = !isBackView;
+                    bm.material = cloakOccluderMat;
+                    bm.renderOrder = 0;
+                  }
+                  cloakMount.visible = true;
+                  cRig.renderer.render(cRig.scene, cRig.camera);
+                  for (const bm of bodyMeshes) {
+                    bm.visible = true;
+                  }
+
+                  const dx = gridCol * FRAME_SIZE;
+                  const dy = (dir * ROWS_PER_DIR + gridRowOffset) * FRAME_SIZE;
+                  const frameSrc = pixelArt
+                    ? pixelizeFrameCanvas(cRig.renderer.domElement, FRAME_SIZE, bodyMask)
+                    : cRig.renderer.domElement;
+                  sheetCtx.drawImage(
+                    frameSrc,
+                    0,
+                    0,
+                    frameSrc.width,
+                    frameSrc.height,
+                    dx,
+                    dy,
+                    FRAME_SIZE,
+                    FRAME_SIZE,
+                  );
+                }
+              }
+
+              if (action) action.stop();
+              colOffset += st.count;
+            }
+
+            cRig.scene.remove(yawWrapper);
+
+            const cMeta = {
+              key: cSpec.key,
+              image: `./assets/iso/cloaks/${cSpec.key}.png`,
+              frameWidth: FRAME_SIZE,
+              frameHeight: FRAME_SIZE,
+              cols: TOTAL_COLS,
+              colsPerRow: COLS_PER_ROW,
+              rows: 8,
+              anchorX: charAnchorX,
+              anchorY: charAnchorY,
+              ...(pixelArt ? { pixelArt: true } : {}),
+              states: stateMeta,
+            };
+
+            await savePng(`cloaks/${cSpec.key}.png`, sheet);
+            await saveJson(`cloaks/${cSpec.key}.json`, cMeta);
+            cloaksManifest[cSpec.key] = `./assets/iso/cloaks/${cSpec.key}.json`;
+            if (wantCloakPreview && previewSamples) {
+              cloakPreviewRows.push({ key: cSpec.key, samples: previewSamples });
+            }
+            bakedCloaksCount++;
+            log(`Baked cloak sheet ${cSpec.key} (${sheet.width}x${sheet.height})`);
+          }
+
+          if (bakedCloaksCount > 0) {
+            await saveJson('cloaks/cloaks_manifest.json', cloaksManifest);
+          }
+          if (wantCloakPreview && cloakPreviewRows.length > 0) {
+            const cols = [
+              { label: 'S(0)', k: 'idle:0:0' },
+              { label: 'SW(1)', k: 'idle:0:1' },
+              { label: 'W(2)', k: 'idle:0:2' },
+              { label: 'NW(3)', k: 'idle:0:3' },
+              { label: 'N(4)', k: 'idle:0:4' },
+              { label: 'NE(5)', k: 'idle:0:5' },
+              { label: 'E(6)', k: 'idle:0:6' },
+              { label: 'SE(7)', k: 'idle:0:7' },
+              { label: 'RunSW', k: 'run:2:1' },
+              { label: 'RunN', k: 'run:2:4' },
+              { label: 'AtkSW', k: 'slash:3:1' },
+              { label: 'SitN', k: 'sit:0:4' },
+            ];
+            const cell = 112;
+            const pad = 8;
+            const labelW = 160;
+            const headerH = 32;
+            const W = labelW + cols.length * (cell + pad) + pad;
+            const H = headerH + cloakPreviewRows.length * (cell + pad) + pad;
+            const board = document.createElement('canvas');
+            board.width = W;
+            board.height = H;
+            const bctx = board.getContext('2d');
+            bctx.fillStyle = '#e2e8f0';
+            bctx.fillRect(0, 0, W, H);
+            bctx.fillStyle = '#0f172a';
+            bctx.font = 'bold 13px sans-serif';
+            cols.forEach((c, ci) => bctx.fillText(c.label, labelW + ci * (cell + pad) + 32, 22));
+            cloakPreviewRows.forEach((row, ri) => {
+              const ry = headerH + ri * (cell + pad);
+              bctx.fillStyle = '#0f172a';
+              bctx.font = 'bold 13px sans-serif';
+              bctx.fillText(row.key, 10, ry + 58);
+              cols.forEach((c, ci) => {
+                const cx = labelW + ci * (cell + pad);
+                bctx.fillStyle = ci < 8 ? '#f8fafc' : '#dcfce7';
+                bctx.fillRect(cx, ry, cell, cell);
+                bctx.strokeStyle = '#94a3b8';
+                bctx.strokeRect(cx, ry, cell, cell);
+                const shot = row.samples.get(c.k);
+                if (shot) bctx.drawImage(shot, cx, ry);
+              });
+            });
+            await savePng('__cloak_preview__', board);
+          }
+          cloakMaskMat.dispose();
+          cloakOccluderMat.dispose();
+        }
+        cRig.renderer.dispose();
+
+        log('ALL BAKING COMPLETE');
+        await postJson('/done', {
+          baked: bakedCount,
+          manifestTotal: Object.keys(charactersManifest).length,
+          bakedWeapons: bakedWeaponsCount,
+          weaponManifestTotal: Object.keys(weaponsManifest).length,
+          bakedCloaks: bakedCloaksCount,
+          cloakManifestTotal: Object.keys(cloaksManifest).length,
+        });
+      }
+
+      main().catch(async (err) => {
+        const msg = err?.stack || err?.message || String(err);
+        log('ERROR: ' + msg);
+        try {
+          await postJson('/error', { error: msg });
+        } catch {}
+      });
+    </script>
+  </body>
+</html>

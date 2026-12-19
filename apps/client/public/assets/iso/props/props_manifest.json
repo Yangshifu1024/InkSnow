@@ -1,0 +1,252 @@
+{
+  "peach_tree": {
+    "image": "./assets/iso/props/peach_tree.png",
+    "width": 340,
+    "height": 315,
+    "anchorX": 0.5,
+    "anchorY": 0.92,
+    "worldUnitsWidth": 6.2,
+    "sway": true,
+    "pixelArt": false
+  },
+  "pine_tree": {
+    "image": "./assets/iso/props/pine_tree.png",
+    "width": 340,
+    "height": 279,
+    "anchorX": 0.5,
+    "anchorY": 0.92,
+    "worldUnitsWidth": 6,
+    "sway": true,
+    "pixelArt": false
+  },
+  "maple_tree": {
+    "image": "./assets/iso/props/maple_tree.png",
+    "width": 337,
+    "height": 340,
+    "anchorX": 0.5,
+    "anchorY": 0.92,
+    "worldUnitsWidth": 6.2,
+    "sway": true,
+    "pixelArt": false
+  },
+  "oak_tree": {
+    "image": "./assets/iso/props/oak_tree.png",
+    "width": 340,
+    "height": 314,
+    "anchorX": 0.5,
+    "anchorY": 0.92,
+    "worldUnitsWidth": 6.4,
+    "sway": true,
+    "pixelArt": false
+  },
+  "willow_tree": {
+    "image": "./assets/iso/props/willow_tree.png",
+    "width": 340,
+    "height": 324,
+    "anchorX": 0.5,
+    "anchorY": 0.92,
+    "worldUnitsWidth": 5.8,
+    "sway": true,
+    "pixelArt": false
+  },
+  "bamboo": {
+    "image": "./assets/iso/props/bamboo.png",
+    "width": 209,
+    "height": 280,
+    "anchorX": 0.5,
+    "anchorY": 0.91,
+    "worldUnitsWidth": 4.2,
+    "sway": true,
+    "pixelArt": false
+  },
+  "lantern": {
+    "image": "./assets/iso/props/lantern.png",
+    "width": 149,
+    "height": 240,
+    "anchorX": 0.5,
+    "anchorY": 0.9,
+    "worldUnitsWidth": 1.9,
+    "sway": false,
+    "pixelArt": false
+  },
+  "stone_lion_l": {
+    "image": "./assets/iso/props/stone_lion_l.png",
+    "width": 182,
+    "height": 240,
+    "anchorX": 0.5,
+    "anchorY": 0.88,
+    "worldUnitsWidth": 2.4,
+    "sway": false,
+    "pixelArt": false
+  },
+  "stone_lion_r": {
+    "image": "./assets/iso/props/stone_lion_r.png",
+    "width": 182,
+    "height": 240,
+    "anchorX": 0.5,
+    "anchorY": 0.88,
+    "worldUnitsWidth": 2.4,
+    "sway": false,
+    "pixelArt": false
+  },
+  "moon_gate": {
+    "image": "./assets/iso/props/moon_gate.png",
+    "width": 340,
+    "height": 316,
+    "anchorX": 0.5,
+    "anchorY": 0.85,
+    "worldUnitsWidth": 6.6,
+    "sway": false,
+    "pixelArt": false
+  },
+  "tea_table": {
+    "image": "./assets/iso/props/tea_table.png",
+    "width": 240,
+    "height": 179,
+    "anchorX": 0.5,
+    "anchorY": 0.86,
+    "worldUnitsWidth": 3.2,
+    "sway": false,
+    "pixelArt": false
+  },
+  "weapon_rack": {
+    "image": "./assets/iso/props/weapon_rack.png",
+    "width": 212,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.88,
+    "worldUnitsWidth": 3,
+    "sway": false,
+    "pixelArt": false
+  },
+  "flower_shrub": {
+    "image": "./assets/iso/props/flower_shrub.png",
+    "width": 240,
+    "height": 165,
+    "anchorX": 0.5,
+    "anchorY": 0.89,
+    "worldUnitsWidth": 2.6,
+    "sway": true,
+    "pixelArt": false
+  },
+  "camellia_bush": {
+    "image": "./assets/iso/props/camellia_bush.png",
+    "width": 240,
+    "height": 190,
+    "anchorX": 0.5,
+    "anchorY": 0.89,
+    "worldUnitsWidth": 2.3,
+    "sway": false,
+    "pixelArt": false
+  },
+  "wildflower_yellow": {
+    "image": "./assets/iso/props/wildflower_yellow.png",
+    "width": 220,
+    "height": 162,
+    "anchorX": 0.5,
+    "anchorY": 0.88,
+    "worldUnitsWidth": 2,
+    "sway": false,
+    "pixelArt": false
+  },
+  "reed": {
+    "image": "./assets/iso/props/reed.png",
+    "width": 211,
+    "height": 240,
+    "anchorX": 0.5,
+    "anchorY": 0.88,
+    "worldUnitsWidth": 2.6,
+    "sway": true,
+    "pixelArt": false
+  },
+  "tall_grass": {
+    "image": "./assets/iso/props/tall_grass.png",
+    "width": 220,
+    "height": 169,
+    "anchorX": 0.5,
+    "anchorY": 0.88,
+    "worldUnitsWidth": 2.2,
+    "sway": true,
+    "pixelArt": false
+  },
+  "fern": {
+    "image": "./assets/iso/props/fern.png",
+    "width": 220,
+    "height": 169,
+    "anchorX": 0.5,
+    "anchorY": 0.88,
+    "worldUnitsWidth": 2.1,
+    "sway": false,
+    "pixelArt": false
+  },
+  "boulder": {
+    "image": "./assets/iso/props/boulder.png",
+    "width": 260,
+    "height": 243,
+    "anchorX": 0.5,
+    "anchorY": 0.85,
+    "worldUnitsWidth": 3.8,
+    "sway": false,
+    "pixelArt": false
+  },
+  "moss_rock": {
+    "image": "./assets/iso/props/moss_rock.png",
+    "width": 220,
+    "height": 130,
+    "anchorX": 0.5,
+    "anchorY": 0.84,
+    "worldUnitsWidth": 2.5,
+    "sway": false,
+    "pixelArt": false
+  },
+  "trail_sign": {
+    "image": "./assets/iso/props/trail_sign.png",
+    "width": 141,
+    "height": 240,
+    "anchorX": 0.5,
+    "anchorY": 0.9,
+    "worldUnitsWidth": 2.1,
+    "sway": false,
+    "pixelArt": false
+  },
+  "camp_fire": {
+    "image": "./assets/iso/props/camp_fire.png",
+    "width": 240,
+    "height": 239,
+    "anchorX": 0.5,
+    "anchorY": 0.84,
+    "worldUnitsWidth": 2.5,
+    "sway": false,
+    "pixelArt": false
+  },
+  "goods_chest": {
+    "image": "./assets/iso/props/goods_chest.png",
+    "width": 206,
+    "height": 240,
+    "anchorX": 0.5,
+    "anchorY": 0.88,
+    "worldUnitsWidth": 2.4,
+    "sway": false,
+    "pixelArt": false
+  },
+  "peony_pot": {
+    "image": "./assets/iso/props/peony_pot.png",
+    "width": 157,
+    "height": 220,
+    "anchorX": 0.5,
+    "anchorY": 0.88,
+    "worldUnitsWidth": 1.9,
+    "sway": false,
+    "pixelArt": false
+  },
+  "plum_bonsai": {
+    "image": "./assets/iso/props/plum_bonsai.png",
+    "width": 157,
+    "height": 220,
+    "anchorX": 0.5,
+    "anchorY": 0.88,
+    "worldUnitsWidth": 2,
+    "sway": false,
+    "pixelArt": false
+  }
+}

@@ -1,0 +1,1040 @@
+import { describe, expect, it } from 'vitest';
+import { Container } from 'pixi.js';
+import { BLADE_SKILL_ORDER, worldToIsoScreen } from '@inksnow/shared';
+import {
+  computeBridgeArchLiftPx,
+  computeHillMoundLiftPx,
+  computeOverheadBarWidths,
+  computePlayerSpriteScale,
+  pickIsoEntityAt,
+} from './IsoEntityLayer.js';
+import {
+  AUTO_ATTACK_CD_BUFFER_MS,
+  DEFAULT_ISO_CAMERA_ZOOM,
+  LOOT_IMMEDIATE_PICKUP_RANGE,
+  TRY_ON_CAMERA_ZOOM,
+  getClientEffectiveMpCost,
+  pickAutoAttackSkillId,
+  pickNextTabMonsterId,
+  resolveAutoHuntSelectedTarget,
+  resolveMonsterAttackSourceId,
+  resolveStickyTarget,
+  resolveTryOnCameraTransition,
+  resolveWorldCursorKind,
+  resolveWorldMouseAction,
+  shouldStartMonsterAutoAttack,
+  shouldWalkToLoot,
+  stepIsoCameraFollow,
+  stepLocalPlayerReconciliation,
+  type TabCandidateMonster,
+} from './IsoWorldEngine.js';
+import {
+  resolveBakedIsoCharacterKey,
+  resolveBakedIsoWeaponKey,
+  resolveCharacterSheetFrameRect,
+  resolveCloakAssetInfo,
+  resolveMonsterDirectionRow,
+} from './IsoSpriteRegistry.js';
+import { resolveNpcQuestIndicator } from './npcQuestIndicator.js';
+import { resolveFactionSkillPalette, computeIsoAoeEllipseRadii, IsoVfxLayer } from './IsoVfxLayer.js';
+import { getSkillIconUrl } from '../../ui/skillIcons.js';
+import { getItemIconUrl } from '../../ui/itemIcons.js';
+import { isOpenGmPanelCommand } from '../../ui/gmCommands.js';
+
+describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
+  it('resolves left-click as select-only for NPC/monster/player and right-click as walk/interact/attack', () => {
+    // Left-click (button 0)
+    expect(resolveWorldMouseAction(0, null)).toEqual({ type: 'none' });
+    expect(resolveWorldMouseAction(0, { kind: 'loot', id: 'l1' })).toEqual({ type: 'none' });
+    expect(resolveWorldMouseAction(0, { kind: 'waypoint', id: 'w1' })).toEqual({ type: 'none' });
+    expect(resolveWorldMouseAction(0, { kind: 'stall', id: 's1' })).toEqual({ type: 'none' });
+    expect(
+      resolveWorldMouseAction(0, { kind: 'monster', id: 'm_dead' }, { isMonsterAlive: false }),
+    ).toEqual({ type: 'none' });
+    expect(resolveWorldMouseAction(0, { kind: 'npc', id: 'shen_qingya' })).toEqual({
+      type: 'select',
+      target: { kind: 'npc', id: 'shen_qingya' },
+    });
+    expect(
+      resolveWorldMouseAction(0, { kind: 'monster', id: 'm_1' }, { isMonsterAlive: true }),
+    ).toEqual({
+      type: 'select',
+      target: { kind: 'monster', id: 'm_1' },
+    });
+    expect(resolveWorldMouseAction(0, { kind: 'player', id: 'p_2' })).toEqual({
+      type: 'select',
+      target: { kind: 'player', id: 'p_2' },
+    });
+
+    // Right-click (button 2)
+    expect(resolveWorldMouseAction(2, null)).toEqual({ type: 'walk' });
+    expect(
+      resolveWorldMouseAction(2, { kind: 'monster', id: 'm_dead' }, { isMonsterAlive: false }),
+    ).toEqual({ type: 'walk' });
+    expect(resolveWorldMouseAction(2, { kind: 'npc', id: 'shen_qingya' })).toEqual({
+      type: 'interact_npc',
+      id: 'shen_qingya',
+    });
+    expect(resolveWorldMouseAction(2, { kind: 'loot', id: 'l1' })).toEqual({
+      type: 'interact_loot',
+      id: 'l1',
+    });
+    expect(resolveWorldMouseAction(2, { kind: 'waypoint', id: 'w1' })).toEqual({
+      type: 'interact_waypoint',
+      id: 'w1',
+    });
+    expect(resolveWorldMouseAction(2, { kind: 'stall', id: 's1' })).toEqual({
+      type: 'interact_stall',
+      id: 's1',
+    });
+    expect(
+      resolveWorldMouseAction(2, { kind: 'monster', id: 'm_1' }, { isMonsterAlive: true }),
+    ).toEqual({
+      type: 'attack_monster',
+      id: 'm_1',
+    });
+    expect(resolveWorldMouseAction(2, { kind: 'player', id: 'p_2' })).toEqual({
+      type: 'attack_player',
+      id: 'p_2',
+    });
+
+    // Middle-click (button 1)
+    expect(resolveWorldMouseAction(1, { kind: 'monster', id: 'm_1' })).toEqual({ type: 'none' });
+  });
+
+  it('cycles nearest alive monsters with Tab while skipping dead or out-of-range foes', () => {
+    const monsters: TabCandidateMonster[] = [
+      { id: 'm_dead', x: 1, z: 1, hp: 0, state: 'dead' },
+      { id: 'm_far', x: 90, z: 0, hp: 100, state: 'idle' },
+      { id: 'm_mid', x: 10, z: 0, hp: 80, state: 'idle' },
+      { id: 'm_near', x: 4, z: 0, hp: 75, state: 'idle' },
+    ];
+
+    const first = pickNextTabMonsterId(monsters, 0, 0, null);
+    expect(first).toBe('m_near');
+
+    const second = pickNextTabMonsterId(monsters, 0, 0, first);
+    expect(second).toBe('m_mid');
+
+    const wrap = pickNextTabMonsterId(monsters, 0, 0, second);
+    expect(wrap).toBe('m_near');
+  });
+
+  it('preserves selection on ground clicks (Sticky Targeting) and clears on Escape', () => {
+    const target = { kind: 'monster' as const, id: 'm_1' };
+    expect(resolveStickyTarget(target, { type: 'ground' })).toEqual(target);
+    expect(
+      resolveStickyTarget(target, {
+        type: 'select',
+        target: { kind: 'npc', id: 'shen_qingya' },
+      }),
+    ).toEqual({ kind: 'npc', id: 'shen_qingya' });
+    expect(resolveStickyTarget(target, { type: 'clear' })).toBeNull();
+  });
+
+  it('resolves custom 2.5D world cursor states across all hovered entity kinds', () => {
+    expect(resolveWorldCursorKind(null)).toBe('default');
+    expect(resolveWorldCursorKind({ kind: 'monster', id: 'm1' }, { isMonsterAlive: true })).toBe(
+      'attack',
+    );
+    expect(resolveWorldCursorKind({ kind: 'monster', id: 'm1' }, { isMonsterAlive: false })).toBe(
+      'default',
+    );
+    expect(resolveWorldCursorKind({ kind: 'npc', id: 'shen_qingya' })).toBe('talk');
+    expect(resolveWorldCursorKind({ kind: 'loot', id: 'loot_1' })).toBe('loot');
+    expect(resolveWorldCursorKind({ kind: 'stall', id: 'p_2' })).toBe('shop');
+    expect(resolveWorldCursorKind({ kind: 'waypoint', id: 'sv_waypoint' })).toBe('portal');
+    expect(
+      resolveWorldCursorKind({ kind: 'player', id: 'p_2' }, { isHostilePvpPlayer: false }),
+    ).toBe('pointer');
+    expect(
+      resolveWorldCursorKind({ kind: 'player', id: 'p_2' }, { isHostilePvpPlayer: true }),
+    ).toBe('attack');
+  });
+
+  it('starts monster auto-attack only on right click when alive', () => {
+    const alive = { state: 'idle', hp: 50 };
+    expect(shouldStartMonsterAutoAttack(0, alive)).toBe(false);
+    expect(shouldStartMonsterAutoAttack(2, alive)).toBe(true);
+    expect(shouldStartMonsterAutoAttack(1, alive)).toBe(false);
+    expect(shouldStartMonsterAutoAttack(0, { state: 'dead', hp: 0 })).toBe(false);
+    expect(shouldStartMonsterAutoAttack(2, { state: 'idle', hp: 0 })).toBe(false);
+    expect(shouldStartMonsterAutoAttack(2, null)).toBe(false);
+  });
+
+  it('picks ready hotbar skills in slot order during right-click auto-attack and falls back to basic attack', () => {
+    const now = 100_000;
+    const baseState = {
+      sect: 'blade' as const,
+      hotbar: {
+        skills: [
+          'blade_duanshan_zhongpi' as const,
+          'blade_jifeng_sanlianzhan' as const,
+          null,
+          null,
+          null,
+        ] as [
+          'blade_duanshan_zhongpi' | null,
+          'blade_jifeng_sanlianzhan' | null,
+          null,
+          null,
+          null,
+        ],
+        mpPotionId: 'mp_potion_small' as const,
+        hpPotionId: 'hp_potion_small' as const,
+      },
+      level: 80,
+      jobTier: 5,
+      mp: 100,
+      cooldowns: {},
+    };
+
+    // Prefers slot 1 over slot 2 and never picks unlocked skills not placed on hotbar
+    expect(pickAutoAttackSkillId(baseState, now)).toBe('blade_duanshan_zhongpi');
+    expect(
+      pickAutoAttackSkillId(
+        {
+          ...baseState,
+          hotbar: {
+            ...baseState.hotbar,
+            skills: [null, null, null, null, null],
+          },
+        },
+        now,
+      ),
+    ).toBe('blade_putong_zhanji');
+
+    // Rotates to slot 2 when slot 1 is on server cooldown (including buffer) or pending cast lock
+    expect(
+      pickAutoAttackSkillId(
+        {
+          ...baseState,
+          cooldowns: { blade_duanshan_zhongpi: now - AUTO_ATTACK_CD_BUFFER_MS + 1 },
+        },
+        now,
+      ),
+    ).toBe('blade_jifeng_sanlianzhan');
+    expect(
+      pickAutoAttackSkillId(
+        {
+          ...baseState,
+          pendingCastUntil: new Map([['blade_duanshan_zhongpi', now + 500]]),
+        },
+        now,
+      ),
+    ).toBe('blade_jifeng_sanlianzhan');
+
+    // Skips slot when MP is insufficient and picks subsequent affordable skill or basic attack
+    expect(
+      pickAutoAttackSkillId(
+        {
+          ...baseState,
+          hotbar: {
+            ...baseState.hotbar,
+            skills: ['blade_duanxue_liedizhan', 'blade_duanshan_zhongpi', null, null, null],
+          },
+          mp: 15,
+        },
+        now,
+      ),
+    ).toBe('blade_duanshan_zhongpi');
+    expect(pickAutoAttackSkillId({ ...baseState, mp: 5 }, now)).toBe('blade_putong_zhanji');
+
+    // Returns null when both hotbar skills and basic attack are still cooling down
+    expect(
+      pickAutoAttackSkillId(
+        {
+          ...baseState,
+          cooldowns: {
+            blade_duanshan_zhongpi: now + 300,
+            blade_jifeng_sanlianzhan: now + 300,
+            blade_putong_zhanji: now + 200,
+          },
+        },
+        now,
+      ),
+    ).toBeNull();
+
+    // Applies medic taiji & rage MP reduction identically to server
+    expect(
+      getClientEffectiveMpCost('medic', { mpCost: 20 }, { md_taiji: 40 }, true),
+    ).toBe(6);
+    expect(
+      pickAutoAttackSkillId(
+        {
+          sect: 'medic',
+          hotbar: {
+            skills: ['medic_bagua', null, null, null, null],
+            mpPotionId: 'mp_potion_small',
+            hpPotionId: 'hp_potion_small',
+          },
+          level: 40,
+          jobTier: 3,
+          mp: 6,
+          qigong: { md_taiji: 40 },
+          isRageActive: true,
+          cooldowns: {},
+        },
+        now,
+      ),
+    ).toBe('medic_bagua');
+  });
+
+  it('syncs selectedTarget with auto-hunt monster target without overriding manual selection when idle', () => {
+    const manualNpc = { kind: 'npc' as const, id: 'shen_qingya' };
+    const manualMonster = { kind: 'monster' as const, id: 'm_manual' };
+
+    // When not auto-hunting, keep manual selection untouched
+    expect(resolveAutoHuntSelectedTarget(manualNpc, false, 'm_auto')).toBe(manualNpc);
+    expect(resolveAutoHuntSelectedTarget(manualMonster, false, null)).toBe(manualMonster);
+
+    // When auto-hunting with a target, select/switch to it
+    expect(resolveAutoHuntSelectedTarget(null, true, 'm_auto_1')).toEqual({
+      kind: 'monster',
+      id: 'm_auto_1',
+    });
+    expect(resolveAutoHuntSelectedTarget(manualMonster, true, 'm_auto_2')).toEqual({
+      kind: 'monster',
+      id: 'm_auto_2',
+    });
+
+    // When auto-hunt clears target, clear monster selection but preserve non-monster target
+    expect(resolveAutoHuntSelectedTarget(manualMonster, true, null)).toBeNull();
+    expect(resolveAutoHuntSelectedTarget(manualNpc, true, null)).toBe(manualNpc);
+    expect(resolveAutoHuntSelectedTarget(manualMonster, true, undefined)).toBe(manualMonster);
+  });
+
+  it('picks monsters, NPCs, loots, stalls, and players deterministically by screen & proximity', () => {
+    const mBack = { id: 'm_back', x: 10, z: 10, hp: 100, state: 'idle', scale: 1, isBoss: false };
+    const mFront = { id: 'm_front', x: 10.6, z: 10.6, hp: 100, state: 'idle', scale: 1, isBoss: false };
+    const mDead = { id: 'm_dead', x: 20, z: 20, hp: 0, state: 'dead', scale: 1, isBoss: false };
+    const lootUnderDead = { id: 'loot_1', x: 20, z: 20 };
+    const npc = { id: 'shen_qingya', x: -12, z: -12 };
+    const remotePlayer = { charId: 'p_2', isLocal: false, x: 30, z: 0, stallTitle: '灵宝阁' };
+    const localPlayer = { charId: 'p_1', isLocal: true, x: 0, z: 0, stallTitle: '' };
+
+    const entities = {
+      monsters: [mBack, mFront, mDead],
+      npcs: [npc],
+      loots: [lootUnderDead],
+      players: [localPlayer, remotePlayer],
+    };
+
+    // Clicking monster body/nameplate hits foreground monster (larger sy)
+    const frontScr = worldToIsoScreen(mFront.x, mFront.z);
+    expect(pickIsoEntityAt(frontScr.sx, frontScr.sy - 30, mFront.x, mFront.z, entities)).toEqual({
+      kind: 'monster',
+      id: 'm_front',
+    });
+
+    // World-space proximity fallback within 1.65m picks alive monster even outside sprite box
+    expect(pickIsoEntityAt(9999, 9999, mBack.x - 0.8, mBack.z - 0.8, { ...entities, monsters: [mBack] })).toEqual({
+      kind: 'monster',
+      id: 'm_back',
+    });
+
+    // Dead monster is skipped so loot underneath is picked cleanly
+    const deadScr = worldToIsoScreen(mDead.x, mDead.z);
+    expect(pickIsoEntityAt(deadScr.sx, deadScr.sy - 10, mDead.x, mDead.z, entities)).toEqual({
+      kind: 'loot',
+      id: 'loot_1',
+    });
+
+    // NPC pick
+    const npcScr = worldToIsoScreen(npc.x, npc.z);
+    expect(pickIsoEntityAt(npcScr.sx, npcScr.sy - 45, npc.x, npc.z, entities)).toEqual({
+      kind: 'npc',
+      id: 'shen_qingya',
+    });
+
+    // Stall banner vs remote player body
+    const playerScr = worldToIsoScreen(remotePlayer.x, remotePlayer.z);
+    expect(pickIsoEntityAt(playerScr.sx, playerScr.sy - 114, remotePlayer.x, remotePlayer.z, entities)).toEqual({
+      kind: 'stall',
+      id: 'p_2',
+    });
+    expect(pickIsoEntityAt(playerScr.sx, playerScr.sy - 40, remotePlayer.x, remotePlayer.z, entities)).toEqual({
+      kind: 'player',
+      id: 'p_2',
+    });
+
+    // Empty ground returns null
+    expect(pickIsoEntityAt(-5000, -5000, -90, -90, entities)).toBeNull();
+  });
+
+  it('resolves baked 8-direction character sheets with graceful 5-tier fallback', () => {
+    const baked = [
+      'blade_male_t0',
+      'blade_female_t0',
+      'blade_male_t1_righteous',
+      'blade_male_t4_righteous',
+    ];
+    expect(resolveBakedIsoCharacterKey('blade', 'male', 4, 'righteous', baked)).toBe(
+      'blade_male_t4_righteous',
+    );
+    // Unbaked t3 righteous steps down to baked t1 righteous
+    expect(resolveBakedIsoCharacterKey('blade', 'male', 3, 'righteous', baked)).toBe(
+      'blade_male_t1_righteous',
+    );
+    // Extended sect falls back cleanly to blade hero sheet of matching gender/tier
+    expect(resolveBakedIsoCharacterKey('sword', 'female', 0, 'none', baked)).toBe(
+      'blade_female_t0',
+    );
+  });
+
+  it('resolves independent weapon overlay sheets across all 21 blade keys with faction switching and fallback', () => {
+    const weapons = [
+      'blade_wp_lv1',
+      'blade_wp_lv10_righteous',
+      'blade_wp_lv10_evil',
+      'blade_wp_lv20_righteous',
+      'blade_wp_lv20_evil',
+      'blade_wp_lv30_righteous',
+      'blade_wp_lv30_evil',
+      'blade_wp_lv40_righteous',
+      'blade_wp_lv40_evil',
+      'blade_wp_lv50_righteous',
+      'blade_wp_lv50_evil',
+      'blade_wp_lv60_righteous',
+      'blade_wp_lv60_evil',
+      'blade_wp_lv70_righteous',
+      'blade_wp_lv70_evil',
+      'blade_wp_lv80_righteous',
+      'blade_wp_lv80_evil',
+      'blade_wp_lv90_righteous',
+      'blade_wp_lv90_evil',
+      'blade_wp_lv100_righteous',
+      'blade_wp_lv100_evil',
+    ];
+    expect(resolveBakedIsoWeaponKey('wood_blade', 'blade', 'none', weapons)).toBe('blade_wp_lv1');
+    for (let lv = 10; lv <= 100; lv += 10) {
+      const id = `blade_wp_lv${lv}`;
+      expect(resolveBakedIsoWeaponKey(id, 'blade', 'righteous', weapons)).toBe(`${id}_righteous`);
+      expect(resolveBakedIsoWeaponKey(id, 'blade', 'evil', weapons)).toBe(`${id}_evil`);
+      expect(resolveBakedIsoWeaponKey(id, 'blade', 'none', weapons)).toBe(`${id}_righteous`);
+    }
+    expect(resolveBakedIsoWeaponKey('unknown_starter_blade', 'blade', 'none', weapons)).toBe(
+      'blade_wp_lv1',
+    );
+  });
+
+  it('maps cloak equipment ids and factions to baked 8-dir split cloak keys and legendary flags', () => {
+    expect(resolveCloakAssetInfo('cloak_lv10', 'righteous')).toEqual({
+      key: 'cloak_t1_righteous',
+      url: './assets/iso/icons/cloaks/cloak_t1_righteous.png',
+      tier: 1,
+      isLegendary: false,
+    });
+    expect(resolveCloakAssetInfo('cloak_lv40', 'evil')).toEqual({
+      key: 'cloak_t3_evil',
+      url: './assets/iso/icons/cloaks/cloak_t3_evil.png',
+      tier: 3,
+      isLegendary: false,
+    });
+    expect(resolveCloakAssetInfo('cloak_lv100', 'evil')).toEqual({
+      key: 'cloak_t6_evil',
+      url: './assets/iso/icons/cloaks/cloak_t6_evil.png',
+      tier: 6,
+      isLegendary: true,
+    });
+    expect(resolveCloakAssetInfo('', 'righteous')).toBeNull();
+  });
+
+  it('resolves faction-aware Low-Poly icon URLs for all six sects weapons and cloaks', () => {
+    expect(getItemIconUrl('wood_blade', 'none')).toBe('/assets/iso/icons/weapons/wood_blade.png');
+    expect(getItemIconUrl('wood_blade', 'evil')).toBe('/assets/iso/icons/weapons/wood_blade.png');
+    for (let lv = 10; lv <= 100; lv += 10) {
+      const id = `blade_wp_lv${lv}`;
+      expect(getItemIconUrl(id, 'righteous')).toBe(`/assets/iso/icons/weapons/${id}_righteous.png`);
+      expect(getItemIconUrl(id, 'evil')).toBe(`/assets/iso/icons/weapons/${id}_evil.png`);
+      expect(getItemIconUrl(id, 'none')).toBe(`/assets/iso/icons/weapons/${id}_righteous.png`);
+      expect(getItemIconUrl(id)).toBe(`/assets/iso/icons/weapons/${id}_righteous.png`);
+    }
+
+    for (const sect of ['sword', 'spear', 'medic', 'bow', 'twinblade'] as const) {
+      for (const lv of [1, 3, 5, 7, 9]) {
+        expect(getItemIconUrl(`${sect}_wp_lv${lv}`, 'none')).toBe(
+          `/assets/iso/icons/weapons/${sect}_wp_t0.png`,
+        );
+        expect(getItemIconUrl(`${sect}_wp_lv${lv}`, 'evil')).toBe(
+          `/assets/iso/icons/weapons/${sect}_wp_t0.png`,
+        );
+      }
+      const tierCases: Array<[number, number]> = [
+        [10, 1],
+        [20, 2],
+        [30, 2],
+        [40, 3],
+        [50, 3],
+        [60, 4],
+        [70, 4],
+        [80, 5],
+        [90, 5],
+        [100, 5],
+      ];
+      for (const [lv, tier] of tierCases) {
+        expect(getItemIconUrl(`${sect}_wp_lv${lv}`, 'righteous')).toBe(
+          `/assets/iso/icons/weapons/${sect}_wp_t${tier}_righteous.png`,
+        );
+        expect(getItemIconUrl(`${sect}_wp_lv${lv}`, 'evil')).toBe(
+          `/assets/iso/icons/weapons/${sect}_wp_t${tier}_evil.png`,
+        );
+      }
+    }
+
+    const cloakCases: Array<[string, number]> = [
+      ['cloak_lv10', 1],
+      ['cloak_lv20', 2],
+      ['cloak_lv40', 3],
+      ['cloak_lv60', 4],
+      ['cloak_lv80', 5],
+      ['cloak_lv100', 6],
+    ];
+    for (const [id, tier] of cloakCases) {
+      expect(getItemIconUrl(id, 'righteous')).toBe(
+        `/assets/iso/icons/cloaks/cloak_t${tier}_righteous.png`,
+      );
+      expect(getItemIconUrl(id, 'evil')).toBe(
+        `/assets/iso/icons/cloaks/cloak_t${tier}_evil.png`,
+      );
+      expect(getItemIconUrl(id, 'none')).toBe(
+        `/assets/iso/icons/cloaks/cloak_t${tier}_righteous.png`,
+      );
+    }
+
+    expect(resolveCloakAssetInfo('cloak_lv80', 'righteous')).toEqual({
+      key: 'cloak_t5_righteous',
+      url: './assets/iso/icons/cloaks/cloak_t5_righteous.png',
+      tier: 5,
+      isLegendary: false,
+    });
+    expect(resolveCloakAssetInfo('cloak_lv100', 'righteous')).toEqual({
+      key: 'cloak_t6_righteous',
+      url: './assets/iso/icons/cloaks/cloak_t6_righteous.png',
+      tier: 6,
+      isLegendary: true,
+    });
+    expect(resolveCloakAssetInfo('cloak_lv100', 'evil')).toEqual({
+      key: 'cloak_t6_evil',
+      url: './assets/iso/icons/cloaks/cloak_t6_evil.png',
+      tier: 6,
+      isLegendary: true,
+    });
+
+    expect(getItemIconUrl('cloth_robe')).toBeNull();
+    expect(getItemIconUrl(null)).toBeNull();
+  });
+
+  it('opens the GM panel on /gm or /gm panel while forwarding subcommands to the server', () => {
+    expect(isOpenGmPanelCommand('/gm')).toBe(true);
+    expect(isOpenGmPanelCommand('  /GM  ')).toBe(true);
+    expect(isOpenGmPanelCommand('/gm panel')).toBe(true);
+    expect(isOpenGmPanelCommand('/gm level 10')).toBe(false);
+    expect(isOpenGmPanelCommand('/gm help')).toBe(false);
+    expect(isOpenGmPanelCommand('hello')).toBe(false);
+  });
+
+  it('computes frame rectangles for legacy 22x8 and HD 11x16 spritesheets and dynamic scale', () => {
+    expect(
+      resolveCharacterSheetFrameRect(
+        { frameWidth: 128, frameHeight: 128, cols: 22 },
+        2,
+        15,
+      ),
+    ).toEqual({ x: 15 * 128, y: 2 * 128, width: 128, height: 128 });
+
+    expect(
+      resolveCharacterSheetFrameRect(
+        { frameWidth: 256, frameHeight: 256, cols: 22, colsPerRow: 11 },
+        2,
+        15,
+      ),
+    ).toEqual({ x: 4 * 256, y: 5 * 256, width: 256, height: 256 });
+
+    expect(
+      computePlayerSpriteScale({ frameHeight: 256, standingHeightPx: 140 }),
+    ).toBeCloseTo(80 / 140, 4);
+    expect(computePlayerSpriteScale({ frameHeight: 128 })).toBeCloseTo(
+      80 / (128 * 0.48),
+      4,
+    );
+  });
+
+  it('requires walking closer to distant loot and picks up when clicking loot name labels', () => {
+    expect(shouldWalkToLoot(0, 0, 1.5, 1.5)).toBe(false);
+    expect(shouldWalkToLoot(0, 0, LOOT_IMMEDIATE_PICKUP_RANGE, 0)).toBe(false);
+    expect(shouldWalkToLoot(0, 0, 6, 0)).toBe(true);
+    expect(shouldWalkToLoot(0, 0, 10, 8)).toBe(true);
+
+    const loot = { id: 'loot_label', x: 24, z: 24 };
+    const scr = worldToIsoScreen(loot.x, loot.z);
+    expect(
+      pickIsoEntityAt(scr.sx + 32, scr.sy - 32, loot.x, loot.z, {
+        monsters: [],
+        npcs: [],
+        loots: [loot],
+        players: [],
+      }),
+    ).toEqual({
+      kind: 'loot',
+      id: 'loot_label',
+    });
+
+    const wp = { id: 'sv_waypoint', x: 32, z: -30 };
+    const wpScr = worldToIsoScreen(wp.x, wp.z);
+    expect(
+      pickIsoEntityAt(wpScr.sx, wpScr.sy - 55, wp.x, wp.z, {
+        monsters: [],
+        npcs: [],
+        loots: [],
+        waypoints: [wp],
+        players: [],
+      }),
+    ).toEqual({
+      kind: 'waypoint',
+      id: 'sv_waypoint',
+    });
+  });
+
+  it('prioritizes NPC quest indicators: quest_done > quest_ready > green_quest_ready', () => {
+    // Lv.1 starter player: shen_qingya offers Q1 (main) -> quest_ready
+    expect(
+      resolveNpcQuestIndicator('shen_qingya', {
+        level: 1,
+        jobTier: 0,
+        faction: 'none',
+        quests: [],
+        inventory: [],
+      }),
+    ).toBe('quest_ready');
+
+    // Q1 talk objective turns in at qian_manguan -> quest_done
+    expect(
+      resolveNpcQuestIndicator('qian_manguan', {
+        level: 1,
+        jobTier: 0,
+        faction: 'none',
+        quests: [{ questId: 'Q1', status: 'active', counts: [0], completedCount: 0 }],
+        inventory: [],
+      }),
+    ).toBe('quest_done');
+
+    // At Lv.11 with Q7 completed (before Q8 minLevel 13), zhou_butou offers only bounty B1 -> green_quest_ready
+    expect(
+      resolveNpcQuestIndicator('zhou_butou', {
+        level: 11,
+        jobTier: 1,
+        faction: 'righteous',
+        quests: [{ questId: 'Q7', status: 'completed', counts: [1], completedCount: 1 }],
+        inventory: [],
+      }),
+    ).toBe('green_quest_ready');
+
+    // At Lv.15 with Q7 completed, main quest Q8 takes priority over bounty B1 -> quest_ready
+    expect(
+      resolveNpcQuestIndicator('zhou_butou', {
+        level: 15,
+        jobTier: 1,
+        faction: 'righteous',
+        quests: [{ questId: 'Q7', status: 'completed', counts: [1], completedCount: 1 }],
+        inventory: [],
+      }),
+    ).toBe('quest_ready');
+  });
+
+  it('resolves all 9 blade skill icons and 3-faction heavy cleave palettes', () => {
+    expect(BLADE_SKILL_ORDER).toHaveLength(9);
+    for (const skillId of BLADE_SKILL_ORDER) {
+      expect(getSkillIconUrl(skillId)).toBe(
+        `/assets/iso/icons/skills/${skillId}.png`,
+      );
+    }
+    expect(getSkillIconUrl('sword_feixue_jianci')).toBeNull();
+    expect(getSkillIconUrl(null)).toBeNull();
+
+    expect(resolveFactionSkillPalette('none')).toEqual({
+      primary: 0xf2cf82,
+      highlight: 0xfff8ea,
+      ink: 0x1e293b,
+      rock: 0x94a3b8,
+    });
+    expect(resolveFactionSkillPalette('righteous')).toEqual({
+      primary: 0x7dd3fc,
+      highlight: 0xffffff,
+      ink: 0x0f2942,
+      rock: 0xbae6fd,
+    });
+    expect(resolveFactionSkillPalette('evil')).toEqual({
+      primary: 0xff5722,
+      highlight: 0xffd54f,
+      ink: 0x271717,
+      rock: 0xfdba74,
+    });
+  });
+
+  it('maps 8 isometric directions cleanly to 8-row and 4-row monster sheets', () => {
+    for (let d = 0; d < 8; d++) {
+      expect(resolveMonsterDirectionRow(d, 8)).toBe(d);
+    }
+    expect(resolveMonsterDirectionRow(0, 4)).toBe(0); // S -> S
+    expect(resolveMonsterDirectionRow(1, 4)).toBe(1); // SW -> W
+    expect(resolveMonsterDirectionRow(2, 4)).toBe(1); // W -> W
+    expect(resolveMonsterDirectionRow(3, 4)).toBe(1); // NW -> W
+    expect(resolveMonsterDirectionRow(4, 4)).toBe(2); // N -> N
+    expect(resolveMonsterDirectionRow(5, 4)).toBe(3); // NE -> E
+    expect(resolveMonsterDirectionRow(6, 4)).toBe(3); // E -> E
+    expect(resolveMonsterDirectionRow(7, 4)).toBe(3); // SE -> E
+  });
+
+  it('computes 2:1 isometric AoE ellipse radii and steps blade_duanxue_liedizhan cleanly across ground/air layers', () => {
+    const base = computeIsoAoeEllipseRadii(7.5);
+    const boosted = computeIsoAoeEllipseRadii(9.0);
+    expect(base.rx / base.ry).toBeCloseTo(2, 6);
+    expect(boosted.rx / base.rx).toBeCloseTo(9.0 / 7.5, 6);
+    expect(boosted.ry / base.ry).toBeCloseTo(9.0 / 7.5, 6);
+
+    const groundContainer = new Container();
+    const airContainer = new Container();
+    const vfx = new IsoVfxLayer(airContainer, undefined, groundContainer);
+
+    vfx.handleCombatEvent(
+      {
+        id: 'ev-duanxue-1',
+        mapId: 'starter_village',
+        kind: 'skill',
+        sourceId: 'p1',
+        skillId: 'blade_duanxue_liedizhan',
+        sect: 'blade',
+        faction: 'righteous',
+        x: 10,
+        z: 10,
+        radius: 7.5,
+      },
+      {
+        x: 10,
+        z: 10,
+        yaw: 0,
+        faction: 'righteous',
+        targetX: 12,
+        targetZ: 12,
+      },
+    );
+
+    expect(groundContainer.children.length).toBe(1);
+    expect(airContainer.children.length).toBe(1);
+
+    // Beat 1 gather (0.05s) -> still 1 ground + 1 air
+    vfx.update(0.05);
+    expect(groundContainer.children.length).toBe(1);
+    expect(airContainer.children.length).toBe(1);
+
+    // Beat 2 stage-1 slam (at 0.16s) spawns hit sparks on airContainer
+    vfx.update(0.11);
+    expect(airContainer.children.length).toBeGreaterThan(1);
+
+    // Beat 3 stage-2 eruption (at 0.45s) spawns additional sparks & pillars
+    vfx.update(0.29);
+    expect(groundContainer.children.length).toBe(1);
+
+    // Advance past 1.2s total so all bursts & sparks finish cleanly
+    for (let i = 0; i < 20; i++) {
+      vfx.update(0.06);
+    }
+    expect(groundContainer.children.length).toBe(0);
+    expect(airContainer.children.length).toBe(0);
+  });
+
+  it('spawns and cleanly disposes bespoke ground/air VFX for all 8 active and burst blade skills', () => {
+    const groundContainer = new Container();
+    const airContainer = new Container();
+    const vfx = new IsoVfxLayer(airContainer, undefined, groundContainer);
+
+    const bladeSkillEvents: Array<{
+      skillId:
+        | 'blade_putong_zhanji'
+        | 'blade_duanshan_zhongpi'
+        | 'blade_jifeng_sanlianzhan'
+        | 'blade_jingxue_tucizhan'
+        | 'blade_zhenyue_zhanhou'
+        | 'blade_moxue_xuanfengzhan'
+        | 'blade_duanxue_liedizhan'
+        | 'blade_moyan_feixue';
+      faction: 'righteous' | 'evil' | 'none';
+      radius?: number;
+      originX?: number;
+      originZ?: number;
+    }> = [
+      { skillId: 'blade_putong_zhanji', faction: 'none' },
+      { skillId: 'blade_duanshan_zhongpi', faction: 'righteous' },
+      { skillId: 'blade_jifeng_sanlianzhan', faction: 'evil' },
+      { skillId: 'blade_jingxue_tucizhan', faction: 'righteous', originX: 6, originZ: 6 },
+      { skillId: 'blade_zhenyue_zhanhou', faction: 'evil', radius: 6.0 },
+      { skillId: 'blade_moxue_xuanfengzhan', faction: 'righteous', radius: 5.5 },
+      { skillId: 'blade_duanxue_liedizhan', faction: 'evil', radius: 9.0 },
+      { skillId: 'blade_moyan_feixue', faction: 'evil' },
+    ];
+
+    for (const spec of bladeSkillEvents) {
+      vfx.handleCombatEvent(
+        {
+          id: `ev-${spec.skillId}`,
+          mapId: 'starter_village',
+          kind: 'skill',
+          sourceId: 'p1',
+          skillId: spec.skillId,
+          sect: 'blade',
+          faction: spec.faction,
+          x: 10,
+          z: 10,
+          radius: spec.radius,
+          originX: spec.originX,
+          originZ: spec.originZ,
+        },
+        {
+          x: 10,
+          z: 10,
+          yaw: 0.4,
+          faction: spec.faction,
+          targetX: 12,
+          targetZ: 12,
+        },
+      );
+    }
+
+    expect(groundContainer.children.length).toBeGreaterThanOrEqual(6);
+    expect(airContainer.children.length).toBeGreaterThanOrEqual(8);
+
+    // Step through mid-animation frames then clean finish (>1.3s)
+    for (let i = 0; i < 24; i++) {
+      vfx.update(0.06);
+    }
+    expect(groundContainer.children.length).toBe(0);
+    expect(airContainer.children.length).toBe(0);
+  });
+
+  it('settles isometric camera cleanly on stop without creeping jitter', () => {
+    let camX = 10.0;
+    let camZ = 10.0;
+    const targetX = 10.8;
+    const targetZ = 10.0;
+    let settledAtFrame = -1;
+
+    for (let f = 1; f <= 30; f++) {
+      const next = stepIsoCameraFollow({
+        camX,
+        camZ,
+        targetX,
+        targetZ,
+        zoom: 1.05,
+        dt: 1 / 60,
+        isMoving: false,
+      });
+      camX = next.x;
+      camZ = next.z;
+      if (next.settled && settledAtFrame === -1) {
+        settledAtFrame = f;
+      }
+    }
+
+    expect(settledAtFrame).toBeGreaterThan(0);
+    expect(settledAtFrame).toBeLessThanOrEqual(25);
+    expect(camX).toBe(targetX);
+    expect(camZ).toBe(targetZ);
+
+    // Subsequent stationary tick stays exactly locked
+    const steady = stepIsoCameraFollow({
+      camX,
+      camZ,
+      targetX,
+      targetZ,
+      zoom: 1.05,
+      dt: 1 / 60,
+      isMoving: false,
+    });
+    expect(steady).toEqual({ x: targetX, z: targetZ, settled: true });
+  });
+
+  it('avoids 300ms post-stop yank on normal drift and converges cleanly on large desync', () => {
+    // 0.9m residual drift must not yank player backward either at 100ms or 500ms after stop
+    const earlyIdle = stepLocalPlayerReconciliation({
+      localX: 10.9,
+      localZ: 5.0,
+      serverX: 10.0,
+      serverZ: 5.0,
+      dt: 1 / 60,
+      isMovingLocal: false,
+      msSinceStopped: 100,
+      activeStopReconcile: false,
+    });
+    expect(earlyIdle).toEqual({ x: 10.9, z: 5.0, activeStopReconcile: false });
+
+    const lateIdle = stepLocalPlayerReconciliation({
+      localX: 10.9,
+      localZ: 5.0,
+      serverX: 10.0,
+      serverZ: 5.0,
+      dt: 1 / 60,
+      isMovingLocal: false,
+      msSinceStopped: 500,
+      activeStopReconcile: false,
+    });
+    expect(lateIdle).toEqual({ x: 10.9, z: 5.0, activeStopReconcile: false });
+
+    // Large >1.6m desync triggers smooth hysteresis reconciliation down to exact server coords
+    let cur = { x: 12.2, z: 5.0, activeStopReconcile: false };
+    for (let i = 0; i < 60; i++) {
+      cur = stepLocalPlayerReconciliation({
+        localX: cur.x,
+        localZ: cur.z,
+        serverX: 10.0,
+        serverZ: 5.0,
+        dt: 1 / 60,
+        isMovingLocal: false,
+        msSinceStopped: 400 + i * 16,
+        activeStopReconcile: cur.activeStopReconcile,
+      });
+    }
+    expect(cur.x).toBe(10.0);
+    expect(cur.z).toBe(5.0);
+    expect(cur.activeStopReconcile).toBe(false);
+  });
+
+  it('preserves and restores player camera zoom across try-on and non-try-on modals', () => {
+    const customState = {
+      tryOnMode: false,
+      targetZoom: 0.72,
+      zoomBeforeTryOn: null as number | null,
+    };
+
+    // Opening/closing non-try-on modal (e.g. Jubaodzai) must not reset custom zoom
+    const afterNonTryOn = resolveTryOnCameraTransition(customState, false);
+    expect(afterNonTryOn).toEqual({
+      tryOnMode: false,
+      targetZoom: 0.72,
+      zoomBeforeTryOn: null,
+    });
+
+    // Entering try-on saves previous custom zoom and moves to try-on zoom
+    const entered = resolveTryOnCameraTransition(afterNonTryOn, true);
+    expect(entered).toEqual({
+      tryOnMode: true,
+      targetZoom: TRY_ON_CAMERA_ZOOM,
+      zoomBeforeTryOn: 0.72,
+    });
+
+    // Re-emitting true while already in try-on must not overwrite saved zoom
+    const repeatedTrue = resolveTryOnCameraTransition(entered, true);
+    expect(repeatedTrue).toEqual({
+      tryOnMode: true,
+      targetZoom: TRY_ON_CAMERA_ZOOM,
+      zoomBeforeTryOn: 0.72,
+    });
+
+    // Exiting try-on restores the exact saved player zoom
+    const exited = resolveTryOnCameraTransition(repeatedTrue, false);
+    expect(exited).toEqual({
+      tryOnMode: false,
+      targetZoom: 0.72,
+      zoomBeforeTryOn: null,
+    });
+
+    // Exiting when no prior zoom was saved falls back cleanly to default zoom
+    const fallback = resolveTryOnCameraTransition(
+      { tryOnMode: true, targetZoom: TRY_ON_CAMERA_ZOOM, zoomBeforeTryOn: null },
+      false,
+    );
+    expect(fallback.targetZoom).toBe(DEFAULT_ISO_CAMERA_ZOOM);
+  });
+
+  it('computes clamped overhead HP and MP bar widths for players', () => {
+    expect(
+      computeOverheadBarWidths({ hp: 100, maxHp: 100, mp: 60, maxMp: 60, maxWidth: 48 }),
+    ).toEqual({ hpWidth: 48, mpWidth: 48 });
+
+    expect(
+      computeOverheadBarWidths({ hp: 50, maxHp: 200, mp: 15, maxMp: 60, maxWidth: 48 }),
+    ).toEqual({ hpWidth: 12, mpWidth: 12 });
+
+    expect(
+      computeOverheadBarWidths({ hp: 0, maxHp: 100, mp: -10, maxMp: 50, maxWidth: 48 }),
+    ).toEqual({ hpWidth: 0, mpWidth: 0 });
+
+    // Clamps overflow and guards zero denominators
+    expect(
+      computeOverheadBarWidths({ hp: 200, maxHp: 0, mp: 120, maxMp: 0, maxWidth: 48 }),
+    ).toEqual({ hpWidth: 48, mpWidth: 48 });
+  });
+
+  it('triggers monster attack animation on monster damage hits, misses, and skills', () => {
+    const monsterIds = new Set(['m_boar_1', 'm_fox_2']);
+    const isMonster = (id: string) => monsterIds.has(id);
+
+    // Monster normal attack hitting player
+    expect(
+      resolveMonsterAttackSourceId(
+        { kind: 'damage', sourceId: 'm_boar_1', targetId: 'char_p1' },
+        isMonster,
+      ),
+    ).toBe('m_boar_1');
+
+    // Monster normal attack dodged by player (still plays attack swing)
+    expect(
+      resolveMonsterAttackSourceId(
+        { kind: 'damage', sourceId: 'm_fox_2', targetId: 'char_p1' },
+        isMonster,
+      ),
+    ).toBe('m_fox_2');
+
+    // Monster skill event
+    expect(
+      resolveMonsterAttackSourceId(
+        { kind: 'skill', sourceId: 'm_boar_1', targetId: 'char_p1' },
+        isMonster,
+      ),
+    ).toBe('m_boar_1');
+
+    // Player damage or reflect against monster must not trigger monster attack
+    expect(
+      resolveMonsterAttackSourceId(
+        { kind: 'damage', sourceId: 'char_p1', targetId: 'm_boar_1' },
+        isMonster,
+      ),
+    ).toBeNull();
+
+    // Player vs player damage must not trigger monster attack
+    expect(
+      resolveMonsterAttackSourceId(
+        { kind: 'damage', sourceId: 'char_p1', targetId: 'char_p2' },
+        isMonster,
+      ),
+    ).toBeNull();
+  });
+
+  it('computes symmetric cosine bridge arch lift for east-west and north-south spans', () => {
+    const ewBridge = [{ x: 128, z: 0, w: 17, d: 9 }];
+    expect(computeBridgeArchLiftPx(128, 0, ewBridge, 22)).toBeCloseTo(22, 5);
+    expect(computeBridgeArchLiftPx(128 - 8.5, 0, ewBridge, 22)).toBeCloseTo(0, 5);
+    expect(computeBridgeArchLiftPx(128 + 8.5, 0, ewBridge, 22)).toBeCloseTo(0, 5);
+    expect(computeBridgeArchLiftPx(128, 20, ewBridge, 22)).toBe(0);
+    expect(computeBridgeArchLiftPx(128 - 4.25, 0, ewBridge, 22)).toBeCloseTo(
+      computeBridgeArchLiftPx(128 + 4.25, 0, ewBridge, 22),
+      5,
+    );
+    expect(computeBridgeArchLiftPx(128 - 4.25, 0, ewBridge, 22)).toBeCloseTo(11, 5);
+
+    const nsBridge = [{ x: 0, z: 50, w: 8, d: 16 }];
+    expect(computeBridgeArchLiftPx(0, 50, nsBridge, 20)).toBeCloseTo(20, 5);
+    expect(computeBridgeArchLiftPx(0, 58, nsBridge, 20)).toBeCloseTo(0, 5);
+    expect(computeBridgeArchLiftPx(0, 42, nsBridge, 20)).toBeCloseTo(0, 5);
+    expect(computeBridgeArchLiftPx(0, 46, nsBridge, 20)).toBeCloseTo(10, 5);
+  });
+
+  it('computes smooth cosine lift over elliptical low-poly hill mounds', () => {
+    const hills = [{ x: -252, z: -76, w: 48, d: 38 }];
+    expect(computeHillMoundLiftPx(-252, -76, hills, 22)).toBeCloseTo(22, 5);
+    expect(computeHillMoundLiftPx(-252 + 12, -76, hills, 22)).toBeCloseTo(11, 5);
+    expect(computeHillMoundLiftPx(-252 + 24, -76, hills, 22)).toBeCloseTo(0, 5);
+    expect(computeHillMoundLiftPx(-252, -76 + 19, hills, 22)).toBeCloseTo(0, 5);
+    expect(computeHillMoundLiftPx(0, 0, hills, 22)).toBe(0);
+  });
+});

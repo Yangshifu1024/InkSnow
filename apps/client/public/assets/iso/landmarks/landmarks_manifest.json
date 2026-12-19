@@ -1,0 +1,112 @@
+{
+  "sv_plaza_medallion": {
+    "image": "./assets/iso/landmarks/sv_plaza_medallion.png",
+    "label": "青墨广场金纹圆阵",
+    "width": 840,
+    "height": 533,
+    "anchorX": 0.5,
+    "anchorY": 0.5,
+    "worldUnitsWidth": 52,
+    "pixelArt": false
+  },
+  "sv_teleport_circle": {
+    "image": "./assets/iso/landmarks/sv_teleport_circle.png",
+    "label": "晴雪传驿星阵",
+    "width": 512,
+    "height": 315,
+    "anchorX": 0.5,
+    "anchorY": 0.5,
+    "worldUnitsWidth": 12.5,
+    "pixelArt": false
+  },
+  "sv_dye_rack": {
+    "image": "./assets/iso/landmarks/sv_dye_rack.png",
+    "label": "锦绣染布架",
+    "width": 331,
+    "height": 380,
+    "anchorX": 0.5,
+    "anchorY": 0.86,
+    "worldUnitsWidth": 6.4,
+    "pixelArt": false
+  },
+  "sv_forge_furnace": {
+    "image": "./assets/iso/landmarks/sv_forge_furnace.png",
+    "label": "百炼铜炉",
+    "width": 317,
+    "height": 320,
+    "anchorX": 0.5,
+    "anchorY": 0.86,
+    "worldUnitsWidth": 3.8,
+    "pixelArt": false
+  },
+  "sv_market_stall": {
+    "image": "./assets/iso/landmarks/sv_market_stall.png",
+    "label": "江湖商摊",
+    "width": 360,
+    "height": 349,
+    "anchorX": 0.5,
+    "anchorY": 0.86,
+    "worldUnitsWidth": 5.4,
+    "pixelArt": false
+  },
+  "sv_wood_bridge": {
+    "image": "./assets/iso/landmarks/sv_wood_bridge.png",
+    "label": "东溪木拱桥",
+    "width": 520,
+    "height": 363,
+    "anchorX": 0.5,
+    "anchorY": 0.62,
+    "worldUnitsWidth": 18.5,
+    "pixelArt": false
+  },
+  "sv_stone_bridge": {
+    "image": "./assets/iso/landmarks/sv_stone_bridge.png",
+    "label": "东门清溪拱桥",
+    "width": 520,
+    "height": 360,
+    "anchorX": 0.5,
+    "anchorY": 0.62,
+    "worldUnitsWidth": 19,
+    "pixelArt": false
+  },
+  "sv_waterwheel": {
+    "image": "./assets/iso/landmarks/sv_waterwheel.png",
+    "label": "东溪木水车",
+    "width": 327,
+    "height": 420,
+    "anchorX": 0.5,
+    "anchorY": 0.85,
+    "worldUnitsWidth": 6.8,
+    "pixelArt": false
+  },
+  "sv_banner_righteous": {
+    "image": "./assets/iso/landmarks/sv_banner_righteous.png",
+    "label": "青云正盟旌旗",
+    "width": 171,
+    "height": 360,
+    "anchorX": 0.5,
+    "anchorY": 0.92,
+    "worldUnitsWidth": 2.6,
+    "pixelArt": false
+  },
+  "sv_banner_evil": {
+    "image": "./assets/iso/landmarks/sv_banner_evil.png",
+    "label": "赤霄豪盟旌旗",
+    "width": 171,
+    "height": 360,
+    "anchorX": 0.5,
+    "anchorY": 0.92,
+    "worldUnitsWidth": 2.6,
+    "pixelArt": false
+  },
+  "tx_bandit_banner": {
+    "image": "./assets/iso/landmarks/tx_bandit_banner.png",
+    "label": "青峰战旗",
+    "width": 170,
+    "height": 360,
+    "anchorX": 0.5,
+    "anchorY": 0.88,
+    "worldUnitsWidth": 4,
+    "pixelArt": false
+  }
+}

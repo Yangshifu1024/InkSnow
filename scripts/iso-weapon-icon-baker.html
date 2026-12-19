@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>InkSnow Low-Poly Weapon Icon Baker</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/node_modules/three/build/three.module.js",
+          "three/examples/jsm/": "/node_modules/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <pre id="log">Starting Low-Poly weapon icon baker...</pre>
+    <script type="module">
+      import * as THREE from 'three';
+      import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+      import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+
+      const logEl = document.getElementById('log');
+      const log = (msg) => {
+        logEl.textContent += '\n' + msg;
+        console.log('[weapon-icon-baker]', msg);
+      };
+
+      async function postJson(url, data) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+        if (!res.ok) {
+          throw new Error(`POST ${url} failed: ${res.status} ${await res.text()}`);
+        }
+        return res.json();
+      }
+
+      async function savePng(relPath, canvas) {
+        const dataUrl = canvas.toDataURL('image/png');
+        return postJson(`/save?rel=${encodeURIComponent(relPath)}`, {
+          encoding: 'base64',
+          content: dataUrl.split(',')[1],
+        });
+      }
+
+      function tuneSunnyMaterials(root) {
+        root.traverse((obj) => {
+          if (!obj.isMesh || !obj.material) return;
+          if (obj.geometry?.attributes?.tangent) {
+            obj.geometry.deleteAttribute('tangent');
+          }
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const mat of mats) {
+            if (mat.isMeshStandardMaterial) {
+              mat.color.setRGB(1.06, 1.06, 1.04);
+              mat.metalness = 0.14;
+              mat.roughness = 0.58;
+              mat.metalnessMap = null;
+              mat.roughnessMap = null;
+              mat.emissiveMap = null;
+              mat.emissive.setHex(0x000000);
+              mat.needsUpdate = true;
+            }
+          }
+        });
+      }
+
+      async function main() {
+        await MeshoptDecoder.ready;
+        const loader = new GLTFLoader();
+        loader.setMeshoptDecoder(MeshoptDecoder);
+
+        const loadGltf = (url) =>
+          new Promise((resolve, reject) => {
+            loader.load(url, resolve, undefined, reject);
+          });
+
+        const payloadRes = await fetch('/specs');
+        if (!payloadRes.ok) throw new Error(`Failed /specs: ${payloadRes.status}`);
+        const { iconSize = 128, specs = [] } = await payloadRes.json();
+
+        const RENDER_SIZE = 256;
+        const renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          alpha: true,
+          preserveDrawingBuffer: true,
+        });
+        renderer.setPixelRatio(2);
+        renderer.setSize(RENDER_SIZE, RENDER_SIZE);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.NeutralToneMapping;
+        renderer.toneMappingExposure = 1.18;
+        renderer.setClearColor(0x000000, 0);
+
+        const scene = new THREE.Scene();
+        scene.add(new THREE.AmbientLight(0xfffdf8, 0.72));
+        scene.add(new THREE.HemisphereLight(0xffffff, 0xcad6c6, 1.4));
+
+        const keyLight = new THREE.DirectionalLight(0xfff6e5, 1.75);
+        keyLight.position.set(16, 22, 20);
+        scene.add(keyLight);
+
+        const fillLight = new THREE.DirectionalLight(0xdff2ff, 0.85);
+        fillLight.position.set(-16, 12, 18);
+        scene.add(fillLight);
+
+        const rimLight = new THREE.DirectionalLight(0xe6f4ff, 0.65);
+        rimLight.position.set(-12, -8, -18);
+        scene.add(rimLight);
+
+        const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+        camera.position.set(0, 0, 20);
+        camera.lookAt(0, 0, 0);
+
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = iconSize;
+        outCanvas.height = iconSize;
+        const outCtx = outCanvas.getContext('2d');
+        outCtx.imageSmoothingEnabled = true;
+        outCtx.imageSmoothingQuality = 'high';
+
+        const saved = [];
+        for (const spec of specs) {
+          log(`Baking ${spec.key} from ${spec.glbUrl}...`);
+          const gltf = await loadGltf(spec.glbUrl);
+          const model = gltf.scene;
+          tuneSunnyMaterials(model);
+
+          model.updateMatrixWorld(true);
+          const localBox = new THREE.Box3().setFromObject(model);
+          const localSize = localBox.getSize(new THREE.Vector3());
+
+          const innerGroup = new THREE.Group();
+          innerGroup.add(model);
+
+          // Orient wide blade face toward +Z, then apply subtle 3/4 bevel so Low-Poly facets pop
+          let rotY = localSize.z > localSize.x ? Math.PI / 2 : 0;
+          rotY += 0.28;
+          innerGroup.rotation.set(0.10, rotY, 0);
+
+          const outerGroup = new THREE.Group();
+          outerGroup.add(innerGroup);
+          // Diagonal orientation: handle at bottom-left, blade tip toward top-right
+          outerGroup.rotation.z = -Math.PI / 4;
+
+          scene.add(outerGroup);
+          outerGroup.updateMatrixWorld(true);
+
+          const worldBox = new THREE.Box3().setFromObject(outerGroup);
+          const center = worldBox.getCenter(new THREE.Vector3());
+          const size = worldBox.getSize(new THREE.Vector3());
+          outerGroup.position.set(-center.x, -center.y, -center.z);
+          outerGroup.updateMatrixWorld(true);
+
+          const halfSpan = Math.max(size.x, size.y, 0.01) * 0.5 / 0.84;
+          camera.left = -halfSpan;
+          camera.right = halfSpan;
+          camera.top = halfSpan;
+          camera.bottom = -halfSpan;
+          camera.updateProjectionMatrix();
+
+          renderer.render(scene, camera);
+
+          outCtx.clearRect(0, 0, iconSize, iconSize);
+          outCtx.drawImage(renderer.domElement, 0, 0, iconSize, iconSize);
+
+          await savePng(`${spec.key}.png`, outCanvas);
+          saved.push(`${spec.key}.png`);
+
+          scene.remove(outerGroup);
+          model.traverse((obj) => {
+            if (obj.isMesh) {
+              obj.geometry?.dispose?.();
+              const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+              for (const m of mats) m?.dispose?.();
+            }
+          });
+        }
+
+        await postJson('/done', { count: saved.length, files: saved });
+      }
+
+      main().catch(async (err) => {
+        console.error(err);
+        try {
+          await postJson('/error', { error: err?.stack || String(err) });
+        } catch {}
+      });
+    </script>
+  </body>
+</html>
