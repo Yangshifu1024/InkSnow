@@ -118,6 +118,7 @@ export interface WorldCanvasHandle {
   triggerSkillHotkey: (skillId: AnySkillId) => void;
   moveToWorld: (x: number, z: number) => void;
   clearSelectedTarget: () => void;
+  selectPlayerTarget: (characterId: string) => boolean;
 }
 
 export interface CharacterPreviewState {

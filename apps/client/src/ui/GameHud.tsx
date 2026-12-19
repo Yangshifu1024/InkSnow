@@ -40,6 +40,7 @@ import {
   resolveQuestTurnInNavTarget,
 } from './questNavHelper.js';
 import { MinimapCompassCard } from './components/MinimapCompassCard.js';
+import { PartyHudPanel } from './components/PartyHudPanel.js';
 import { PlayerUnitFrame } from './components/PlayerUnitFrame.js';
 import { TargetUnitFrame } from './components/TargetUnitFrame.js';
 import {
@@ -73,6 +74,7 @@ interface GameHudProps {
   onCastSkill: (skillId: AnySkillId) => void;
   onMinimapMove?: (x: number, z: number) => void;
   onClearTarget?: () => void;
+  onSelectPlayer?: (characterId: string) => boolean;
 }
 
 const MP_POTION_SHORT_LABELS: Record<string, string> = {
@@ -112,8 +114,10 @@ export function GameHud({
   onCastSkill,
   onMinimapMove,
   onClearTarget,
+  onSelectPlayer,
 }: GameHudProps) {
   const self = useHudStore((s) => s.self);
+  const coords = useHudStore((s) => s.coords);
   const selectedTarget = useHudStore((s) => s.selectedTarget);
   const friends = useHudStore((s) => s.friends);
   const castBar = useHudStore((s) => s.castBar);
@@ -335,13 +339,31 @@ export function GameHud({
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 text-[#271f17]">
-      {/* 顶部栏：左侧角色铭牌 + 中央目标条/传音公告 + 右侧罗盘小地图与江湖任务 */}
+      {/* 顶部栏：左侧角色铭牌与小队面板 + 中央目标条/传音公告 + 右侧罗盘小地图与江湖任务 */}
       <div className="flex items-start justify-between gap-3">
-        <PlayerUnitFrame
-          self={self}
-          showAutoConfig={showAutoConfig}
-          onToggleAutoConfig={() => setShowAutoConfig((v) => !v)}
-        />
+        <div className="flex flex-col items-start gap-2">
+          <PlayerUnitFrame
+            self={self}
+            showAutoConfig={showAutoConfig}
+            onToggleAutoConfig={() => setShowAutoConfig((v) => !v)}
+          />
+          {self.party && (
+            <PartyHudPanel
+              party={self.party}
+              selfId={self.id}
+              selfMapId={self.mapId}
+              selfCoords={coords}
+              selectedTarget={selectedTarget}
+              friendIds={friendIdSet}
+              onSelectTeammate={(id) => onSelectPlayer?.(id) ?? false}
+              onInspectPlayer={(id) => zoneClient.sendInspectPlayer(id)}
+              onNavigateToTeammate={onMinimapMove}
+              onWhisperPlayer={handleWhisperPlayer}
+              onAddFriend={(name) => zoneClient.sendFriendAdd(name)}
+              onOpenPartyModal={() => toggleModal('party')}
+            />
+          )}
+        </div>
 
         {/* 中上目标条与系统飞鸽提示 */}
         <div className="flex flex-1 flex-col items-center gap-2 pt-1">

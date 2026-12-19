@@ -1078,6 +1078,17 @@ export class IsoWorldEngine implements WorldCanvasHandle {
     this.lastHudSyncAt = 0;
   }
 
+  selectPlayerTarget(characterId: string): boolean {
+    const p = this.findPlayerByAnyId(characterId);
+    if (!p || p.isLocal) return false;
+    this.selectedTarget = resolveStickyTarget(this.selectedTarget, {
+      type: 'select',
+      target: { kind: 'player', id: p.charId || p.sessionId },
+    });
+    this.lastHudSyncAt = 0;
+    return true;
+  }
+
   setSelfMeta(meta: WorldSelfMeta): void {
     if (meta.sect) this.localSect = meta.sect;
     if (meta.hotbar) this.localHotbar = meta.hotbar;

@@ -75,6 +75,8 @@ export const WorldCanvas = memo(
         engineRef.current?.triggerSkillHotkey(skillId),
       moveToWorld: (x: number, z: number) => engineRef.current?.moveToWorld(x, z),
       clearSelectedTarget: () => engineRef.current?.clearSelectedTarget(),
+      selectPlayerTarget: (characterId: string) =>
+        engineRef.current?.selectPlayerTarget(characterId) ?? false,
     });
 
     useImperativeHandle(ref, () => stableHandleRef.current, []);

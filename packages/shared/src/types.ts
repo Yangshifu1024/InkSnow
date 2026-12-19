@@ -642,12 +642,17 @@ export interface MapConfig {
 export interface PartyMemberDTO {
   characterId: string;
   name: string;
+  sect?: SectId;
   level: number;
   paragonLevel: number;
   faction: Faction;
   mapId: MapId;
   hp: number;
   maxHp: number;
+  mp?: number;
+  maxMp?: number;
+  x?: number;
+  z?: number;
   isLeader: boolean;
   online: boolean;
 }

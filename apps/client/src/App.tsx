@@ -557,6 +557,9 @@ export function App() {
           onCastSkill={handleCastSkill}
           onMinimapMove={handleMinimapMove}
           onClearTarget={() => hostRef.current?.clearSelectedTarget()}
+          onSelectPlayer={(characterId) =>
+            hostRef.current?.selectPlayerTarget(characterId) ?? false
+          }
         />
       ) : (
         <AuthScreen onEnterWorld={handleEnterWorld} />

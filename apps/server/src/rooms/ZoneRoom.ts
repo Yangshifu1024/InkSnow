@@ -370,12 +370,17 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
     this.deps.parties.registerOnlinePlayer({
       characterId: runtime.characterId,
       name: runtime.name,
+      sect: runtime.sect,
       level: runtime.level,
       paragonLevel: runtime.paragonLevel,
       faction: runtime.faction,
       mapId: runtime.mapId,
       hp: runtime.hp,
       maxHp: runtime.stats.maxHp,
+      mp: runtime.mp,
+      maxMp: runtime.stats.maxMp,
+      x: Number(runtime.x.toFixed(1)),
+      z: Number(runtime.z.toFixed(1)),
       client,
       onPartyChanged: (pid) => {
         runtime.partyId = pid;
@@ -437,12 +442,17 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
         const schema = this.state.players.get(player.sessionId);
         if (schema) this.applyRuntimeToPlayerSchema(player, schema);
         this.deps.parties.updateMemberStats(player.characterId, {
+          sect: player.sect,
           level: player.level,
           paragonLevel: player.paragonLevel,
           faction: player.faction,
           mapId: player.mapId,
           hp: player.hp,
           maxHp: player.stats.maxHp,
+          mp: player.mp,
+          maxMp: player.stats.maxMp,
+          x: Number(player.x.toFixed(1)),
+          z: Number(player.z.toFixed(1)),
         });
         this.sendSelfSnapshot(player);
         if (flushImmediate) {
@@ -1986,7 +1996,24 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       });
 
       this.applyRuntimeToPlayerSchema(player, schema);
+      if (player.partyId) {
+        this.deps.parties.updateMemberStats(player.characterId, {
+          sect: player.sect,
+          level: player.level,
+          paragonLevel: player.paragonLevel,
+          faction: player.faction,
+          mapId: player.mapId,
+          hp: player.hp,
+          maxHp: player.stats.maxHp,
+          mp: player.mp,
+          maxMp: player.stats.maxMp,
+          x: Number(player.x.toFixed(1)),
+          z: Number(player.z.toFixed(1)),
+        });
+      }
     }
+
+    this.deps.parties.flushDirtyPartyBroadcasts(now, 1000);
 
     // 2. 怪物 AI 巡逻 / 追击 / 反击 / 回巢 / 刷新
     tickMonsters({

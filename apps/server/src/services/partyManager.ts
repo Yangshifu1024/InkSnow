@@ -5,6 +5,7 @@ import {
   type MapId,
   type PartyMemberDTO,
   type PartyStateDTO,
+  type SectId,
 } from '@inksnow/shared';
 
 interface PartyMemberRecord extends PartyMemberDTO {
@@ -20,12 +21,17 @@ interface PartyRecord {
 interface OnlineHandle {
   characterId: string;
   name: string;
+  sect?: SectId;
   level: number;
   paragonLevel: number;
   faction: Faction;
   mapId: MapId;
   hp: number;
   maxHp: number;
+  mp?: number;
+  maxMp?: number;
+  x?: number;
+  z?: number;
   client: Client;
   onPartyChanged?: (partyId: string | null) => void;
 }
@@ -35,6 +41,8 @@ export class PartyManager {
   private characterToParty = new Map<string, string>();
   private online = new Map<string, OnlineHandle>();
   private pendingInvites = new Map<string, { partyId: string; inviterName: string; expiresAt: number }>();
+  private dirtyParties = new Set<string>();
+  private lastBroadcastAt = new Map<string, number>();
 
   registerOnlinePlayer(handle: OnlineHandle): void {
     this.online.set(handle.characterId, handle);
@@ -45,12 +53,17 @@ export class PartyManager {
       if (party && member) {
         member.online = true;
         member.client = handle.client;
+        member.sect = handle.sect;
         member.level = handle.level;
         member.paragonLevel = handle.paragonLevel;
         member.faction = handle.faction;
         member.mapId = handle.mapId;
         member.hp = handle.hp;
         member.maxHp = handle.maxHp;
+        member.mp = handle.mp;
+        member.maxMp = handle.maxMp;
+        member.x = handle.x;
+        member.z = handle.z;
         handle.onPartyChanged?.(partyId);
         this.broadcastPartyUpdate(party);
       } else {
@@ -84,7 +97,22 @@ export class PartyManager {
 
   updateMemberStats(
     characterId: string,
-    patch: Partial<Pick<PartyMemberDTO, 'level' | 'paragonLevel' | 'faction' | 'mapId' | 'hp' | 'maxHp'>>,
+    patch: Partial<
+      Pick<
+        PartyMemberDTO,
+        | 'sect'
+        | 'level'
+        | 'paragonLevel'
+        | 'faction'
+        | 'mapId'
+        | 'hp'
+        | 'maxHp'
+        | 'mp'
+        | 'maxMp'
+        | 'x'
+        | 'z'
+      >
+    >,
   ): void {
     const h = this.online.get(characterId);
     if (h) Object.assign(h, patch);
@@ -93,7 +121,37 @@ export class PartyManager {
     const party = this.parties.get(partyId);
     const member = party?.members.get(characterId);
     if (!party || !member) return;
+    const changed =
+      (patch.sect !== undefined && patch.sect !== member.sect) ||
+      (patch.level !== undefined && patch.level !== member.level) ||
+      (patch.paragonLevel !== undefined && patch.paragonLevel !== member.paragonLevel) ||
+      (patch.faction !== undefined && patch.faction !== member.faction) ||
+      (patch.mapId !== undefined && patch.mapId !== member.mapId) ||
+      (patch.hp !== undefined && patch.hp !== member.hp) ||
+      (patch.maxHp !== undefined && patch.maxHp !== member.maxHp) ||
+      (patch.mp !== undefined && patch.mp !== member.mp) ||
+      (patch.maxMp !== undefined && patch.maxMp !== member.maxMp) ||
+      (patch.x !== undefined && Math.abs(patch.x - (member.x ?? patch.x + 1)) >= 0.5) ||
+      (patch.z !== undefined && Math.abs(patch.z - (member.z ?? patch.z + 1)) >= 0.5);
     Object.assign(member, patch);
+    if (changed) {
+      this.dirtyParties.add(partyId);
+    }
+  }
+
+  flushDirtyPartyBroadcasts(now = Date.now(), minIntervalMs = 1000): void {
+    for (const partyId of Array.from(this.dirtyParties)) {
+      const party = this.parties.get(partyId);
+      if (!party) {
+        this.dirtyParties.delete(partyId);
+        this.lastBroadcastAt.delete(partyId);
+        continue;
+      }
+      const last = this.lastBroadcastAt.get(partyId) ?? 0;
+      if (now - last >= minIntervalMs) {
+        this.broadcastPartyUpdate(party, now);
+      }
+    }
   }
 
   getPartyId(characterId: string): string | null {
@@ -136,12 +194,17 @@ export class PartyManager {
           {
             characterId: handle.characterId,
             name: handle.name,
+            sect: handle.sect,
             level: handle.level,
             paragonLevel: handle.paragonLevel,
             faction: handle.faction,
             mapId: handle.mapId,
             hp: handle.hp,
             maxHp: handle.maxHp,
+            mp: handle.mp,
+            maxMp: handle.maxMp,
+            x: handle.x,
+            z: handle.z,
             isLeader: true,
             online: true,
             client: handle.client,
@@ -229,12 +292,17 @@ export class PartyManager {
     party.members.set(characterId, {
       characterId: handle.characterId,
       name: handle.name,
+      sect: handle.sect,
       level: handle.level,
       paragonLevel: handle.paragonLevel,
       faction: handle.faction,
       mapId: handle.mapId,
       hp: handle.hp,
       maxHp: handle.maxHp,
+      mp: handle.mp,
+      maxMp: handle.maxMp,
+      x: handle.x,
+      z: handle.z,
       isLeader: false,
       online: true,
       client: handle.client,
@@ -267,6 +335,8 @@ export class PartyManager {
 
     if (party.members.size === 0) {
       this.parties.delete(party.id);
+      this.dirtyParties.delete(party.id);
+      this.lastBroadcastAt.delete(party.id);
       return { ok: true, message: '已离开队伍（队伍已解散）' };
     }
 
@@ -331,12 +401,17 @@ export class PartyManager {
       members: Array.from(party.members.values()).map((m) => ({
         characterId: m.characterId,
         name: m.name,
+        sect: m.sect,
         level: m.level,
         paragonLevel: m.paragonLevel,
         faction: m.faction,
         mapId: m.mapId,
         hp: m.hp,
         maxHp: m.maxHp,
+        mp: m.mp,
+        maxMp: m.maxMp,
+        x: m.x,
+        z: m.z,
         isLeader: m.isLeader,
         online: m.online,
       })),
@@ -352,7 +427,9 @@ export class PartyManager {
     return undefined;
   }
 
-  private broadcastPartyUpdate(party: PartyRecord): void {
+  private broadcastPartyUpdate(party: PartyRecord, now = Date.now()): void {
+    this.dirtyParties.delete(party.id);
+    this.lastBroadcastAt.set(party.id, now);
     const dto = this.toPartyDTO(party);
     for (const m of party.members.values()) {
       m.client?.send('party_update', { party: dto });
