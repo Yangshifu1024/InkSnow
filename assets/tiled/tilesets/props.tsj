@@ -1,0 +1,1034 @@
+{
+  "columns": 0,
+  "grid": {
+    "height": 1,
+    "orientation": "orthogonal",
+    "width": 1
+  },
+  "margin": 0,
+  "name": "props",
+  "objectalignment": "bottom",
+  "spacing": 0,
+  "tilecount": 26,
+  "tiledversion": "1.12.2",
+  "tileheight": 393,
+  "tiles": [
+    {
+      "id": 0,
+      "image": "../../../apps/client/public/assets/iso/props/bamboo.png",
+      "imageheight": 320,
+      "imagewidth": 236,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "bamboo"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.91
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 4.4
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "image": "../../../apps/client/public/assets/iso/props/boulder.png",
+      "imageheight": 232,
+      "imagewidth": 280,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "boulder"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.85
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 3.8
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "image": "../../../apps/client/public/assets/iso/props/camellia_bush.png",
+      "imageheight": 215,
+      "imagewidth": 260,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "camellia_bush"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.88
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 2.5
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "image": "../../../apps/client/public/assets/iso/props/camp_fire.png",
+      "imageheight": 225,
+      "imagewidth": 250,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "camp_fire"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.84
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 2.6
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "image": "../../../apps/client/public/assets/iso/props/fern.png",
+      "imageheight": 195,
+      "imagewidth": 230,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "fern"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.88
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 2.2
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "image": "../../../apps/client/public/assets/iso/props/flower_shrub.png",
+      "imageheight": 219,
+      "imagewidth": 260,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "flower_shrub"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.88
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 2.7
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "image": "../../../apps/client/public/assets/iso/props/goods_chest.png",
+      "imageheight": 250,
+      "imagewidth": 260,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "goods_chest"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.86
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 2.6
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "image": "../../../apps/client/public/assets/iso/props/lantern.png",
+      "imageheight": 260,
+      "imagewidth": 116,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "lantern"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.92
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 1.6
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "image": "../../../apps/client/public/assets/iso/props/maple_tree.png",
+      "imageheight": 346,
+      "imagewidth": 380,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "maple_tree"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.92
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 6.5
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "image": "../../../apps/client/public/assets/iso/props/maple_tree_gold.png",
+      "imageheight": 351,
+      "imagewidth": 380,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "maple_tree_gold"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.92
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 6.5
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "image": "../../../apps/client/public/assets/iso/props/moon_gate.png",
+      "imageheight": 393,
+      "imagewidth": 420,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "moon_gate"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.82
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 12.2
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "image": "../../../apps/client/public/assets/iso/props/moss_rock.png",
+      "imageheight": 156,
+      "imagewidth": 240,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "moss_rock"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.84
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 2.6
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "image": "../../../apps/client/public/assets/iso/props/oak_tree.png",
+      "imageheight": 365,
+      "imagewidth": 380,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "oak_tree"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.92
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 6.6
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "image": "../../../apps/client/public/assets/iso/props/peach_tree.png",
+      "imageheight": 326,
+      "imagewidth": 380,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "peach_tree"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.92
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 6.6
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "image": "../../../apps/client/public/assets/iso/props/peony_pot.png",
+      "imageheight": 240,
+      "imagewidth": 192,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "peony_pot"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.89
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 1.9
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "image": "../../../apps/client/public/assets/iso/props/pine_tree.png",
+      "imageheight": 269,
+      "imagewidth": 380,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "pine_tree"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.92
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 6.5
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "image": "../../../apps/client/public/assets/iso/props/plum_bonsai.png",
+      "imageheight": 240,
+      "imagewidth": 217,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "plum_bonsai"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.89
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 2
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "image": "../../../apps/client/public/assets/iso/props/reed.png",
+      "imageheight": 250,
+      "imagewidth": 212,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "reed"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.9
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 2.6
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "image": "../../../apps/client/public/assets/iso/props/stone_lion_l.png",
+      "imageheight": 260,
+      "imagewidth": 185,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "stone_lion_l"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.88
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 2.4
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "image": "../../../apps/client/public/assets/iso/props/stone_lion_r.png",
+      "imageheight": 260,
+      "imagewidth": 185,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "stone_lion_r"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.88
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 2.4
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "image": "../../../apps/client/public/assets/iso/props/tall_grass.png",
+      "imageheight": 167,
+      "imagewidth": 230,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "tall_grass"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.88
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 2.3
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "image": "../../../apps/client/public/assets/iso/props/tea_table.png",
+      "imageheight": 239,
+      "imagewidth": 280,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "tea_table"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.86
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 3.4
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "image": "../../../apps/client/public/assets/iso/props/trail_sign.png",
+      "imageheight": 240,
+      "imagewidth": 170,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "trail_sign"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.92
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 2.2
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "image": "../../../apps/client/public/assets/iso/props/weapon_rack.png",
+      "imageheight": 280,
+      "imagewidth": 207,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "weapon_rack"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.88
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 3
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "image": "../../../apps/client/public/assets/iso/props/wildflower_yellow.png",
+      "imageheight": 157,
+      "imagewidth": 220,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "wildflower_yellow"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.88
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 2.1
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "image": "../../../apps/client/public/assets/iso/props/willow_tree.png",
+      "imageheight": 380,
+      "imagewidth": 374,
+      "type": "prop",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "willow_tree"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "prop"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.92
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 6.2
+        },
+        {
+          "name": "sway",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    }
+  ],
+  "tilewidth": 420,
+  "type": "tileset",
+  "version": "1.10"
+}

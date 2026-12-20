@@ -7,6 +7,7 @@ import {
   MAP_ORDER,
   MONSTER_TEMPLATES,
   getNpcsForMap,
+  isPointInsideStaticCollider,
   isSelfCenteredAoeSkill,
   worldToIsoScreen,
 } from '@inksnow/shared';
@@ -1504,5 +1505,25 @@ describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
     expect(visibleAtOrigin).toContain('chunk_3_4');
     expect(visibleAtOrigin).not.toContain('chunk_0_3');
     expect(visibleAtOrigin).not.toContain('chunk_7_4');
+  });
+
+  it('validates all 11 Tiled-compiled runtime map JSONs and NPC collider clearance', () => {
+    const publicDir = resolve(process.cwd(), 'public');
+    for (const mapId of MAP_ORDER) {
+      const mapPath = resolve(publicDir, `assets/iso/maps/${mapId}.json`);
+      expect(existsSync(mapPath), `missing compiled map JSON: ${mapPath}`).toBe(true);
+      const data = JSON.parse(readFileSync(mapPath, 'utf8'));
+      expect(data.mapId).toBe(mapId);
+      expect(Array.isArray(data.zones) && data.zones.length >= 1).toBe(true);
+      expect(Array.isArray(data.props) && data.props.length > 0).toBe(true);
+      expect(Array.isArray(data.decals) && data.decals.length > 0).toBe(true);
+      expect(Array.isArray(data.blockedCells) && data.blockedCells.length > 0).toBe(true);
+      for (const npc of getNpcsForMap(mapId)) {
+        expect(
+          isPointInsideStaticCollider(mapId, npc.x, npc.z),
+          `${mapId} NPC ${npc.id} overlaps static collider`,
+        ).toBe(false);
+      }
+    }
   });
 });

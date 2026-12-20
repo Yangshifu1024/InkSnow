@@ -1,0 +1,356 @@
+{
+  "columns": 0,
+  "grid": {
+    "height": 1,
+    "orientation": "orthogonal",
+    "width": 1
+  },
+  "margin": 0,
+  "name": "tiles",
+  "objectalignment": "bottom",
+  "spacing": 0,
+  "tilecount": 14,
+  "tiledversion": "1.12.2",
+  "tileheight": 512,
+  "tiles": [
+    {
+      "id": 0,
+      "image": "../../../apps/client/public/assets/iso/tiles/autumn_leaf_pattern.png",
+      "imageheight": 512,
+      "imagewidth": 512,
+      "type": "tile",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "autumn_leaf"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "tile"
+        },
+        {
+          "name": "tileScale",
+          "type": "float",
+          "value": 0.54
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "image": "../../../apps/client/public/assets/iso/tiles/bamboo_moss_pattern.png",
+      "imageheight": 512,
+      "imagewidth": 512,
+      "type": "tile",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "bamboo_moss"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "tile"
+        },
+        {
+          "name": "tileScale",
+          "type": "float",
+          "value": 0.54
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "image": "../../../apps/client/public/assets/iso/tiles/barren_rock_pattern.png",
+      "imageheight": 512,
+      "imagewidth": 512,
+      "type": "tile",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "barren_rock"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "tile"
+        },
+        {
+          "name": "tileScale",
+          "type": "float",
+          "value": 0.78
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "image": "../../../apps/client/public/assets/iso/tiles/creek_water_pattern.png",
+      "imageheight": 512,
+      "imagewidth": 512,
+      "type": "tile",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "creek_water"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "tile"
+        },
+        {
+          "name": "tileScale",
+          "type": "float",
+          "value": 0.65
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "image": "../../../apps/client/public/assets/iso/tiles/earth_pattern.png",
+      "imageheight": 512,
+      "imagewidth": 512,
+      "type": "tile",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "earth"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "tile"
+        },
+        {
+          "name": "tileScale",
+          "type": "float",
+          "value": 0.52
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "image": "../../../apps/client/public/assets/iso/tiles/forge_ochre_pattern.png",
+      "imageheight": 512,
+      "imagewidth": 512,
+      "type": "tile",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "forge_ochre"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "tile"
+        },
+        {
+          "name": "tileScale",
+          "type": "float",
+          "value": 0.56
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "image": "../../../apps/client/public/assets/iso/tiles/grass_pattern.png",
+      "imageheight": 512,
+      "imagewidth": 512,
+      "type": "tile",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "grass"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "tile"
+        },
+        {
+          "name": "tileScale",
+          "type": "float",
+          "value": 0.56
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "image": "../../../apps/client/public/assets/iso/tiles/lava_stream_pattern.png",
+      "imageheight": 512,
+      "imagewidth": 512,
+      "type": "tile",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "lava_stream"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "tile"
+        },
+        {
+          "name": "tileScale",
+          "type": "float",
+          "value": 0.62
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "image": "../../../apps/client/public/assets/iso/tiles/marsh_flower_pattern.png",
+      "imageheight": 512,
+      "imagewidth": 512,
+      "type": "tile",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "marsh_flower"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "tile"
+        },
+        {
+          "name": "tileScale",
+          "type": "float",
+          "value": 0.54
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "image": "../../../apps/client/public/assets/iso/tiles/pine_forest_pattern.png",
+      "imageheight": 512,
+      "imagewidth": 512,
+      "type": "tile",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "pine_forest"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "tile"
+        },
+        {
+          "name": "tileScale",
+          "type": "float",
+          "value": 0.56
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "image": "../../../apps/client/public/assets/iso/tiles/snow_field_pattern.png",
+      "imageheight": 512,
+      "imagewidth": 512,
+      "type": "tile",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "snow_field"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "tile"
+        },
+        {
+          "name": "tileScale",
+          "type": "float",
+          "value": 0.56
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "image": "../../../apps/client/public/assets/iso/tiles/snow_stone_pattern.png",
+      "imageheight": 512,
+      "imagewidth": 512,
+      "type": "tile",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "snow_stone"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "tile"
+        },
+        {
+          "name": "tileScale",
+          "type": "float",
+          "value": 0.54
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "image": "../../../apps/client/public/assets/iso/tiles/stone_pattern.png",
+      "imageheight": 512,
+      "imagewidth": 512,
+      "type": "tile",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "stone"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "tile"
+        },
+        {
+          "name": "tileScale",
+          "type": "float",
+          "value": 0.42
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "image": "../../../apps/client/public/assets/iso/tiles/waterfall_stone_pattern.png",
+      "imageheight": 512,
+      "imagewidth": 512,
+      "type": "tile",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "waterfall_stone"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "tile"
+        },
+        {
+          "name": "tileScale",
+          "type": "float",
+          "value": 0.56
+        }
+      ]
+    }
+  ],
+  "tilewidth": 512,
+  "type": "tileset",
+  "version": "1.10"
+}

@@ -10,6 +10,7 @@ export * from './constants/assets.js';
 export * from './constants/sect_skills.js';
 export * from './constants/sect_items.js';
 export * from './collision.js';
+export * from './generated/tiledMaps.js';
 export * from './isoMap.js';
 export * from './formulas.js';
 export * from './autoSettings.js';

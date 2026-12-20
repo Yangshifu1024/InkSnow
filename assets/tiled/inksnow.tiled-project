@@ -1,0 +1,28 @@
+{
+  "automappingRulesFile": "",
+  "commands": [],
+  "compatibilityVersion": 1100,
+  "extensionsPath": "",
+  "folders": [
+    "maps",
+    "tilesets"
+  ],
+  "properties": [
+    {
+      "name": "project",
+      "type": "string",
+      "value": "InkSnow"
+    },
+    {
+      "name": "worldMetersPerTile",
+      "type": "int",
+      "value": 2
+    },
+    {
+      "name": "pxPerMeter",
+      "type": "int",
+      "value": 28
+    }
+  ],
+  "propertyTypes": []
+}

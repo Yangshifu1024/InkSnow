@@ -1,0 +1,81 @@
+{
+  "columns": 4,
+  "image": "collision_flags.png",
+  "imageheight": 56,
+  "imagewidth": 448,
+  "margin": 0,
+  "name": "collision_flags",
+  "spacing": 0,
+  "tilecount": 4,
+  "tiledversion": "1.12.2",
+  "tileheight": 56,
+  "tiles": [
+    {
+      "id": 0,
+      "type": "walkable_override",
+      "properties": [
+        {
+          "name": "overrideKind",
+          "type": "string",
+          "value": "walkable_override"
+        },
+        {
+          "name": "cellFlag",
+          "type": "int",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "type": "blocked",
+      "properties": [
+        {
+          "name": "overrideKind",
+          "type": "string",
+          "value": "blocked"
+        },
+        {
+          "name": "cellFlag",
+          "type": "int",
+          "value": 32
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "water",
+      "properties": [
+        {
+          "name": "overrideKind",
+          "type": "string",
+          "value": "water"
+        },
+        {
+          "name": "cellFlag",
+          "type": "int",
+          "value": 64
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "los_blocked",
+      "properties": [
+        {
+          "name": "overrideKind",
+          "type": "string",
+          "value": "los_blocked"
+        },
+        {
+          "name": "cellFlag",
+          "type": "int",
+          "value": 96
+        }
+      ]
+    }
+  ],
+  "tilewidth": 112,
+  "type": "tileset",
+  "version": "1.10"
+}

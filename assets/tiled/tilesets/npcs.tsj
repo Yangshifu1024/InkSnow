@@ -1,0 +1,1644 @@
+{
+  "columns": 0,
+  "grid": {
+    "height": 1,
+    "orientation": "orthogonal",
+    "width": 1
+  },
+  "margin": 0,
+  "name": "npcs",
+  "objectalignment": "bottom",
+  "spacing": 0,
+  "tilecount": 56,
+  "tiledversion": "1.12.2",
+  "tileheight": 260,
+  "tiles": [
+    {
+      "id": 0,
+      "image": "../../../apps/client/public/assets/iso/npcs/bai_hexian.png",
+      "imageheight": 260,
+      "imagewidth": 126,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "bai_hexian"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "image": "../../../apps/client/public/assets/iso/npcs/bai_zhirou.png",
+      "imageheight": 260,
+      "imagewidth": 123,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "bai_zhirou"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "image": "../../../apps/client/public/assets/iso/npcs/ding_liehuo.png",
+      "imageheight": 260,
+      "imagewidth": 159,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "ding_liehuo"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "image": "../../../apps/client/public/assets/iso/npcs/feng_zhuxue.png",
+      "imageheight": 260,
+      "imagewidth": 158,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "feng_zhuxue"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "image": "../../../apps/client/public/assets/iso/npcs/gongshu_tie.png",
+      "imageheight": 260,
+      "imagewidth": 136,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "gongshu_tie"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "image": "../../../apps/client/public/assets/iso/npcs/gu_qingchuan.png",
+      "imageheight": 200,
+      "imagewidth": 97,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "gu_qingchuan"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "image": "../../../apps/client/public/assets/iso/npcs/han_tiejiang.png",
+      "imageheight": 260,
+      "imagewidth": 173,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "han_tiejiang"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "image": "../../../apps/client/public/assets/iso/npcs/hong_xiuniang.png",
+      "imageheight": 260,
+      "imagewidth": 135,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "hong_xiuniang"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "image": "../../../apps/client/public/assets/iso/npcs/hu_yitie.png",
+      "imageheight": 260,
+      "imagewidth": 158,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "hu_yitie"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "image": "../../../apps/client/public/assets/iso/npcs/hua_xiaoman.png",
+      "imageheight": 200,
+      "imagewidth": 99,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "hua_xiaoman"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "image": "../../../apps/client/public/assets/iso/npcs/huo_zhongchui.png",
+      "imageheight": 260,
+      "imagewidth": 187,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "huo_zhongchui"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "image": "../../../apps/client/public/assets/iso/npcs/jiang_zhulang.png",
+      "imageheight": 260,
+      "imagewidth": 150,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "jiang_zhulang"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "image": "../../../apps/client/public/assets/iso/npcs/jin_wuque.png",
+      "imageheight": 260,
+      "imagewidth": 165,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "jin_wuque"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "image": "../../../apps/client/public/assets/iso/npcs/lei_zhenzi.png",
+      "imageheight": 260,
+      "imagewidth": 208,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "lei_zhenzi"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "image": "../../../apps/client/public/assets/iso/npcs/lie_qianshan.png",
+      "imageheight": 200,
+      "imagewidth": 92,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "lie_qianshan"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "image": "../../../apps/client/public/assets/iso/npcs/lin_shufeng.png",
+      "imageheight": 260,
+      "imagewidth": 172,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "lin_shufeng"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "image": "../../../apps/client/public/assets/iso/npcs/ling_shuanghua.png",
+      "imageheight": 260,
+      "imagewidth": 142,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "ling_shuanghua"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "image": "../../../apps/client/public/assets/iso/npcs/liu_ruyan.png",
+      "imageheight": 200,
+      "imagewidth": 92,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "liu_ruyan"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "image": "../../../apps/client/public/assets/iso/npcs/liu_yanyu.png",
+      "imageheight": 260,
+      "imagewidth": 133,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "liu_yanyu"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "image": "../../../apps/client/public/assets/iso/npcs/lu_feiyu.png",
+      "imageheight": 200,
+      "imagewidth": 94,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "lu_feiyu"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "image": "../../../apps/client/public/assets/iso/npcs/lu_sanchui.png",
+      "imageheight": 200,
+      "imagewidth": 93,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "lu_sanchui"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "image": "../../../apps/client/public/assets/iso/npcs/mo_canghai.png",
+      "imageheight": 260,
+      "imagewidth": 170,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "mo_canghai"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "image": "../../../apps/client/public/assets/iso/npcs/mo_shusheng.png",
+      "imageheight": 260,
+      "imagewidth": 137,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "mo_shusheng"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "image": "../../../apps/client/public/assets/iso/npcs/mo_xiaoqiao.png",
+      "imageheight": 260,
+      "imagewidth": 130,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "mo_xiaoqiao"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "image": "../../../apps/client/public/assets/iso/npcs/mu_wanqing.png",
+      "imageheight": 260,
+      "imagewidth": 122,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "mu_wanqing"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "image": "../../../apps/client/public/assets/iso/npcs/ouye_ming.png",
+      "imageheight": 260,
+      "imagewidth": 155,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "ouye_ming"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "image": "../../../apps/client/public/assets/iso/npcs/qian_baiwan.png",
+      "imageheight": 260,
+      "imagewidth": 164,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "qian_baiwan"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "image": "../../../apps/client/public/assets/iso/npcs/qian_manguan.png",
+      "imageheight": 200,
+      "imagewidth": 96,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "qian_manguan"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "image": "../../../apps/client/public/assets/iso/npcs/qin_polu.png",
+      "imageheight": 260,
+      "imagewidth": 161,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "qin_polu"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "image": "../../../apps/client/public/assets/iso/npcs/shen_mozhu.png",
+      "imageheight": 260,
+      "imagewidth": 124,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "shen_mozhu"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "image": "../../../apps/client/public/assets/iso/npcs/shen_qingya.png",
+      "imageheight": 200,
+      "imagewidth": 92,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "shen_qingya"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "image": "../../../apps/client/public/assets/iso/npcs/shen_tingxue.png",
+      "imageheight": 260,
+      "imagewidth": 123,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "shen_tingxue"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "image": "../../../apps/client/public/assets/iso/npcs/shen_xingyuan.png",
+      "imageheight": 200,
+      "imagewidth": 96,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "shen_xingyuan"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "image": "../../../apps/client/public/assets/iso/npcs/shi_gandang.png",
+      "imageheight": 260,
+      "imagewidth": 155,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "shi_gandang"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "image": "../../../apps/client/public/assets/iso/npcs/shui_ruyu.png",
+      "imageheight": 260,
+      "imagewidth": 110,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "shui_ruyu"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "image": "../../../apps/client/public/assets/iso/npcs/situ_jian.png",
+      "imageheight": 260,
+      "imagewidth": 154,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "situ_jian"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "image": "../../../apps/client/public/assets/iso/npcs/song_renbo.png",
+      "imageheight": 260,
+      "imagewidth": 173,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "song_renbo"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "image": "../../../apps/client/public/assets/iso/npcs/su_jinniang.png",
+      "imageheight": 200,
+      "imagewidth": 80,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "su_jinniang"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "image": "../../../apps/client/public/assets/iso/npcs/su_lingxi.png",
+      "imageheight": 260,
+      "imagewidth": 153,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "su_lingxi"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "image": "../../../apps/client/public/assets/iso/npcs/tie_bailian.png",
+      "imageheight": 260,
+      "imagewidth": 165,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "tie_bailian"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "image": "../../../apps/client/public/assets/iso/npcs/tie_qianchui.png",
+      "imageheight": 200,
+      "imagewidth": 153,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "tie_qianchui"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "image": "../../../apps/client/public/assets/iso/npcs/wanbaolou_xiaoer.png",
+      "imageheight": 260,
+      "imagewidth": 121,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "wanbaolou_xiaoer"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "image": "../../../apps/client/public/assets/iso/npcs/wei_changqing.png",
+      "imageheight": 260,
+      "imagewidth": 143,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "wei_changqing"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "image": "../../../apps/client/public/assets/iso/npcs/wen_qingxue.png",
+      "imageheight": 200,
+      "imagewidth": 103,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "wen_qingxue"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "image": "../../../apps/client/public/assets/iso/npcs/wuji_jieyinshi.png",
+      "imageheight": 260,
+      "imagewidth": 179,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "wuji_jieyinshi"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "image": "../../../apps/client/public/assets/iso/npcs/xue_wanjin.png",
+      "imageheight": 260,
+      "imagewidth": 170,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "xue_wanjin"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "image": "../../../apps/client/public/assets/iso/npcs/xue_zhongsong.png",
+      "imageheight": 260,
+      "imagewidth": 181,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "xue_zhongsong"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 47,
+      "image": "../../../apps/client/public/assets/iso/npcs/xuejing_xingshang.png",
+      "imageheight": 260,
+      "imagewidth": 197,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "xuejing_xingshang"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 48,
+      "image": "../../../apps/client/public/assets/iso/npcs/yan_ruobing.png",
+      "imageheight": 260,
+      "imagewidth": 153,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "yan_ruobing"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 49,
+      "image": "../../../apps/client/public/assets/iso/npcs/yao_zhanglao.png",
+      "imageheight": 260,
+      "imagewidth": 144,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "yao_zhanglao"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 50,
+      "image": "../../../apps/client/public/assets/iso/npcs/ye_zhiqiu.png",
+      "imageheight": 260,
+      "imagewidth": 152,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "ye_zhiqiu"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 51,
+      "image": "../../../apps/client/public/assets/iso/npcs/yue_zhenshan.png",
+      "imageheight": 260,
+      "imagewidth": 166,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "yue_zhenshan"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 52,
+      "image": "../../../apps/client/public/assets/iso/npcs/yun_xiaoyao.png",
+      "imageheight": 260,
+      "imagewidth": 153,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "yun_xiaoyao"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 53,
+      "image": "../../../apps/client/public/assets/iso/npcs/zhou_butou.png",
+      "imageheight": 200,
+      "imagewidth": 90,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "zhou_butou"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 54,
+      "image": "../../../apps/client/public/assets/iso/npcs/zhu_qingyun.png",
+      "imageheight": 260,
+      "imagewidth": 138,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "zhu_qingyun"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    },
+    {
+      "id": 55,
+      "image": "../../../apps/client/public/assets/iso/npcs/zhu_suanpan.png",
+      "imageheight": 260,
+      "imagewidth": 134,
+      "type": "npc",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "zhu_suanpan"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "npc"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.94
+        }
+      ]
+    }
+  ],
+  "tilewidth": 208,
+  "type": "tileset",
+  "version": "1.10"
+}

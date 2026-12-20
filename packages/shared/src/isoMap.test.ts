@@ -8,6 +8,9 @@ import {
   TAOXI_BRIDGES,
   TAOXI_CREEK_HALF_WIDTH,
   TAOXI_STRONGHOLDS,
+  TILED_COMPILED_MAP_IDS,
+  TILED_MAP_COLLIDERS,
+  TILED_MAP_RIVER_SPECS,
   WORLD_MAPS,
   buildIsoMapData,
   getMapRiverPolyline,
@@ -518,5 +521,35 @@ describe('@inksnow/shared isoMap projection & A* navigation', () => {
     }
 
     expect(totalNpcs).toBe(56);
+  });
+
+  it('exposes compiled Tiled single-source-of-truth colliders and river specs for all 11 maps', () => {
+    expect(TILED_COMPILED_MAP_IDS).toEqual(MAP_ORDER);
+    const riverMaps = [
+      'cuisong_forest',
+      'redmaple_valley',
+      'waterfall_plank',
+      'bamboo_mist',
+      'herb_marsh',
+      'crimson_forge',
+      'snow_summit',
+      'paragon_realm',
+    ] as const;
+
+    for (const mapId of MAP_ORDER) {
+      const cols = TILED_MAP_COLLIDERS[mapId];
+      expect(cols, `${mapId} missing in TILED_MAP_COLLIDERS`).toBeDefined();
+      expect(cols!.length, `${mapId} colliders should be non-empty`).toBeGreaterThan(0);
+      expect(getMapStaticColliders(mapId)).toBe(cols);
+    }
+
+    for (const mapId of riverMaps) {
+      const river = TILED_MAP_RIVER_SPECS[mapId];
+      expect(river, `${mapId} missing in TILED_MAP_RIVER_SPECS`).toBeDefined();
+      expect(river!.controlPoints.length).toBeGreaterThanOrEqual(2);
+      expect(river!.bridges.length).toBeGreaterThanOrEqual(2);
+      expect(getMapRiverSpec(mapId)).toBe(river);
+    }
+    expect(TILED_MAP_RIVER_SPECS.snowlisten_pass).toBeUndefined();
   });
 });

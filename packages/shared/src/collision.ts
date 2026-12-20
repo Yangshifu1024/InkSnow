@@ -1,4 +1,5 @@
 import { WORLD_MAPS } from './constants/maps.js';
+import { TILED_MAP_COLLIDERS, TILED_MAP_RIVER_SPECS } from './generated/tiledMaps.js';
 import type { MapId } from './types.js';
 
 export interface Vec2 {
@@ -690,6 +691,8 @@ export const PARAGON_REALM_STATIC_COLLIDERS: readonly MapStaticCollider[] = [
 ];
 
 export function getMapRiverSpec(mapId: MapId): RiverChannelSpec | null {
+  const tiled = TILED_MAP_RIVER_SPECS[mapId];
+  if (tiled) return tiled;
   if (mapId === 'cuisong_forest') return CUISONG_FOREST_RIVER;
   if (mapId === 'redmaple_valley') return REDMAPLE_VALLEY_RIVER;
   if (mapId === 'waterfall_plank') return WATERFALL_PLANK_RIVER;
@@ -723,6 +726,8 @@ export const CUISONG_FOREST_STATIC_COLLIDERS: readonly MapStaticCollider[] = [
 ];
 
 export function getMapStaticColliders(mapId: MapId): readonly MapStaticCollider[] {
+  const tiled = TILED_MAP_COLLIDERS[mapId];
+  if (tiled) return tiled;
   if (mapId === 'starter_village') return STARTER_VILLAGE_BUILDING_COLLIDERS;
   if (mapId === 'taoxi_road') return TAOXI_ROAD_STATIC_COLLIDERS;
   if (mapId === 'cuisong_forest') return CUISONG_FOREST_STATIC_COLLIDERS;

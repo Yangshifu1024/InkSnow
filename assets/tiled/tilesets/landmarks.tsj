@@ -1,0 +1,3686 @@
+{
+  "columns": 0,
+  "grid": {
+    "height": 1,
+    "orientation": "orthogonal",
+    "width": 1
+  },
+  "margin": 0,
+  "name": "landmarks",
+  "objectalignment": "bottom",
+  "spacing": 0,
+  "tilecount": 94,
+  "tiledversion": "1.12.2",
+  "tileheight": 660,
+  "tiles": [
+    {
+      "id": 0,
+      "image": "../../../apps/client/public/assets/iso/landmarks/bm_bagua_altar.png",
+      "imageheight": 451,
+      "imagewidth": 620,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "bm_bagua_altar"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.62
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 28
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "八卦阵坛"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "image": "../../../apps/client/public/assets/iso/landmarks/bm_bamboo_bridge_ew.png",
+      "imageheight": 376,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "bm_bamboo_bridge_ew"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 18.8
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "翠竹拱桥"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "image": "../../../apps/client/public/assets/iso/landmarks/bm_bamboo_bridge_ns.png",
+      "imageheight": 376,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "bm_bamboo_bridge_ns"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 18.8
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "翠竹拱桥"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "image": "../../../apps/client/public/assets/iso/landmarks/bm_bamboo_ridge_1.png",
+      "imageheight": 438,
+      "imagewidth": 660,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "bm_bamboo_ridge_1"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.8
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 56
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "烟雨竹峰"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "image": "../../../apps/client/public/assets/iso/landmarks/bm_bamboo_ridge_2.png",
+      "imageheight": 222,
+      "imagewidth": 640,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "bm_bamboo_ridge_2"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.8
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 54
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "翠竹双岭"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "image": "../../../apps/client/public/assets/iso/landmarks/bm_mechanism_forge.png",
+      "imageheight": 538,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "bm_mechanism_forge"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.82
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 12
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "机关锻坊"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "image": "../../../apps/client/public/assets/iso/landmarks/bm_mechanism_pillar.png",
+      "imageheight": 420,
+      "imagewidth": 162,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "bm_mechanism_pillar"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.92
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 3.4
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "木甲阵柱"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "image": "../../../apps/client/public/assets/iso/landmarks/cf_blast_furnace.png",
+      "imageheight": 560,
+      "imagewidth": 470,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "cf_blast_furnace"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.84
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 14.5
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "天工高炉"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "image": "../../../apps/client/public/assets/iso/landmarks/cf_iron_bridge_ew.png",
+      "imageheight": 415,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "cf_iron_bridge_ew"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 18.8
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "玄铁拱桥"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "image": "../../../apps/client/public/assets/iso/landmarks/cf_iron_bridge_ns.png",
+      "imageheight": 415,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "cf_iron_bridge_ns"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 18.8
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "玄铁拱桥"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "image": "../../../apps/client/public/assets/iso/landmarks/cf_ore_cart.png",
+      "imageheight": 349,
+      "imagewidth": 420,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "cf_ore_cart"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.84
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 6.4
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "赤金矿车"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "image": "../../../apps/client/public/assets/iso/landmarks/cf_redgold_peak_1.png",
+      "imageheight": 348,
+      "imagewidth": 660,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "cf_redgold_peak_1"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.8
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 56
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "赤金孤峰"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "image": "../../../apps/client/public/assets/iso/landmarks/cf_redgold_peak_2.png",
+      "imageheight": 183,
+      "imagewidth": 640,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "cf_redgold_peak_2"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.8
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 54
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "赤金双岭"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "image": "../../../apps/client/public/assets/iso/landmarks/cf_sky_furnace_altar.png",
+      "imageheight": 442,
+      "imagewidth": 620,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "cf_sky_furnace_altar"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.6
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 28
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "天炉台"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "image": "../../../apps/client/public/assets/iso/landmarks/cs_bear_cavern.png",
+      "imageheight": 569,
+      "imagewidth": 620,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "cs_bear_cavern"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.78
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 22
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "巨熊林洞"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "image": "../../../apps/client/public/assets/iso/landmarks/cs_broken_pine_altar.png",
+      "imageheight": 575,
+      "imagewidth": 620,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "cs_broken_pine_altar"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.68
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 24
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "断松岗石台"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "image": "../../../apps/client/public/assets/iso/landmarks/cs_giant_pine.png",
+      "imageheight": 516,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "cs_giant_pine"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.88
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 13.5
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "苍松古树"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "image": "../../../apps/client/public/assets/iso/landmarks/cs_herb_stall.png",
+      "imageheight": 421,
+      "imagewidth": 440,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "cs_herb_stall"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.84
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 7.4
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "山草堂药摊"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "image": "../../../apps/client/public/assets/iso/landmarks/cs_log_bridge_ew.png",
+      "imageheight": 361,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "cs_log_bridge_ew"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 18.8
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "松木拱桥"
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "image": "../../../apps/client/public/assets/iso/landmarks/cs_log_bridge_ns.png",
+      "imageheight": 361,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "cs_log_bridge_ns"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 18.8
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "松木拱桥"
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "image": "../../../apps/client/public/assets/iso/landmarks/cs_pine_ridge_1.png",
+      "imageheight": 252,
+      "imagewidth": 660,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "cs_pine_ridge_1"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.82
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 58
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "翠松主峰"
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "image": "../../../apps/client/public/assets/iso/landmarks/cs_pine_ridge_2.png",
+      "imageheight": 238,
+      "imagewidth": 640,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "cs_pine_ridge_2"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.82
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 52
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "翠松双岭"
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "image": "../../../apps/client/public/assets/iso/landmarks/hm_boardwalk_ew.png",
+      "imageheight": 363,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "hm_boardwalk_ew"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 18.8
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "灵泽木栈桥"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "image": "../../../apps/client/public/assets/iso/landmarks/hm_boardwalk_ns.png",
+      "imageheight": 363,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "hm_boardwalk_ns"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 18.8
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "灵泽木栈桥"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "image": "../../../apps/client/public/assets/iso/landmarks/hm_floral_hill_1.png",
+      "imageheight": 367,
+      "imagewidth": 660,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "hm_floral_hill_1"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.8
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 56
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "百草花丘"
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "image": "../../../apps/client/public/assets/iso/landmarks/hm_floral_hill_2.png",
+      "imageheight": 225,
+      "imagewidth": 640,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "hm_floral_hill_2"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.8
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 54
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "芳泽双坡"
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "image": "../../../apps/client/public/assets/iso/landmarks/hm_giant_lotus.png",
+      "imageheight": 392,
+      "imagewidth": 420,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "hm_giant_lotus"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.82
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 6.6
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "碧玉灵莲簇"
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "image": "../../../apps/client/public/assets/iso/landmarks/hm_herb_rack.png",
+      "imageheight": 440,
+      "imagewidth": 371,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "hm_herb_rack"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.86
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 6.4
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "百草晒药架"
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "image": "../../../apps/client/public/assets/iso/landmarks/hm_spirit_pool.png",
+      "imageheight": 467,
+      "imagewidth": 620,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "hm_spirit_pool"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.6
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 28
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "灵王莲池"
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "image": "../../../apps/client/public/assets/iso/landmarks/pr_ice_obelisk.png",
+      "imageheight": 440,
+      "imagewidth": 149,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "pr_ice_obelisk"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.9
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 3.4
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "冰晶剑碑"
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "image": "../../../apps/client/public/assets/iso/landmarks/pr_jade_bridge_ew.png",
+      "imageheight": 348,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "pr_jade_bridge_ew"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 18.8
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "白玉冰桥"
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "image": "../../../apps/client/public/assets/iso/landmarks/pr_jade_bridge_ns.png",
+      "imageheight": 348,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "pr_jade_bridge_ns"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 18.8
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "白玉冰桥"
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "image": "../../../apps/client/public/assets/iso/landmarks/pr_wuji_altar.png",
+      "imageheight": 463,
+      "imagewidth": 640,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "pr_wuji_altar"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.6
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 34
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "无极雪坛"
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "image": "../../../apps/client/public/assets/iso/landmarks/rm_crimson_ridge_1.png",
+      "imageheight": 370,
+      "imagewidth": 660,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "rm_crimson_ridge_1"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.8
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 58
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "红枫秋岭"
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "image": "../../../apps/client/public/assets/iso/landmarks/rm_crimson_ridge_2.png",
+      "imageheight": 315,
+      "imagewidth": 640,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "rm_crimson_ridge_2"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.8
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 54
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "金枫双峰"
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "image": "../../../apps/client/public/assets/iso/landmarks/rm_stone_bridge_ew.png",
+      "imageheight": 369,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "rm_stone_bridge_ew"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 19.2
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "红枫石拱桥"
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "image": "../../../apps/client/public/assets/iso/landmarks/rm_stone_bridge_ns.png",
+      "imageheight": 369,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "rm_stone_bridge_ns"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 19.2
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "红枫石拱桥"
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "image": "../../../apps/client/public/assets/iso/landmarks/rm_sword_arena.png",
+      "imageheight": 493,
+      "imagewidth": 620,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "rm_sword_arena"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.62
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 28
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "八角试剑台"
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "image": "../../../apps/client/public/assets/iso/landmarks/rm_sword_monument.png",
+      "imageheight": 480,
+      "imagewidth": 246,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "rm_sword_monument"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.9
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 5.2
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "试剑石碑"
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sp_command_stage.png",
+      "imageheight": 543,
+      "imagewidth": 620,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sp_command_stage"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.62
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 28
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "镇岳点将台"
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sp_fort_wall_ne.png",
+      "imageheight": 557,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sp_fort_wall_ne"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.78
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 14
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "覆雪女墙"
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sp_fort_wall_nw.png",
+      "imageheight": 557,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sp_fort_wall_nw"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.78
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 14
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "覆雪女墙"
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sp_snow_ridge_1.png",
+      "imageheight": 329,
+      "imagewidth": 660,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sp_snow_ridge_1"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.8
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 56
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "听雪寒峰"
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sp_snow_ridge_2.png",
+      "imageheight": 201,
+      "imagewidth": 640,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sp_snow_ridge_2"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.8
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 54
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "听雪双岭"
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sp_war_banner.png",
+      "imageheight": 440,
+      "imagewidth": 242,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sp_war_banner"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.9
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 4.4
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "演武战旗"
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sp_watchtower.png",
+      "imageheight": 540,
+      "imagewidth": 406,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sp_watchtower"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.84
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 10.5
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "雄关箭楼"
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "image": "../../../apps/client/public/assets/iso/landmarks/ss_cloud_snow_peak_1.png",
+      "imageheight": 466,
+      "imagewidth": 660,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "ss_cloud_snow_peak_1"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.8
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 56
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "云海雪峰"
+        }
+      ]
+    },
+    {
+      "id": 47,
+      "image": "../../../apps/client/public/assets/iso/landmarks/ss_cloud_snow_peak_2.png",
+      "imageheight": 229,
+      "imagewidth": 640,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "ss_cloud_snow_peak_2"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.8
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 54
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "映雪双峦"
+        }
+      ]
+    },
+    {
+      "id": 48,
+      "image": "../../../apps/client/public/assets/iso/landmarks/ss_jade_stair_ne.png",
+      "imageheight": 355,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "ss_jade_stair_ne"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 18.8
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "白玉云桥"
+        }
+      ]
+    },
+    {
+      "id": 49,
+      "image": "../../../apps/client/public/assets/iso/landmarks/ss_jade_stair_nw.png",
+      "imageheight": 355,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "ss_jade_stair_nw"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 18.8
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "白玉云桥"
+        }
+      ]
+    },
+    {
+      "id": 50,
+      "image": "../../../apps/client/public/assets/iso/landmarks/ss_lunjian_platform.png",
+      "imageheight": 425,
+      "imagewidth": 620,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "ss_lunjian_platform"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.6
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 28
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "墨雪论剑台"
+        }
+      ]
+    },
+    {
+      "id": 51,
+      "image": "../../../apps/client/public/assets/iso/landmarks/ss_sword_pillar.png",
+      "imageheight": 440,
+      "imagewidth": 224,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "ss_sword_pillar"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.9
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 4.2
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "古剑碑柱"
+        }
+      ]
+    },
+    {
+      "id": 52,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_autumn_ridge_ne.png",
+      "imageheight": 292,
+      "imagewidth": 680,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_autumn_ridge_ne"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.76
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 56
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "东北红枫秋岭"
+        }
+      ]
+    },
+    {
+      "id": 53,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_banner_evil.png",
+      "imageheight": 380,
+      "imagewidth": 127,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_banner_evil"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.92
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 2.6
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "赤霄豪盟旌旗"
+        }
+      ]
+    },
+    {
+      "id": 54,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_banner_righteous.png",
+      "imageheight": 380,
+      "imagewidth": 139,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_banner_righteous"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.92
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 2.6
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "青云正盟旌旗"
+        }
+      ]
+    },
+    {
+      "id": 55,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_cliff_mesa_nw.png",
+      "imageheight": 660,
+      "imagewidth": 626,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_cliff_mesa_nw"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.78
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 42
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "西北荒坡岩台"
+        }
+      ]
+    },
+    {
+      "id": 56,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_creek_bank_rock.png",
+      "imageheight": 240,
+      "imagewidth": 320,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_creek_bank_rock"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.82
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 4.2
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "青苔溪石簇"
+        }
+      ]
+    },
+    {
+      "id": 57,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_dye_rack.png",
+      "imageheight": 420,
+      "imagewidth": 389,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_dye_rack"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.86
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 6.4
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "锦绣染布架"
+        }
+      ]
+    },
+    {
+      "id": 58,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_dye_vats.png",
+      "imageheight": 272,
+      "imagewidth": 380,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_dye_vats"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.82
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 5.6
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "青瓷染缸群"
+        }
+      ]
+    },
+    {
+      "id": 59,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_forge_furnace.png",
+      "imageheight": 243,
+      "imagewidth": 380,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_forge_furnace"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.84
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 4.8
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "百炼铜炉"
+        }
+      ]
+    },
+    {
+      "id": 60,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_low_hill.png",
+      "imageheight": 272,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_low_hill"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.56
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 30
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "青野梯田缓丘"
+        }
+      ]
+    },
+    {
+      "id": 61,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_market_stall.png",
+      "imageheight": 394,
+      "imagewidth": 420,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_market_stall"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.85
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 6.2
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "朱棚江湖商摊"
+        }
+      ]
+    },
+    {
+      "id": 62,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_market_stall_cloth.png",
+      "imageheight": 420,
+      "imagewidth": 414,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_market_stall_cloth"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.85
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 6.2
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "金棚绸缎商摊"
+        }
+      ]
+    },
+    {
+      "id": 63,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_market_stall_tea.png",
+      "imageheight": 413,
+      "imagewidth": 420,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_market_stall_tea"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.85
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 6.2
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "靛棚茶药商摊"
+        }
+      ]
+    },
+    {
+      "id": 64,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_pine_peak_w.png",
+      "imageheight": 660,
+      "imagewidth": 462,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_pine_peak_w"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.8
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 34
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "西苍松峰"
+        }
+      ]
+    },
+    {
+      "id": 65,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_plaza_flowerbed.png",
+      "imageheight": 277,
+      "imagewidth": 380,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_plaza_flowerbed"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.72
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 7.6
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "青墨广场石花坛"
+        }
+      ]
+    },
+    {
+      "id": 66,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_plaza_medallion.png",
+      "imageheight": 456,
+      "imagewidth": 690,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_plaza_medallion"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 42
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "青墨广场金纹圆阵"
+        }
+      ]
+    },
+    {
+      "id": 67,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_rock_plateau_ne.png",
+      "imageheight": 377,
+      "imagewidth": 640,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_rock_plateau_ne"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.76
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 36
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "东北乱石坪台"
+        }
+      ]
+    },
+    {
+      "id": 68,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_snow_mountain_n.png",
+      "imageheight": 473,
+      "imagewidth": 720,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_snow_mountain_n"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.78
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 72
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "北雪晴峰"
+        }
+      ]
+    },
+    {
+      "id": 69,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_stable_fence.png",
+      "imageheight": 287,
+      "imagewidth": 420,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_stable_fence"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.82
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 7.4
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "驿站马厩围栏"
+        }
+      ]
+    },
+    {
+      "id": 70,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_stone_bridge.png",
+      "imageheight": 341,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_stone_bridge"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.56
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 19.5
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "东门清溪拱桥"
+        }
+      ]
+    },
+    {
+      "id": 71,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_teleport_circle.png",
+      "imageheight": 254,
+      "imagewidth": 540,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_teleport_circle"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 12.5
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "晴雪传驿星阵"
+        }
+      ]
+    },
+    {
+      "id": 72,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_terrace_slope.png",
+      "imageheight": 244,
+      "imagewidth": 620,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_terrace_slope"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 42
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "晴野宽幅梯田"
+        }
+      ]
+    },
+    {
+      "id": 73,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_wall_seg_h.png",
+      "imageheight": 213,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_wall_seg_h"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.78
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 14
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "青墨横向青瓦墙段"
+        }
+      ]
+    },
+    {
+      "id": 74,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_wall_seg_ne.png",
+      "imageheight": 555,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_wall_seg_ne"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.76
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 14
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "青墨青瓦白墙段"
+        }
+      ]
+    },
+    {
+      "id": 75,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_wall_seg_nw.png",
+      "imageheight": 555,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_wall_seg_nw"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.76
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 14
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "青墨青瓦白墙段"
+        }
+      ]
+    },
+    {
+      "id": 76,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_wall_seg_v.png",
+      "imageheight": 520,
+      "imagewidth": 119,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_wall_seg_v"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.56
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 3
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "青墨竖向青瓦墙段"
+        }
+      ]
+    },
+    {
+      "id": 77,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_waterwheel.png",
+      "imageheight": 431,
+      "imagewidth": 440,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_waterwheel"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.82
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 7.2
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "东溪木水车"
+        }
+      ]
+    },
+    {
+      "id": 78,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_wetland_pond.png",
+      "imageheight": 338,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_wetland_pond"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.54
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 28
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "清莲湿地荷塘"
+        }
+      ]
+    },
+    {
+      "id": 79,
+      "image": "../../../apps/client/public/assets/iso/landmarks/sv_wood_bridge.png",
+      "imageheight": 394,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "sv_wood_bridge"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.6
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 19
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "东溪木拱桥"
+        }
+      ]
+    },
+    {
+      "id": 80,
+      "image": "../../../apps/client/public/assets/iso/landmarks/tx_bandit_banner.png",
+      "imageheight": 380,
+      "imagewidth": 219,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "tx_bandit_banner"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.44
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.9
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 3.4
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "青峰战旗"
+        }
+      ]
+    },
+    {
+      "id": 81,
+      "image": "../../../apps/client/public/assets/iso/landmarks/tx_flower_cart.png",
+      "imageheight": 412,
+      "imagewidth": 440,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "tx_flower_cart"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.84
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 5.8
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "桃花花车"
+        }
+      ]
+    },
+    {
+      "id": 82,
+      "image": "../../../apps/client/public/assets/iso/landmarks/tx_green_peak_1.png",
+      "imageheight": 660,
+      "imagewidth": 551,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "tx_green_peak_1"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.82
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 56
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "青绿主峰"
+        }
+      ]
+    },
+    {
+      "id": 83,
+      "image": "../../../apps/client/public/assets/iso/landmarks/tx_green_peak_2.png",
+      "imageheight": 335,
+      "imagewidth": 600,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "tx_green_peak_2"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.78
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 36
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "青绿岩丘"
+        }
+      ]
+    },
+    {
+      "id": 84,
+      "image": "../../../apps/client/public/assets/iso/landmarks/tx_palisade_ne.png",
+      "imageheight": 517,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "tx_palisade_ne"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.74
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 13.5
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "青峰木栅墙"
+        }
+      ]
+    },
+    {
+      "id": 85,
+      "image": "../../../apps/client/public/assets/iso/landmarks/tx_palisade_nw.png",
+      "imageheight": 517,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "tx_palisade_nw"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.74
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 13.5
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "青峰木栅墙"
+        }
+      ]
+    },
+    {
+      "id": 86,
+      "image": "../../../apps/client/public/assets/iso/landmarks/tx_wood_bridge_ew.png",
+      "imageheight": 355,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "tx_wood_bridge_ew"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 19.2
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "桃溪木拱桥"
+        }
+      ]
+    },
+    {
+      "id": 87,
+      "image": "../../../apps/client/public/assets/iso/landmarks/tx_wood_bridge_ns.png",
+      "imageheight": 355,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "tx_wood_bridge_ns"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 19.2
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "桃溪木拱桥"
+        }
+      ]
+    },
+    {
+      "id": 88,
+      "image": "../../../apps/client/public/assets/iso/landmarks/wf_cascade_cliff.png",
+      "imageheight": 617,
+      "imagewidth": 640,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "wf_cascade_cliff"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.72
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 28
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "银练瀑布"
+        }
+      ]
+    },
+    {
+      "id": 89,
+      "image": "../../../apps/client/public/assets/iso/landmarks/wf_mist_cliff_1.png",
+      "imageheight": 660,
+      "imagewidth": 467,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "wf_mist_cliff_1"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.82
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 42
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "飞瀑云崖"
+        }
+      ]
+    },
+    {
+      "id": 90,
+      "image": "../../../apps/client/public/assets/iso/landmarks/wf_mist_cliff_2.png",
+      "imageheight": 256,
+      "imagewidth": 640,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "wf_mist_cliff_2"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.8
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 56
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "烟峡双峰"
+        }
+      ]
+    },
+    {
+      "id": 91,
+      "image": "../../../apps/client/public/assets/iso/landmarks/wf_plank_bridge_ew.png",
+      "imageheight": 396,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "wf_plank_bridge_ew"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 18.8
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "木索吊桥"
+        }
+      ]
+    },
+    {
+      "id": 92,
+      "image": "../../../apps/client/public/assets/iso/landmarks/wf_plank_bridge_ns.png",
+      "imageheight": 396,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "wf_plank_bridge_ns"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.58
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 18.8
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "木索吊桥"
+        }
+      ]
+    },
+    {
+      "id": 93,
+      "image": "../../../apps/client/public/assets/iso/landmarks/wf_waterwheel_forge.png",
+      "imageheight": 489,
+      "imagewidth": 560,
+      "type": "landmark",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "wf_waterwheel_forge"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "landmark"
+        },
+        {
+          "name": "anchorX",
+          "type": "float",
+          "value": 0.5
+        },
+        {
+          "name": "anchorY",
+          "type": "float",
+          "value": 0.82
+        },
+        {
+          "name": "worldUnitsWidth",
+          "type": "float",
+          "value": 11.8
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "value": "水力锻坊"
+        }
+      ]
+    }
+  ],
+  "tilewidth": 720,
+  "type": "tileset",
+  "version": "1.10"
+}

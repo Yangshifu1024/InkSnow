@@ -1,0 +1,57 @@
+{
+    "activeFile": "maps/starter_village.tmj",
+    "expandedProjectPaths": [
+        "tilesets",
+        "maps"
+    ],
+    "fileStates": {
+        "maps/bamboo_mist.tmj": {
+            "scale": 0.040678943452380954,
+            "selectedLayer": 0,
+            "viewCenter": {
+                "x": 13434.468882893592,
+                "y": 6575.883670949746
+            }
+        },
+        "maps/starter_village.tmj": {
+            "scale": 0.3949,
+            "selectedLayer": 4,
+            "viewCenter": {
+                "x": 12842.491770068373,
+                "y": 12252.46897948848
+            }
+        },
+        "tilesets/buildings.tsj": {
+            "dynamicWrapping": true,
+            "scaleInDock": 1
+        },
+        "tilesets/collision_flags.tsj": {
+            "dynamicWrapping": false,
+            "scaleInDock": 1
+        },
+        "tilesets/landmarks.tsj": {
+            "dynamicWrapping": true,
+            "scaleInDock": 1
+        },
+        "tilesets/npcs.tsj": {
+            "dynamicWrapping": false,
+            "scaleInDock": 1
+        },
+        "tilesets/props.tsj": {
+            "scaleInDock": 1
+        },
+        "tilesets/tiles.tsj": {
+            "dynamicWrapping": false,
+            "scaleInDock": 1
+        }
+    },
+    "openFiles": [
+        "maps/bamboo_mist.tmj",
+        "maps/starter_village.tmj"
+    ],
+    "project": "inksnow.tiled-project",
+    "recentFiles": [
+        "maps/bamboo_mist.tmj",
+        "maps/starter_village.tmj"
+    ]
+}
