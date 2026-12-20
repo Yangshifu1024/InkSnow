@@ -33,6 +33,7 @@ const HAND_PAINTED_MAPS: Partial<Record<MapId, string>> = {
   redmaple_valley: './assets/iso/ui/redmaple_valley_map.png',
   waterfall_plank: './assets/iso/ui/waterfall_plank_map.png',
   bamboo_mist: './assets/iso/ui/bamboo_mist_map.png',
+  herb_marsh: './assets/iso/ui/herb_marsh_map.png',
 };
 
 const PARADIGM_LABELS: Record<string, string> = {
@@ -112,6 +113,16 @@ const REGION_PLAQUES_BY_MAP: Partial<Record<MapId, RegionPlaqueDef[]>> = {
     { id: 'pl_bm_in_w', label: '西竹廊', levelText: 'Lv.52', x: -74, z: 0, tone: 'jade' },
     { id: 'pl_bm_in_e', label: '东竹廊', levelText: 'Lv.52', x: 74, z: 0, tone: 'jade' },
   ],
+  herb_marsh: [
+    { id: 'pl_hm_sw', label: '西南灵王池', levelText: 'Lv.70', x: -185, z: 185, tone: 'vermilion' },
+    { id: 'pl_hm_ne', label: '东北灵王池', levelText: 'Lv.70', x: 185, z: -185, tone: 'vermilion' },
+    { id: 'pl_hm_vn', label: '北古藤林', levelText: 'Lv.67', x: 0, z: -156, tone: 'vermilion' },
+    { id: 'pl_hm_vs', label: '南古藤林', levelText: 'Lv.67', x: 0, z: 156, tone: 'vermilion' },
+    { id: 'pl_hm_gw', label: '西花洲', levelText: 'Lv.64', x: -112, z: 0, tone: 'gold' },
+    { id: 'pl_hm_ge', label: '东花洲', levelText: 'Lv.64', x: 112, z: 0, tone: 'gold' },
+    { id: 'pl_hm_bn', label: '北花坪', levelText: 'Lv.62', x: 0, z: -74, tone: 'jade' },
+    { id: 'pl_hm_bs', label: '南花坪', levelText: 'Lv.62', x: 0, z: 74, tone: 'jade' },
+  ],
 };
 
 // 将各域安全营地 NPC 姓名错落排布在安全区内外缘（带细引线），彻底杜绝相互遮挡
@@ -154,6 +165,12 @@ const NPC_LABEL_POSITIONS: Record<string, { dx: number; dy: number; anchor?: 'st
   gongshu_tie: { dx: -42, dy: -16, anchor: 'end' },
   liu_yanyu: { dx: -40, dy: 24, anchor: 'end' },
   shen_mozhu: { dx: 40, dy: 24, anchor: 'start' },
+  // 07 百草灵泽
+  su_lingxi: { dx: 0, dy: -36, anchor: 'middle' },
+  hu_yitie: { dx: 42, dy: -16, anchor: 'start' },
+  xue_wanjin: { dx: -42, dy: -16, anchor: 'end' },
+  bai_zhirou: { dx: -40, dy: 24, anchor: 'end' },
+  yao_zhanglao: { dx: 40, dy: 24, anchor: 'start' },
 };
 
 interface WorldMapModalProps {

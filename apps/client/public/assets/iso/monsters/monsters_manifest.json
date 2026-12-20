@@ -500,5 +500,33 @@
     "height": 320,
     "anchorX": 0.5,
     "anchorY": 0.92
+  },
+  "herb_butterfly": {
+    "image": "./assets/iso/monsters/herb_butterfly.png",
+    "width": 238,
+    "height": 250,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "herb_guardian": {
+    "image": "./assets/iso/monsters/herb_guardian.png",
+    "width": 243,
+    "height": 270,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "herb_vine": {
+    "image": "./assets/iso/monsters/herb_vine.png",
+    "width": 191,
+    "height": 270,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "herb_spiritking": {
+    "image": "./assets/iso/monsters/herb_spiritking.png",
+    "width": 232,
+    "height": 320,
+    "anchorX": 0.5,
+    "anchorY": 0.92
   }
 }

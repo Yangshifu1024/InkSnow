@@ -2297,6 +2297,112 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
     clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, -185, -185, 4.0);
     clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 185, 185, 4.0);
     gameObjects.push({ id: 'bamboo_mist_waypoint', kind: 'waypoint', name: '烟雨竹海驿碑', x: 8, z: -14 });
+  } else if (mapId === 'herb_marsh') {
+    const sx = cfg.safeZone.x;
+    const sz = cfg.safeZone.z;
+    const riverSpec = getMapRiverSpec(mapId)!;
+    const riverPoly = getMapRiverPolyline(mapId)!;
+
+    decals.push(
+      { kind: 'camp_pad', x: sx, z: sz, w: 58, d: 58, colorHex: '#d8cfb8', alpha: 0.96 },
+      { kind: 'creek', x: 0, z: 0, w: riverSpec.halfWidth * 2, d: 0, colorHex: '#5db9ad', points: riverPoly.map((p) => ({ x: p.x, z: p.z })) },
+      { kind: 'arena_ring', x: -185, z: 185, w: 50, d: 50, colorHex: '#b8d7ca', alpha: 0.72 },
+      { kind: 'arena_ring', x: 185, z: -185, w: 50, d: 50, colorHex: '#b8d7ca', alpha: 0.72 },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.5, d: 0, colorHex: '#cab894', points: [{ x: 0, z: -29 }, { x: 0, z: -96 }, { x: 0, z: -178 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.5, d: 0, colorHex: '#cab894', points: [{ x: 0, z: 29 }, { x: 0, z: 104 }, { x: 0, z: 178 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.0, d: 0, colorHex: '#cab894', points: [{ x: -29, z: 0 }, { x: -92, z: 0 }, { x: -92, z: 108 }, { x: -145, z: 148 }, { x: -185, z: 185 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.0, d: 0, colorHex: '#cab894', points: [{ x: 29, z: 0 }, { x: 92, z: 0 }, { x: 92, z: 108 }, { x: 120, z: 162 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 7.5, d: 0, colorHex: '#cab894', points: [{ x: 29, z: 0 }, { x: 98, z: -64 }, { x: 146, z: -136 }, { x: 185, z: -185 }] },
+    );
+
+    for (let gz = 0; gz < gridDim; gz++) {
+      for (let gx = 0; gx < gridDim; gx++) {
+        const pt = { x: -halfExtent + (gx + 0.5) * cellSize, z: -halfExtent + (gz + 0.5) * cellSize };
+        const near = getPolylineNearest(riverPoly, pt.x, pt.z, riverSpec.halfWidth + 0.6);
+        if (!near.inWater) continue;
+        const onBridge = riverSpec.bridges.some((br) =>
+          br.axis === 'ns'
+            ? Math.abs(pt.z - br.z) <= br.halfAlong && Math.abs(pt.x - br.x) <= br.deckHalfAcross + 0.4
+            : Math.abs(pt.x - br.x) <= br.halfAlong && Math.abs(pt.z - br.z) <= br.deckHalfAcross + 0.4,
+        );
+        if (!onBridge) {
+          cellMap.set(gz * gridDim + gx, IsoCellFlag.WATER | IsoCellFlag.BLOCKED);
+        }
+      }
+    }
+
+    props.push(
+      { id: 'hm_herb_hall', kind: 'building', assetKey: 'hm_herb_hall', x: 0, z: -26.5, w: 15.0, d: 9.5, label: '百草药庐', lightHex: '#fde68a' },
+      { id: 'hm_forge_furnace', kind: 'building', assetKey: 'sv_forge_furnace', x: -21.5, z: -5.2, w: 6.0, d: 6.5, label: '灵泽锻炉', lightHex: '#ffaa55' },
+      { id: 'hm_herb_stall', kind: 'stall', assetKey: 'sv_market_stall_tea', x: 21.5, z: -5.2, w: 6.5, d: 6.5, label: '百年药铺' },
+      { id: 'hm_floral_pavilion', kind: 'building', assetKey: 'hm_floral_pavilion', x: -20.0, z: 17.2, w: 11.0, d: 8.5, label: '百草茶亭', lightHex: '#fde68a' },
+      { id: 'hm_herb_rack', kind: 'stall', assetKey: 'hm_herb_rack', x: 18.8, z: 16.2, w: 5.5, d: 5.0, label: '晒药架' },
+      // 西南/东北双灵王莲池首领坪
+      { id: 'hm_pool_sw', kind: 'terrain_landmark', assetKey: 'hm_spirit_pool', x: -185, z: 185, w: 28, d: 21, label: '西南灵王池' },
+      { id: 'hm_pool_ne', kind: 'terrain_landmark', assetKey: 'hm_spirit_pool', x: 185, z: -185, w: 28, d: 21, label: '东北灵王池' },
+    );
+    for (const br of riverSpec.bridges) {
+      props.push({ id: br.id, kind: 'bridge', assetKey: br.assetKey, x: br.x, z: br.z, w: 10, d: 18 });
+    }
+
+    // 碧玉灵莲簇与花泽柳桃点缀
+    const lotusSpots: Array<[number, number, number]> = [
+      [-34, -30, 1.05], [34, -30, 0.98], [-36, 30, 1.0], [36, 30, 1.08],
+      [-150, 165, 1.15], [-212, 162, 1.1], [150, -165, 1.15], [212, -162, 1.1],
+      [-64, 102, 0.92], [58, 102, 0.95], [134, 96, 0.92], [-132, 104, 0.9],
+    ];
+    lotusSpots.forEach(([lx, lz, sc], idx) => {
+      props.push({ id: `hm_lotus_${idx}`, kind: 'terrain_landmark', assetKey: 'hm_giant_lotus', x: lx, z: lz, w: 6.2 * sc, d: 5.5 * sc, scale: sc });
+    });
+
+    const rand = makePrng(hashSeed('herb_marsh_v2'));
+    for (let i = 0; i < 88; i++) {
+      const tx = Math.round((rand() * 2 - 1) * (halfExtent - 20));
+      const tz = Math.round((rand() * 2 - 1) * (halfExtent - 20));
+      if (Math.hypot(tx - sx, tz - sz) < 42) continue;
+      if (Math.hypot(tx + 185, tz - 185) < 35 || Math.hypot(tx - 185, tz + 185) < 35) continue;
+      if (Math.abs(tx) < 11 || Math.abs(tz) < 11) continue;
+      if (getPolylineNearest(riverPoly, tx, tz, riverSpec.halfWidth + 8).inWater) continue;
+      if (!isClearOfPoints(tx, tz, npcs, 8)) continue;
+      const roll = rand();
+      const assetKey = roll < 0.45 ? 'prop_willow_tree' : roll < 0.78 ? 'prop_peach_tree' : 'hm_giant_lotus';
+      props.push({
+        id: `hm_flora_${i}`,
+        kind: roll < 0.45 ? 'willow_tree' : roll < 0.78 ? 'peach_tree' : 'terrain_landmark',
+        assetKey,
+        x: tx,
+        z: tz,
+        w: assetKey === 'hm_giant_lotus' ? 5.2 : 4.8,
+        d: assetKey === 'hm_giant_lotus' ? 4.8 : 4.8,
+        scale: 0.85 + rand() * 0.34,
+      });
+      if (assetKey !== 'hm_giant_lotus') {
+        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, tx, tz, 0.9, 0.9, IsoCellFlag.BLOCKED);
+      }
+    }
+
+    const hmHorizon: Array<[string, string, number, number, number, number]> = [
+      ['hm_h_n1', 'hm_floral_hill_1', -145, -268, 1.32, 56],
+      ['hm_h_n2', 'hm_floral_hill_2', 0, -272, 1.4, 54],
+      ['hm_h_n3', 'hm_floral_hill_1', 148, -268, 1.32, 56],
+      ['hm_h_e1', 'hm_floral_hill_2', 268, -110, 1.3, 54],
+      ['hm_h_e2', 'hm_floral_hill_1', 270, 95, 1.32, 56],
+      ['hm_h_w1', 'hm_floral_hill_1', -268, -105, 1.32, 56],
+      ['hm_h_w2', 'hm_floral_hill_2', -270, 98, 1.3, 54],
+      ['hm_h_s1', 'hm_floral_hill_2', -125, 268, 1.3, 54],
+      ['hm_h_s2', 'hm_floral_hill_1', 125, 268, 1.32, 56],
+    ];
+    for (const [id, key, x, z, sc, w] of hmHorizon) {
+      props.push({ id, kind: 'terrain_landmark', assetKey: key, x, z, w: w * sc, d: w * sc * 0.45, scale: sc });
+    }
+
+    for (const col of getMapStaticColliders(mapId)) {
+      stampStaticColliderBlocked(cellMap, gridDim, halfExtent, cellSize, col, IsoCellFlag.LOS_BLOCKED);
+    }
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 0, 4, 2.5);
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, -185, 185, 4.0);
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 185, -185, 4.0);
+    gameObjects.push({ id: 'herb_marsh_waypoint', kind: 'waypoint', name: '百草灵泽驿碑', x: 8, z: -14 });
   } else {
     // Generic data-driven outdoor / camp layout (including taoxi_road and 03-10 extended maps)
     const sx = cfg.safeZone.x;

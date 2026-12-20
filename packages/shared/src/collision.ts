@@ -554,11 +554,41 @@ export const BAMBOO_MIST_STATIC_COLLIDERS: readonly MapStaticCollider[] = [
   { kind: 'circle', id: 'bm_pillar_se', x: 128, z: 128, radius: 1.8 },
 ];
 
+// ===== 07 百草灵泽（A 类，中心药庐花岛 (0,0) + 碧玉莲溪三栈桥 + 西南/东北双灵王池）=====
+export const HERB_MARSH_RIVER: RiverChannelSpec = {
+  halfWidth: 4.5,
+  colorHex: '#5db9ad',
+  controlPoints: [
+    { x: -242, z: 104 },
+    { x: -162, z: 110 },
+    { x: -92, z: 108 },
+    { x: 0, z: 104 },
+    { x: 92, z: 108 },
+    { x: 166, z: 102 },
+    { x: 242, z: 92 },
+  ],
+  bridges: [
+    { id: 'hm_bridge_w', x: -92, z: 108, axis: 'ns', halfAlong: 8.8, deckHalfAcross: 2.5, railOuterAcross: 4.2, assetKey: 'hm_boardwalk_ns' },
+    { id: 'hm_bridge_c', x: 0, z: 104, axis: 'ns', halfAlong: 8.8, deckHalfAcross: 2.7, railOuterAcross: 4.4, assetKey: 'hm_boardwalk_ns' },
+    { id: 'hm_bridge_e', x: 92, z: 108, axis: 'ns', halfAlong: 8.8, deckHalfAcross: 2.5, railOuterAcross: 4.2, assetKey: 'hm_boardwalk_ns' },
+  ],
+};
+
+export const HERB_MARSH_STATIC_COLLIDERS: readonly MapStaticCollider[] = [
+  // 中心药庐花岛 (0,0) 建筑（避开 5 位 NPC: (0,-16),(14,-4),(-14,-4),(-12,12),(12,12) 与出生点 (0,4)）
+  { kind: 'box', id: 'hm_herb_hall', minX: -7.5, maxX: 7.5, minZ: -31.0, maxZ: -21.5 },
+  { kind: 'box', id: 'hm_forge_furnace', minX: -24.5, maxX: -18.5, minZ: -8.5, maxZ: -2.0 },
+  { kind: 'box', id: 'hm_herb_stall', minX: 18.0, maxX: 25.0, minZ: -8.5, maxZ: -2.0 },
+  { kind: 'box', id: 'hm_floral_pavilion', minX: -25.5, maxX: -14.5, minZ: 13.0, maxZ: 21.5 },
+  { kind: 'box', id: 'hm_herb_rack', minX: 16.0, maxX: 21.5, minZ: 13.5, maxZ: 19.0 },
+];
+
 export function getMapRiverSpec(mapId: MapId): RiverChannelSpec | null {
   if (mapId === 'cuisong_forest') return CUISONG_FOREST_RIVER;
   if (mapId === 'redmaple_valley') return REDMAPLE_VALLEY_RIVER;
   if (mapId === 'waterfall_plank') return WATERFALL_PLANK_RIVER;
   if (mapId === 'bamboo_mist') return BAMBOO_MIST_RIVER;
+  if (mapId === 'herb_marsh') return HERB_MARSH_RIVER;
   return null;
 }
 
@@ -590,6 +620,7 @@ export function getMapStaticColliders(mapId: MapId): readonly MapStaticCollider[
   if (mapId === 'redmaple_valley') return REDMAPLE_VALLEY_STATIC_COLLIDERS;
   if (mapId === 'waterfall_plank') return WATERFALL_PLANK_STATIC_COLLIDERS;
   if (mapId === 'bamboo_mist') return BAMBOO_MIST_STATIC_COLLIDERS;
+  if (mapId === 'herb_marsh') return HERB_MARSH_STATIC_COLLIDERS;
   return EMPTY_COLLIDERS;
 }
 

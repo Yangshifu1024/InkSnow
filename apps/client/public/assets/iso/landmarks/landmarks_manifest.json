@@ -628,5 +628,75 @@
     "anchorY": 0.80,
     "worldUnitsWidth": 54,
     "pixelArt": false
+  },
+  "hm_herb_rack": {
+    "image": "./assets/iso/landmarks/hm_herb_rack.png",
+    "label": "百草晒药架",
+    "width": 371,
+    "height": 440,
+    "anchorX": 0.5,
+    "anchorY": 0.86,
+    "worldUnitsWidth": 6.4,
+    "pixelArt": false
+  },
+  "hm_spirit_pool": {
+    "image": "./assets/iso/landmarks/hm_spirit_pool.png",
+    "label": "灵王莲池",
+    "width": 620,
+    "height": 467,
+    "anchorX": 0.5,
+    "anchorY": 0.60,
+    "worldUnitsWidth": 28,
+    "pixelArt": false
+  },
+  "hm_boardwalk_ew": {
+    "image": "./assets/iso/landmarks/hm_boardwalk_ew.png",
+    "label": "灵泽木栈桥",
+    "width": 560,
+    "height": 363,
+    "anchorX": 0.5,
+    "anchorY": 0.58,
+    "worldUnitsWidth": 18.8,
+    "pixelArt": false
+  },
+  "hm_boardwalk_ns": {
+    "image": "./assets/iso/landmarks/hm_boardwalk_ns.png",
+    "label": "灵泽木栈桥",
+    "width": 560,
+    "height": 363,
+    "anchorX": 0.5,
+    "anchorY": 0.58,
+    "worldUnitsWidth": 18.8,
+    "pixelArt": false
+  },
+  "hm_giant_lotus": {
+    "image": "./assets/iso/landmarks/hm_giant_lotus.png",
+    "label": "碧玉灵莲簇",
+    "width": 420,
+    "height": 392,
+    "anchorX": 0.5,
+    "anchorY": 0.82,
+    "worldUnitsWidth": 6.6,
+    "pixelArt": false
+  },
+  "hm_floral_hill_1": {
+    "image": "./assets/iso/landmarks/hm_floral_hill_1.png",
+    "label": "百草花丘",
+    "width": 660,
+    "height": 367,
+    "anchorX": 0.5,
+    "anchorY": 0.80,
+    "worldUnitsWidth": 56,
+    "pixelArt": false
+  },
+  "hm_floral_hill_2": {
+    "image": "./assets/iso/landmarks/hm_floral_hill_2.png",
+    "label": "芳泽双坡",
+    "width": 640,
+    "height": 225,
+    "anchorX": 0.5,
+    "anchorY": 0.80,
+    "worldUnitsWidth": 54,
+    "pixelArt": false
   }
 }
