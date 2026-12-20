@@ -53,6 +53,7 @@ const HAND_PAINTED_MINIMAPS: Partial<Record<MapId, string>> = {
   waterfall_plank: './assets/iso/ui/waterfall_plank_map.png',
   bamboo_mist: './assets/iso/ui/bamboo_mist_map.png',
   herb_marsh: './assets/iso/ui/herb_marsh_map.png',
+  crimson_forge: './assets/iso/ui/crimson_forge_map.png',
 };
 
 /**

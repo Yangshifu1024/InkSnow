@@ -68,5 +68,19 @@
     "height": 512,
     "tileScale": 0.54,
     "pixelArt": false
+  },
+  "forge_ochre": {
+    "image": "./assets/iso/tiles/forge_ochre_pattern.png",
+    "width": 512,
+    "height": 512,
+    "tileScale": 0.56,
+    "pixelArt": false
+  },
+  "lava_stream": {
+    "image": "./assets/iso/tiles/lava_stream_pattern.png",
+    "width": 512,
+    "height": 512,
+    "tileScale": 0.62,
+    "pixelArt": false
   }
 }

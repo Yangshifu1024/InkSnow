@@ -528,5 +528,33 @@
     "height": 320,
     "anchorX": 0.5,
     "anchorY": 0.92
+  },
+  "forge_porter": {
+    "image": "./assets/iso/monsters/forge_porter.png",
+    "width": 229,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "forge_smithpuppet": {
+    "image": "./assets/iso/monsters/forge_smithpuppet.png",
+    "width": 217,
+    "height": 270,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "forge_flameguard": {
+    "image": "./assets/iso/monsters/forge_flameguard.png",
+    "width": 211,
+    "height": 280,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "forge_ironcommander": {
+    "image": "./assets/iso/monsters/forge_ironcommander.png",
+    "width": 299,
+    "height": 320,
+    "anchorX": 0.5,
+    "anchorY": 0.92
   }
 }

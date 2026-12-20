@@ -698,5 +698,75 @@
     "anchorY": 0.80,
     "worldUnitsWidth": 54,
     "pixelArt": false
+  },
+  "cf_blast_furnace": {
+    "image": "./assets/iso/landmarks/cf_blast_furnace.png",
+    "label": "天工高炉",
+    "width": 470,
+    "height": 560,
+    "anchorX": 0.5,
+    "anchorY": 0.84,
+    "worldUnitsWidth": 14.5,
+    "pixelArt": false
+  },
+  "cf_sky_furnace_altar": {
+    "image": "./assets/iso/landmarks/cf_sky_furnace_altar.png",
+    "label": "天炉台",
+    "width": 620,
+    "height": 442,
+    "anchorX": 0.5,
+    "anchorY": 0.60,
+    "worldUnitsWidth": 28,
+    "pixelArt": false
+  },
+  "cf_iron_bridge_ew": {
+    "image": "./assets/iso/landmarks/cf_iron_bridge_ew.png",
+    "label": "玄铁拱桥",
+    "width": 560,
+    "height": 415,
+    "anchorX": 0.5,
+    "anchorY": 0.58,
+    "worldUnitsWidth": 18.8,
+    "pixelArt": false
+  },
+  "cf_iron_bridge_ns": {
+    "image": "./assets/iso/landmarks/cf_iron_bridge_ns.png",
+    "label": "玄铁拱桥",
+    "width": 560,
+    "height": 415,
+    "anchorX": 0.5,
+    "anchorY": 0.58,
+    "worldUnitsWidth": 18.8,
+    "pixelArt": false
+  },
+  "cf_ore_cart": {
+    "image": "./assets/iso/landmarks/cf_ore_cart.png",
+    "label": "赤金矿车",
+    "width": 420,
+    "height": 349,
+    "anchorX": 0.5,
+    "anchorY": 0.84,
+    "worldUnitsWidth": 6.4,
+    "pixelArt": false
+  },
+  "cf_redgold_peak_1": {
+    "image": "./assets/iso/landmarks/cf_redgold_peak_1.png",
+    "label": "赤金孤峰",
+    "width": 660,
+    "height": 348,
+    "anchorX": 0.5,
+    "anchorY": 0.80,
+    "worldUnitsWidth": 56,
+    "pixelArt": false
+  },
+  "cf_redgold_peak_2": {
+    "image": "./assets/iso/landmarks/cf_redgold_peak_2.png",
+    "label": "赤金双岭",
+    "width": 640,
+    "height": 183,
+    "anchorX": 0.5,
+    "anchorY": 0.80,
+    "worldUnitsWidth": 54,
+    "pixelArt": false
   }
 }

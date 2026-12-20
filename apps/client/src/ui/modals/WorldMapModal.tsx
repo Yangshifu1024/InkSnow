@@ -34,6 +34,7 @@ const HAND_PAINTED_MAPS: Partial<Record<MapId, string>> = {
   waterfall_plank: './assets/iso/ui/waterfall_plank_map.png',
   bamboo_mist: './assets/iso/ui/bamboo_mist_map.png',
   herb_marsh: './assets/iso/ui/herb_marsh_map.png',
+  crimson_forge: './assets/iso/ui/crimson_forge_map.png',
 };
 
 const PARADIGM_LABELS: Record<string, string> = {
@@ -123,6 +124,14 @@ const REGION_PLAQUES_BY_MAP: Partial<Record<MapId, RegionPlaqueDef[]>> = {
     { id: 'pl_hm_bn', label: '北花坪', levelText: 'Lv.62', x: 0, z: -74, tone: 'jade' },
     { id: 'pl_hm_bs', label: '南花坪', levelText: 'Lv.62', x: 0, z: 74, tone: 'jade' },
   ],
+  crimson_forge: [
+    { id: 'pl_cf_nw', label: '西天炉台', levelText: 'Lv.80', x: -155, z: -196, tone: 'vermilion' },
+    { id: 'pl_cf_ne', label: '东天炉台', levelText: 'Lv.80', x: 155, z: -196, tone: 'vermilion' },
+    { id: 'pl_cf_north', label: '炽焰高炉', levelText: 'Lv.77', x: 0, z: -112, tone: 'vermilion' },
+    { id: 'pl_cf_mid_w', label: '西赤金道', levelText: 'Lv.74', x: -110, z: 10, tone: 'gold' },
+    { id: 'pl_cf_mid_e', label: '东赤金道', levelText: 'Lv.74', x: 110, z: 10, tone: 'gold' },
+    { id: 'pl_cf_south', label: '南矿堆场', levelText: 'Lv.72', x: 0, z: 112, tone: 'jade' },
+  ],
 };
 
 // 将各域安全营地 NPC 姓名错落排布在安全区内外缘（带细引线），彻底杜绝相互遮挡
@@ -171,6 +180,12 @@ const NPC_LABEL_POSITIONS: Record<string, { dx: number; dy: number; anchor?: 'st
   xue_wanjin: { dx: -42, dy: -16, anchor: 'end' },
   bai_zhirou: { dx: -40, dy: 24, anchor: 'end' },
   yao_zhanglao: { dx: 40, dy: 24, anchor: 'start' },
+  // 08 赤金熔炉谷
+  jin_wuque: { dx: 0, dy: -34, anchor: 'middle' },
+  wanbaolou_xiaoer: { dx: 42, dy: -14, anchor: 'start' },
+  tie_bailian: { dx: -42, dy: -14, anchor: 'end' },
+  yan_ruobing: { dx: -40, dy: 22, anchor: 'end' },
+  ouye_ming: { dx: 40, dy: 22, anchor: 'start' },
 };
 
 interface WorldMapModalProps {

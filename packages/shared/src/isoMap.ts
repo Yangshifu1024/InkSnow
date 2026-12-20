@@ -2403,6 +2403,112 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
     clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, -185, 185, 4.0);
     clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 185, -185, 4.0);
     gameObjects.push({ id: 'herb_marsh_waypoint', kind: 'waypoint', name: '百草灵泽驿碑', x: 8, z: -14 });
+  } else if (mapId === 'crimson_forge') {
+    const sx = cfg.safeZone.x;
+    const sz = cfg.safeZone.z;
+    const riverSpec = getMapRiverSpec(mapId)!;
+    const riverPoly = getMapRiverPolyline(mapId)!;
+
+    decals.push(
+      { kind: 'camp_pad', x: sx, z: sz, w: 58, d: 54, colorHex: '#d6bea0', alpha: 0.96 },
+      { kind: 'creek', x: 0, z: 0, w: riverSpec.halfWidth * 2, d: 0, colorHex: '#e08e36', points: riverPoly.map((p) => ({ x: p.x, z: p.z })) },
+      { kind: 'arena_ring', x: -155, z: -196, w: 52, d: 52, colorHex: '#e8c48d', alpha: 0.72 },
+      { kind: 'arena_ring', x: 155, z: -196, w: 52, d: 52, colorHex: '#e8c48d', alpha: 0.72 },
+      { kind: 'dirt_path', x: 0, z: 0, w: 9.0, d: 0, colorHex: '#c8a87e', points: [{ x: 0, z: 168 }, { x: 0, z: 118 }, { x: 0, z: 68 }, { x: 0, z: -18 }, { x: 0, z: -112 }, { x: 0, z: -158 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.0, d: 0, colorHex: '#c8a87e', points: [{ x: -24, z: 168 }, { x: -95, z: 120 }, { x: -95, z: 70 }, { x: -118, z: -10 }, { x: -155, z: -120 }, { x: -155, z: -196 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.0, d: 0, colorHex: '#c8a87e', points: [{ x: 24, z: 168 }, { x: 95, z: 120 }, { x: 95, z: 70 }, { x: 118, z: -10 }, { x: 155, z: -120 }, { x: 155, z: -196 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 7.5, d: 0, colorHex: '#c8a87e', points: [{ x: -118, z: -10 }, { x: 0, z: -18 }, { x: 118, z: -10 }] },
+    );
+
+    for (let gz = 0; gz < gridDim; gz++) {
+      for (let gx = 0; gx < gridDim; gx++) {
+        const pt = { x: -halfExtent + (gx + 0.5) * cellSize, z: -halfExtent + (gz + 0.5) * cellSize };
+        const near = getPolylineNearest(riverPoly, pt.x, pt.z, riverSpec.halfWidth + 0.6);
+        if (!near.inWater) continue;
+        const onBridge = riverSpec.bridges.some((br) =>
+          br.axis === 'ns'
+            ? Math.abs(pt.z - br.z) <= br.halfAlong && Math.abs(pt.x - br.x) <= br.deckHalfAcross + 0.4
+            : Math.abs(pt.x - br.x) <= br.halfAlong && Math.abs(pt.z - br.z) <= br.deckHalfAcross + 0.4,
+        );
+        if (!onBridge) {
+          cellMap.set(gz * gridDim + gx, IsoCellFlag.WATER | IsoCellFlag.BLOCKED);
+        }
+      }
+    }
+
+    props.push(
+      { id: 'cf_forge_gate', kind: 'gate', assetKey: 'cf_forge_gate', x: 0, z: 217, w: 14.5, d: 4.5, label: '赤金熔炉谷', lightHex: '#ffd166' },
+      { id: 'cf_ice_tea_pavilion', kind: 'building', assetKey: 'cf_ice_tea_pavilion', x: -19.5, z: 210, w: 10.5, d: 8.5, label: '冰心茶亭', lightHex: '#80deea' },
+      { id: 'cf_forge_furnace', kind: 'building', assetKey: 'sv_forge_furnace', x: -21.5, z: 188, w: 6.2, d: 6.5, label: '天工分炉', lightHex: '#ffaa55' },
+      { id: 'cf_supply_stall', kind: 'stall', assetKey: 'sv_market_stall', x: 21.5, z: 189, w: 6.5, d: 6.5, label: '万宝商摊' },
+      { id: 'cf_bounty_sign', kind: 'trail_sign', assetKey: 'prop_trail_sign', x: 18.5, z: 207, w: 2.2, d: 2.2 },
+      // 北腹双巨型天工高炉 + 西北/东北双天炉台首领坪
+      { id: 'cf_furnace_w', kind: 'terrain_landmark', assetKey: 'cf_blast_furnace', x: -56, z: -112, w: 14.5, d: 12, label: '西天工高炉', lightHex: '#ffb74d' },
+      { id: 'cf_furnace_e', kind: 'terrain_landmark', assetKey: 'cf_blast_furnace', x: 56, z: -112, w: 14.5, d: 12, label: '东天工高炉', lightHex: '#ffb74d' },
+      { id: 'cf_altar_nw', kind: 'terrain_landmark', assetKey: 'cf_sky_furnace_altar', x: -155, z: -196, w: 28, d: 20, label: '西天炉台' },
+      { id: 'cf_altar_ne', kind: 'terrain_landmark', assetKey: 'cf_sky_furnace_altar', x: 155, z: -196, w: 28, d: 20, label: '东天炉台' },
+    );
+    for (const br of riverSpec.bridges) {
+      props.push({ id: br.id, kind: 'bridge', assetKey: br.assetKey, x: br.x, z: br.z, w: 10, d: 18 });
+    }
+
+    const cartSpots: Array<[number, number, number]> = [
+      [-62, 126, 1.05], [64, 124, 1.02], [-128, 108, 0.98], [132, 106, 1.0],
+      [-142, 18, 1.02], [146, 14, 1.02], [-116, -98, 0.95], [116, -98, 0.95],
+    ];
+    cartSpots.forEach(([cx, cz, sc], idx) => {
+      props.push({ id: `cf_cart_${idx}`, kind: 'terrain_landmark', assetKey: 'cf_ore_cart', x: cx, z: cz, w: 6.2 * sc, d: 5.0 * sc, scale: sc });
+    });
+
+    const rand = makePrng(hashSeed('crimson_forge_v2'));
+    for (let i = 0; i < 64; i++) {
+      const tx = Math.round((rand() * 2 - 1) * (halfExtent - 20));
+      const tz = Math.round((rand() * 2 - 1) * (halfExtent - 20));
+      if (Math.hypot(tx - sx, tz - sz) < 42) continue;
+      if (Math.hypot(tx + 155, tz + 196) < 35 || Math.hypot(tx - 155, tz + 196) < 35) continue;
+      if (Math.hypot(tx + 56, tz + 112) < 16 || Math.hypot(tx - 56, tz + 112) < 16) continue;
+      if (Math.abs(tx) < 11) continue;
+      if (getPolylineNearest(riverPoly, tx, tz, riverSpec.halfWidth + 8).inWater) continue;
+      if (!isClearOfPoints(tx, tz, npcs, 8)) continue;
+      const roll = rand();
+      const assetKey = roll < 0.45 ? 'prop_maple_tree' : roll < 0.78 ? 'prop_boulder_cluster' : 'cf_ore_cart';
+      props.push({
+        id: `cf_prop_${i}`,
+        kind: roll < 0.45 ? 'maple_tree' : 'terrain_landmark',
+        assetKey,
+        x: tx,
+        z: tz,
+        w: assetKey === 'prop_maple_tree' ? 4.8 : 5.4,
+        d: assetKey === 'prop_maple_tree' ? 4.8 : 4.8,
+        scale: 0.85 + rand() * 0.34,
+      });
+      if (assetKey !== 'cf_ore_cart') {
+        stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, tx, tz, 0.9, 0.9, IsoCellFlag.BLOCKED);
+      }
+    }
+
+    const cfHorizon: Array<[string, string, number, number, number, number]> = [
+      ['cf_h_n1', 'cf_redgold_peak_1', -145, -268, 1.32, 56],
+      ['cf_h_n2', 'cf_redgold_peak_2', 0, -272, 1.4, 54],
+      ['cf_h_n3', 'cf_redgold_peak_1', 148, -268, 1.32, 56],
+      ['cf_h_e1', 'cf_redgold_peak_2', 268, -110, 1.3, 54],
+      ['cf_h_e2', 'cf_redgold_peak_1', 270, 95, 1.32, 56],
+      ['cf_h_w1', 'cf_redgold_peak_1', -268, -105, 1.32, 56],
+      ['cf_h_w2', 'cf_redgold_peak_2', -270, 98, 1.3, 54],
+      ['cf_h_s1', 'cf_redgold_peak_2', -125, 268, 1.3, 54],
+      ['cf_h_s2', 'cf_redgold_peak_1', 125, 268, 1.32, 56],
+    ];
+    for (const [id, key, x, z, sc, w] of cfHorizon) {
+      props.push({ id, kind: 'terrain_landmark', assetKey: key, x, z, w: w * sc, d: w * sc * 0.45, scale: sc });
+    }
+
+    for (const col of getMapStaticColliders(mapId)) {
+      stampStaticColliderBlocked(cellMap, gridDim, halfExtent, cellSize, col, IsoCellFlag.LOS_BLOCKED);
+    }
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 0, 198, 3.0);
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, -155, -196, 4.0);
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 155, -196, 4.0);
+    gameObjects.push({ id: 'crimson_forge_waypoint', kind: 'waypoint', name: '赤金熔炉谷驿碑', x: 8, z: 181 });
   } else {
     // Generic data-driven outdoor / camp layout (including taoxi_road and 03-10 extended maps)
     const sx = cfg.safeZone.x;

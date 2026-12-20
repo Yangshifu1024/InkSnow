@@ -301,5 +301,27 @@
     "worldUnitsWidth": 12.6,
     "pixelArt": false,
     "hasBakedPlaque": true
+  },
+  "cf_forge_gate": {
+    "image": "./assets/iso/buildings/cf_forge_gate.png",
+    "label": "赤金熔炉谷",
+    "width": 599,
+    "height": 620,
+    "anchorX": 0.5,
+    "anchorY": 0.78,
+    "worldUnitsWidth": 15.2,
+    "pixelArt": false,
+    "hasBakedPlaque": true
+  },
+  "cf_ice_tea_pavilion": {
+    "image": "./assets/iso/buildings/cf_ice_tea_pavilion.png",
+    "label": "冰心茶亭",
+    "width": 600,
+    "height": 575,
+    "anchorX": 0.5,
+    "anchorY": 0.82,
+    "worldUnitsWidth": 12.6,
+    "pixelArt": false,
+    "hasBakedPlaque": true
   }
 }

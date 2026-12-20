@@ -264,5 +264,40 @@
     "height": 260,
     "anchorX": 0.5,
     "anchorY": 0.94
+  },
+  "jin_wuque": {
+    "image": "./assets/iso/npcs/jin_wuque.png",
+    "width": 165,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "wanbaolou_xiaoer": {
+    "image": "./assets/iso/npcs/wanbaolou_xiaoer.png",
+    "width": 121,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "tie_bailian": {
+    "image": "./assets/iso/npcs/tie_bailian.png",
+    "width": 165,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "yan_ruobing": {
+    "image": "./assets/iso/npcs/yan_ruobing.png",
+    "width": 153,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "ouye_ming": {
+    "image": "./assets/iso/npcs/ouye_ming.png",
+    "width": 155,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
   }
 }
