@@ -1,4 +1,18 @@
-import { MAX_ENHANCE_LEVEL, type ItemTemplate } from '@inksnow/shared';
+import {
+  ITEM_TEMPLATES,
+  MAP_ORDER,
+  MAX_ENHANCE_LEVEL,
+  MONSTER_TEMPLATES,
+  NPC_SHOPS,
+  QUEST_DEFS,
+  QUEST_ORDER,
+  SALVAGE_YIELDS,
+  WORLD_MAPS,
+  getNpcsForMap,
+  getSpawnZonesForMap,
+  type ItemTemplate,
+  type MapId,
+} from '@inksnow/shared';
 
 export interface EnhancedStatSnapshot {
   level: number;
@@ -170,5 +184,141 @@ export function buildForgeStatPreview(
     rows,
     currentMilestones: cur.milestones,
     newlyUnlockedMilestones,
+  };
+}
+
+export type ForgeGuideMaterialId = 'refined_iron' | 'cold_crystal';
+
+export interface ForgeMaterialMerchantSource {
+  npcId: string;
+  npcName: string;
+  npcTitle: string;
+  mapId: MapId;
+  mapName: string;
+  x: number;
+  z: number;
+  isCurrentMap: boolean;
+}
+
+export interface ForgeMaterialDropMapSource {
+  mapId: MapId;
+  mapName: string;
+  monsters: Array<{ id: string; name: string; level: number; isBoss: boolean }>;
+  isCurrentMap: boolean;
+}
+
+export interface ForgeMaterialSourceGuide {
+  itemId: ForgeGuideMaterialId;
+  shortLabel: '精铁' | '玄冰晶';
+  officialName: string;
+  usageSummary: string;
+  buyPrice: number;
+  merchants: ForgeMaterialMerchantSource[];
+  dropMaps: ForgeMaterialDropMapSource[];
+  salvageRule: string;
+  extraSources: string[];
+}
+
+function getShortMapName(mapId: MapId): string {
+  return WORLD_MAPS[mapId]?.name.split('·')[0]?.trim() ?? mapId;
+}
+
+/**
+ * 动态从 @inksnow/shared 配表汇总「精铁 / 玄冰晶」的真实出处（行商直购、怪物掉落、拆解产出、任务奖励），
+ * 并优先将玩家当前所在地图的商人/掉落点置顶。
+ */
+export function buildForgeMaterialSourceGuide(
+  itemId: ForgeGuideMaterialId,
+  currentMapId?: MapId,
+): ForgeMaterialSourceGuide {
+  const tpl = ITEM_TEMPLATES[itemId];
+  const shortLabel = itemId === 'refined_iron' ? '精铁' : '玄冰晶';
+
+  const merchants: ForgeMaterialMerchantSource[] = [];
+  for (const mapId of MAP_ORDER) {
+    for (const npc of getNpcsForMap(mapId)) {
+      const shop = NPC_SHOPS[npc.id];
+      if (!shop || !shop.includes(itemId)) continue;
+      merchants.push({
+        npcId: npc.id,
+        npcName: npc.name,
+        npcTitle: npc.title,
+        mapId,
+        mapName: getShortMapName(mapId),
+        x: npc.x,
+        z: npc.z,
+        isCurrentMap: mapId === currentMapId,
+      });
+    }
+  }
+  merchants.sort((a, b) => Number(b.isCurrentMap) - Number(a.isCurrentMap));
+
+  const dropMaps: ForgeMaterialDropMapSource[] = [];
+  for (const mapId of MAP_ORDER) {
+    const seenMonsterIds = new Set<string>();
+    const monsters: ForgeMaterialDropMapSource['monsters'] = [];
+    for (const zone of getSpawnZonesForMap(mapId)) {
+      if (seenMonsterIds.has(zone.monsterId)) continue;
+      seenMonsterIds.add(zone.monsterId);
+      const monTpl = MONSTER_TEMPLATES[zone.monsterId];
+      if (!monTpl) continue;
+      if (monTpl.drops.some((d) => d.itemId === itemId)) {
+        monsters.push({
+          id: monTpl.id,
+          name: monTpl.name,
+          level: monTpl.level,
+          isBoss: monTpl.isBoss,
+        });
+      }
+    }
+    if (monsters.length > 0) {
+      monsters.sort((a, b) => a.level - b.level);
+      dropMaps.push({
+        mapId,
+        mapName: getShortMapName(mapId),
+        monsters,
+        isCurrentMap: mapId === currentMapId,
+      });
+    }
+  }
+  dropMaps.sort((a, b) => Number(b.isCurrentMap) - Number(a.isCurrentMap));
+
+  const salvageRule =
+    itemId === 'refined_iron'
+      ? `百炼坊拆解 Lv.40 及以上精良（蓝 +${SALVAGE_YIELDS.rare.refinedIron}）/ 史诗（紫 +${SALVAGE_YIELDS.epic.refinedIron}）装备，或任意绝世（橙 +${SALVAGE_YIELDS.legendary.refinedIron}）装备产出`
+      : `百炼坊拆解任意绝世（橙 +${SALVAGE_YIELDS.legendary.coldCrystal}）装备产出`;
+
+  const mainQuestLabels: string[] = [];
+  const transferQuestLabels: string[] = [];
+  const bountyQuestLabels: string[] = [];
+  for (const qId of QUEST_ORDER) {
+    const def = QUEST_DEFS[qId];
+    if (!def?.rewardItems?.some((r) => r.itemId === itemId)) continue;
+    const label = def.title;
+    if (def.category === 'main') mainQuestLabels.push(label);
+    else if (def.category === 'transfer') transferQuestLabels.push(label);
+    else if (def.category === 'bounty') bountyQuestLabels.push(label);
+  }
+  const extraSources: string[] = [];
+  if (mainQuestLabels.length > 0) {
+    extraSources.push(`主线任务奖励（共 ${mainQuestLabels.length} 项，如「${mainQuestLabels[0]}」）`);
+  }
+  if (transferQuestLabels.length > 0) {
+    extraSources.push(`转职试炼奖励（共 ${transferQuestLabels.length} 项，如「${transferQuestLabels[0]}」）`);
+  }
+  if (bountyQuestLabels.length > 0) {
+    extraSources.push(`区域悬赏奖励（共 ${bountyQuestLabels.length} 项，如「${bountyQuestLabels[0]}」）`);
+  }
+
+  return {
+    itemId,
+    shortLabel,
+    officialName: tpl?.name ?? shortLabel,
+    usageSummary: tpl?.description ?? '',
+    buyPrice: tpl?.buyPrice ?? 0,
+    merchants,
+    dropMaps,
+    salvageRule,
+    extraSources,
   };
 }

@@ -5,9 +5,12 @@ import {
   ITEM_TEMPLATES,
   MAX_BLESSING,
   MAX_ENHANCE_LEVEL,
+  MAX_INVENTORY_SLOTS,
   computeSalvageYield,
   getRerollCost,
+  isBatchSalvageableEquipment,
   rollSingleAffix,
+  type BatchSalvageMaxRarity,
 } from '@inksnow/shared';
 import type { GameRepository } from '../db/repository.js';
 import {
@@ -357,6 +360,126 @@ export function salvageEquipment(params: {
   return {
     ok: true,
     message: `拆解「${tpl.name}」获得：强化石碎片×${yieldRes.fragments}、洗练石×${yieldRes.rerollStones}、碎银 +${yieldRes.silver}`,
+  };
+}
+
+export function batchSalvageEquipment(params: {
+  repo: GameRepository;
+  player: ServerPlayerRuntime;
+  maxRarity?: BatchSalvageMaxRarity;
+  otherSectOnly?: boolean;
+}): { ok: boolean; count: number; message: string } {
+  const { repo, player } = params;
+  const safeMaxRarity: BatchSalvageMaxRarity =
+    params.maxRarity === 'common' ||
+    params.maxRarity === 'uncommon' ||
+    params.maxRarity === 'rare'
+      ? params.maxRarity
+      : 'rare';
+  const otherSectOnly = Boolean(params.otherSectOnly);
+
+  const toSalvage = [];
+  const remaining = [];
+  for (const item of player.inventory) {
+    if (
+      isBatchSalvageableEquipment(item, safeMaxRarity, {
+        sect: player.sect,
+        otherSectOnly,
+      })
+    ) {
+      toSalvage.push(item);
+    } else {
+      remaining.push(item);
+    }
+  }
+
+  if (toSalvage.length === 0) {
+    return {
+      ok: false,
+      count: 0,
+      message: '背包中没有符合条件的可批量拆解装备（锁定、+1以上强化及史诗/绝世装备自动保护）',
+    };
+  }
+
+  let fragments = 0;
+  let rerollStones = 0;
+  let refinedIron = 0;
+  let coldCrystal = 0;
+  let silver = 0;
+  for (const item of toSalvage) {
+    const yld = computeSalvageYield(item);
+    fragments += yld.fragments;
+    rerollStones += yld.rerollStones;
+    refinedIron += yld.refinedIron;
+    coldCrystal += yld.coldCrystal;
+    silver += yld.silver;
+  }
+
+  // 满包溢出预检：确保拆解后的所有材料能完整存入 remaining
+  const materialGains: Array<[string, number]> = [
+    ['enhance_fragment', fragments],
+    ['reroll_stone', rerollStones],
+    ['refined_iron', refinedIron],
+    ['cold_crystal', coldCrystal],
+  ];
+  let totalNewSlots = 0;
+  for (const [matId, qty] of materialGains) {
+    if (qty <= 0) continue;
+    const tpl = ITEM_TEMPLATES[matId];
+    if (!tpl) continue;
+    let freeCap = 0;
+    for (const existing of remaining) {
+      if (
+        !existing.locked &&
+        existing.itemId === matId &&
+        existing.quantity < tpl.maxStack
+      ) {
+        freeCap += tpl.maxStack - existing.quantity;
+      }
+    }
+    const overflow = Math.max(0, qty - freeCap);
+    if (overflow > 0) {
+      totalNewSlots += Math.ceil(overflow / tpl.maxStack);
+    }
+  }
+  if (remaining.length + totalNewSlots > MAX_INVENTORY_SLOTS) {
+    return {
+      ok: false,
+      count: 0,
+      message: '背包剩余空间不足以存放拆解材料，请先腾出至少 1 格空位',
+    };
+  }
+
+  player.inventory = remaining;
+  for (const [matId, qty] of materialGains) {
+    if (qty > 0) {
+      addInventoryById(player, matId, qty);
+    }
+  }
+  player.gold += silver;
+  persistFullPlayer(repo, player);
+  repo.writeAuditLog(player.characterId, 'batch_salvage', {
+    count: toSalvage.length,
+    maxRarity: safeMaxRarity,
+    otherSectOnly,
+    fragments,
+    rerollStones,
+    refinedIron,
+    coldCrystal,
+    silver,
+  });
+
+  const parts: string[] = [];
+  if (fragments > 0) parts.push(`强化石碎片×${fragments}`);
+  if (rerollStones > 0) parts.push(`洗练石×${rerollStones}`);
+  if (refinedIron > 0) parts.push(`精铁×${refinedIron}`);
+  if (coldCrystal > 0) parts.push(`玄冰晶×${coldCrystal}`);
+  if (silver > 0) parts.push(`碎银 +${silver.toLocaleString()}`);
+
+  return {
+    ok: true,
+    count: toSalvage.length,
+    message: `一键拆解 ${toSalvage.length} 件装备，获得：${parts.join('、')}`,
   };
 }
 

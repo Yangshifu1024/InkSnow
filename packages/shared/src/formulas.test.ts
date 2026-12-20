@@ -19,10 +19,12 @@ import {
   expToNextLevel,
   getSpawnZonesForMap,
   getZeroRewardReason,
+  isBatchSalvageableEquipment,
   isLevelLockedByTier,
   isZeroRewardDelta,
   levelDeltaExpMultiplier,
   partyPoolMultiplier,
+  previewBatchSalvage,
   resolveMonsterLevelThreat,
   rollItemAffixes,
   rollSingleAffix,
@@ -317,5 +319,78 @@ describe('@inksnow/shared formulas & tables', () => {
     });
     expect(Object.keys(OPTIONAL_ASSET_MANIFEST.weapons)).toHaveLength(21);
     expect(typeof OPTIONAL_ASSET_MANIFEST.cloaks).toBe('object');
+  });
+
+  it('filters and previews batch salvageable equipment with strict safety guards', () => {
+    const mk = (
+      uid: string,
+      itemId: string,
+      slotType: 'weapon' | 'armor' | 'gloves' | 'boots' | 'accessory' | 'cloak' | 'material',
+      rarity: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary',
+      extra: Partial<{
+        equippedSlot: 'weapon' | 'armor' | null;
+        locked: boolean;
+        enhanceLevel: number;
+        legendaryAffixId: string | null;
+      }> = {},
+    ) => ({
+      uid,
+      itemId,
+      slotType,
+      equippedSlot: extra.equippedSlot ?? null,
+      quantity: 1,
+      rarity,
+      enhanceLevel: extra.enhanceLevel ?? 0,
+      blessing: 0,
+      affixes: [],
+      legendaryAffixId: (extra.legendaryAffixId ?? null) as never,
+      lockedRerollIndex: null,
+      ...(extra.locked ? { locked: true } : {}),
+    });
+
+    const items = [
+      mk('w_common', 'straw_boots', 'boots', 'common'),
+      mk('h_gl_uncommon', 'heavy_gl_lv10', 'gloves', 'uncommon'),
+      mk('h_bt_rare', 'heavy_bt_lv10', 'boots', 'rare'),
+      mk('l_gl_rare', 'light_gl_lv10', 'gloves', 'rare'),
+      mk('sw_wp_uncommon', 'sword_wp_lv10', 'weapon', 'uncommon'),
+      mk('bl_wp_rare', 'blade_wp_lv10', 'weapon', 'rare'),
+      mk('locked_rare', 'heavy_gl_lv10', 'gloves', 'rare', { locked: true }),
+      mk('enh_rare', 'heavy_bt_lv10', 'boots', 'rare', { enhanceLevel: 2 }),
+      mk('eq_rare', 'blade_wp_lv10', 'weapon', 'rare', { equippedSlot: 'weapon' }),
+      mk('affix_rare', 'blade_wp_lv10', 'weapon', 'rare', { legendaryAffixId: 'xuezhan_bafang' }),
+      mk('epic_gl', 'heavy_gl_lv10', 'gloves', 'epic'),
+      mk('leg_bt', 'heavy_bt_lv10', 'boots', 'legendary'),
+      mk('mat_iron', 'refined_iron', 'material', 'common'),
+    ];
+
+    expect(isBatchSalvageableEquipment(items[1]!, 'common')).toBe(false);
+    expect(isBatchSalvageableEquipment(items[1]!, 'uncommon')).toBe(true);
+    expect(isBatchSalvageableEquipment(items[2]!, 'uncommon')).toBe(false);
+    expect(isBatchSalvageableEquipment(items[2]!, 'rare')).toBe(true);
+
+    // 永远排除锁定、强化、已穿戴、绝世词缀、紫装、橙装、材料
+    for (const guarded of items.slice(6)) {
+      expect(isBatchSalvageableEquipment(guarded, 'rare')).toBe(false);
+    }
+
+    // 默认包含本系重甲护腕/战靴在内的全部未锁定未强化白/绿/蓝装备
+    const allRare = previewBatchSalvage(items, 'rare', { sect: 'blade', otherSectOnly: false });
+    expect(allRare.uids).toEqual([
+      'w_common',
+      'h_gl_uncommon',
+      'h_bt_rare',
+      'l_gl_rare',
+      'sw_wp_uncommon',
+      'bl_wp_rare',
+    ]);
+    expect(allRare.count).toBe(6);
+    expect(allRare.fragments).toBeGreaterThan(0);
+    expect(allRare.silver).toBeGreaterThan(0);
+
+    // 开启 otherSectOnly 时跳过本门派刀与重甲系护腕/战靴
+    const otherOnly = previewBatchSalvage(items, 'rare', { sect: 'blade', otherSectOnly: true });
+    expect(otherOnly.uids).toEqual(['l_gl_rare', 'sw_wp_uncommon']);
+    expect(otherOnly.count).toBe(2);
   });
 });

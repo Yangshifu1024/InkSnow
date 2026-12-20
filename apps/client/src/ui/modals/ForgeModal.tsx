@@ -9,6 +9,8 @@ import {
   computeSalvageYield,
   getItemDisplayName,
   getRerollCost,
+  previewBatchSalvage,
+  type BatchSalvageMaxRarity,
   type ItemInstance,
 } from '@inksnow/shared';
 import { zoneClient } from '../../net/colyseusClient.js';
@@ -16,11 +18,19 @@ import { useHudStore } from '../../state/hudStore.js';
 import { ModalFrame, SealStamp } from '../components/WuxiaChrome.js';
 import { getItemIconUrl } from '../itemIcons.js';
 import { PAPER_RARITY_COLORS } from '../rarityColors.js';
-import { buildForgeStatPreview } from './forgeHelpers.js';
+import {
+  buildForgeMaterialSourceGuide,
+  buildForgeStatPreview,
+  type ForgeGuideMaterialId,
+} from './forgeHelpers.js';
 
 type ForgeTab = 'enhance' | 'inherit' | 'salvage' | 'reroll';
 
-export function ForgeModal() {
+interface ForgeModalProps {
+  onMoveToWorld?: (x: number, z: number) => void;
+}
+
+export function ForgeModal({ onMoveToWorld }: ForgeModalProps) {
   const { self, lastEnhanceResult, setActiveModal } = useHudStore();
   const [tab, setTab] = useState<ForgeTab>('enhance');
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
@@ -30,11 +40,21 @@ export function ForgeModal() {
   const [luckCharm, setLuckCharm] = useState<
     'luck_charm_small' | 'luck_charm_mid' | 'luck_charm_large' | null
   >(null);
+  const [batchMaxRarity, setBatchMaxRarity] = useState<BatchSalvageMaxRarity>('rare');
+  const [batchOtherSectOnly, setBatchOtherSectOnly] = useState(false);
+  const [confirmBatchSalvage, setConfirmBatchSalvage] = useState(false);
+  const [activeMaterialGuide, setActiveMaterialGuide] = useState<ForgeGuideMaterialId | null>(null);
   const bodyScrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     bodyScrollRef.current?.scrollTo({ top: 0 });
+    setConfirmBatchSalvage(false);
+    setActiveMaterialGuide(null);
   }, [tab]);
+
+  useEffect(() => {
+    setConfirmBatchSalvage(false);
+  }, [batchMaxRarity, batchOtherSectOnly, self?.inventory.length]);
 
   if (!self) return null;
 
@@ -92,13 +112,17 @@ export function ForgeModal() {
     null;
 
   return (
+    <>
     <ModalFrame
       title="百炼坊 · 神兵淬锋"
       sealText="百炼"
       sealTone="vermilion"
       maxWidthClass="max-w-4xl"
       heightClass="h-[min(680px,84vh)]"
-      onClose={() => setActiveModal(null)}
+      onClose={() => {
+        if (activeMaterialGuide) setActiveMaterialGuide(null);
+        else setActiveModal(null);
+      }}
     >
       <div className="flex shrink-0 gap-2 border-b border-[rgba(107,82,52,0.22)] bg-[#eadbc0]/75 px-6 py-2.5 text-xs">
         {(
@@ -304,28 +328,66 @@ export function ForgeModal() {
                           ({enhanceStones})
                         </span>
                       </div>
-                      <div>
-                        精铁 ×{nextStep.refinedIron}
-                        <span
-                          className={
-                            refinedIron < nextStep.refinedIron
-                              ? 'ml-1 font-semibold text-[#b52c1e]'
-                              : 'ml-1 text-[#655644]'
+                      <div className="flex flex-wrap items-center gap-1">
+                        <button
+                          type="button"
+                          aria-label="查看精铁出处"
+                          aria-expanded={activeMaterialGuide === 'refined_iron'}
+                          onClick={() =>
+                            setActiveMaterialGuide((cur) =>
+                              cur === 'refined_iron' ? null : 'refined_iron',
+                            )
                           }
+                          className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-left underline decoration-dotted decoration-[#8a6a3f] underline-offset-4 transition ${
+                            activeMaterialGuide === 'refined_iron'
+                              ? 'bg-[#e5d1ab] ring-1 ring-[#8c6b43]'
+                              : 'hover:bg-[#eadbc0]'
+                          }`}
                         >
-                          ({refinedIron})
-                        </span>
-                        {' · '}
-                        玄冰晶 ×{nextStep.coldCrystal}
-                        <span
-                          className={
-                            coldCrystal < nextStep.coldCrystal
-                              ? 'ml-1 font-semibold text-[#b52c1e]'
-                              : 'ml-1 text-[#655644]'
+                          <span>精铁 ×{nextStep.refinedIron}</span>
+                          <span
+                            className={
+                              refinedIron < nextStep.refinedIron
+                                ? 'ml-0.5 font-semibold text-[#b52c1e]'
+                                : 'ml-0.5 text-[#655644]'
+                            }
+                          >
+                            ({refinedIron})
+                          </span>
+                          <span className="ml-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border border-[#8a6a3f]/60 bg-[#fffaf0] text-[9px] font-bold leading-none text-[#7c5211] no-underline">
+                            ?
+                          </span>
+                        </button>
+                        <span className="text-[#8a7558]">·</span>
+                        <button
+                          type="button"
+                          aria-label="查看玄冰晶出处"
+                          aria-expanded={activeMaterialGuide === 'cold_crystal'}
+                          onClick={() =>
+                            setActiveMaterialGuide((cur) =>
+                              cur === 'cold_crystal' ? null : 'cold_crystal',
+                            )
                           }
+                          className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-left underline decoration-dotted decoration-[#8a6a3f] underline-offset-4 transition ${
+                            activeMaterialGuide === 'cold_crystal'
+                              ? 'bg-[#e5d1ab] ring-1 ring-[#8c6b43]'
+                              : 'hover:bg-[#eadbc0]'
+                          }`}
                         >
-                          ({coldCrystal})
-                        </span>
+                          <span>玄冰晶 ×{nextStep.coldCrystal}</span>
+                          <span
+                            className={
+                              coldCrystal < nextStep.coldCrystal
+                                ? 'ml-0.5 font-semibold text-[#b52c1e]'
+                                : 'ml-0.5 text-[#655644]'
+                            }
+                          >
+                            ({coldCrystal})
+                          </span>
+                          <span className="ml-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border border-[#8a6a3f]/60 bg-[#fffaf0] text-[9px] font-bold leading-none text-[#7c5211] no-underline">
+                            ?
+                          </span>
+                        </button>
                       </div>
                     </div>
 
@@ -499,6 +561,16 @@ export function ForgeModal() {
 
         {tab === 'salvage' && (() => {
           const maxCraftableStones = Math.floor(fragments / FRAGMENTS_PER_STONE);
+          const batchPreview = previewBatchSalvage(self.inventory, batchMaxRarity, {
+            sect: self.sect,
+            otherSectOnly: batchOtherSectOnly,
+          });
+          const yieldParts: string[] = [];
+          if (batchPreview.fragments > 0) yieldParts.push(`碎片×${batchPreview.fragments}`);
+          if (batchPreview.rerollStones > 0) yieldParts.push(`洗练石×${batchPreview.rerollStones}`);
+          if (batchPreview.refinedIron > 0) yieldParts.push(`精铁×${batchPreview.refinedIron}`);
+          if (batchPreview.coldCrystal > 0) yieldParts.push(`玄冰晶×${batchPreview.coldCrystal}`);
+          if (batchPreview.silver > 0) yieldParts.push(`碎银+${batchPreview.silver.toLocaleString()}`);
           return (
           <div className="space-y-4">
             <div className="inksnow-lacquer-subcard flex items-center justify-between gap-4 rounded-xl p-4">
@@ -527,6 +599,95 @@ export function ForgeModal() {
                 >
                   合成全部{maxCraftableStones > 0 ? ` (${maxCraftableStones}颗)` : ''}
                 </button>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[rgba(107,82,52,0.3)] bg-[#f6eedc] p-4 text-[#2b2016]">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-serif-wuxia text-sm font-bold text-[#2b2016]">
+                      一键批量拆解
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {(
+                        [
+                          ['common', '仅白装'],
+                          ['uncommon', '白+绿（优秀）'],
+                          ['rare', '白+绿+蓝（精良）'],
+                        ] as const
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setBatchMaxRarity(key)}
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                            batchMaxRarity === key
+                              ? 'inksnow-btn-jade border-[#255d49]'
+                              : 'inksnow-paper-btn border-[#a58a66] text-[#4a3b2a]'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <label className="ml-1 flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-[#4a3b2a]">
+                      <input
+                        type="checkbox"
+                        checked={batchOtherSectOnly}
+                        onChange={(e) => setBatchOtherSectOnly(e.target.checked)}
+                        className="accent-[#367a62]"
+                      />
+                      仅拆非本门派/甲系
+                    </label>
+                  </div>
+                  <div className="text-[11px] text-[#5c4934] tabular-nums">
+                    {batchPreview.count > 0 ? (
+                      <>
+                        符合条件 <span className="font-bold text-[#9e2b1f]">{batchPreview.count}</span> 件 · 预计可得：
+                        <span className="font-semibold text-[#1c5e46]">{yieldParts.join('、')}</span>
+                      </>
+                    ) : (
+                      '背包中暂无符合条件的可拆解装备'
+                    )}
+                    <span className="ml-2 text-[#735f48]">
+                      （已锁定、+1以上强化及史诗/绝世装备自动跳过）
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  {confirmBatchSalvage && batchPreview.count > 0 ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          zoneClient.sendBatchSalvage(batchMaxRarity, batchOtherSectOnly);
+                          setConfirmBatchSalvage(false);
+                        }}
+                        className="inksnow-btn-vermilion rounded-xl px-4 py-2 text-xs font-bold"
+                      >
+                        确认拆解 {batchPreview.count} 件
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmBatchSalvage(false)}
+                        className="inksnow-paper-btn rounded-xl border border-[#9d815c] px-3 py-2 text-xs font-bold text-[#4a3b2a]"
+                      >
+                        取消
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={batchPreview.count === 0}
+                      onClick={() => setConfirmBatchSalvage(true)}
+                      className="inksnow-btn-gold rounded-xl px-4 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      一键批量拆解{batchPreview.count > 0 ? ` (${batchPreview.count}件)` : ''}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -696,5 +857,163 @@ export function ForgeModal() {
         )}
       </div>
     </ModalFrame>
+
+      {activeMaterialGuide && (() => {
+        const guide = buildForgeMaterialSourceGuide(activeMaterialGuide, self.mapId);
+        const ownedQty = activeMaterialGuide === 'refined_iron' ? refinedIron : coldCrystal;
+        const iconUrl = getItemIconUrl(guide.itemId, self.faction);
+        return (
+          <div
+            role="dialog"
+            aria-label={`${guide.shortLabel}出处提示`}
+            className="pointer-events-auto fixed inset-0 z-[70] flex items-center justify-center bg-black/35 p-4"
+            onClick={() => setActiveMaterialGuide(null)}
+          >
+            <div
+              className="inksnow-theme-paper inksnow-scroll-modal pointer-events-auto relative flex max-h-[min(560px,84vh)] w-full max-w-lg flex-col overflow-hidden rounded-xl border-2 border-[#7b5d38] bg-[#f7eedb] text-[#2b2016] shadow-[0_18px_44px_rgba(20,14,8,0.45)]"
+              onClick={(e) => e.stopPropagation()}
+              onWheel={(e) => e.stopPropagation()}
+            >
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[rgba(107,82,52,0.28)] bg-[#eadbc0] px-4 py-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {iconUrl && (
+                    <img
+                      src={iconUrl}
+                      alt={guide.officialName}
+                      className="h-9 w-9 shrink-0 rounded-lg border border-[rgba(107,82,52,0.35)] bg-[#fffaf0] p-0.5 object-contain"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-serif-wuxia text-base font-bold text-[#241b12]">
+                        {guide.shortLabel} · {guide.officialName}
+                      </h3>
+                      <span className="rounded-full border border-[#8a6a3f]/45 bg-[#fffaf0] px-2 py-0.5 text-[10.5px] font-bold text-[#5a4326] tabular-nums">
+                        背包持有 {ownedQty}
+                      </span>
+                    </div>
+                    {guide.usageSummary && (
+                      <p className="mt-0.5 text-[11px] text-[#5c4934]">{guide.usageSummary}</p>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label="关闭出处提示"
+                  onClick={() => setActiveMaterialGuide(null)}
+                  className="inksnow-close-seal h-7 w-7 shrink-0 rounded-full text-xs font-bold leading-none"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="inksnow-scroll min-h-0 flex-1 space-y-3 overflow-y-auto p-4 text-xs">
+                <section className="rounded-lg border border-[rgba(107,82,52,0.25)] bg-[#fffaf0] p-3">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h4 className="font-serif-wuxia font-bold text-[#2b2016]">各地行商直购</h4>
+                    <span className="rounded bg-[#f4e4bf] px-2 py-0.5 text-[10.5px] font-bold text-[#7c5211] tabular-nums">
+                      单价 {guide.buyPrice.toLocaleString()} 两 / 颗
+                    </span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {guide.merchants.map((m) => (
+                      <div
+                        key={m.npcId}
+                        className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 ${
+                          m.isCurrentMap
+                            ? 'border-[#367a62]/55 bg-[#e6f3ec]'
+                            : 'border-[rgba(107,82,52,0.16)] bg-[#faf4e6]'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] font-semibold text-[#2b2016]">
+                            <span>{m.mapName}</span>
+                            <span className="text-[#8a7558]">·</span>
+                            <span>{m.npcName}</span>
+                            <span className="text-[10.5px] font-normal text-[#665541]">
+                              （{m.npcTitle}）
+                            </span>
+                            {m.isCurrentMap && (
+                              <span className="rounded bg-[#2f7159] px-1.5 py-px text-[9.5px] font-bold text-[#fffaf0]">
+                                当前地图
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        {m.isCurrentMap && onMoveToWorld && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onMoveToWorld(m.x, m.z);
+                              setActiveMaterialGuide(null);
+                              setActiveModal(null);
+                            }}
+                            className="inksnow-btn-jade shrink-0 rounded-md px-2.5 py-1 text-[10.5px] font-bold leading-none"
+                          >
+                            寻路前往
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="rounded-lg border border-[rgba(107,82,52,0.25)] bg-[#fffaf0] p-3">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h4 className="font-serif-wuxia font-bold text-[#2b2016]">野外怪物与首领掉落</h4>
+                    <span className="text-[10.5px] text-[#665541]">共覆盖 {guide.dropMaps.length} 个域</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {guide.dropMaps.map((dm) => (
+                      <div
+                        key={dm.mapId}
+                        className={`rounded-md border px-2.5 py-1.5 ${
+                          dm.isCurrentMap
+                            ? 'border-[#367a62]/55 bg-[#e6f3ec]'
+                            : 'border-[rgba(107,82,52,0.16)] bg-[#faf4e6]'
+                        }`}
+                      >
+                        <div className="mb-1 flex items-center gap-1.5 text-[11.5px] font-bold text-[#2b2016]">
+                          <span>{dm.mapName}</span>
+                          {dm.isCurrentMap && (
+                            <span className="rounded bg-[#2f7159] px-1.5 py-px text-[9.5px] font-bold text-[#fffaf0]">
+                              当前地图
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {dm.monsters.map((mon) => (
+                            <span
+                              key={mon.id}
+                              className={`rounded border px-1.5 py-0.5 text-[10.5px] font-medium tabular-nums ${
+                                mon.isBoss
+                                  ? 'border-[#b84635]/45 bg-[#fce8e4] font-bold text-[#8e2418]'
+                                  : 'border-[rgba(107,82,52,0.22)] bg-[#fffaf0] text-[#4a3b2a]'
+                              }`}
+                            >
+                              {mon.name} Lv.{mon.level}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="rounded-lg border border-[rgba(107,82,52,0.25)] bg-[#fffaf0] p-3">
+                  <h4 className="mb-1.5 font-serif-wuxia font-bold text-[#2b2016]">百炼拆解与任务奖励</h4>
+                  <ul className="space-y-1 text-[11.5px] leading-relaxed text-[#4a3b2a]">
+                    <li>· {guide.salvageRule}</li>
+                    {guide.extraSources.map((src) => (
+                      <li key={src}>· {src}</li>
+                    ))}
+                  </ul>
+                </section>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+    </>
   );
 }

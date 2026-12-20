@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ITEM_TEMPLATES } from '@inksnow/shared';
-import { buildForgeStatPreview, computeEnhancedStatsAtLevel } from './forgeHelpers.js';
+import {
+  buildForgeMaterialSourceGuide,
+  buildForgeStatPreview,
+  computeEnhancedStatsAtLevel,
+} from './forgeHelpers.js';
 
 describe('forgeHelpers', () => {
   it('computes weapon current and next level stats and milestones matching formulas.ts', () => {
@@ -52,5 +56,33 @@ describe('forgeHelpers', () => {
 
     const preview9 = buildForgeStatPreview(ar, 9);
     expect(preview9.newlyUnlockedMilestones).toEqual(['伤害减免 +3%', '防具防御 +5%']);
+  });
+
+  it('builds dynamic source guides for refined_iron and cold_crystal prioritizing current map', () => {
+    const ironGuide = buildForgeMaterialSourceGuide('refined_iron', 'taoxi_road');
+    expect(ironGuide.officialName).toBe('玄铁精炼石');
+    expect(ironGuide.buyPrice).toBe(450);
+    expect(ironGuide.merchants.length).toBeGreaterThan(0);
+    expect(ironGuide.merchants[0]).toMatchObject({
+      npcId: 'hua_xiaoman',
+      npcName: '花小满',
+      mapId: 'taoxi_road',
+      isCurrentMap: true,
+    });
+    expect(ironGuide.dropMaps.length).toBeGreaterThan(0);
+    expect(ironGuide.salvageRule).toContain('Lv.40');
+
+    const crystalGuide = buildForgeMaterialSourceGuide('cold_crystal', 'waterfall_plank');
+    expect(crystalGuide.officialName).toBe('天外寒铁晶');
+    expect(crystalGuide.buyPrice).toBe(1200);
+    expect(crystalGuide.merchants[0]).toMatchObject({
+      npcId: 'shui_ruyu',
+      npcName: '水如玉',
+      mapId: 'waterfall_plank',
+      isCurrentMap: true,
+    });
+    expect(crystalGuide.dropMaps.length).toBeGreaterThan(0);
+    expect(crystalGuide.dropMaps[0]!.isCurrentMap).toBe(true);
+    expect(crystalGuide.salvageRule).toContain('绝世');
   });
 });

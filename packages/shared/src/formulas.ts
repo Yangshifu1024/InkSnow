@@ -936,3 +936,116 @@ export {
   FRAGMENTS_PER_STONE,
   getRerollCost,
 };
+
+export type BatchSalvageMaxRarity = 'common' | 'uncommon' | 'rare';
+
+export interface BatchSalvageFilterOptions {
+  sect?: SectId;
+  otherSectOnly?: boolean;
+}
+
+export interface BatchSalvagePreview {
+  count: number;
+  uids: string[];
+  fragments: number;
+  rerollStones: number;
+  refinedIron: number;
+  coldCrystal: number;
+  silver: number;
+}
+
+const BATCH_SALVAGE_EQUIP_CATEGORIES = new Set([
+  'weapon',
+  'armor',
+  'gloves',
+  'boots',
+  'accessory',
+  'cloak',
+]);
+
+const BATCH_SALVAGE_MAX_RANK: Record<BatchSalvageMaxRarity, number> = {
+  common: 0,
+  uncommon: 1,
+  rare: 2,
+};
+
+const BATCH_SALVAGE_ITEM_RANK: Partial<Record<ItemRarity, number>> = {
+  common: 0,
+  uncommon: 1,
+  rare: 2,
+};
+
+/**
+ * 判断背包内单件物品是否允许纳入「一键批量分解」：
+ * - 铁律保护：已穿戴、已锁定、+1及以上强化、带绝世词缀、史诗(epic)/绝世(legendary)装备及非装备绝不分解；
+ * - 仅允许 common / uncommon / rare（受 maxRarity 档位限制）；
+ * - 若开启 otherSectOnly，仅纳入明确标明为其它门派/其它防具系别的装备。
+ */
+export function isBatchSalvageableEquipment(
+  item: ItemInstance,
+  maxRarity: BatchSalvageMaxRarity,
+  options?: BatchSalvageFilterOptions,
+): boolean {
+  if (item.equippedSlot !== null) return false;
+  if (item.locked) return false;
+  if (item.enhanceLevel > 0) return false;
+  if (item.legendaryAffixId !== null) return false;
+
+  const tpl = ITEM_TEMPLATES[item.itemId];
+  if (!tpl || !BATCH_SALVAGE_EQUIP_CATEGORIES.has(tpl.category)) {
+    return false;
+  }
+
+  const itemRank = BATCH_SALVAGE_ITEM_RANK[item.rarity];
+  if (itemRank === undefined || itemRank > BATCH_SALVAGE_MAX_RANK[maxRarity]) {
+    return false;
+  }
+
+  if (options?.otherSectOnly && options.sect) {
+    const ownArmorClass = SECT_CONFIGS[options.sect].armorClass;
+    const isOtherSect =
+      (tpl.sectReq !== undefined && tpl.sectReq !== options.sect) ||
+      (tpl.armorClassReq !== undefined && tpl.armorClassReq !== ownArmorClass);
+    if (!isOtherSect) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+export function previewBatchSalvage(
+  inventory: ReadonlyArray<ItemInstance>,
+  maxRarity: BatchSalvageMaxRarity,
+  options?: BatchSalvageFilterOptions,
+): BatchSalvagePreview {
+  let count = 0;
+  const uids: string[] = [];
+  let fragments = 0;
+  let rerollStones = 0;
+  let refinedIron = 0;
+  let coldCrystal = 0;
+  let silver = 0;
+
+  for (const item of inventory) {
+    if (!isBatchSalvageableEquipment(item, maxRarity, options)) continue;
+    const yld = computeSalvageYield(item);
+    count += 1;
+    uids.push(item.uid);
+    fragments += yld.fragments;
+    rerollStones += yld.rerollStones;
+    refinedIron += yld.refinedIron;
+    coldCrystal += yld.coldCrystal;
+    silver += yld.silver;
+  }
+
+  return {
+    count,
+    uids,
+    fragments,
+    rerollStones,
+    refinedIron,
+    coldCrystal,
+    silver,
+  };
+}

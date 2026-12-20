@@ -4,6 +4,7 @@ import type {
   AnySkillId,
   AttackRequestMessage,
   AutoSettings,
+  BatchSalvageMaxRarity,
   BlacklistEntryDTO,
   ChatMessageDTO,
   CloakDye,
@@ -339,6 +340,9 @@ export class ColyseusZoneClient {
   }
   sendSalvage(itemUid: string): void {
     this.room?.send('salvage', { itemUid });
+  }
+  sendBatchSalvage(maxRarity: BatchSalvageMaxRarity = 'rare', otherSectOnly = false): void {
+    this.room?.send('batch_salvage', { maxRarity, otherSectOnly });
   }
   sendCraftStone(count = 1): void {
     this.room?.send('craft_stone', { count });

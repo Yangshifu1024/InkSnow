@@ -32,6 +32,7 @@ import {
   type AnySkillId,
   type AttackRequestMessage,
   type AutoSettings,
+  type BatchSalvageMaxRarity,
   type CloakDye,
   type CombatEvent,
   type CosmeticOverrides,
@@ -77,6 +78,7 @@ import {
   toggleQinggong,
 } from '../systems/CombatSystem.js';
 import {
+  batchSalvageEquipment,
   craftEnhanceStoneFromFragments,
   enhanceEquipment,
   inheritEnhancement,
@@ -773,6 +775,21 @@ export class ZoneRoom extends Room<ZoneState, { mapId: MapId; paragonTier?: numb
       if (res.ok) ctx.sendNotice(player, res.message);
       else ctx.sendError(player, res.message);
     });
+
+    handle<{ maxRarity?: BatchSalvageMaxRarity; otherSectOnly?: boolean }>(
+      'batch_salvage',
+      (player, payload, ctx) => {
+        const res = batchSalvageEquipment({
+          repo: this.deps.repo,
+          player,
+          maxRarity: payload?.maxRarity,
+          otherSectOnly: payload?.otherSectOnly,
+        });
+        ctx.syncPlayerState(player);
+        if (res.ok) ctx.sendNotice(player, res.message);
+        else ctx.sendError(player, res.message);
+      },
+    );
 
     handle<{ count?: number }>('craft_stone', (player, payload, ctx) => {
       const count =

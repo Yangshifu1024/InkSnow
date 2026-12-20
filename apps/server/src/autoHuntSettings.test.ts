@@ -18,6 +18,7 @@ import {
   tryAutoBuyPotions,
 } from './systems/AutoHuntSystem.js';
 import { pickAutoSkill, tickPlayerBuffsAndAuto } from './systems/CombatSystem.js';
+import { batchSalvageEquipment } from './systems/ForgeSystem.js';
 import { addInventoryItem, countInventoryItem, createItemInstance } from './systems/InventoryHelper.js';
 import type { RoomActionContext, ServerPlayerRuntime } from './systems/types.js';
 
@@ -537,6 +538,66 @@ describe('Auto-hunt settings persistence, remote buy, instant dispose & safety',
       });
       expect(recallPlayer.autoSettings.autoHunt).toBe(false);
       expect(onRecall).toHaveBeenCalledTimes(1);
+    } finally {
+      ctx.sqlite.close();
+    }
+  });
+
+  it('batchSalvageEquipment dismantles eligible gloves/boots while protecting locked, enhanced, epic and full-bag overflow', () => {
+    const { ctx, repo, char } = createUnitRepo();
+    try {
+      const player = makeRuntime(repo, char.id, { gold: 100 });
+      const g1 = createItemInstance({ itemId: 'heavy_gl_lv10', rarity: 'uncommon', sect: 'blade' });
+      const b1 = createItemInstance({ itemId: 'heavy_bt_lv10', rarity: 'uncommon', sect: 'blade' });
+      const b2 = createItemInstance({ itemId: 'heavy_bt_lv10', rarity: 'rare', sect: 'blade' });
+      const locked = createItemInstance({ itemId: 'heavy_gl_lv10', rarity: 'rare', sect: 'blade' });
+      locked.locked = true;
+      const enhanced = createItemInstance({ itemId: 'heavy_bt_lv10', rarity: 'rare', enhanceLevel: 3, sect: 'blade' });
+      const epic = createItemInstance({ itemId: 'heavy_gl_lv10', rarity: 'epic', sect: 'blade' });
+
+      for (const it of [g1, b1, b2, locked, enhanced, epic]) {
+        expect(addInventoryItem(player, it)).toBe(true);
+      }
+
+      const res = batchSalvageEquipment({
+        repo,
+        player,
+        maxRarity: 'rare',
+        otherSectOnly: false,
+      });
+      expect(res.ok).toBe(true);
+      expect(res.count).toBe(3);
+      expect(player.gold).toBeGreaterThan(100);
+      expect(countInventoryItem(player, 'enhance_fragment')).toBeGreaterThan(0);
+      expect(countInventoryItem(player, 'reroll_stone')).toBeGreaterThan(0);
+
+      // 保护项全部完好保留
+      expect(player.inventory.some((x) => x.uid === locked.uid)).toBe(true);
+      expect(player.inventory.some((x) => x.uid === enhanced.uid)).toBe(true);
+      expect(player.inventory.some((x) => x.uid === epic.uid)).toBe(true);
+      expect(player.inventory.some((x) => x.uid === g1.uid)).toBe(false);
+      expect(player.inventory.some((x) => x.uid === b1.uid)).toBe(false);
+      expect(player.inventory.some((x) => x.uid === b2.uid)).toBe(false);
+
+      // 满包溢出拦截：60 格已满且全是不可堆叠/锁定装备，仅 1 件白装拆出碎片但无空格接收两种材料
+      const fullPlayer = makeRuntime(repo, char.id, { gold: 0 });
+      const oneRare = createItemInstance({ itemId: 'heavy_bt_lv10', rarity: 'rare', sect: 'blade' });
+      expect(addInventoryItem(fullPlayer, oneRare)).toBe(true);
+      while (fullPlayer.inventory.length < 60) {
+        const blocker = createItemInstance({ itemId: 'heavy_gl_lv10', rarity: 'epic', sect: 'blade' });
+        expect(addInventoryItem(fullPlayer, blocker)).toBe(true);
+      }
+      // 拆掉 1 件只腾出 1 格，但 rare 同时产出 enhance_fragment + reroll_stone（需 2 格），必须安全拒绝且不丢物品
+      const overflowRes = batchSalvageEquipment({
+        repo,
+        player: fullPlayer,
+        maxRarity: 'rare',
+        otherSectOnly: false,
+      });
+      expect(overflowRes.ok).toBe(false);
+      expect(overflowRes.count).toBe(0);
+      expect(fullPlayer.inventory).toHaveLength(60);
+      expect(fullPlayer.inventory.some((x) => x.uid === oneRare.uid)).toBe(true);
     } finally {
       ctx.sqlite.close();
     }

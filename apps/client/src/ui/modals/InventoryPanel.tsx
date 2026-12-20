@@ -4,6 +4,8 @@ import {
   MAX_INVENTORY_SLOTS,
   formatPoolAmount,
   getItemDisplayName,
+  previewBatchSalvage,
+  type BatchSalvageMaxRarity,
 } from '@inksnow/shared';
 import { zoneClient } from '../../net/colyseusClient.js';
 import { useHudStore } from '../../state/hudStore.js';
@@ -65,13 +67,20 @@ function computeTooltipPosition(
 }
 
 export function InventoryPanel() {
-  const { self, setInventoryPanelOpen } = useHudStore();
+  const { self, setInventoryPanelOpen, setActiveModal } = useHudStore();
   const [hoveredUid, setHoveredUid] = useState<string | null>(null);
   const [pinnedUid, setPinnedUid] = useState<string | null>(null);
   const [anchor, setAnchor] = useState<TooltipAnchor>({ left: 16, top: 96 });
+  const [batchMaxRarity, setBatchMaxRarity] = useState<BatchSalvageMaxRarity>('rare');
+  const [batchOtherSectOnly, setBatchOtherSectOnly] = useState(false);
+  const [confirmBatch, setConfirmBatch] = useState(false);
 
   const panelRef = useRef<HTMLElement | null>(null);
   const tooltipRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setConfirmBatch(false);
+  }, [batchMaxRarity, batchOtherSectOnly, self?.inventory.length]);
 
   const updateAnchorFromElement = useCallback((el: HTMLElement) => {
     const panelRect = panelRef.current?.getBoundingClientRect();
@@ -116,6 +125,20 @@ export function InventoryPanel() {
     { length: MAX_INVENTORY_SLOTS },
     (_, idx) => self.inventory[idx] ?? null,
   );
+
+  const batchPreview = previewBatchSalvage(self.inventory, batchMaxRarity, {
+    sect: self.sect,
+    otherSectOnly: batchOtherSectOnly,
+  });
+  const batchYieldText = [
+    batchPreview.fragments > 0 ? `碎片×${batchPreview.fragments}` : '',
+    batchPreview.rerollStones > 0 ? `洗练石×${batchPreview.rerollStones}` : '',
+    batchPreview.refinedIron > 0 ? `精铁×${batchPreview.refinedIron}` : '',
+    batchPreview.coldCrystal > 0 ? `玄冰晶×${batchPreview.coldCrystal}` : '',
+    batchPreview.silver > 0 ? `碎银+${batchPreview.silver.toLocaleString()}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <>
@@ -332,6 +355,89 @@ export function InventoryPanel() {
                 </button>
               );
             })}
+          </div>
+        </div>
+
+        {/* 底部一键批量分解栏 */}
+        <div className="shrink-0 space-y-1.5 border-t border-[rgba(107,82,52,0.26)] bg-[#eadbc0]/90 px-3.5 py-2.5 text-[#2b2016]">
+          <div className="flex items-center justify-between gap-1.5">
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  ['common', '白'],
+                  ['uncommon', '≤绿'],
+                  ['rare', '≤蓝'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setBatchMaxRarity(key)}
+                  className={`rounded border px-1.5 py-0.5 text-[10.5px] font-bold leading-none transition ${
+                    batchMaxRarity === key
+                      ? 'inksnow-btn-jade border-[#255d49]'
+                      : 'inksnow-paper-btn border-[#a58a66] text-[#4a3b2a]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+              <label className="ml-1 flex cursor-pointer items-center gap-1 text-[10.5px] font-semibold text-[#4a3b2a]">
+                <input
+                  type="checkbox"
+                  checked={batchOtherSectOnly}
+                  onChange={(e) => setBatchOtherSectOnly(e.target.checked)}
+                  className="h-3 w-3 accent-[#367a62]"
+                />
+                仅异派
+              </label>
+            </div>
+
+            {confirmBatch && batchPreview.count > 0 ? (
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    zoneClient.sendBatchSalvage(batchMaxRarity, batchOtherSectOnly);
+                    setConfirmBatch(false);
+                  }}
+                  className="inksnow-btn-vermilion rounded-md px-2 py-1 text-[10.5px] font-bold leading-none"
+                >
+                  确认({batchPreview.count})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmBatch(false)}
+                  className="inksnow-paper-btn rounded-md border border-[#9d815c] px-1.5 py-1 text-[10.5px] font-bold leading-none text-[#4a3b2a]"
+                >
+                  取消
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={batchPreview.count === 0}
+                onClick={() => setConfirmBatch(true)}
+                className="inksnow-btn-gold shrink-0 rounded-md px-2.5 py-1 text-[11px] font-bold leading-none disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                一键分解{batchPreview.count > 0 ? ` (${batchPreview.count})` : ''}
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-[10.5px] leading-tight text-[#5a4732] tabular-nums">
+            <span className="truncate">
+              {batchPreview.count > 0
+                ? `预计：${batchYieldText}（锁/强化/紫橙保留）`
+                : '无可分解低阶装（锁/+1强化/紫橙保护）'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveModal('forge')}
+              className="shrink-0 font-bold text-[#1c5e46] underline decoration-[#1c5e46]/45 underline-offset-2 hover:text-[#124030]"
+            >
+              百炼坊
+            </button>
           </div>
         </div>
       </section>

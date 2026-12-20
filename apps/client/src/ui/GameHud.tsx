@@ -1723,7 +1723,7 @@ export function GameHud({
       )}
 
       <BagWorkspaceOverlay />
-      {activeModal === 'forge' && <ForgeModal />}
+      {activeModal === 'forge' && <ForgeModal onMoveToWorld={onMinimapMove} />}
       {activeModal === 'skills' && <SkillsModal />}
       {activeModal === 'qigong' && <QigongModal />}
       {activeModal === 'paragon' && <ParagonModal />}
