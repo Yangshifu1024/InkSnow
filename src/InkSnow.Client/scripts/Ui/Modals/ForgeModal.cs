@@ -1,0 +1,178 @@
+using Godot;
+using InkSnow.Client.Net;
+using InkSnow.Shared.Data;
+using InkSnow.Shared.Domain;
+using InkSnow.Shared.Formulas;
+using InkSnow.Shared.Protocol;
+
+namespace InkSnow.Client.Ui.Modals;
+
+/// <summary>
+/// 百炼淬锋 4 页签弹窗（强化 +1~+15 永不碎装与祝福保底 / 0 碎银无损继承 / 词条重铸 / 拆解与批量分解）。
+/// </summary>
+public sealed partial class ForgeModal : WuxiaModalBase
+{
+    private readonly GameClientSession _session;
+    private int _tab;
+    private string? _selectedUid;
+    private string? _inheritTargetUid;
+    private VBoxContainer _itemList = null!;
+    private VBoxContainer _detailBox = null!;
+    private Label _resultLbl = null!;
+
+    public ForgeModal(GameClientSession session)
+        : base("百炼淬锋 · 神兵工坊", "炼", new Vector2(760, 520))
+    {
+        _session = session;
+    }
+
+    public override void _Ready()
+    {
+        var tabs = new HBoxContainer();
+        tabs.AddThemeConstantOverride("separation", 8);
+        foreach (var (idx, label) in new[] { (0, "淬锋强化"), (1, "0碎银无损继承"), (2, "词条重铸"), (3, "拆解/合成") })
+        {
+            var b = new Button { Text = label, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            b.Pressed += () => { _tab = idx; Refresh(); };
+            tabs.AddChild(b);
+        }
+        Body.AddChild(tabs);
+
+        var split = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        split.AddThemeConstantOverride("separation", 12);
+        Body.AddChild(split);
+
+        var leftScroll = new ScrollContainer { CustomMinimumSize = new Vector2(280, 0), SizeFlagsVertical = SizeFlags.ExpandFill };
+        _itemList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _itemList.AddThemeConstantOverride("separation", 4);
+        leftScroll.AddChild(_itemList);
+        split.AddChild(leftScroll);
+
+        _detailBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _detailBox.AddThemeConstantOverride("separation", 10);
+        split.AddChild(_detailBox);
+
+        _resultLbl = new Label { AutowrapMode = TextServer.AutowrapMode.Word };
+        _resultLbl.AddThemeColorOverride("font_color", WuxiaTheme.CeladonDeep);
+        Body.AddChild(_resultLbl);
+
+        Refresh();
+    }
+
+    public override void Refresh()
+    {
+        var s = _session.Self.Value;
+        if (s is null) return;
+        foreach (var c in _itemList.GetChildren()) c.QueueFree();
+        foreach (var c in _detailBox.GetChildren()) c.QueueFree();
+
+        var allEquips = s.Equipped.Values.Concat(s.Inventory.Where(i => i.SlotType is "weapon" or "armor" or "gloves" or "boots" or "accessory" or "cloak")).ToList();
+        foreach (var it in allEquips)
+        {
+            var name = GameDataCatalog.Shared.GetItemDisplayName(it.ItemId, s.Faction);
+            var tag = it.EquippedSlot is not null ? "[穿]" : "[包]";
+            var btn = new Button
+            {
+                Text = $"{tag} {name}{(it.EnhanceLevel > 0 ? $" +{it.EnhanceLevel}" : "")}",
+                Alignment = HorizontalAlignment.Left,
+            };
+            if (it.Uid == _selectedUid) WuxiaTheme.StylePrimaryButton(btn);
+            btn.Pressed += () => { _selectedUid = it.Uid; Refresh(); };
+            _itemList.AddChild(btn);
+        }
+
+        if (_selectedUid is null && allEquips.Count > 0) _selectedUid = allEquips[0].Uid;
+        var sel = allEquips.FirstOrDefault(i => i.Uid == _selectedUid);
+        if (_session.LastEnhanceResult.Value is { } res) _resultLbl.Text = res.Message;
+
+        if (_tab == 3)
+        {
+            var fragCount = s.Inventory.Where(i => i.ItemId == "enhance_fragment").Sum(i => i.Quantity);
+            var stoneCount = s.Inventory.Where(i => i.ItemId == "enhance_stone").Sum(i => i.Quantity);
+            _detailBox.AddChild(new Label { Text = $"淬锋碎片: {fragCount}  |  淬锋石: {stoneCount}  |  碎银: {s.Gold}" });
+            var craftBtn = new Button { Text = "5 碎片合成 1 淬锋石" };
+            WuxiaTheme.StylePrimaryButton(craftBtn);
+            craftBtn.Pressed += () => _session.SendEmpty(PacketType.CraftEnhanceStone);
+            _detailBox.AddChild(craftBtn);
+
+            var batchCommon = new Button { Text = "批量拆解普通(白)装备" };
+            batchCommon.Pressed += () => _session.Send(PacketType.BatchSalvage, new BatchSalvagePacket { MaxRarity = "common" });
+            var batchUnc = new Button { Text = "批量拆解精良以下(白+绿)装备" };
+            batchUnc.Pressed += () => _session.Send(PacketType.BatchSalvage, new BatchSalvagePacket { MaxRarity = "uncommon" });
+            _detailBox.AddChild(batchCommon);
+            _detailBox.AddChild(batchUnc);
+            if (sel is not null && sel.EquippedSlot is null)
+            {
+                var salOne = new Button { Text = "拆解当前选中背包装备" };
+                WuxiaTheme.StyleDangerButton(salOne);
+                salOne.Pressed += () => _session.Send(PacketType.SalvageItem, new StringIdPacket { Id = sel.Uid });
+                _detailBox.AddChild(salOne);
+            }
+            return;
+        }
+
+        if (sel is null)
+        {
+            _detailBox.AddChild(new Label { Text = "请先在左侧选择一件装备" });
+            return;
+        }
+
+        var selName = GameDataCatalog.Shared.GetItemDisplayName(sel.ItemId, s.Faction);
+        _detailBox.AddChild(WuxiaTheme.MakeTitleLabel($"{selName} +{sel.EnhanceLevel}", 18));
+
+        if (_tab == 0)
+        {
+            var nextLv = sel.EnhanceLevel + 1;
+            var step = GameDataCatalog.Shared.EnhanceSteps.FirstOrDefault(x => x.TargetLevel == nextLv);
+            if (step is null)
+            {
+                _detailBox.AddChild(new Label { Text = "已达 +15 巅峰淬锋！七阶神芒流光已激活。" });
+                return;
+            }
+            _detailBox.AddChild(new Label
+            {
+                Text = $"目标: +{step.TargetLevel} ({step.Tier})\n基础成功率: {step.BaseChance * 100:F0}%\n消耗: 碎银 {step.SilverCost} / 淬锋石 {step.Stones}" +
+                       (step.RefinedIron > 0 ? $" / 玄铁 {step.RefinedIron}" : "") +
+                       (step.ColdCrystal > 0 ? $" / 寒玉 {step.ColdCrystal}" : "") +
+                       $"\n祝福保底: {sel.Blessing} / {GameConstants.MaxBlessing}（满 100 必成，永不碎装，+1~+5 不降级）",
+                AutowrapMode = TextServer.AutowrapMode.Word,
+            });
+            var enhBtn = new Button { Text = "开始淬锋", CustomMinimumSize = new Vector2(0, 40) };
+            WuxiaTheme.StyleGoldButton(enhBtn);
+            enhBtn.Pressed += () => _session.Send(PacketType.EnhanceItem, new EnhanceItemPacket { ItemUid = sel.Uid });
+            _detailBox.AddChild(enhBtn);
+        }
+        else if (_tab == 1)
+        {
+            _detailBox.AddChild(new Label { Text = "选择同部位的目标装备（0 碎银 · 100% 无损继承强化与祝福值）：" });
+            var candidates = allEquips.Where(x => x.Uid != sel.Uid && x.SlotType == sel.SlotType).ToList();
+            foreach (var c in candidates)
+            {
+                var cn = GameDataCatalog.Shared.GetItemDisplayName(c.ItemId, s.Faction);
+                var cb = new Button { Text = $"{cn} +{c.EnhanceLevel}" };
+                if (c.Uid == _inheritTargetUid) WuxiaTheme.StylePrimaryButton(cb);
+                cb.Pressed += () => { _inheritTargetUid = c.Uid; Refresh(); };
+                _detailBox.AddChild(cb);
+            }
+            var goBtn = new Button { Text = "立即 0 碎银无损继承" };
+            WuxiaTheme.StylePrimaryButton(goBtn);
+            goBtn.Disabled = _inheritTargetUid is null;
+            goBtn.Pressed += () =>
+            {
+                if (_inheritTargetUid is not null)
+                    _session.Send(PacketType.InheritEnhance, new InheritEnhancePacket { SourceItemUid = sel.Uid, TargetItemUid = _inheritTargetUid });
+            };
+            _detailBox.AddChild(goBtn);
+        }
+        else if (_tab == 2)
+        {
+            var tpl = GameDataCatalog.Shared.Items.GetValueOrDefault(sel.ItemId);
+            var cost = GameFormulas.GetRerollCost(tpl?.LevelReq ?? 1, false);
+            _detailBox.AddChild(new Label { Text = $"当前词条 ({sel.Affixes.Count} 条)：\n" + string.Join("\n", sel.Affixes.Select((a, i) => $"  [{i + 1}] {a.Type} +{a.Value}")) + $"\n消耗：1 洗练石 + {cost} 碎银" });
+            var reBtn = new Button { Text = "重铸全部词条" };
+            WuxiaTheme.StylePrimaryButton(reBtn);
+            reBtn.Pressed += () => _session.Send(PacketType.RerollAffix, new RerollAffixPacket { ItemUid = sel.Uid });
+            _detailBox.AddChild(reBtn);
+        }
+    }
+}

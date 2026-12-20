@@ -1,0 +1,147 @@
+using InkSnow.Shared.Data;
+using InkSnow.Shared.Domain;
+using InkSnow.Shared.Formulas;
+using InkSnow.Server.World;
+
+namespace InkSnow.Server.Systems;
+
+public static class ProgressionSystem
+{
+    public static (bool LeveledUp, int LevelsGained) GrantExp(
+        PlayerRuntime p,
+        long amount,
+        long nowMs,
+        out List<CombatEventDto> events)
+    {
+        events = [];
+        if (amount <= 0) return (false, 0);
+        var row = p.Record.Row;
+        if (row.Level >= GameConstants.MaxLevel)
+        {
+            row.ParagonExp += amount;
+            int pgGained = 0;
+            while (row.ParagonExp >= GameFormulas.ExpRequiredForParagon(row.ParagonLevel))
+            {
+                row.ParagonExp -= GameFormulas.ExpRequiredForParagon(row.ParagonLevel);
+                row.ParagonLevel++;
+                row.ParagonPoints++;
+                pgGained++;
+            }
+            if (pgGained > 0)
+            {
+                p.RecomputeStats(nowMs);
+                p.SendNotice("info", $"巅峰突破！当前巅峰 {row.ParagonLevel}，获得 {pgGained} 点星盘点");
+                events.Add(new CombatEventDto
+                {
+                    Id = Guid.NewGuid().ToString("N")[..8], MapId = p.MapId, Kind = "levelup",
+                    SourceId = p.CharId, X = (float)p.X, Z = (float)p.Z, Label = $"巅峰 {row.ParagonLevel}",
+                });
+            }
+            p.SelfDirty = true;
+            return (pgGained > 0, pgGained);
+        }
+
+        if (GameFormulas.IsLevelLockedByTier(row.Level, row.JobTier))
+        {
+            var cap = GameFormulas.ExpToNextLevel(row.Level);
+            row.Exp = System.Math.Min(cap, row.Exp + amount);
+            p.SelfDirty = true;
+            return (false, 0);
+        }
+
+        row.Exp += amount;
+        int gained = 0;
+        while (row.Level < GameConstants.MaxLevel && !GameFormulas.IsLevelLockedByTier(row.Level, row.JobTier))
+        {
+            var need = GameFormulas.ExpToNextLevel(row.Level);
+            if (row.Exp < need) break;
+            row.Exp -= need;
+            row.Level++;
+            row.QigongPoints += GameFormulas.QigongPointsPerLevel(row.JobTier);
+            gained++;
+        }
+
+        if (gained > 0)
+        {
+            p.RecomputeStats(nowMs, false);
+            row.Hp = p.Stats.MaxHp;
+            row.Mp = p.Stats.MaxMp;
+            // Auto-fill newly unlocked hotbar slots
+            var activeSkills = GameDataCatalog.Shared.GetActiveMartialSkillsForSect(row.Sect);
+            foreach (var skId in activeSkills)
+            {
+                if (p.Record.Hotbar.Slots.Contains(skId)) continue;
+                var sk = GameDataCatalog.Shared.Skills[skId];
+                if (!GameFormulas.IsSkillUnlocked(sk, row.Level, row.JobTier)) continue;
+                var emptyIdx = p.Record.Hotbar.Slots.FindIndex(string.IsNullOrEmpty);
+                if (emptyIdx >= 0) p.Record.Hotbar.Slots[emptyIdx] = skId;
+            }
+            p.SendNotice("info", $"修为精进！升至 Lv.{row.Level}，当前气功点 {row.QigongPoints}");
+            events.Add(new CombatEventDto
+            {
+                Id = Guid.NewGuid().ToString("N")[..8], MapId = p.MapId, Kind = "levelup",
+                SourceId = p.CharId, X = (float)p.X, Z = (float)p.Z, Label = $"Lv.{row.Level}",
+            });
+        }
+        p.SelfDirty = true;
+        return (gained > 0, gained);
+    }
+
+    public static void ApplyDeathPenalty(PlayerRuntime p)
+    {
+        var row = p.Record.Row;
+        var penalty = GameFormulas.ComputeDeathExpPenalty(row.Level);
+        row.Exp = System.Math.Max(0, row.Exp - penalty);
+        row.Hp = 0;
+        p.IsDead = true;
+        p.IsMeditating = false;
+        p.IsDancing = false;
+        p.IsRageActive = false;
+        p.HasPendingMove = false;
+        p.RecallEndsAtMs = 0;
+        p.AutoTargetMonsterId = null;
+        p.SelfDirty = true;
+        p.SendNotice("error", penalty > 0 ? $"重伤倒地，损失经验 {penalty}（不掉级、不掉装）" : "重伤倒地（不掉级、不掉装）");
+    }
+
+    public static (bool Ok, string? Error) TransferJobTier(PlayerRuntime p, string? factionChoice, long nowMs)
+    {
+        var row = p.Record.Row;
+        var targetTier = row.JobTier + 1;
+        if (targetTier > 5) return (false, "已达五转墨雪大宗师");
+        int[] reqLevels = [0, 10, 20, 40, 60, 80];
+        if (row.Level < reqLevels[targetTier]) return (false, $"需要达到 Lv.{reqLevels[targetTier]} 方可进行 {targetTier} 转");
+        if (targetTier == 1)
+        {
+            if (factionChoice is not ("righteous" or "evil"))
+                return (false, "一转分宗须选择青云正盟或赤霄豪盟");
+            row.Faction = factionChoice;
+        }
+        row.JobTier = targetTier;
+        row.QigongPoints += targetTier * 2;
+        p.RecomputeStats(nowMs, false);
+        row.Hp = p.Stats.MaxHp;
+        row.Mp = p.Stats.MaxMp;
+        p.SelfDirty = true;
+        return (true, null);
+    }
+
+    public static List<string> ComputeUnlockedTitles(PlayerRuntime p)
+    {
+        var row = p.Record.Row;
+        var list = new List<string>();
+        var maxEnh = p.Record.Items.Count > 0 ? p.Record.Items.Max(i => i.EnhanceLevel) : 0;
+        if (row.JobTier >= 1) list.Add("tier1");
+        if (row.JobTier >= 2) list.Add("tier2");
+        if (row.JobTier >= 3) list.Add("tier3");
+        if (row.JobTier >= 4) list.Add("tier4");
+        if (row.JobTier >= 5) list.Add("tier5");
+        if (row.Level >= 100 && row.ParagonLevel >= 1) list.Add("paragon");
+        if (maxEnh >= 7) list.Add("enh7");
+        if (maxEnh >= 10) list.Add("enh10");
+        if (maxEnh >= 15) list.Add("enh15");
+        if (row.Faction == "righteous") list.Add("righteous");
+        if (row.Faction == "evil") list.Add("evil");
+        return list;
+    }
+}

@@ -1,0 +1,115 @@
+using InkSnow.Shared.Data;
+using InkSnow.Shared.Domain;
+using InkSnow.Shared.Formulas;
+using InkSnow.Shared.Math;
+using InkSnow.Shared.Protocol;
+using MemoryPack;
+using Xunit;
+
+namespace InkSnow.Shared.Tests;
+
+public class SharedCoreTests
+{
+    [Fact]
+    public void Catalog_LoadsAll11MapsAndCoreTables()
+    {
+        var cat = GameDataCatalog.Shared;
+        Assert.Equal(11, cat.MapOrder.Count);
+        Assert.True(cat.Items.Count > 100);
+        Assert.True(cat.Monsters.Count > 20);
+        Assert.True(cat.Skills.Count >= 40);
+        Assert.True(cat.Qigongs.Count >= 72);
+        Assert.True(cat.Quests.Count >= 10);
+        Assert.Equal(6, cat.AllSectIds.Count);
+        Assert.Equal(11, cat.IsoMaps.Count);
+    }
+
+    [Fact]
+    public void IsoProjection_RoundTripIsAccurate()
+    {
+        var scr = IsoProjection.WorldToIsoScreen(42.5, -18.25);
+        var back = IsoProjection.IsoScreenToWorld(scr.Sx, scr.Sy);
+        Assert.InRange(System.Math.Abs(back.X - 42.5), 0, 1e-6);
+        Assert.InRange(System.Math.Abs(back.Z - (-18.25)), 0, 1e-6);
+        for (int dir = 0; dir < 8; dir++)
+        {
+            var yaw = IsoProjection.IsoDirToWorldYaw(dir);
+            Assert.Equal(dir, IsoProjection.WorldYawToIsoDir(yaw));
+        }
+    }
+
+    [Fact]
+    public void StarterVillage_SafeZoneAndCollidersAndBridges()
+    {
+        Assert.True(MapCollision.IsInsideSafeZone("starter_village", 0, 0));
+        var sv = GameDataCatalog.Shared.Maps["starter_village"];
+        Assert.True(sv.AllMonstersPassive);
+        Assert.False(sv.PkAllowed);
+
+        // Building box should block walking straight into MoXue Hall
+        var pushed = MapCollision.ResolveMapMovement("starter_village", -64, -125, -64, -110);
+        Assert.True(pushed.Z < -118.0);
+
+        // East creek outside bridge blocks; center bridge allows crossing
+        var midCreek = MapCollision.GetStarterVillageCreekEdges(60);
+        var blocked = MapCollision.ResolveMapMovement("starter_village", midCreek.LeftX - 4, 60, midCreek.CenterX, 60);
+        Assert.True(blocked.X <= midCreek.LeftX);
+
+        var bridgeZ = GameDataCatalog.Shared.StarterVillageBridgeZs[1];
+        var bridgeEdges = MapCollision.GetStarterVillageCreekEdges(bridgeZ);
+        var crossed = MapCollision.ResolveMapMovement("starter_village", bridgeEdges.LeftX - 2, bridgeZ, bridgeEdges.CenterX, bridgeZ);
+        Assert.InRange(System.Math.Abs(crossed.X - bridgeEdges.CenterX), 0, 1e-4);
+    }
+
+    [Fact]
+    public void Formulas_CoreInvariantsHold()
+    {
+        Assert.True(GameFormulas.IsLevelLockedByTier(10, 0));
+        Assert.False(GameFormulas.IsLevelLockedByTier(10, 1));
+        Assert.True(GameFormulas.IsLevelLockedByTier(80, 4));
+        Assert.Equal(1, GameFormulas.QigongPointsPerLevel(0));
+        Assert.Equal(6, GameFormulas.QigongPointsPerLevel(5));
+        Assert.Equal(0.0, GameFormulas.LevelDeltaExpMultiplier(16, 10));
+        Assert.Equal(0, GameFormulas.ComputeDeathExpPenalty(100));
+        Assert.True(GameFormulas.ComputeDeathExpPenalty(20) > 0);
+        Assert.Equal(60, GameFormulas.ScalePvpHealOrShield(100, true));
+    }
+
+    [Fact]
+    public void All11Maps_NavGridAndNpcsValid()
+    {
+        var cat = GameDataCatalog.Shared;
+        foreach (var mapId in cat.MapOrder)
+        {
+            Assert.True(cat.IsoMaps.TryGetValue(mapId, out var isoData), $"Missing iso data for {mapId}");
+            var grid = new IsoNavGrid(isoData);
+            var cfg = cat.Maps[mapId];
+            var spawnWalk = grid.FindNearestWalkableCell(
+                grid.WorldToCell(cfg.SpawnPoint.X, cfg.SpawnPoint.Z).Gx,
+                grid.WorldToCell(cfg.SpawnPoint.X, cfg.SpawnPoint.Z).Gz,
+                6);
+            Assert.NotNull(spawnWalk);
+            foreach (var npc in cat.GetNpcsForMap(mapId))
+            {
+                var cell = grid.WorldToCell(npc.X, npc.Z);
+                Assert.NotNull(grid.FindNearestWalkableCell(cell.Gx, cell.Gz, 8));
+            }
+        }
+    }
+
+    [Fact]
+    public void MemoryPack_PacketRoundTrip()
+    {
+        var bytes = PacketEnvelope.Encode(PacketType.MoveInput, new MoveInputPacket
+        {
+            Dx = 0.5f, Dz = -0.5f, Yaw = 1.23f, Seq = 42,
+        });
+        var env = PacketEnvelope.Decode(bytes);
+        Assert.NotNull(env);
+        Assert.Equal(PacketType.MoveInput, env!.Type);
+        var move = env.DecodePayload<MoveInputPacket>();
+        Assert.NotNull(move);
+        Assert.Equal(42, move!.Seq);
+        Assert.Equal(0.5f, move.Dx);
+    }
+}
