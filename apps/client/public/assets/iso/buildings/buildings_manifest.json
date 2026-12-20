@@ -323,5 +323,27 @@
     "worldUnitsWidth": 12.6,
     "pixelArt": false,
     "hasBakedPlaque": true
+  },
+  "sp_pass_gate": {
+    "image": "./assets/iso/buildings/sp_pass_gate.png",
+    "label": "听雪雄关",
+    "width": 620,
+    "height": 507,
+    "anchorX": 0.5,
+    "anchorY": 0.78,
+    "worldUnitsWidth": 16.0,
+    "pixelArt": false,
+    "hasBakedPlaque": true
+  },
+  "sp_tea_tower": {
+    "image": "./assets/iso/buildings/sp_tea_tower.png",
+    "label": "听雪茶楼",
+    "width": 600,
+    "height": 569,
+    "anchorX": 0.5,
+    "anchorY": 0.82,
+    "worldUnitsWidth": 13.8,
+    "pixelArt": false,
+    "hasBakedPlaque": true
   }
 }

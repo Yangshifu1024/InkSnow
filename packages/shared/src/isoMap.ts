@@ -2509,6 +2509,88 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
     clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, -155, -196, 4.0);
     clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 155, -196, 4.0);
     gameObjects.push({ id: 'crimson_forge_waypoint', kind: 'waypoint', name: '赤金熔炉谷驿碑', x: 8, z: 181 });
+  } else if (mapId === 'snowlisten_pass') {
+    const sx = cfg.safeZone.x;
+    const sz = cfg.safeZone.z;
+
+    decals.push(
+      { kind: 'camp_pad', x: sx, z: sz, w: 60, d: 54, colorHex: '#cfd7dc', alpha: 0.96 },
+      { kind: 'arena_ring', x: -155, z: -196, w: 52, d: 52, colorHex: '#dde5ea', alpha: 0.72 },
+      { kind: 'arena_ring', x: 155, z: -196, w: 52, d: 52, colorHex: '#dde5ea', alpha: 0.72 },
+      { kind: 'dirt_path', x: 0, z: 0, w: 10.5, d: 0, colorHex: '#c8cfd3', points: [{ x: 0, z: 168 }, { x: 0, z: 96 }, { x: 0, z: 0 }, { x: 0, z: -108 }, { x: 0, z: -176 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.5, d: 0, colorHex: '#c8cfd3', points: [{ x: -12, z: 162 }, { x: -110, z: 112 }, { x: -135, z: 12 }, { x: -155, z: -120 }, { x: -155, z: -196 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.5, d: 0, colorHex: '#c8cfd3', points: [{ x: 12, z: 162 }, { x: 110, z: 112 }, { x: 135, z: 12 }, { x: 155, z: -120 }, { x: 155, z: -196 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.0, d: 0, colorHex: '#c8cfd3', points: [{ x: -135, z: 12 }, { x: 0, z: 0 }, { x: 135, z: 12 }] },
+    );
+
+    props.push(
+      { id: 'sp_pass_gate', kind: 'gate', assetKey: 'sp_pass_gate', x: 0, z: 217, w: 15.5, d: 4.5, label: '听雪雄关', lightHex: '#ffd166' },
+      { id: 'sp_wall_nw', kind: 'terrain_landmark', assetKey: 'sp_fort_wall_nw', x: -19, z: 172.3, w: 14, d: 3.5 },
+      { id: 'sp_wall_ne', kind: 'terrain_landmark', assetKey: 'sp_fort_wall_ne', x: 19, z: 172.3, w: 14, d: 3.5 },
+      { id: 'sp_tea_tower', kind: 'building', assetKey: 'sp_tea_tower', x: -19.8, z: 210, w: 11.5, d: 8.5, label: '听雪茶楼', lightHex: '#fde68a' },
+      { id: 'sp_forge_furnace', kind: 'building', assetKey: 'sv_forge_furnace', x: -21.5, z: 188, w: 6.2, d: 6.5, label: '军械分炉', lightHex: '#ffaa55' },
+      { id: 'sp_supply_stall', kind: 'stall', assetKey: 'sv_market_stall', x: 21.5, z: 189, w: 6.5, d: 6.5, label: '军需商摊' },
+      { id: 'sp_bounty_sign', kind: 'trail_sign', assetKey: 'prop_trail_sign', x: 18.5, z: 207, w: 2.2, d: 2.2 },
+      // 中腹东西箭楼 + 西北/东北双镇岳点将台
+      { id: 'sp_watchtower_w', kind: 'terrain_landmark', assetKey: 'sp_watchtower', x: -192, z: 8, w: 10.5, d: 9.0, label: '西箭楼', lightHex: '#ffd166' },
+      { id: 'sp_watchtower_e', kind: 'terrain_landmark', assetKey: 'sp_watchtower', x: 192, z: 8, w: 10.5, d: 9.0, label: '东箭楼', lightHex: '#ffd166' },
+      { id: 'sp_stage_nw', kind: 'terrain_landmark', assetKey: 'sp_command_stage', x: -155, z: -196, w: 28, d: 24, label: '西校场点将台' },
+      { id: 'sp_stage_ne', kind: 'terrain_landmark', assetKey: 'sp_command_stage', x: 155, z: -196, w: 28, d: 24, label: '东校场点将台' },
+    );
+
+    // 沿校场中轴与营门布置猎猎演武战旗
+    const bannerSpots: Array<[number, number]> = [
+      [-12, 148], [12, 148], [-12, 72], [12, 72],
+      [-12, -24], [12, -24], [-12, -112], [12, -112],
+      [-115, -162], [115, -162],
+    ];
+    bannerSpots.forEach(([bx, bz], idx) => {
+      props.push({ id: `sp_banner_${idx}`, kind: 'terrain_landmark', assetKey: 'sp_war_banner', x: bx, z: bz, w: 4.4, d: 3.0 });
+    });
+
+    const rand = makePrng(hashSeed('snowlisten_pass_v2'));
+    for (let i = 0; i < 66; i++) {
+      const tx = Math.round((rand() * 2 - 1) * (halfExtent - 20));
+      const tz = Math.round((rand() * 2 - 1) * (halfExtent - 20));
+      if (Math.hypot(tx - sx, tz - sz) < 42) continue;
+      if (Math.hypot(tx + 155, tz + 196) < 35 || Math.hypot(tx - 155, tz + 196) < 35) continue;
+      if (Math.abs(tx) < 16) continue;
+      if (!isClearOfPoints(tx, tz, npcs, 8)) continue;
+      props.push({
+        id: `sp_pine_${i}`,
+        kind: 'pine_tree',
+        assetKey: 'prop_pine_tree',
+        x: tx,
+        z: tz,
+        w: 4.6,
+        d: 4.6,
+        scale: 0.88 + rand() * 0.34,
+      });
+      stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, tx, tz, 0.9, 0.9, IsoCellFlag.BLOCKED);
+    }
+
+    const spHorizon: Array<[string, string, number, number, number, number]> = [
+      ['sp_h_n1', 'sp_snow_ridge_1', -145, -268, 1.32, 56],
+      ['sp_h_n2', 'sp_snow_ridge_2', 0, -272, 1.4, 54],
+      ['sp_h_n3', 'sp_snow_ridge_1', 148, -268, 1.32, 56],
+      ['sp_h_e1', 'sp_snow_ridge_2', 268, -110, 1.3, 54],
+      ['sp_h_e2', 'sp_snow_ridge_1', 270, 95, 1.32, 56],
+      ['sp_h_w1', 'sp_snow_ridge_1', -268, -105, 1.32, 56],
+      ['sp_h_w2', 'sp_snow_ridge_2', -270, 98, 1.3, 54],
+      ['sp_h_s1', 'sp_snow_ridge_2', -125, 268, 1.3, 54],
+      ['sp_h_s2', 'sp_snow_ridge_1', 125, 268, 1.32, 56],
+    ];
+    for (const [id, key, x, z, sc, w] of spHorizon) {
+      props.push({ id, kind: 'terrain_landmark', assetKey: key, x, z, w: w * sc, d: w * sc * 0.45, scale: sc });
+    }
+
+    for (const col of getMapStaticColliders(mapId)) {
+      stampStaticColliderBlocked(cellMap, gridDim, halfExtent, cellSize, col, IsoCellFlag.LOS_BLOCKED);
+    }
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 0, 198, 3.0);
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, -155, -196, 4.0);
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 155, -196, 4.0);
+    gameObjects.push({ id: 'snowlisten_pass_waypoint', kind: 'waypoint', name: '听雪雄关驿碑', x: 8, z: 181 });
   } else {
     // Generic data-driven outdoor / camp layout (including taoxi_road and 03-10 extended maps)
     const sx = cfg.safeZone.x;
@@ -2557,7 +2639,7 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
 
     const rand = makePrng(hashSeed(`${mapId}_foliage_v1`));
     const treeKind: IsoPropSpec['kind'] =
-      mapId === 'snowlisten_pass' || mapId === 'snow_summit' || mapId === 'paragon_realm'
+      mapId === 'snow_summit' || mapId === 'paragon_realm'
         ? 'pine_tree'
         : 'oak_tree';
 

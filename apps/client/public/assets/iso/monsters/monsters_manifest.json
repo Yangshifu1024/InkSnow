@@ -556,5 +556,33 @@
     "height": 320,
     "anchorX": 0.5,
     "anchorY": 0.92
+  },
+  "snowpass_sentry": {
+    "image": "./assets/iso/monsters/snowpass_sentry.png",
+    "width": 170,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "snowpass_goldguard": {
+    "image": "./assets/iso/monsters/snowpass_goldguard.png",
+    "width": 213,
+    "height": 270,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "snowpass_cavalry": {
+    "image": "./assets/iso/monsters/snowpass_cavalry.png",
+    "width": 290,
+    "height": 235,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "snowpass_commander": {
+    "image": "./assets/iso/monsters/snowpass_commander.png",
+    "width": 265,
+    "height": 320,
+    "anchorX": 0.5,
+    "anchorY": 0.92
   }
 }

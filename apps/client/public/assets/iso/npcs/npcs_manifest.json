@@ -299,5 +299,40 @@
     "height": 260,
     "anchorX": 0.5,
     "anchorY": 0.94
+  },
+  "qin_polu": {
+    "image": "./assets/iso/npcs/qin_polu.png",
+    "width": 161,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "qian_baiwan": {
+    "image": "./assets/iso/npcs/qian_baiwan.png",
+    "width": 164,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "huo_zhongchui": {
+    "image": "./assets/iso/npcs/huo_zhongchui.png",
+    "width": 187,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "shen_tingxue": {
+    "image": "./assets/iso/npcs/shen_tingxue.png",
+    "width": 123,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "yue_zhenshan": {
+    "image": "./assets/iso/npcs/yue_zhenshan.png",
+    "width": 166,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
   }
 }

@@ -615,6 +615,21 @@ export const CRIMSON_FORGE_STATIC_COLLIDERS: readonly MapStaticCollider[] = [
   { kind: 'circle', id: 'cf_furnace_e', x: 56, z: -112, radius: 5.5 },
 ];
 
+// ===== 09 听雪雄关（B 类，南端雄关大营 (0,195) + 覆雪女墙/双箭楼 + 北端双点将台）=====
+export const SNOWLISTEN_PASS_STATIC_COLLIDERS: readonly MapStaticCollider[] = [
+  // 南端雄关大营 (0, 195) 建筑与女墙（避开 5 位 NPC: (0,179),(14,191),(-14,191),(-12,207),(12,207) 与出生点 (0,198)）
+  { kind: 'box', id: 'sp_gate_l', minX: -12.5, maxX: -6.2, minZ: 215.5, maxZ: 219.5 },
+  { kind: 'box', id: 'sp_gate_r', minX: 6.2, maxX: 12.5, minZ: 215.5, maxZ: 219.5 },
+  { kind: 'box', id: 'sp_wall_nw', minX: -28.0, maxX: -10.0, minZ: 171.2, maxZ: 173.4 },
+  { kind: 'box', id: 'sp_wall_ne', minX: 10.0, maxX: 28.0, minZ: 171.2, maxZ: 173.4 },
+  { kind: 'box', id: 'sp_tea_tower', minX: -25.0, maxX: -14.5, minZ: 205.5, maxZ: 214.5 },
+  { kind: 'box', id: 'sp_forge_furnace', minX: -24.5, maxX: -18.5, minZ: 185.0, maxZ: 191.5 },
+  { kind: 'box', id: 'sp_supply_stall', minX: 18.0, maxX: 25.0, minZ: 186.0, maxZ: 193.0 },
+  // 中腹东西演武箭楼（错开主路与刷怪中心）
+  { kind: 'box', id: 'sp_watchtower_w', minX: -196.0, maxX: -187.5, minZ: 4.0, maxZ: 12.0 },
+  { kind: 'box', id: 'sp_watchtower_e', minX: 187.5, maxX: 196.0, minZ: 4.0, maxZ: 12.0 },
+];
+
 export function getMapRiverSpec(mapId: MapId): RiverChannelSpec | null {
   if (mapId === 'cuisong_forest') return CUISONG_FOREST_RIVER;
   if (mapId === 'redmaple_valley') return REDMAPLE_VALLEY_RIVER;
@@ -655,6 +670,7 @@ export function getMapStaticColliders(mapId: MapId): readonly MapStaticCollider[
   if (mapId === 'bamboo_mist') return BAMBOO_MIST_STATIC_COLLIDERS;
   if (mapId === 'herb_marsh') return HERB_MARSH_STATIC_COLLIDERS;
   if (mapId === 'crimson_forge') return CRIMSON_FORGE_STATIC_COLLIDERS;
+  if (mapId === 'snowlisten_pass') return SNOWLISTEN_PASS_STATIC_COLLIDERS;
   return EMPTY_COLLIDERS;
 }
 

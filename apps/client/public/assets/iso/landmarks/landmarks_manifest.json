@@ -768,5 +768,75 @@
     "anchorY": 0.80,
     "worldUnitsWidth": 54,
     "pixelArt": false
+  },
+  "sp_command_stage": {
+    "image": "./assets/iso/landmarks/sp_command_stage.png",
+    "label": "镇岳点将台",
+    "width": 620,
+    "height": 543,
+    "anchorX": 0.5,
+    "anchorY": 0.62,
+    "worldUnitsWidth": 28,
+    "pixelArt": false
+  },
+  "sp_watchtower": {
+    "image": "./assets/iso/landmarks/sp_watchtower.png",
+    "label": "雄关箭楼",
+    "width": 406,
+    "height": 540,
+    "anchorX": 0.5,
+    "anchorY": 0.84,
+    "worldUnitsWidth": 10.5,
+    "pixelArt": false
+  },
+  "sp_fort_wall_nw": {
+    "image": "./assets/iso/landmarks/sp_fort_wall_nw.png",
+    "label": "覆雪女墙",
+    "width": 560,
+    "height": 557,
+    "anchorX": 0.5,
+    "anchorY": 0.78,
+    "worldUnitsWidth": 14,
+    "pixelArt": false
+  },
+  "sp_fort_wall_ne": {
+    "image": "./assets/iso/landmarks/sp_fort_wall_ne.png",
+    "label": "覆雪女墙",
+    "width": 560,
+    "height": 557,
+    "anchorX": 0.5,
+    "anchorY": 0.78,
+    "worldUnitsWidth": 14,
+    "pixelArt": false
+  },
+  "sp_war_banner": {
+    "image": "./assets/iso/landmarks/sp_war_banner.png",
+    "label": "演武战旗",
+    "width": 242,
+    "height": 440,
+    "anchorX": 0.5,
+    "anchorY": 0.90,
+    "worldUnitsWidth": 4.4,
+    "pixelArt": false
+  },
+  "sp_snow_ridge_1": {
+    "image": "./assets/iso/landmarks/sp_snow_ridge_1.png",
+    "label": "听雪寒峰",
+    "width": 660,
+    "height": 329,
+    "anchorX": 0.5,
+    "anchorY": 0.80,
+    "worldUnitsWidth": 56,
+    "pixelArt": false
+  },
+  "sp_snow_ridge_2": {
+    "image": "./assets/iso/landmarks/sp_snow_ridge_2.png",
+    "label": "听雪双岭",
+    "width": 640,
+    "height": 201,
+    "anchorX": 0.5,
+    "anchorY": 0.80,
+    "worldUnitsWidth": 54,
+    "pixelArt": false
   }
 }

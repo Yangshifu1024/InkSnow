@@ -82,5 +82,12 @@
     "height": 512,
     "tileScale": 0.62,
     "pixelArt": false
+  },
+  "snow_stone": {
+    "image": "./assets/iso/tiles/snow_stone_pattern.png",
+    "width": 512,
+    "height": 512,
+    "tileScale": 0.54,
+    "pixelArt": false
   }
 }
