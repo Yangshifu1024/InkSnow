@@ -448,6 +448,7 @@ export class IsoMapRenderer {
 
     // 2. Decals (roads, circular plaza, biomes, wetlands, creek, wooden bridges)
     const stoneTile = this.registry.getTilePattern('stone');
+    const blueBrickTile = this.registry.getTilePattern('blue_brick');
     const earthTile = this.registry.getTilePattern('earth');
     const grassTilePattern = this.registry.getTilePattern('grass');
     const autumnTile = this.registry.getTilePattern('autumn_leaf');
@@ -709,7 +710,27 @@ export class IsoMapRenderer {
     const creekLayers: Container[] = [];
     const creekShimmers: Graphics[] = [];
     const curbOverlays: Container[] = [];
+    const roadOverlays: Container[] = [];
+    const roadCurbOverlays: Container[] = [];
     const plazaOverlays: Container[] = [];
+
+    // 青墨镇八角城墙内全覆盖暖浅石板底面（消除城内草皮空隙，主干大道与广场叠于其上）
+    if (data.mapId === 'starter_village' && stoneTile) {
+      const H = STARTER_VILLAGE_WALL_HALF;
+      const E = STARTER_VILLAGE_WALL_STRAIGHT_END;
+      const townOctPts = [
+        worldToIsoScreen(-E, -H),
+        worldToIsoScreen(E, -H),
+        worldToIsoScreen(H, -E),
+        worldToIsoScreen(H, E),
+        worldToIsoScreen(E, H),
+        worldToIsoScreen(-E, H),
+        worldToIsoScreen(-H, E),
+        worldToIsoScreen(-H, -E),
+      ];
+      buildTiledRect(townOctPts, stoneTile, 0.96, 0.42, undefined, 0.74);
+    }
+
     for (const d of data.decals) {
       if (d.kind === 'creek') {
         // S 形多段线溪流 / 熔岩槽 / 冰溪（桃溪古道与 03-11 大域共用）
@@ -1045,9 +1066,7 @@ export class IsoMapRenderer {
           worldToIsoScreen(d.x + hw, d.z + hd),
           worldToIsoScreen(d.x - hw, d.z + hd),
         ];
-        if (stoneTile) {
-          buildTiledRect(pts, stoneTile, d.alpha ?? 0.94, 0.42, undefined, 0.74);
-        } else {
+        if (!stoneTile) {
           groundG
             .poly(pts.map((p) => ({ x: p.sx, y: p.sy })))
             .fill({ color: d.colorHex, alpha: d.alpha ?? 0.9 });
@@ -1055,12 +1074,13 @@ export class IsoMapRenderer {
         const curbG = new Graphics();
         curbG
           .poly(pts.map((p) => ({ x: p.sx, y: p.sy })))
-          .stroke({ color: 0x8d826e, width: 5, alpha: 0.72 });
+          .stroke({ color: 0x8d826e, width: 4.5, alpha: 0.58 });
         curbOverlays.push(curbG);
         continue;
       }
 
-      if (data.mapId === 'starter_village' && d.kind === 'road' && stoneTile) {
+      if (data.mapId === 'starter_village' && d.kind === 'road' && (blueBrickTile || stoneTile)) {
+        const avenueTile = blueBrickTile ?? stoneTile!;
         const wallR = STARTER_VILLAGE_WALL_HALF;
         const isVertical = d.d > d.w;
         const innerPts = isVertical
@@ -1076,7 +1096,7 @@ export class IsoMapRenderer {
               worldToIsoScreen(wallR, d.z + d.d * 0.5),
               worldToIsoScreen(-wallR, d.z + d.d * 0.5),
             ];
-        buildTiledRect(innerPts, stoneTile, d.alpha ?? 0.95, 0.42, undefined, 0.74);
+        buildTiledRect(innerPts, avenueTile, d.alpha ?? 0.96, 0.42, roadOverlays, 0.74);
         const roadCurb = new Graphics();
         if (isVertical) {
           const l0 = worldToIsoScreen(d.x - d.w * 0.5, -wallR);
@@ -1086,7 +1106,10 @@ export class IsoMapRenderer {
           roadCurb
             .moveTo(l0.sx, l0.sy).lineTo(l1.sx, l1.sy)
             .moveTo(r0.sx, r0.sy).lineTo(r1.sx, r1.sy)
-            .stroke({ color: 0x8e826e, width: 4.5, alpha: 0.68 });
+            .stroke({ color: 0x5c6d7a, width: 5, alpha: 0.78 })
+            .moveTo(l0.sx, l0.sy).lineTo(l1.sx, l1.sy)
+            .moveTo(r0.sx, r0.sy).lineTo(r1.sx, r1.sy)
+            .stroke({ color: 0xcad5de, width: 2, alpha: 0.65 });
         } else {
           const t0 = worldToIsoScreen(-wallR, d.z - d.d * 0.5);
           const t1 = worldToIsoScreen(wallR, d.z - d.d * 0.5);
@@ -1095,9 +1118,12 @@ export class IsoMapRenderer {
           roadCurb
             .moveTo(t0.sx, t0.sy).lineTo(t1.sx, t1.sy)
             .moveTo(b0.sx, b0.sy).lineTo(b1.sx, b1.sy)
-            .stroke({ color: 0x8e826e, width: 4.5, alpha: 0.68 });
+            .stroke({ color: 0x5c6d7a, width: 5, alpha: 0.78 })
+            .moveTo(t0.sx, t0.sy).lineTo(t1.sx, t1.sy)
+            .moveTo(b0.sx, b0.sy).lineTo(b1.sx, b1.sy)
+            .stroke({ color: 0xcad5de, width: 2, alpha: 0.65 });
         }
-        curbOverlays.push(roadCurb);
+        roadCurbOverlays.push(roadCurb);
         continue;
       }
 
@@ -1485,6 +1511,12 @@ export class IsoMapRenderer {
     }
     this.groundLayer.addChild(safeRingG);
     for (const ov of curbOverlays) {
+      this.groundLayer.addChild(ov);
+    }
+    for (const ov of roadOverlays) {
+      this.groundLayer.addChild(ov);
+    }
+    for (const ov of roadCurbOverlays) {
       this.groundLayer.addChild(ov);
     }
     for (const ov of plazaOverlays) {

@@ -352,10 +352,21 @@ async function runSlice() {
     const wmCanvas = document.createElement('canvas');
     wmCanvas.width = Math.min(2048, fullW);
     wmCanvas.height = Math.min(1024, fullH);
-    const wctx = wmCanvas.getContext('2d');
+    const wctx = wmCanvas.getContext('2d', { willReadFrequently: true });
     wctx.imageSmoothingEnabled = true;
     wctx.imageSmoothingQuality = 'high';
     wctx.drawImage(wm, 0, 0, wmCanvas.width, wmCanvas.height);
+    // Convert grayscale luminance mask into white+alpha so PixiJS 8 sprite masking stays clean
+    const imgData = wctx.getImageData(0, 0, wmCanvas.width, wmCanvas.height);
+    const d = imgData.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const lum = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+      d[i] = 255;
+      d[i + 1] = 255;
+      d[i + 2] = 255;
+      d[i + 3] = lum;
+    }
+    wctx.putImageData(imgData, 0, 0);
     waterMaskFile = 'water_mask.webp';
     await postJson('/save', {
       relPath: waterMaskFile,

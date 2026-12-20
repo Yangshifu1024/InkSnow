@@ -761,6 +761,7 @@ export class IsoSpriteRegistry {
     key:
       | 'grass'
       | 'stone'
+      | 'blue_brick'
       | 'earth'
       | 'autumn_leaf'
       | 'barren_rock'

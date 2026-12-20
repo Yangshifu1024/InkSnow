@@ -233,16 +233,23 @@ export function stampStaticColliderBlocked(cellMap, gridDim, halfExtent, cellSiz
       }
     }
   } else {
-    const r = col.radius + 0.35;
+    const r =
+      col.id.startsWith('col_tree_') || col.id.startsWith('col_table_')
+        ? col.radius + 0.15
+        : col.radius + 0.35;
     const minGx = Math.max(0, Math.floor((col.x - r + halfExtent) / cellSize));
     const maxGx = Math.min(gridDim - 1, Math.floor((col.x + r + halfExtent) / cellSize));
     const minGz = Math.max(0, Math.floor((col.z - r + halfExtent) / cellSize));
     const maxGz = Math.min(gridDim - 1, Math.floor((col.z + r + halfExtent) / cellSize));
     for (let gz = minGz; gz <= maxGz; gz++) {
+      const cellMinZ = -halfExtent + gz * cellSize;
+      const cellMaxZ = cellMinZ + cellSize;
+      const nearZ = Math.max(cellMinZ, Math.min(cellMaxZ, col.z));
       for (let gx = minGx; gx <= maxGx; gx++) {
-        const wx = -halfExtent + (gx + 0.5) * cellSize;
-        const wz = -halfExtent + (gz + 0.5) * cellSize;
-        if (Math.hypot(wx - col.x, wz - col.z) <= r) {
+        const cellMinX = -halfExtent + gx * cellSize;
+        const cellMaxX = cellMinX + cellSize;
+        const nearX = Math.max(cellMinX, Math.min(cellMaxX, col.x));
+        if (Math.hypot(col.x - nearX, col.z - nearZ) <= r) {
           const key = gz * gridDim + gx;
           cellMap.set(key, (cellMap.get(key) ?? 0) | flag);
         }
@@ -346,11 +353,13 @@ export function computeAutoBlockedCells(mapId, halfExtent, cellSize, staticColli
     for (const [gx, gz] of [[0, -174], [0, 174], [-174, 0], [174, 0]]) {
       clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, gx, gz, 2.6);
     }
+    const colliderFlag = (id) => {
+      if (id.startsWith('pond_')) return IsoCellFlag.BLOCKED | IsoCellFlag.WATER;
+      if (id.startsWith('col_tree_') || id.startsWith('col_table_')) return IsoCellFlag.BLOCKED;
+      return IsoCellFlag.LOS_BLOCKED;
+    };
     for (const col of staticColliders) {
-      const flag = col.id.startsWith('pond_')
-        ? IsoCellFlag.BLOCKED | IsoCellFlag.WATER
-        : IsoCellFlag.LOS_BLOCKED;
-      stampStaticColliderBlocked(cellMap, gridDim, halfExtent, cellSize, col, flag);
+      stampStaticColliderBlocked(cellMap, gridDim, halfExtent, cellSize, col, colliderFlag(col.id));
     }
   } else if (mapId === 'taoxi_road') {
     for (let gz = 0; gz < gridDim; gz++) {
@@ -395,7 +404,11 @@ export function computeAutoBlockedCells(mapId, halfExtent, cellSize, staticColli
       }
     }
     for (const col of staticColliders) {
-      stampStaticColliderBlocked(cellMap, gridDim, halfExtent, cellSize, col, IsoCellFlag.LOS_BLOCKED);
+      const flag =
+        col.id.startsWith('col_tree_') || col.id.startsWith('col_table_')
+          ? IsoCellFlag.BLOCKED
+          : IsoCellFlag.LOS_BLOCKED;
+      stampStaticColliderBlocked(cellMap, gridDim, halfExtent, cellSize, col, flag);
     }
   } else {
     if (riverSpec && riverSpec.controlPoints.length >= 2) {
@@ -418,7 +431,11 @@ export function computeAutoBlockedCells(mapId, halfExtent, cellSize, staticColli
       }
     }
     for (const col of staticColliders) {
-      stampStaticColliderBlocked(cellMap, gridDim, halfExtent, cellSize, col, IsoCellFlag.LOS_BLOCKED);
+      const flag =
+        col.id.startsWith('col_tree_') || col.id.startsWith('col_table_')
+          ? IsoCellFlag.BLOCKED
+          : IsoCellFlag.LOS_BLOCKED;
+      stampStaticColliderBlocked(cellMap, gridDim, halfExtent, cellSize, col, flag);
     }
   }
 

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   IsoCellFlag,
@@ -551,5 +553,31 @@ describe('@inksnow/shared isoMap projection & A* navigation', () => {
       expect(getMapRiverSpec(mapId)).toBe(river);
     }
     expect(TILED_MAP_RIVER_SPECS.snowlisten_pass).toBeUndefined();
+  });
+
+  it('enforces tree and tea table colliders across all 11 Tiled maps without blocking NPCs', () => {
+    for (const mapId of MAP_ORDER) {
+      const cols = TILED_MAP_COLLIDERS[mapId]!;
+      expect(cols.some((c) => c.id.startsWith('col_tree_')), `${mapId} missing col_tree_*`).toBe(true);
+      for (const npc of getNpcsForMap(mapId)) {
+        expect(isPointInsideStaticCollider(mapId, npc.x, npc.z), `${mapId} NPC ${npc.id} blocked`).toBe(false);
+      }
+    }
+
+    const svMap = JSON.parse(
+      readFileSync(resolve(process.cwd(), '../../apps/client/public/assets/iso/maps/starter_village.json'), 'utf8'),
+    );
+    const svNav = new IsoNavGrid(svMap);
+    const samples: Array<[string, number, number]> = [
+      ['tea_table (50, 84)', 50, 84],
+      ['peach_tree (-16, 142)', -16, 142],
+      ['nw_pine (-210, -196)', -210, -196],
+    ];
+    for (const [label, x, z] of samples) {
+      expect(isPointInsideStaticCollider('starter_village', x, z), `${label} collider`).toBe(true);
+      const pushed = resolveMapMovement('starter_village', x + 4, z, x, z);
+      expect(Math.hypot(pushed.x - x, pushed.z - z), `${label} push-out`).toBeGreaterThan(0.5);
+      expect(svNav.isWalkable(x, z), `${label} nav unwalkable`).toBe(false);
+    }
   });
 });

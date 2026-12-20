@@ -9,7 +9,7 @@
   "name": "tiles",
   "objectalignment": "bottom",
   "spacing": 0,
-  "tilecount": 14,
+  "tilecount": 15,
   "tiledversion": "1.12.2",
   "tileheight": 512,
   "tiles": [
@@ -346,6 +346,30 @@
           "name": "tileScale",
           "type": "float",
           "value": 0.56
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "image": "../../../apps/client/public/assets/iso/tiles/blue_brick_pattern.png",
+      "imageheight": 512,
+      "imagewidth": 512,
+      "type": "tile",
+      "properties": [
+        {
+          "name": "assetKey",
+          "type": "string",
+          "value": "blue_brick"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "value": "tile"
+        },
+        {
+          "name": "tileScale",
+          "type": "float",
+          "value": 0.42
         }
       ]
     }

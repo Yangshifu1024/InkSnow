@@ -5435,7 +5435,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -12533,7 +12532,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -15642,7 +15640,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -18097,7 +18094,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -20878,7 +20874,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -32686,7 +32681,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -32729,7 +32723,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -33011,7 +33004,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -33621,7 +33613,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -35837,7 +35828,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -43532,7 +43522,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -47425,7 +47414,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -51329,7 +51317,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -53813,7 +53800,20 @@
         0,
         0,
         0,
-        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
         0,
         0,
         0,
@@ -58719,6 +58719,1032 @@
               "value": "hm_boardwalk_ns"
             }
           ]
+        },
+        {
+          "id": 131,
+          "name": "col_tree_hm_flora_0",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 11935.9,
+          "y": 2891.9,
+          "width": 40.21,
+          "height": 40.21,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_0"
+            }
+          ]
+        },
+        {
+          "id": 132,
+          "name": "col_tree_hm_flora_3",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 12438.8,
+          "y": 6362.8,
+          "width": 42.39,
+          "height": 42.39,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_3"
+            }
+          ]
+        },
+        {
+          "id": 133,
+          "name": "col_tree_hm_flora_4",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 11484.2,
+          "y": 12072.2,
+          "width": 47.6,
+          "height": 47.6,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_4"
+            }
+          ]
+        },
+        {
+          "id": 134,
+          "name": "col_tree_hm_flora_5",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 3509.21,
+          "y": 10733.21,
+          "width": 37.58,
+          "height": 37.58,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_5"
+            }
+          ]
+        },
+        {
+          "id": 135,
+          "name": "col_tree_hm_flora_6",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 9412.84,
+          "y": 1768.84,
+          "width": 46.31,
+          "height": 46.31,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_6"
+            }
+          ]
+        },
+        {
+          "id": 136,
+          "name": "col_tree_hm_flora_8",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 9718.66,
+          "y": 10754.66,
+          "width": 50.68,
+          "height": 50.68,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_8"
+            }
+          ]
+        },
+        {
+          "id": 137,
+          "name": "col_tree_hm_flora_10",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 4905.29,
+          "y": 11709.29,
+          "width": 45.42,
+          "height": 45.42,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_10"
+            }
+          ]
+        },
+        {
+          "id": 138,
+          "name": "col_tree_hm_flora_12",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1154.38,
+          "y": 4458.38,
+          "width": 43.23,
+          "height": 43.23,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_12"
+            }
+          ]
+        },
+        {
+          "id": 139,
+          "name": "col_tree_hm_flora_13",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 4320.99,
+          "y": 5804.99,
+          "width": 38.02,
+          "height": 38.02,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_13"
+            }
+          ]
+        },
+        {
+          "id": 140,
+          "name": "col_tree_hm_flora_14",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1826.38,
+          "y": 9274.38,
+          "width": 43.23,
+          "height": 43.23,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_14"
+            }
+          ]
+        },
+        {
+          "id": 141,
+          "name": "col_tree_hm_flora_15",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 2416.79,
+          "y": 1072.79,
+          "width": 38.42,
+          "height": 38.42,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_15"
+            }
+          ]
+        },
+        {
+          "id": 142,
+          "name": "col_tree_hm_flora_17",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 12604.84,
+          "y": 3980.84,
+          "width": 46.31,
+          "height": 46.31,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_17"
+            }
+          ]
+        },
+        {
+          "id": 143,
+          "name": "col_tree_hm_flora_20",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 12465.29,
+          "y": 4401.29,
+          "width": 45.42,
+          "height": 45.42,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_20"
+            }
+          ]
+        },
+        {
+          "id": 144,
+          "name": "col_tree_hm_flora_22",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 4065.07,
+          "y": 1013.07,
+          "width": 45.86,
+          "height": 45.86,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_22"
+            }
+          ]
+        },
+        {
+          "id": 145,
+          "name": "col_tree_hm_flora_24",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 2583.9,
+          "y": 10955.9,
+          "width": 40.21,
+          "height": 40.21,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_24"
+            }
+          ]
+        },
+        {
+          "id": 146,
+          "name": "col_tree_hm_flora_27",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 5435.33,
+          "y": 11763.33,
+          "width": 49.34,
+          "height": 49.34,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_27"
+            }
+          ]
+        },
+        {
+          "id": 147,
+          "name": "col_tree_hm_flora_28",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 9718.44,
+          "y": 12798.44,
+          "width": 51.13,
+          "height": 51.13,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_28"
+            }
+          ]
+        },
+        {
+          "id": 148,
+          "name": "col_tree_hm_flora_30",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 7063.25,
+          "y": 4655.25,
+          "width": 41.5,
+          "height": 41.5,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_30"
+            }
+          ]
+        },
+        {
+          "id": 149,
+          "name": "col_tree_hm_flora_31",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 6138.16,
+          "y": 2134.16,
+          "width": 43.68,
+          "height": 43.68,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_31"
+            }
+          ]
+        },
+        {
+          "id": 150,
+          "name": "col_tree_hm_flora_34",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 5352.62,
+          "y": 1768.62,
+          "width": 46.76,
+          "height": 46.76,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_34"
+            }
+          ]
+        },
+        {
+          "id": 151,
+          "name": "col_tree_hm_flora_36",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8353.21,
+          "y": 7625.21,
+          "width": 37.58,
+          "height": 37.58,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_36"
+            }
+          ]
+        },
+        {
+          "id": 152,
+          "name": "col_tree_hm_flora_37",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 12126.24,
+          "y": 8850.24,
+          "width": 51.52,
+          "height": 51.52,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_37"
+            }
+          ]
+        },
+        {
+          "id": 153,
+          "name": "col_tree_hm_flora_38",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 12468.12,
+          "y": 8604.12,
+          "width": 39.76,
+          "height": 39.76,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_38"
+            }
+          ]
+        },
+        {
+          "id": 154,
+          "name": "col_tree_hm_flora_39",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 12154.24,
+          "y": 7394.24,
+          "width": 51.52,
+          "height": 51.52,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_39"
+            }
+          ]
+        },
+        {
+          "id": 155,
+          "name": "col_tree_hm_flora_40",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 4455.33,
+          "y": 1879.33,
+          "width": 49.34,
+          "height": 49.34,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_40"
+            }
+          ]
+        },
+        {
+          "id": 156,
+          "name": "col_tree_hm_flora_41",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1408.79,
+          "y": 8940.79,
+          "width": 38.42,
+          "height": 38.42,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_41"
+            }
+          ]
+        },
+        {
+          "id": 157,
+          "name": "col_tree_hm_flora_42",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 9948.79,
+          "y": 6280.79,
+          "width": 38.42,
+          "height": 38.42,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_42"
+            }
+          ]
+        },
+        {
+          "id": 158,
+          "name": "col_tree_hm_flora_43",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8827.03,
+          "y": 1799.03,
+          "width": 41.94,
+          "height": 41.94,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_43"
+            }
+          ]
+        },
+        {
+          "id": 159,
+          "name": "col_tree_hm_flora_44",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 7539.25,
+          "y": 4823.25,
+          "width": 41.5,
+          "height": 41.5,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_44"
+            }
+          ]
+        },
+        {
+          "id": 160,
+          "name": "col_tree_hm_flora_46",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 703.11,
+          "y": 4931.11,
+          "width": 49.78,
+          "height": 49.78,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_46"
+            }
+          ]
+        },
+        {
+          "id": 161,
+          "name": "col_tree_hm_flora_48",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 5577.52,
+          "y": 9021.52,
+          "width": 44.97,
+          "height": 44.97,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_48"
+            }
+          ]
+        },
+        {
+          "id": 162,
+          "name": "col_tree_hm_flora_50",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 9747.98,
+          "y": 7395.98,
+          "width": 48.05,
+          "height": 48.05,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_50"
+            }
+          ]
+        },
+        {
+          "id": 163,
+          "name": "col_tree_hm_flora_52",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1155.48,
+          "y": 8771.48,
+          "width": 41.05,
+          "height": 41.05,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_52"
+            }
+          ]
+        },
+        {
+          "id": 164,
+          "name": "col_tree_hm_flora_54",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 10113.52,
+          "y": 1601.52,
+          "width": 44.97,
+          "height": 44.97,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_54"
+            }
+          ]
+        },
+        {
+          "id": 165,
+          "name": "col_tree_hm_flora_55",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 9554.8,
+          "y": 5326.8,
+          "width": 42.39,
+          "height": 42.39,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_55"
+            }
+          ]
+        },
+        {
+          "id": 166,
+          "name": "col_tree_hm_flora_59",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 7761.07,
+          "y": 3281.07,
+          "width": 45.86,
+          "height": 45.86,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_59"
+            }
+          ]
+        },
+        {
+          "id": 167,
+          "name": "col_tree_hm_flora_60",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1069.07,
+          "y": 7509.07,
+          "width": 45.86,
+          "height": 45.86,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_60"
+            }
+          ]
+        },
+        {
+          "id": 168,
+          "name": "col_tree_hm_flora_63",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8295.7,
+          "y": 10283.7,
+          "width": 40.6,
+          "height": 40.6,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_63"
+            }
+          ]
+        },
+        {
+          "id": 169,
+          "name": "col_tree_hm_flora_64",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1934.66,
+          "y": 870.66,
+          "width": 50.68,
+          "height": 50.68,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_64"
+            }
+          ]
+        },
+        {
+          "id": 170,
+          "name": "col_tree_hm_flora_66",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 10869.07,
+          "y": 4289.07,
+          "width": 45.86,
+          "height": 45.86,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_66"
+            }
+          ]
+        },
+        {
+          "id": 171,
+          "name": "col_tree_hm_flora_67",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1852.2,
+          "y": 10868.2,
+          "width": 47.6,
+          "height": 47.6,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_67"
+            }
+          ]
+        },
+        {
+          "id": 172,
+          "name": "col_tree_hm_flora_70",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 3506.38,
+          "y": 12802.38,
+          "width": 43.23,
+          "height": 43.23,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_70"
+            }
+          ]
+        },
+        {
+          "id": 173,
+          "name": "col_tree_hm_flora_72",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 10144.99,
+          "y": 2696.99,
+          "width": 38.02,
+          "height": 38.02,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_72"
+            }
+          ]
+        },
+        {
+          "id": 174,
+          "name": "col_tree_hm_flora_73",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 4824.99,
+          "y": 2948.99,
+          "width": 38.02,
+          "height": 38.02,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_73"
+            }
+          ]
+        },
+        {
+          "id": 175,
+          "name": "col_tree_hm_flora_74",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 2777.71,
+          "y": 1097.71,
+          "width": 44.58,
+          "height": 44.58,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_74"
+            }
+          ]
+        },
+        {
+          "id": 176,
+          "name": "col_tree_hm_flora_75",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 10419.53,
+          "y": 4063.53,
+          "width": 48.94,
+          "height": 48.94,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_75"
+            }
+          ]
+        },
+        {
+          "id": 177,
+          "name": "col_tree_hm_flora_76",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 10143.25,
+          "y": 12327.25,
+          "width": 41.5,
+          "height": 41.5,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_76"
+            }
+          ]
+        },
+        {
+          "id": 178,
+          "name": "col_tree_hm_flora_77",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 12328.79,
+          "y": 9920.79,
+          "width": 38.42,
+          "height": 38.42,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_77"
+            }
+          ]
+        },
+        {
+          "id": 179,
+          "name": "col_tree_hm_flora_78",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 3224.42,
+          "y": 3896.42,
+          "width": 47.15,
+          "height": 47.15,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_78"
+            }
+          ]
+        },
+        {
+          "id": 180,
+          "name": "col_tree_hm_flora_80",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 9527.7,
+          "y": 3423.7,
+          "width": 40.6,
+          "height": 40.6,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_80"
+            }
+          ]
+        },
+        {
+          "id": 181,
+          "name": "col_tree_hm_flora_82",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 11482.88,
+          "y": 8122.88,
+          "width": 50.23,
+          "height": 50.23,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_82"
+            }
+          ]
+        },
+        {
+          "id": 182,
+          "name": "col_tree_hm_flora_83",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 10507.03,
+          "y": 8771.03,
+          "width": 41.94,
+          "height": 41.94,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_83"
+            }
+          ]
+        },
+        {
+          "id": 183,
+          "name": "col_tree_hm_flora_84",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 2777.52,
+          "y": 7873.52,
+          "width": 44.97,
+          "height": 44.97,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_84"
+            }
+          ]
+        },
+        {
+          "id": 184,
+          "name": "col_tree_hm_flora_87",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 9076.2,
+          "y": 10560.2,
+          "width": 47.6,
+          "height": 47.6,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_hm_flora_87"
+            }
+          ]
         }
       ]
     },
@@ -63554,7 +64580,7 @@
     }
   ],
   "nextlayerid": 8,
-  "nextobjectid": 131,
+  "nextobjectid": 185,
   "orientation": "isometric",
   "properties": [
     {

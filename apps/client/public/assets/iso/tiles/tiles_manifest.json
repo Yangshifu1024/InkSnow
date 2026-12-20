@@ -13,6 +13,13 @@
     "tileScale": 0.42,
     "pixelArt": false
   },
+  "blue_brick": {
+    "image": "./assets/iso/tiles/blue_brick_pattern.png",
+    "width": 512,
+    "height": 512,
+    "tileScale": 0.42,
+    "pixelArt": false
+  },
   "earth": {
     "image": "./assets/iso/tiles/earth_pattern.png",
     "width": 512,

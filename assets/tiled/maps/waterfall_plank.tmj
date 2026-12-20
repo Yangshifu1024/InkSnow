@@ -3318,8 +3318,7 @@
         0,
         0,
         0,
-        2,
-        2,
+        0,
         0,
         0,
         0,
@@ -3795,6 +3794,7 @@
         0,
         0,
         0,
+        0,
         2,
         2,
         0,
@@ -5128,8 +5128,6 @@
         0,
         0,
         0,
-        2,
-        2,
         0,
         0,
         0,
@@ -5786,8 +5784,6 @@
         0,
         0,
         0,
-        2,
-        2,
         0,
         0,
         0,
@@ -7021,8 +7017,6 @@
         0,
         0,
         0,
-        2,
-        2,
         0,
         0,
         0,
@@ -7461,8 +7455,6 @@
         0,
         0,
         0,
-        2,
-        2,
         0,
         0,
         0,
@@ -7538,7 +7530,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -12140,7 +12131,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -12377,8 +12367,18 @@
         0,
         0,
         0,
-        2,
-        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
         0,
         0,
         0,
@@ -15026,7 +15026,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -15192,6 +15191,7 @@
         0,
         0,
         0,
+        0,
         2,
         2,
         0,
@@ -15266,7 +15266,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -16277,7 +16276,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -16517,7 +16515,8 @@
         0,
         0,
         0,
-        2,
+        0,
+        0,
         0,
         0,
         0,
@@ -16552,6 +16551,7 @@
         0,
         0,
         0,
+        0,
         2,
         2,
         0,
@@ -19523,8 +19523,6 @@
         0,
         0,
         0,
-        2,
-        2,
         0,
         0,
         0,
@@ -22892,7 +22890,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -23132,7 +23129,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -26911,7 +26907,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -27725,7 +27720,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -28932,7 +28926,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -29120,7 +29113,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -29821,7 +29813,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -30061,7 +30052,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -30321,7 +30311,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -31717,7 +31706,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -32946,7 +32934,13 @@
         0,
         0,
         0,
-        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
         0,
         0,
         0,
@@ -34328,6 +34322,12 @@
         0,
         0,
         0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
         2,
         2,
         0,
@@ -37637,7 +37637,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -37783,7 +37782,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -38023,7 +38021,7 @@
         0,
         0,
         0,
-        2,
+        0,
         0,
         0,
         0,
@@ -39622,6 +39620,8 @@
         0,
         0,
         0,
+        0,
+        0,
         2,
         2,
         0,
@@ -41257,7 +41257,7 @@
         0,
         0,
         0,
-        2,
+        0,
         0,
         0,
         0,
@@ -43554,7 +43554,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -44863,7 +44862,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -45103,7 +45101,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -47117,6 +47114,9 @@
         0,
         0,
         0,
+        0,
+        0,
+        0,
         2,
         2,
         0,
@@ -47176,8 +47176,6 @@
         0,
         0,
         0,
-        2,
-        2,
         0,
         0,
         0,
@@ -47230,7 +47228,7 @@
         0,
         0,
         0,
-        2,
+        0,
         0,
         0,
         0,
@@ -47357,6 +47355,8 @@
         0,
         0,
         0,
+        0,
+        0,
         2,
         2,
         0,
@@ -47607,7 +47607,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -50242,8 +50241,6 @@
         0,
         0,
         0,
-        2,
-        2,
         0,
         0,
         0,
@@ -50795,7 +50792,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -51030,12 +51026,10 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -51270,7 +51264,8 @@
         0,
         0,
         0,
-        2,
+        0,
+        0,
         0,
         0,
         0,
@@ -51547,6 +51542,11 @@
         0,
         0,
         0,
+        0,
+        0,
+        0,
+        0,
+        0,
         2,
         2,
         0,
@@ -51828,7 +51828,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -52185,7 +52184,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -52425,7 +52423,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -52457,7 +52454,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -52697,7 +52693,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -52942,7 +52937,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -53182,7 +53176,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -53654,7 +53647,14 @@
         0,
         0,
         0,
-        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
         0,
         0,
         0,
@@ -54567,8 +54567,6 @@
         0,
         0,
         0,
-        2,
-        2,
         0,
         0,
         0,
@@ -55524,8 +55522,10 @@
         0,
         0,
         0,
-        2,
-        2,
+        0,
+        0,
+        0,
+        0,
         0,
         0,
         0,
@@ -58826,6 +58826,918 @@
               "value": "wf_plank_bridge_ew"
             }
           ]
+        },
+        {
+          "id": 119,
+          "name": "col_tree_wf_flora_0",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 929.15,
+          "y": 11849.15,
+          "width": 45.7,
+          "height": 45.7,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_0"
+            }
+          ]
+        },
+        {
+          "id": 120,
+          "name": "col_tree_wf_flora_3",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 4343.25,
+          "y": 7815.25,
+          "width": 49.5,
+          "height": 49.5,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_3"
+            }
+          ]
+        },
+        {
+          "id": 121,
+          "name": "col_tree_wf_flora_4",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 12548.2,
+          "y": 11624.2,
+          "width": 47.6,
+          "height": 47.6,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_4"
+            }
+          ]
+        },
+        {
+          "id": 122,
+          "name": "col_tree_wf_flora_6",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1375.02,
+          "y": 703.02,
+          "width": 49.95,
+          "height": 49.95,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_6"
+            }
+          ]
+        },
+        {
+          "id": 123,
+          "name": "col_tree_wf_flora_9",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 9632.39,
+          "y": 8596.39,
+          "width": 55.22,
+          "height": 55.22,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_9"
+            }
+          ]
+        },
+        {
+          "id": 124,
+          "name": "col_tree_wf_flora_10",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8767.11,
+          "y": 12491.11,
+          "width": 49.78,
+          "height": 49.78,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_10"
+            }
+          ]
+        },
+        {
+          "id": 125,
+          "name": "col_tree_wf_flora_12",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 5938.77,
+          "y": 7170.77,
+          "width": 50.46,
+          "height": 50.46,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_12"
+            }
+          ]
+        },
+        {
+          "id": 126,
+          "name": "col_tree_wf_flora_13",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8346.44,
+          "y": 6554.44,
+          "width": 51.13,
+          "height": 51.13,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_13"
+            }
+          ]
+        },
+        {
+          "id": 127,
+          "name": "col_tree_wf_flora_15",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8596.39,
+          "y": 12712.39,
+          "width": 55.22,
+          "height": 55.22,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_15"
+            }
+          ]
+        },
+        {
+          "id": 128,
+          "name": "col_tree_wf_flora_16",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 11371.98,
+          "y": 12267.98,
+          "width": 48.05,
+          "height": 48.05,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_16"
+            }
+          ]
+        },
+        {
+          "id": 129,
+          "name": "col_tree_wf_flora_18",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8485.12,
+          "y": 11481.12,
+          "width": 53.76,
+          "height": 53.76,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_18"
+            }
+          ]
+        },
+        {
+          "id": 130,
+          "name": "col_tree_wf_flora_19",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8210.38,
+          "y": 10786.38,
+          "width": 43.23,
+          "height": 43.23,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_19"
+            }
+          ]
+        },
+        {
+          "id": 131,
+          "name": "col_tree_wf_flora_21",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 7562.07,
+          "y": 7450.07,
+          "width": 51.86,
+          "height": 51.86,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_21"
+            }
+          ]
+        },
+        {
+          "id": 132,
+          "name": "col_tree_wf_flora_22",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 5606.8,
+          "y": 6054.8,
+          "width": 42.39,
+          "height": 42.39,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_22"
+            }
+          ]
+        },
+        {
+          "id": 133,
+          "name": "col_tree_wf_flora_27",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1064.64,
+          "y": 10808.64,
+          "width": 54.71,
+          "height": 54.71,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_27"
+            }
+          ]
+        },
+        {
+          "id": 134,
+          "name": "col_tree_wf_flora_28",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8744.12,
+          "y": 10872.12,
+          "width": 39.76,
+          "height": 39.76,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_28"
+            }
+          ]
+        },
+        {
+          "id": 135,
+          "name": "col_tree_wf_flora_30",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 9356.9,
+          "y": 1516.9,
+          "width": 46.2,
+          "height": 46.2,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_30"
+            }
+          ]
+        },
+        {
+          "id": 136,
+          "name": "col_tree_wf_flora_31",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 11711.03,
+          "y": 2583.03,
+          "width": 41.94,
+          "height": 41.94,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_31"
+            }
+          ]
+        },
+        {
+          "id": 137,
+          "name": "col_tree_wf_flora_34",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1547.7,
+          "y": 567.7,
+          "width": 40.6,
+          "height": 40.6,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_34"
+            }
+          ]
+        },
+        {
+          "id": 138,
+          "name": "col_tree_wf_flora_36",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 12263.69,
+          "y": 11675.69,
+          "width": 56.62,
+          "height": 56.62,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_36"
+            }
+          ]
+        },
+        {
+          "id": 139,
+          "name": "col_tree_wf_flora_37",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8407.03,
+          "y": 6839.03,
+          "width": 41.94,
+          "height": 41.94,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_37"
+            }
+          ]
+        },
+        {
+          "id": 140,
+          "name": "col_tree_wf_flora_39",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8821.34,
+          "y": 953.34,
+          "width": 53.31,
+          "height": 53.31,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_39"
+            }
+          ]
+        },
+        {
+          "id": 141,
+          "name": "col_tree_wf_flora_40",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 12043.33,
+          "y": 3279.33,
+          "width": 49.34,
+          "height": 49.34,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_40"
+            }
+          ]
+        },
+        {
+          "id": 142,
+          "name": "col_tree_wf_flora_42",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 6638.07,
+          "y": 9718.07,
+          "width": 51.86,
+          "height": 51.86,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_42"
+            }
+          ]
+        },
+        {
+          "id": 143,
+          "name": "col_tree_wf_flora_43",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 11818.44,
+          "y": 12126.44,
+          "width": 51.13,
+          "height": 51.13,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_43"
+            }
+          ]
+        },
+        {
+          "id": 144,
+          "name": "col_tree_wf_flora_45",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 11509.82,
+          "y": 10753.82,
+          "width": 52.36,
+          "height": 52.36,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_45"
+            }
+          ]
+        },
+        {
+          "id": 145,
+          "name": "col_tree_wf_flora_46",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 3195.53,
+          "y": 11875.53,
+          "width": 48.94,
+          "height": 48.94,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_46"
+            }
+          ]
+        },
+        {
+          "id": 146,
+          "name": "col_tree_wf_flora_48",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 2918.1,
+          "y": 10282.1,
+          "width": 43.79,
+          "height": 43.79,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_48"
+            }
+          ]
+        },
+        {
+          "id": 147,
+          "name": "col_tree_wf_flora_51",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 9019.25,
+          "y": 5127.25,
+          "width": 49.5,
+          "height": 49.5,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_51"
+            }
+          ]
+        },
+        {
+          "id": 148,
+          "name": "col_tree_wf_flora_52",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 11538.44,
+          "y": 12014.44,
+          "width": 51.13,
+          "height": 51.13,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_52"
+            }
+          ]
+        },
+        {
+          "id": 149,
+          "name": "col_tree_wf_flora_54",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 11259.02,
+          "y": 6499.02,
+          "width": 49.95,
+          "height": 49.95,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_54"
+            }
+          ]
+        },
+        {
+          "id": 150,
+          "name": "col_tree_wf_flora_55",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 5355.7,
+          "y": 1127.7,
+          "width": 40.6,
+          "height": 40.6,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_55"
+            }
+          ]
+        },
+        {
+          "id": 151,
+          "name": "col_tree_wf_flora_57",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1461.15,
+          "y": 3617.15,
+          "width": 45.7,
+          "height": 45.7,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_57"
+            }
+          ]
+        },
+        {
+          "id": 152,
+          "name": "col_tree_wf_flora_58",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 5071.53,
+          "y": 1515.53,
+          "width": 48.94,
+          "height": 48.94,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_58"
+            }
+          ]
+        },
+        {
+          "id": 153,
+          "name": "col_tree_wf_flora_61",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8547.9,
+          "y": 4319.9,
+          "width": 40.21,
+          "height": 40.21,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_61"
+            }
+          ]
+        },
+        {
+          "id": 154,
+          "name": "col_tree_wf_flora_63",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 10865.57,
+          "y": 6217.57,
+          "width": 52.86,
+          "height": 52.86,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_63"
+            }
+          ]
+        },
+        {
+          "id": 155,
+          "name": "col_tree_wf_flora_64",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 5126.24,
+          "y": 9046.24,
+          "width": 51.52,
+          "height": 51.52,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_64"
+            }
+          ]
+        },
+        {
+          "id": 156,
+          "name": "col_tree_wf_flora_66",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 11567.25,
+          "y": 2635.25,
+          "width": 49.5,
+          "height": 49.5,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_66"
+            }
+          ]
+        },
+        {
+          "id": 157,
+          "name": "col_tree_wf_flora_67",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 3950.66,
+          "y": 8318.66,
+          "width": 50.68,
+          "height": 50.68,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_67"
+            }
+          ]
+        },
+        {
+          "id": 158,
+          "name": "col_tree_wf_flora_69",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 7928.9,
+          "y": 3280.9,
+          "width": 46.2,
+          "height": 46.2,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_69"
+            }
+          ]
+        },
+        {
+          "id": 159,
+          "name": "col_tree_wf_flora_70",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 3450.38,
+          "y": 3674.38,
+          "width": 43.23,
+          "height": 43.23,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_70"
+            }
+          ]
+        },
+        {
+          "id": 160,
+          "name": "col_tree_wf_flora_72",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1462.1,
+          "y": 8574.1,
+          "width": 43.79,
+          "height": 43.79,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_72"
+            }
+          ]
+        },
+        {
+          "id": 161,
+          "name": "col_tree_wf_flora_73",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 7282.88,
+          "y": 6750.88,
+          "width": 50.23,
+          "height": 50.23,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_73"
+            }
+          ]
+        },
+        {
+          "id": 162,
+          "name": "col_tree_wf_flora_75",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 2576.64,
+          "y": 9408.64,
+          "width": 54.71,
+          "height": 54.71,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_75"
+            }
+          ]
+        },
+        {
+          "id": 163,
+          "name": "col_tree_wf_flora_76",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 10250.66,
+          "y": 9914.66,
+          "width": 50.68,
+          "height": 50.68,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_76"
+            }
+          ]
+        },
+        {
+          "id": 164,
+          "name": "col_tree_wf_flora_78",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 9745.82,
+          "y": 11957.82,
+          "width": 52.36,
+          "height": 52.36,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_78"
+            }
+          ]
+        },
+        {
+          "id": 165,
+          "name": "col_tree_wf_flora_79",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 11793.94,
+          "y": 4233.94,
+          "width": 44.13,
+          "height": 44.13,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_79"
+            }
+          ]
+        },
+        {
+          "id": 166,
+          "name": "col_tree_wf_flora_81",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 7308.39,
+          "y": 1400.39,
+          "width": 55.22,
+          "height": 55.22,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_wf_flora_81"
+            }
+          ]
         }
       ]
     },
@@ -59408,8 +60320,8 @@
           "type": "pine_tree",
           "x": 12572,
           "y": 11648,
-          "width": 279.7,
-          "height": 198,
+          "width": 233.07,
+          "height": 358.57,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59628,8 +60540,8 @@
           "type": "pine_tree",
           "x": 8792,
           "y": 12516,
-          "width": 293.45,
-          "height": 207.73,
+          "width": 243.77,
+          "height": 375.03,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59760,8 +60672,8 @@
           "type": "pine_tree",
           "x": 8372,
           "y": 6580,
-          "width": 300.89,
-          "height": 213,
+          "width": 250.18,
+          "height": 384.89,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59892,8 +60804,8 @@
           "type": "pine_tree",
           "x": 11396,
           "y": 12292,
-          "width": 284.09,
-          "height": 201.11,
+          "width": 235.21,
+          "height": 361.86,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60024,8 +60936,8 @@
           "type": "pine_tree",
           "x": 8232,
           "y": 10808,
-          "width": 253.8,
-          "height": 179.66,
+          "width": 211.69,
+          "height": 325.68,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60112,8 +61024,8 @@
           "type": "pine_tree",
           "x": 5628,
           "y": 6076,
-          "width": 250.83,
-          "height": 177.56,
+          "width": 207.41,
+          "height": 319.09,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60288,8 +61200,8 @@
           "type": "pine_tree",
           "x": 8764,
           "y": 10892,
-          "width": 233.65,
-          "height": 165.4,
+          "width": 194.58,
+          "height": 299.35,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60420,8 +61332,8 @@
           "type": "pine_tree",
           "x": 11732,
           "y": 2604,
-          "width": 248.22,
-          "height": 175.71,
+          "width": 205.28,
+          "height": 315.82,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60508,8 +61420,8 @@
           "type": "pine_tree",
           "x": 1568,
           "y": 588,
-          "width": 239.81,
-          "height": 169.76,
+          "width": 198.86,
+          "height": 305.94,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60640,8 +61552,8 @@
           "type": "pine_tree",
           "x": 8428,
           "y": 6860,
-          "width": 246.97,
-          "height": 174.83,
+          "width": 205.28,
+          "height": 315.82,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60772,8 +61684,8 @@
           "type": "pine_tree",
           "x": 12068,
           "y": 3304,
-          "width": 290.15,
-          "height": 205.4,
+          "width": 241.63,
+          "height": 371.74,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60904,8 +61816,8 @@
           "type": "pine_tree",
           "x": 11844,
           "y": 12152,
-          "width": 299.97,
-          "height": 212.35,
+          "width": 250.18,
+          "height": 384.89,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61036,8 +61948,8 @@
           "type": "pine_tree",
           "x": 3220,
           "y": 11900,
-          "width": 287.68,
-          "height": 203.65,
+          "width": 239.49,
+          "height": 368.45,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61256,8 +62168,8 @@
           "type": "pine_tree",
           "x": 11564,
           "y": 12040,
-          "width": 300.21,
-          "height": 212.52,
+          "width": 250.18,
+          "height": 384.89,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61388,8 +62300,8 @@
           "type": "pine_tree",
           "x": 5376,
           "y": 1148,
-          "width": 238.47,
-          "height": 168.81,
+          "width": 198.86,
+          "height": 305.94,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61520,8 +62432,8 @@
           "type": "pine_tree",
           "x": 5096,
           "y": 1540,
-          "width": 287.25,
-          "height": 203.34,
+          "width": 239.49,
+          "height": 368.45,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61608,8 +62520,8 @@
           "type": "pine_tree",
           "x": 8568,
           "y": 4340,
-          "width": 236.11,
-          "height": 167.14,
+          "width": 196.72,
+          "height": 302.65,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61696,8 +62608,8 @@
           "type": "pine_tree",
           "x": 5152,
           "y": 9072,
-          "width": 303.32,
-          "height": 214.72,
+          "width": 252.32,
+          "height": 388.18,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61828,8 +62740,8 @@
           "type": "pine_tree",
           "x": 3976,
           "y": 8344,
-          "width": 298.33,
-          "height": 211.19,
+          "width": 248.04,
+          "height": 381.6,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61960,8 +62872,8 @@
           "type": "pine_tree",
           "x": 3472,
           "y": 3696,
-          "width": 256.02,
-          "height": 181.24,
+          "width": 211.69,
+          "height": 325.68,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -62092,8 +63004,8 @@
           "type": "pine_tree",
           "x": 7308,
           "y": 6776,
-          "width": 294.8,
-          "height": 208.69,
+          "width": 245.9,
+          "height": 378.31,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -62224,8 +63136,8 @@
           "type": "pine_tree",
           "x": 10276,
           "y": 9940,
-          "width": 299.32,
-          "height": 211.89,
+          "width": 248.04,
+          "height": 381.6,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -62356,8 +63268,8 @@
           "type": "pine_tree",
           "x": 11816,
           "y": 4256,
-          "width": 261.11,
-          "height": 184.84,
+          "width": 215.97,
+          "height": 332.26,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -63079,7 +63991,7 @@
     }
   ],
   "nextlayerid": 8,
-  "nextobjectid": 119,
+  "nextobjectid": 167,
   "orientation": "isometric",
   "properties": [
     {

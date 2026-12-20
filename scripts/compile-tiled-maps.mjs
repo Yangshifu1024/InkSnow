@@ -52,8 +52,28 @@ function isInsideCollider(col, x, z, radius = 0.55) {
   return Math.hypot(x - col.x, z - col.z) < col.radius + radius - 1e-6;
 }
 
+function buildMapGidResolver(tmj, catalog) {
+  const byLocalGid = new Map();
+  let collisionFirstGid = 1;
+  for (const tsRef of tmj.tilesets ?? []) {
+    const tsName = path.basename(String(tsRef.source ?? ''), '.tsj');
+    const entry = catalog.byName.get(tsName);
+    if (!entry) continue;
+    if (tsName === 'collision_flags') {
+      collisionFirstGid = tsRef.firstgid;
+    }
+    for (const tile of entry.tsj.tiles ?? []) {
+      const gid = tsRef.firstgid + tile.id;
+      const props = propsToRecord(tile.properties);
+      byLocalGid.set(gid, { gid, tile, tilesetName: tsName, props });
+    }
+  }
+  return { byLocalGid, collisionFirstGid };
+}
+
 function compileTmj(mapId, tmjPath, catalog) {
   const tmj = JSON.parse(fs.readFileSync(tmjPath, 'utf8'));
+  const { byLocalGid, collisionFirstGid } = buildMapGidResolver(tmj, catalog);
   const mapProps = propsToRecord(tmj.properties);
   const cfg = WORLD_MAPS[mapId];
   if (!cfg) throw new Error(`Unknown mapId in Tiled maps dir: ${mapId}`);
@@ -186,7 +206,7 @@ function compileTmj(mapId, tmjPath, catalog) {
   for (const obj of propsLayer?.objects ?? []) {
     const p = propsToRecord(obj.properties);
     const rawGid = typeof obj.gid === 'number' ? obj.gid & ~FLIP_FLAGS_MASK : 0;
-    const tileInfo = rawGid ? catalog.byGid.get(rawGid) : null;
+    const tileInfo = rawGid ? (byLocalGid.get(rawGid) ?? catalog.byGid.get(rawGid)) : null;
     const pos = tiledToWorld(obj.x, obj.y, halfExtent);
 
     const inferredAssetKey = tileInfo?.props?.assetKey ?? '';
@@ -261,7 +281,8 @@ function compileTmj(mapId, tmjPath, catalog) {
     for (let idx = 0; idx < gridLayer.data.length; idx++) {
       const rawGid = gridLayer.data[idx] & ~FLIP_FLAGS_MASK;
       if (rawGid === 0) continue;
-      const action = GID_TO_COLLISION_ACTION.get(rawGid);
+      const normalizedFlagGid = rawGid - collisionFirstGid + 1;
+      const action = GID_TO_COLLISION_ACTION.get(normalizedFlagGid);
       if (!action) continue;
       if (action.kind === 'clear') cellMap.delete(idx);
       else cellMap.set(idx, action.flag);

@@ -3849,7 +3849,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -3908,7 +3907,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -10686,7 +10684,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -10777,7 +10774,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -12651,7 +12647,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -16881,7 +16876,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -17758,7 +17752,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -17834,7 +17827,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -18618,7 +18610,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -19294,7 +19285,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -21839,7 +21829,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -27018,7 +27007,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -31251,7 +31239,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -31289,7 +31276,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -32938,7 +32924,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -37566,7 +37551,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -43173,7 +43157,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -43572,7 +43555,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -45913,7 +45895,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -48477,7 +48458,6 @@
         0,
         0,
         0,
-        2,
         0,
         0,
         0,
@@ -49624,7 +49604,27 @@
         0,
         0,
         0,
-        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
         0,
         0,
         0,
@@ -55197,7 +55197,7 @@
         0,
         0,
         0,
-        2,
+        0,
         0,
         0,
         0,
@@ -58175,6 +58175,1127 @@
               "value": "sp_watchtower_e"
             }
           ]
+        },
+        {
+          "id": 113,
+          "name": "col_tree_sp_pine_0",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 3311.03,
+          "y": 2415.03,
+          "width": 41.94,
+          "height": 41.94,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_0"
+            }
+          ]
+        },
+        {
+          "id": 114,
+          "name": "col_tree_sp_pine_1",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 5156.2,
+          "y": 7032.2,
+          "width": 47.6,
+          "height": 47.6,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_1"
+            }
+          ]
+        },
+        {
+          "id": 115,
+          "name": "col_tree_sp_pine_2",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 596.57,
+          "y": 2080.57,
+          "width": 38.86,
+          "height": 38.86,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_2"
+            }
+          ]
+        },
+        {
+          "id": 116,
+          "name": "col_tree_sp_pine_3",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 5129.94,
+          "y": 4709.94,
+          "width": 44.13,
+          "height": 44.13,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_3"
+            }
+          ]
+        },
+        {
+          "id": 117,
+          "name": "col_tree_sp_pine_4",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 11650.88,
+          "y": 2354.88,
+          "width": 50.23,
+          "height": 50.23,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_4"
+            }
+          ]
+        },
+        {
+          "id": 118,
+          "name": "col_tree_sp_pine_5",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 12321.57,
+          "y": 4201.57,
+          "width": 52.86,
+          "height": 52.86,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_5"
+            }
+          ]
+        },
+        {
+          "id": 119,
+          "name": "col_tree_sp_pine_6",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1267.48,
+          "y": 7259.48,
+          "width": 41.05,
+          "height": 41.05,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_6"
+            }
+          ]
+        },
+        {
+          "id": 120,
+          "name": "col_tree_sp_pine_7",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 11986.44,
+          "y": 10026.44,
+          "width": 51.13,
+          "height": 51.13,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_7"
+            }
+          ]
+        },
+        {
+          "id": 121,
+          "name": "col_tree_sp_pine_8",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 5911.98,
+          "y": 1263.98,
+          "width": 48.05,
+          "height": 48.05,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_8"
+            }
+          ]
+        },
+        {
+          "id": 122,
+          "name": "col_tree_sp_pine_9",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 9970.24,
+          "y": 7646.24,
+          "width": 51.52,
+          "height": 51.52,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_9"
+            }
+          ]
+        },
+        {
+          "id": 123,
+          "name": "col_tree_sp_pine_10",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8403.75,
+          "y": 787.75,
+          "width": 48.5,
+          "height": 48.5,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_10"
+            }
+          ]
+        },
+        {
+          "id": 124,
+          "name": "col_tree_sp_pine_11",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 7842.88,
+          "y": 7562.88,
+          "width": 50.23,
+          "height": 50.23,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_11"
+            }
+          ]
+        },
+        {
+          "id": 125,
+          "name": "col_tree_sp_pine_13",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8683.33,
+          "y": 10587.33,
+          "width": 49.34,
+          "height": 49.34,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_13"
+            }
+          ]
+        },
+        {
+          "id": 126,
+          "name": "col_tree_sp_pine_14",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1323.48,
+          "y": 10143.48,
+          "width": 41.05,
+          "height": 41.05,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_14"
+            }
+          ]
+        },
+        {
+          "id": 127,
+          "name": "col_tree_sp_pine_15",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 4485.94,
+          "y": 4037.94,
+          "width": 44.13,
+          "height": 44.13,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_15"
+            }
+          ]
+        },
+        {
+          "id": 128,
+          "name": "col_tree_sp_pine_16",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 9578.88,
+          "y": 7170.88,
+          "width": 50.23,
+          "height": 50.23,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_16"
+            }
+          ]
+        },
+        {
+          "id": 129,
+          "name": "col_tree_sp_pine_18",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 9129.57,
+          "y": 3809.57,
+          "width": 52.86,
+          "height": 52.86,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_18"
+            }
+          ]
+        },
+        {
+          "id": 130,
+          "name": "col_tree_sp_pine_19",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 9107.7,
+          "y": 875.7,
+          "width": 40.6,
+          "height": 40.6,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_19"
+            }
+          ]
+        },
+        {
+          "id": 131,
+          "name": "col_tree_sp_pine_21",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 4543.7,
+          "y": 4991.7,
+          "width": 40.6,
+          "height": 40.6,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_21"
+            }
+          ]
+        },
+        {
+          "id": 132,
+          "name": "col_tree_sp_pine_22",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8489.07,
+          "y": 12465.07,
+          "width": 45.86,
+          "height": 45.86,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_22"
+            }
+          ]
+        },
+        {
+          "id": 133,
+          "name": "col_tree_sp_pine_23",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 2695.25,
+          "y": 7651.25,
+          "width": 41.5,
+          "height": 41.5,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_23"
+            }
+          ]
+        },
+        {
+          "id": 134,
+          "name": "col_tree_sp_pine_24",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 10001.29,
+          "y": 6557.29,
+          "width": 45.42,
+          "height": 45.42,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_24"
+            }
+          ]
+        },
+        {
+          "id": 135,
+          "name": "col_tree_sp_pine_26",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 12322.44,
+          "y": 6162.44,
+          "width": 51.13,
+          "height": 51.13,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_26"
+            }
+          ]
+        },
+        {
+          "id": 136,
+          "name": "col_tree_sp_pine_28",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 3645.29,
+          "y": 12801.29,
+          "width": 45.42,
+          "height": 45.42,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_28"
+            }
+          ]
+        },
+        {
+          "id": 137,
+          "name": "col_tree_sp_pine_29",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 4429.52,
+          "y": 11205.52,
+          "width": 44.97,
+          "height": 44.97,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_29"
+            }
+          ]
+        },
+        {
+          "id": 138,
+          "name": "col_tree_sp_pine_31",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 9862.38,
+          "y": 4374.38,
+          "width": 43.23,
+          "height": 43.23,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_31"
+            }
+          ]
+        },
+        {
+          "id": 139,
+          "name": "col_tree_sp_pine_32",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 5802.8,
+          "y": 7146.8,
+          "width": 42.39,
+          "height": 42.39,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_32"
+            }
+          ]
+        },
+        {
+          "id": 140,
+          "name": "col_tree_sp_pine_33",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1602.38,
+          "y": 2414.38,
+          "width": 43.23,
+          "height": 43.23,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_33"
+            }
+          ]
+        },
+        {
+          "id": 141,
+          "name": "col_tree_sp_pine_34",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8742.16,
+          "y": 4038.16,
+          "width": 43.68,
+          "height": 43.68,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_34"
+            }
+          ]
+        },
+        {
+          "id": 142,
+          "name": "col_tree_sp_pine_35",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 4429.29,
+          "y": 12773.29,
+          "width": 45.42,
+          "height": 45.42,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_35"
+            }
+          ]
+        },
+        {
+          "id": 143,
+          "name": "col_tree_sp_pine_36",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8682.02,
+          "y": 1318.02,
+          "width": 51.97,
+          "height": 51.97,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_36"
+            }
+          ]
+        },
+        {
+          "id": 144,
+          "name": "col_tree_sp_pine_37",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 2887.33,
+          "y": 9243.33,
+          "width": 49.34,
+          "height": 49.34,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_37"
+            }
+          ]
+        },
+        {
+          "id": 145,
+          "name": "col_tree_sp_pine_38",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 2497.29,
+          "y": 8545.29,
+          "width": 45.42,
+          "height": 45.42,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_38"
+            }
+          ]
+        },
+        {
+          "id": 146,
+          "name": "col_tree_sp_pine_39",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 3529.57,
+          "y": 1877.57,
+          "width": 52.86,
+          "height": 52.86,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_39"
+            }
+          ]
+        },
+        {
+          "id": 147,
+          "name": "col_tree_sp_pine_40",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1459.75,
+          "y": 11483.75,
+          "width": 48.5,
+          "height": 48.5,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_40"
+            }
+          ]
+        },
+        {
+          "id": 148,
+          "name": "col_tree_sp_pine_41",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 12467.48,
+          "y": 2107.48,
+          "width": 41.05,
+          "height": 41.05,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_41"
+            }
+          ]
+        },
+        {
+          "id": 149,
+          "name": "col_tree_sp_pine_42",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 11091.11,
+          "y": 3447.11,
+          "width": 49.78,
+          "height": 49.78,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_42"
+            }
+          ]
+        },
+        {
+          "id": 150,
+          "name": "col_tree_sp_pine_43",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8490.16,
+          "y": 4738.16,
+          "width": 43.68,
+          "height": 43.68,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_43"
+            }
+          ]
+        },
+        {
+          "id": 151,
+          "name": "col_tree_sp_pine_44",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1012.42,
+          "y": 3392.42,
+          "width": 47.15,
+          "height": 47.15,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_44"
+            }
+          ]
+        },
+        {
+          "id": 152,
+          "name": "col_tree_sp_pine_45",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 11515.7,
+          "y": 3731.7,
+          "width": 40.6,
+          "height": 40.6,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_45"
+            }
+          ]
+        },
+        {
+          "id": 153,
+          "name": "col_tree_sp_pine_46",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 7453.07,
+          "y": 7173.07,
+          "width": 45.86,
+          "height": 45.86,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_46"
+            }
+          ]
+        },
+        {
+          "id": 154,
+          "name": "col_tree_sp_pine_47",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 5102.38,
+          "y": 790.38,
+          "width": 43.23,
+          "height": 43.23,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_47"
+            }
+          ]
+        },
+        {
+          "id": 155,
+          "name": "col_tree_sp_pine_48",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 3641.79,
+          "y": 8093.79,
+          "width": 52.42,
+          "height": 52.42,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_48"
+            }
+          ]
+        },
+        {
+          "id": 156,
+          "name": "col_tree_sp_pine_49",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 12603.11,
+          "y": 2663.11,
+          "width": 49.78,
+          "height": 49.78,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_49"
+            }
+          ]
+        },
+        {
+          "id": 157,
+          "name": "col_tree_sp_pine_50",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 7763.7,
+          "y": 8211.7,
+          "width": 40.6,
+          "height": 40.6,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_50"
+            }
+          ]
+        },
+        {
+          "id": 158,
+          "name": "col_tree_sp_pine_52",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8682.24,
+          "y": 2886.24,
+          "width": 51.52,
+          "height": 51.52,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_52"
+            }
+          ]
+        },
+        {
+          "id": 159,
+          "name": "col_tree_sp_pine_53",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 539.7,
+          "y": 5551.7,
+          "width": 40.6,
+          "height": 40.6,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_53"
+            }
+          ]
+        },
+        {
+          "id": 160,
+          "name": "col_tree_sp_pine_54",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1207.75,
+          "y": 6555.75,
+          "width": 48.5,
+          "height": 48.5,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_54"
+            }
+          ]
+        },
+        {
+          "id": 161,
+          "name": "col_tree_sp_pine_55",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 10054.66,
+          "y": 10530.66,
+          "width": 50.68,
+          "height": 50.68,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_55"
+            }
+          ]
+        },
+        {
+          "id": 162,
+          "name": "col_tree_sp_pine_56",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8711.11,
+          "y": 591.11,
+          "width": 49.78,
+          "height": 49.78,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_56"
+            }
+          ]
+        },
+        {
+          "id": 163,
+          "name": "col_tree_sp_pine_57",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 2721.52,
+          "y": 8209.52,
+          "width": 44.97,
+          "height": 44.97,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_57"
+            }
+          ]
+        },
+        {
+          "id": 164,
+          "name": "col_tree_sp_pine_58",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 734.8,
+          "y": 2862.8,
+          "width": 42.39,
+          "height": 42.39,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_58"
+            }
+          ]
+        },
+        {
+          "id": 165,
+          "name": "col_tree_sp_pine_59",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 3082.02,
+          "y": 9970.02,
+          "width": 51.97,
+          "height": 51.97,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_59"
+            }
+          ]
+        },
+        {
+          "id": 166,
+          "name": "col_tree_sp_pine_60",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 10563.25,
+          "y": 10703.25,
+          "width": 41.5,
+          "height": 41.5,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_60"
+            }
+          ]
+        },
+        {
+          "id": 167,
+          "name": "col_tree_sp_pine_61",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 5491.11,
+          "y": 4231.11,
+          "width": 49.78,
+          "height": 49.78,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_61"
+            }
+          ]
+        },
+        {
+          "id": 168,
+          "name": "col_tree_sp_pine_62",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 1238.38,
+          "y": 1322.38,
+          "width": 43.23,
+          "height": 43.23,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_62"
+            }
+          ]
+        },
+        {
+          "id": 169,
+          "name": "col_tree_sp_pine_63",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 11650.44,
+          "y": 8626.44,
+          "width": 51.13,
+          "height": 51.13,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_63"
+            }
+          ]
+        },
+        {
+          "id": 170,
+          "name": "col_tree_sp_pine_64",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 4935.03,
+          "y": 8379.03,
+          "width": 41.94,
+          "height": 41.94,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_64"
+            }
+          ]
+        },
+        {
+          "id": 171,
+          "name": "col_tree_sp_pine_65",
+          "type": "collider_circle",
+          "ellipse": true,
+          "x": 8849.57,
+          "y": 9885.57,
+          "width": 52.86,
+          "height": 52.86,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "colliderId",
+              "type": "string",
+              "value": "col_tree_sp_pine_65"
+            }
+          ]
         }
       ]
     },
@@ -59079,8 +60200,8 @@
           "type": "pine_tree",
           "x": 3332,
           "y": 2436,
-          "width": 246.31,
-          "height": 174.36,
+          "width": 205.28,
+          "height": 315.82,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59123,8 +60244,8 @@
           "type": "pine_tree",
           "x": 5180,
           "y": 7056,
-          "width": 279.39,
-          "height": 197.78,
+          "width": 233.07,
+          "height": 358.57,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59167,8 +60288,8 @@
           "type": "pine_tree",
           "x": 616,
           "y": 2100,
-          "width": 228.79,
-          "height": 161.96,
+          "width": 190.31,
+          "height": 292.78,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59211,8 +60332,8 @@
           "type": "pine_tree",
           "x": 5152,
           "y": 4732,
-          "width": 261.09,
-          "height": 184.82,
+          "width": 215.97,
+          "height": 332.26,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59255,8 +60376,8 @@
           "type": "pine_tree",
           "x": 11676,
           "y": 2380,
-          "width": 296.77,
-          "height": 210.08,
+          "width": 245.9,
+          "height": 378.31,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59299,8 +60420,8 @@
           "type": "pine_tree",
           "x": 12348,
           "y": 4228,
-          "width": 312.53,
-          "height": 221.24,
+          "width": 258.73,
+          "height": 398.05,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59343,8 +60464,8 @@
           "type": "pine_tree",
           "x": 1288,
           "y": 7280,
-          "width": 242.24,
-          "height": 171.48,
+          "width": 201,
+          "height": 309.23,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59387,8 +60508,8 @@
           "type": "pine_tree",
           "x": 12012,
           "y": 10052,
-          "width": 301.22,
-          "height": 213.23,
+          "width": 250.18,
+          "height": 384.89,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59431,8 +60552,8 @@
           "type": "pine_tree",
           "x": 5936,
           "y": 1288,
-          "width": 282.84,
-          "height": 200.22,
+          "width": 235.21,
+          "height": 361.86,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59475,8 +60596,8 @@
           "type": "pine_tree",
           "x": 9996,
           "y": 7672,
-          "width": 304.09,
-          "height": 215.27,
+          "width": 252.32,
+          "height": 388.18,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59519,8 +60640,8 @@
           "type": "pine_tree",
           "x": 8428,
           "y": 812,
-          "width": 285.48,
-          "height": 202.09,
+          "width": 237.35,
+          "height": 365.15,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59563,8 +60684,8 @@
           "type": "pine_tree",
           "x": 7868,
           "y": 7588,
-          "width": 295.17,
-          "height": 208.95,
+          "width": 245.9,
+          "height": 378.31,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59607,8 +60728,8 @@
           "type": "pine_tree",
           "x": 8708,
           "y": 10612,
-          "width": 290.37,
-          "height": 205.55,
+          "width": 241.63,
+          "height": 371.74,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59651,8 +60772,8 @@
           "type": "pine_tree",
           "x": 1344,
           "y": 10164,
-          "width": 242.54,
-          "height": 171.7,
+          "width": 201,
+          "height": 309.23,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59695,8 +60816,8 @@
           "type": "pine_tree",
           "x": 4508,
           "y": 4060,
-          "width": 260.33,
-          "height": 184.29,
+          "width": 215.97,
+          "height": 332.26,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59739,8 +60860,8 @@
           "type": "pine_tree",
           "x": 9604,
           "y": 7196,
-          "width": 295.94,
-          "height": 209.49,
+          "width": 245.9,
+          "height": 378.31,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59783,8 +60904,8 @@
           "type": "pine_tree",
           "x": 9156,
           "y": 3836,
-          "width": 312.53,
-          "height": 221.24,
+          "width": 258.73,
+          "height": 398.05,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59827,8 +60948,8 @@
           "type": "pine_tree",
           "x": 9128,
           "y": 896,
-          "width": 238.82,
-          "height": 169.06,
+          "width": 198.86,
+          "height": 305.94,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59871,8 +60992,8 @@
           "type": "pine_tree",
           "x": 4564,
           "y": 5012,
-          "width": 238.14,
-          "height": 168.58,
+          "width": 198.86,
+          "height": 305.94,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59915,8 +61036,8 @@
           "type": "pine_tree",
           "x": 8512,
           "y": 12488,
-          "width": 269.06,
-          "height": 190.47,
+          "width": 224.52,
+          "height": 345.42,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -59959,8 +61080,8 @@
           "type": "pine_tree",
           "x": 2716,
           "y": 7672,
-          "width": 245.04,
-          "height": 173.46,
+          "width": 203.14,
+          "height": 312.52,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60003,8 +61124,8 @@
           "type": "pine_tree",
           "x": 10024,
           "y": 6580,
-          "width": 268.15,
-          "height": 189.82,
+          "width": 222.38,
+          "height": 342.12,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60047,8 +61168,8 @@
           "type": "pine_tree",
           "x": 12348,
           "y": 6188,
-          "width": 300.63,
-          "height": 212.81,
+          "width": 250.18,
+          "height": 384.89,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60091,8 +61212,8 @@
           "type": "pine_tree",
           "x": 3668,
           "y": 12824,
-          "width": 268.2,
-          "height": 189.86,
+          "width": 222.38,
+          "height": 342.12,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60135,8 +61256,8 @@
           "type": "pine_tree",
           "x": 4452,
           "y": 11228,
-          "width": 265.56,
-          "height": 187.99,
+          "width": 220.24,
+          "height": 338.83,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60179,8 +61300,8 @@
           "type": "pine_tree",
           "x": 9884,
           "y": 4396,
-          "width": 255.58,
-          "height": 180.92,
+          "width": 211.69,
+          "height": 325.68,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60223,8 +61344,8 @@
           "type": "pine_tree",
           "x": 5824,
           "y": 7168,
-          "width": 250.02,
-          "height": 176.99,
+          "width": 207.41,
+          "height": 319.09,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60267,8 +61388,8 @@
           "type": "pine_tree",
           "x": 1624,
           "y": 2436,
-          "width": 255.69,
-          "height": 181,
+          "width": 211.69,
+          "height": 325.68,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60311,8 +61432,8 @@
           "type": "pine_tree",
           "x": 8764,
           "y": 4060,
-          "width": 256.47,
-          "height": 181.55,
+          "width": 213.83,
+          "height": 328.97,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60355,8 +61476,8 @@
           "type": "pine_tree",
           "x": 4452,
           "y": 12796,
-          "width": 266.69,
-          "height": 188.79,
+          "width": 222.38,
+          "height": 342.12,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60399,8 +61520,8 @@
           "type": "pine_tree",
           "x": 8708,
           "y": 1344,
-          "width": 305.86,
-          "height": 216.52,
+          "width": 254.46,
+          "height": 391.48,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60443,8 +61564,8 @@
           "type": "pine_tree",
           "x": 2912,
           "y": 9268,
-          "width": 290.82,
-          "height": 205.87,
+          "width": 241.63,
+          "height": 371.74,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60487,8 +61608,8 @@
           "type": "pine_tree",
           "x": 2520,
           "y": 8568,
-          "width": 268.42,
-          "height": 190.01,
+          "width": 222.38,
+          "height": 342.12,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60531,8 +61652,8 @@
           "type": "pine_tree",
           "x": 3556,
           "y": 1904,
-          "width": 310.47,
-          "height": 219.78,
+          "width": 258.73,
+          "height": 398.05,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60575,8 +61696,8 @@
           "type": "pine_tree",
           "x": 1484,
           "y": 11508,
-          "width": 284.86,
-          "height": 201.65,
+          "width": 237.35,
+          "height": 365.15,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60619,8 +61740,8 @@
           "type": "pine_tree",
           "x": 12488,
           "y": 2128,
-          "width": 240.82,
-          "height": 170.47,
+          "width": 201,
+          "height": 309.23,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60663,8 +61784,8 @@
           "type": "pine_tree",
           "x": 11116,
           "y": 3472,
-          "width": 292.81,
-          "height": 207.28,
+          "width": 243.77,
+          "height": 375.03,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60707,8 +61828,8 @@
           "type": "pine_tree",
           "x": 8512,
           "y": 4760,
-          "width": 257.67,
-          "height": 182.4,
+          "width": 213.83,
+          "height": 328.97,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60751,8 +61872,8 @@
           "type": "pine_tree",
           "x": 1036,
           "y": 3416,
-          "width": 278.26,
-          "height": 196.98,
+          "width": 230.94,
+          "height": 355.29,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60795,8 +61916,8 @@
           "type": "pine_tree",
           "x": 11536,
           "y": 3752,
-          "width": 238.73,
-          "height": 169,
+          "width": 198.86,
+          "height": 305.94,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60839,8 +61960,8 @@
           "type": "pine_tree",
           "x": 7476,
           "y": 7196,
-          "width": 270.02,
-          "height": 191.14,
+          "width": 224.52,
+          "height": 345.42,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60883,8 +62004,8 @@
           "type": "pine_tree",
           "x": 5124,
           "y": 812,
-          "width": 255.67,
-          "height": 180.99,
+          "width": 211.69,
+          "height": 325.68,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60927,8 +62048,8 @@
           "type": "pine_tree",
           "x": 3668,
           "y": 8120,
-          "width": 309.38,
-          "height": 219.01,
+          "width": 256.59,
+          "height": 394.75,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -60971,8 +62092,8 @@
           "type": "pine_tree",
           "x": 12628,
           "y": 2688,
-          "width": 293.11,
-          "height": 207.49,
+          "width": 243.77,
+          "height": 375.03,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61015,8 +62136,8 @@
           "type": "pine_tree",
           "x": 7784,
           "y": 8232,
-          "width": 238.44,
-          "height": 168.79,
+          "width": 198.86,
+          "height": 305.94,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61059,8 +62180,8 @@
           "type": "pine_tree",
           "x": 8708,
           "y": 2912,
-          "width": 302.59,
-          "height": 214.2,
+          "width": 252.32,
+          "height": 388.18,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61103,8 +62224,8 @@
           "type": "pine_tree",
           "x": 560,
           "y": 5572,
-          "width": 238.82,
-          "height": 169.06,
+          "width": 198.86,
+          "height": 305.94,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61147,8 +62268,8 @@
           "type": "pine_tree",
           "x": 1232,
           "y": 6580,
-          "width": 285.85,
-          "height": 202.35,
+          "width": 237.35,
+          "height": 365.15,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61191,8 +62312,8 @@
           "type": "pine_tree",
           "x": 10080,
           "y": 10556,
-          "width": 299.58,
-          "height": 212.07,
+          "width": 248.04,
+          "height": 381.6,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61235,8 +62356,8 @@
           "type": "pine_tree",
           "x": 8736,
           "y": 616,
-          "width": 293.42,
-          "height": 207.71,
+          "width": 243.77,
+          "height": 375.03,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61279,8 +62400,8 @@
           "type": "pine_tree",
           "x": 2744,
           "y": 8232,
-          "width": 265.94,
-          "height": 188.26,
+          "width": 220.24,
+          "height": 338.83,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61323,8 +62444,8 @@
           "type": "pine_tree",
           "x": 756,
           "y": 2884,
-          "width": 248.82,
-          "height": 176.14,
+          "width": 207.41,
+          "height": 319.09,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61367,8 +62488,8 @@
           "type": "pine_tree",
           "x": 3108,
           "y": 9996,
-          "width": 306.52,
-          "height": 216.98,
+          "width": 254.46,
+          "height": 391.48,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61411,8 +62532,8 @@
           "type": "pine_tree",
           "x": 10584,
           "y": 10724,
-          "width": 243.75,
-          "height": 172.55,
+          "width": 203.14,
+          "height": 312.52,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61455,8 +62576,8 @@
           "type": "pine_tree",
           "x": 5516,
           "y": 4256,
-          "width": 294.39,
-          "height": 208.39,
+          "width": 243.77,
+          "height": 375.03,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61499,8 +62620,8 @@
           "type": "pine_tree",
           "x": 1260,
           "y": 1344,
-          "width": 253.69,
-          "height": 179.58,
+          "width": 211.69,
+          "height": 325.68,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61543,8 +62664,8 @@
           "type": "pine_tree",
           "x": 11676,
           "y": 8652,
-          "width": 300.41,
-          "height": 212.66,
+          "width": 250.18,
+          "height": 384.89,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61587,8 +62708,8 @@
           "type": "pine_tree",
           "x": 4956,
           "y": 8400,
-          "width": 246.79,
-          "height": 174.7,
+          "width": 205.28,
+          "height": 315.82,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -61631,8 +62752,8 @@
           "type": "pine_tree",
           "x": 8876,
           "y": 9912,
-          "width": 312.57,
-          "height": 221.26,
+          "width": 258.73,
+          "height": 398.05,
           "rotation": 0,
           "visible": true,
           "properties": [
@@ -62266,7 +63387,7 @@
     }
   ],
   "nextlayerid": 8,
-  "nextobjectid": 113,
+  "nextobjectid": 172,
   "orientation": "isometric",
   "properties": [
     {

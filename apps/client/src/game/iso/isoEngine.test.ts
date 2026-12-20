@@ -62,6 +62,7 @@ import {
 import { getSkillIconUrl } from '../../ui/skillIcons.js';
 import { getItemIconUrl } from '../../ui/itemIcons.js';
 import { isOpenGmPanelCommand } from '../../ui/gmCommands.js';
+import { CALIBRATED_2TO1_MAPS } from '../../ui/components/mapProjection.js';
 import {
   computeTerrainWorldPlacement,
   computeVisibleChunkKeys,
@@ -1523,6 +1524,31 @@ describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
           isPointInsideStaticCollider(mapId, npc.x, npc.z),
           `${mapId} NPC ${npc.id} overlaps static collider`,
         ).toBe(false);
+      }
+    }
+  });
+
+  it('validates chunked terrain manifests, chunk files, and calibrated UV alignment', () => {
+    const publicDir = resolve(process.cwd(), 'public');
+    for (const [mapId, cal] of Object.entries(CALIBRATED_2TO1_MAPS)) {
+      if (!cal) continue;
+      const terrainDir = resolve(publicDir, `assets/iso/terrain/${mapId}`);
+      const manifestPath = resolve(terrainDir, 'terrain_manifest.json');
+      expect(existsSync(manifestPath), `missing terrain manifest: ${manifestPath}`).toBe(true);
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+      expect(manifest.mapId).toBe(mapId);
+      expect(Array.isArray(manifest.chunks) && manifest.chunks.length > 0).toBe(true);
+      for (const chunkKey of manifest.chunks) {
+        const chunkPath = resolve(terrainDir, `${chunkKey}.${manifest.format}`);
+        expect(existsSync(chunkPath), `missing terrain chunk: ${chunkPath}`).toBe(true);
+      }
+      if (manifest.waterMask) {
+        const maskPath = resolve(terrainDir, manifest.waterMask);
+        expect(existsSync(maskPath), `missing water mask: ${maskPath}`).toBe(true);
+      }
+      for (const v of ['top', 'right', 'bottom', 'left'] as const) {
+        expect(manifest.diamondVerticesUv[v][0]).toBeCloseTo(cal.uv[v][0], 4);
+        expect(manifest.diamondVerticesUv[v][1]).toBeCloseTo(cal.uv[v][1], 4);
       }
     }
   });

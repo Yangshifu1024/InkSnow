@@ -601,8 +601,8 @@
     {
       "id": 15,
       "image": "../../../apps/client/public/assets/iso/props/pine_tree.png",
-      "imageheight": 269,
-      "imagewidth": 380,
+      "imageheight": 380,
+      "imagewidth": 247,
       "type": "prop",
       "properties": [
         {
@@ -623,12 +623,12 @@
         {
           "name": "anchorY",
           "type": "float",
-          "value": 0.92
+          "value": 0.93
         },
         {
           "name": "worldUnitsWidth",
           "type": "float",
-          "value": 6.5
+          "value": 5.4
         },
         {
           "name": "sway",

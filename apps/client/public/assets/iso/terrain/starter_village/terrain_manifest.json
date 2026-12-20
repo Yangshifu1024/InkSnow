@@ -1,0 +1,72 @@
+{
+  "mapId": "starter_village",
+  "version": 1,
+  "fullWidth": 8192,
+  "fullHeight": 4096,
+  "chunkWidth": 1024,
+  "chunkHeight": 512,
+  "cols": 8,
+  "rows": 8,
+  "format": "webp",
+  "diamondVerticesUv": {
+    "top": [
+      0.5,
+      0.041016
+    ],
+    "right": [
+      0.912109,
+      0.498047
+    ],
+    "bottom": [
+      0.5,
+      0.955078
+    ],
+    "left": [
+      0.087891,
+      0.498047
+    ]
+  },
+  "waterMask": "water_mask.webp",
+  "chunks": [
+    "chunk_0_3",
+    "chunk_0_4",
+    "chunk_1_2",
+    "chunk_1_3",
+    "chunk_1_4",
+    "chunk_1_5",
+    "chunk_2_1",
+    "chunk_2_2",
+    "chunk_2_3",
+    "chunk_2_4",
+    "chunk_2_5",
+    "chunk_2_6",
+    "chunk_3_0",
+    "chunk_3_1",
+    "chunk_3_2",
+    "chunk_3_3",
+    "chunk_3_4",
+    "chunk_3_5",
+    "chunk_3_6",
+    "chunk_3_7",
+    "chunk_4_0",
+    "chunk_4_1",
+    "chunk_4_2",
+    "chunk_4_3",
+    "chunk_4_4",
+    "chunk_4_5",
+    "chunk_4_6",
+    "chunk_4_7",
+    "chunk_5_1",
+    "chunk_5_2",
+    "chunk_5_3",
+    "chunk_5_4",
+    "chunk_5_5",
+    "chunk_5_6",
+    "chunk_6_2",
+    "chunk_6_3",
+    "chunk_6_4",
+    "chunk_6_5",
+    "chunk_7_3",
+    "chunk_7_4"
+  ]
+}

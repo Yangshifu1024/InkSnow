@@ -11,11 +11,11 @@
   },
   "pine_tree": {
     "image": "./assets/iso/props/pine_tree.png",
-    "width": 380,
-    "height": 269,
+    "width": 247,
+    "height": 380,
     "anchorX": 0.5,
-    "anchorY": 0.92,
-    "worldUnitsWidth": 6.5,
+    "anchorY": 0.93,
+    "worldUnitsWidth": 5.4,
     "sway": true,
     "pixelArt": false
   },
