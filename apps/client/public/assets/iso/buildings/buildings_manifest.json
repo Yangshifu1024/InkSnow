@@ -345,5 +345,27 @@
     "worldUnitsWidth": 13.8,
     "pixelArt": false,
     "hasBakedPlaque": true
+  },
+  "ss_jade_gate": {
+    "image": "./assets/iso/buildings/ss_jade_gate.png",
+    "label": "映雪山门",
+    "width": 620,
+    "height": 600,
+    "anchorX": 0.5,
+    "anchorY": 0.80,
+    "worldUnitsWidth": 16.0,
+    "pixelArt": false,
+    "hasBakedPlaque": true
+  },
+  "ss_cloud_pavilion": {
+    "image": "./assets/iso/buildings/ss_cloud_pavilion.png",
+    "label": "云海茶亭",
+    "width": 530,
+    "height": 600,
+    "anchorX": 0.5,
+    "anchorY": 0.82,
+    "worldUnitsWidth": 12.6,
+    "pixelArt": false,
+    "hasBakedPlaque": true
   }
 }

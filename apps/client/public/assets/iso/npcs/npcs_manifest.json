@@ -334,5 +334,40 @@
     "height": 260,
     "anchorX": 0.5,
     "anchorY": 0.94
+  },
+  "yun_xiaoyao": {
+    "image": "./assets/iso/npcs/yun_xiaoyao.png",
+    "width": 153,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "xue_zhongsong": {
+    "image": "./assets/iso/npcs/xue_zhongsong.png",
+    "width": 181,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "feng_zhuxue": {
+    "image": "./assets/iso/npcs/feng_zhuxue.png",
+    "width": 158,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "ling_shuanghua": {
+    "image": "./assets/iso/npcs/ling_shuanghua.png",
+    "width": 142,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "mo_shusheng": {
+    "image": "./assets/iso/npcs/mo_shusheng.png",
+    "width": 137,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
   }
 }

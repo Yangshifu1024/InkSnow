@@ -36,6 +36,7 @@ const HAND_PAINTED_MAPS: Partial<Record<MapId, string>> = {
   herb_marsh: './assets/iso/ui/herb_marsh_map.png',
   crimson_forge: './assets/iso/ui/crimson_forge_map.png',
   snowlisten_pass: './assets/iso/ui/snowlisten_pass_map.png',
+  snow_summit: './assets/iso/ui/snow_summit_map.png',
 };
 
 const PARADIGM_LABELS: Record<string, string> = {
@@ -141,6 +142,14 @@ const REGION_PLAQUES_BY_MAP: Partial<Record<MapId, RegionPlaqueDef[]>> = {
     { id: 'pl_sp_mid_e', label: '东演武营', levelText: 'Lv.84', x: 110, z: 10, tone: 'gold' },
     { id: 'pl_sp_south', label: '南关校场', levelText: 'Lv.82', x: 0, z: 112, tone: 'jade' },
   ],
+  snow_summit: [
+    { id: 'pl_ss_nw', label: '西论剑台', levelText: 'Lv.100', x: -155, z: -196, tone: 'vermilion' },
+    { id: 'pl_ss_ne', label: '东论剑台', levelText: 'Lv.100', x: 155, z: -196, tone: 'vermilion' },
+    { id: 'pl_ss_cloud', label: '云海观剑', levelText: 'Lv.97', x: 0, z: -112, tone: 'vermilion' },
+    { id: 'pl_ss_mid_w', label: '西盘山阶', levelText: 'Lv.94', x: -112, z: 10, tone: 'gold' },
+    { id: 'pl_ss_mid_e', label: '东盘山阶', levelText: 'Lv.94', x: 112, z: 10, tone: 'gold' },
+    { id: 'pl_ss_south', label: '晴雪山坪', levelText: 'Lv.92', x: 0, z: 112, tone: 'jade' },
+  ],
 };
 
 // 将各域安全营地 NPC 姓名错落排布在安全区内外缘（带细引线），彻底杜绝相互遮挡
@@ -201,6 +210,12 @@ const NPC_LABEL_POSITIONS: Record<string, { dx: number; dy: number; anchor?: 'st
   huo_zhongchui: { dx: -42, dy: -14, anchor: 'end' },
   shen_tingxue: { dx: -40, dy: 22, anchor: 'end' },
   yue_zhenshan: { dx: 40, dy: 22, anchor: 'start' },
+  // 10 映雪绝巅
+  yun_xiaoyao: { dx: 0, dy: -34, anchor: 'middle' },
+  xue_zhongsong: { dx: 42, dy: -14, anchor: 'start' },
+  feng_zhuxue: { dx: -42, dy: -14, anchor: 'end' },
+  ling_shuanghua: { dx: -40, dy: 22, anchor: 'end' },
+  mo_shusheng: { dx: 40, dy: 22, anchor: 'start' },
 };
 
 interface WorldMapModalProps {

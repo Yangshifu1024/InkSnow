@@ -584,5 +584,33 @@
     "height": 320,
     "anchorX": 0.5,
     "anchorY": 0.92
+  },
+  "summit_doorkeeper": {
+    "image": "./assets/iso/monsters/summit_doorkeeper.png",
+    "width": 192,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "summit_swordguard": {
+    "image": "./assets/iso/monsters/summit_swordguard.png",
+    "width": 195,
+    "height": 270,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "summit_swordshadow": {
+    "image": "./assets/iso/monsters/summit_swordshadow.png",
+    "width": 280,
+    "height": 244,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "summit_dazongshi": {
+    "image": "./assets/iso/monsters/summit_dazongshi.png",
+    "width": 249,
+    "height": 320,
+    "anchorX": 0.5,
+    "anchorY": 0.92
   }
 }

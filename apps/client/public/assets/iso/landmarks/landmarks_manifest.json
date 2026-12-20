@@ -838,5 +838,65 @@
     "anchorY": 0.80,
     "worldUnitsWidth": 54,
     "pixelArt": false
+  },
+  "ss_lunjian_platform": {
+    "image": "./assets/iso/landmarks/ss_lunjian_platform.png",
+    "label": "墨雪论剑台",
+    "width": 620,
+    "height": 425,
+    "anchorX": 0.5,
+    "anchorY": 0.60,
+    "worldUnitsWidth": 28,
+    "pixelArt": false
+  },
+  "ss_jade_stair_nw": {
+    "image": "./assets/iso/landmarks/ss_jade_stair_nw.png",
+    "label": "白玉云桥",
+    "width": 560,
+    "height": 355,
+    "anchorX": 0.5,
+    "anchorY": 0.58,
+    "worldUnitsWidth": 18.8,
+    "pixelArt": false
+  },
+  "ss_jade_stair_ne": {
+    "image": "./assets/iso/landmarks/ss_jade_stair_ne.png",
+    "label": "白玉云桥",
+    "width": 560,
+    "height": 355,
+    "anchorX": 0.5,
+    "anchorY": 0.58,
+    "worldUnitsWidth": 18.8,
+    "pixelArt": false
+  },
+  "ss_sword_pillar": {
+    "image": "./assets/iso/landmarks/ss_sword_pillar.png",
+    "label": "古剑碑柱",
+    "width": 224,
+    "height": 440,
+    "anchorX": 0.5,
+    "anchorY": 0.90,
+    "worldUnitsWidth": 4.2,
+    "pixelArt": false
+  },
+  "ss_cloud_snow_peak_1": {
+    "image": "./assets/iso/landmarks/ss_cloud_snow_peak_1.png",
+    "label": "云海雪峰",
+    "width": 660,
+    "height": 466,
+    "anchorX": 0.5,
+    "anchorY": 0.80,
+    "worldUnitsWidth": 56,
+    "pixelArt": false
+  },
+  "ss_cloud_snow_peak_2": {
+    "image": "./assets/iso/landmarks/ss_cloud_snow_peak_2.png",
+    "label": "映雪双峦",
+    "width": 640,
+    "height": 229,
+    "anchorX": 0.5,
+    "anchorY": 0.80,
+    "worldUnitsWidth": 54,
+    "pixelArt": false
   }
 }

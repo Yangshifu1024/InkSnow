@@ -2591,6 +2591,102 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
     clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, -155, -196, 4.0);
     clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 155, -196, 4.0);
     gameObjects.push({ id: 'snowlisten_pass_waypoint', kind: 'waypoint', name: '听雪雄关驿碑', x: 8, z: 181 });
+  } else if (mapId === 'snow_summit') {
+    const sx = cfg.safeZone.x;
+    const sz = cfg.safeZone.z;
+    const riverSpec = getMapRiverSpec(mapId)!;
+    const riverPoly = getMapRiverPolyline(mapId)!;
+
+    decals.push(
+      { kind: 'camp_pad', x: sx, z: sz, w: 60, d: 54, colorHex: '#dce6ec', alpha: 0.96 },
+      { kind: 'creek', x: 0, z: 0, w: riverSpec.halfWidth * 2, d: 0, colorHex: '#7ac2d8', points: riverPoly.map((p) => ({ x: p.x, z: p.z })) },
+      { kind: 'arena_ring', x: -155, z: -196, w: 52, d: 52, colorHex: '#e3edf4', alpha: 0.78 },
+      { kind: 'arena_ring', x: 155, z: -196, w: 52, d: 52, colorHex: '#e3edf4', alpha: 0.78 },
+      { kind: 'dirt_path', x: 0, z: 0, w: 9.5, d: 0, colorHex: '#cfdbe3', points: [{ x: 0, z: 168 }, { x: 0, z: 118 }, { x: 0, z: 68 }, { x: 0, z: -12 }, { x: 0, z: -112 }, { x: 0, z: -162 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.5, d: 0, colorHex: '#cfdbe3', points: [{ x: -24, z: 168 }, { x: -95, z: 120 }, { x: -95, z: 70 }, { x: -120, z: -10 }, { x: -155, z: -120 }, { x: -155, z: -196 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.5, d: 0, colorHex: '#cfdbe3', points: [{ x: 24, z: 168 }, { x: 95, z: 120 }, { x: 95, z: 70 }, { x: 120, z: -10 }, { x: 155, z: -120 }, { x: 155, z: -196 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 7.5, d: 0, colorHex: '#cfdbe3', points: [{ x: -120, z: -10 }, { x: 0, z: -12 }, { x: 120, z: -10 }] },
+    );
+
+    for (let gz = 0; gz < gridDim; gz++) {
+      for (let gx = 0; gx < gridDim; gx++) {
+        const pt = { x: -halfExtent + (gx + 0.5) * cellSize, z: -halfExtent + (gz + 0.5) * cellSize };
+        const near = getPolylineNearest(riverPoly, pt.x, pt.z, riverSpec.halfWidth + 0.6);
+        if (!near.inWater) continue;
+        const onBridge = riverSpec.bridges.some((br) =>
+          br.axis === 'ns'
+            ? Math.abs(pt.z - br.z) <= br.halfAlong && Math.abs(pt.x - br.x) <= br.deckHalfAcross + 0.4
+            : Math.abs(pt.x - br.x) <= br.halfAlong && Math.abs(pt.z - br.z) <= br.deckHalfAcross + 0.4,
+        );
+        if (!onBridge) {
+          cellMap.set(gz * gridDim + gx, IsoCellFlag.WATER | IsoCellFlag.BLOCKED);
+        }
+      }
+    }
+
+    props.push(
+      { id: 'ss_jade_gate', kind: 'gate', assetKey: 'ss_jade_gate', x: 0, z: 217, w: 15.5, d: 4.5, label: '映雪山门', lightHex: '#ffd166' },
+      { id: 'ss_cloud_pavilion', kind: 'building', assetKey: 'ss_cloud_pavilion', x: -19.8, z: 210, w: 11.0, d: 8.5, label: '云海茶亭', lightHex: '#fde68a' },
+      { id: 'ss_forge_furnace', kind: 'building', assetKey: 'sv_forge_furnace', x: -21.5, z: 188, w: 6.2, d: 6.5, label: '铸雪分炉', lightHex: '#ffaa55' },
+      { id: 'ss_supply_stall', kind: 'stall', assetKey: 'sv_market_stall_tea', x: 21.5, z: 189, w: 6.5, d: 6.5, label: '绝巅行囊' },
+      { id: 'ss_bounty_sign', kind: 'trail_sign', assetKey: 'prop_trail_sign', x: 18.5, z: 207, w: 2.2, d: 2.2 },
+      // 云海观剑坪古剑碑柱 + 西北/东北双白玉太极论剑台
+      { id: 'ss_pillar_w', kind: 'terrain_landmark', assetKey: 'ss_sword_pillar', x: -32, z: -112, w: 4.2, d: 3.4 },
+      { id: 'ss_pillar_e', kind: 'terrain_landmark', assetKey: 'ss_sword_pillar', x: 32, z: -112, w: 4.2, d: 3.4 },
+      { id: 'ss_pillar_sw', kind: 'terrain_landmark', assetKey: 'ss_sword_pillar', x: -128, z: -158, w: 4.2, d: 3.4 },
+      { id: 'ss_pillar_se', kind: 'terrain_landmark', assetKey: 'ss_sword_pillar', x: 128, z: -158, w: 4.2, d: 3.4 },
+      { id: 'ss_lunjian_nw', kind: 'terrain_landmark', assetKey: 'ss_lunjian_platform', x: -155, z: -196, w: 28, d: 20, label: '墨雪西论剑台' },
+      { id: 'ss_lunjian_ne', kind: 'terrain_landmark', assetKey: 'ss_lunjian_platform', x: 155, z: -196, w: 28, d: 20, label: '墨雪东论剑台' },
+    );
+    for (const br of riverSpec.bridges) {
+      props.push({ id: br.id, kind: 'bridge', assetKey: br.assetKey === 'ss_jade_stair_ns' ? 'ss_jade_stair_nw' : br.assetKey, x: br.x, z: br.z, w: 10, d: 18 });
+    }
+
+    const rand = makePrng(hashSeed('snow_summit_v2'));
+    for (let i = 0; i < 64; i++) {
+      const tx = Math.round((rand() * 2 - 1) * (halfExtent - 20));
+      const tz = Math.round((rand() * 2 - 1) * (halfExtent - 20));
+      if (Math.hypot(tx - sx, tz - sz) < 42) continue;
+      if (Math.hypot(tx + 155, tz + 196) < 35 || Math.hypot(tx - 155, tz + 196) < 35) continue;
+      if (Math.abs(tx) < 14) continue;
+      if (getPolylineNearest(riverPoly, tx, tz, riverSpec.halfWidth + 8).inWater) continue;
+      if (!isClearOfPoints(tx, tz, npcs, 8)) continue;
+      const isPeach = rand() < 0.25;
+      props.push({
+        id: `ss_tree_${i}`,
+        kind: isPeach ? 'peach_tree' : 'pine_tree',
+        assetKey: isPeach ? 'prop_peach_tree' : 'prop_pine_tree',
+        x: tx,
+        z: tz,
+        w: 4.6,
+        d: 4.6,
+        scale: 0.86 + rand() * 0.34,
+      });
+      stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, tx, tz, 0.9, 0.9, IsoCellFlag.BLOCKED);
+    }
+
+    const ssHorizon: Array<[string, string, number, number, number, number]> = [
+      ['ss_h_n1', 'ss_cloud_snow_peak_1', -145, -268, 1.32, 56],
+      ['ss_h_n2', 'ss_cloud_snow_peak_2', 0, -272, 1.4, 54],
+      ['ss_h_n3', 'ss_cloud_snow_peak_1', 148, -268, 1.32, 56],
+      ['ss_h_e1', 'ss_cloud_snow_peak_2', 268, -110, 1.3, 54],
+      ['ss_h_e2', 'ss_cloud_snow_peak_1', 270, 95, 1.32, 56],
+      ['ss_h_w1', 'ss_cloud_snow_peak_1', -268, -105, 1.32, 56],
+      ['ss_h_w2', 'ss_cloud_snow_peak_2', -270, 98, 1.3, 54],
+      ['ss_h_s1', 'ss_cloud_snow_peak_2', -125, 268, 1.3, 54],
+      ['ss_h_s2', 'ss_cloud_snow_peak_1', 125, 268, 1.32, 56],
+    ];
+    for (const [id, key, x, z, sc, w] of ssHorizon) {
+      props.push({ id, kind: 'terrain_landmark', assetKey: key, x, z, w: w * sc, d: w * sc * 0.45, scale: sc });
+    }
+
+    for (const col of getMapStaticColliders(mapId)) {
+      stampStaticColliderBlocked(cellMap, gridDim, halfExtent, cellSize, col, IsoCellFlag.LOS_BLOCKED);
+    }
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 0, 198, 3.0);
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, -155, -196, 4.0);
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 155, -196, 4.0);
+    gameObjects.push({ id: 'snow_summit_waypoint', kind: 'waypoint', name: '映雪绝巅驿碑', x: 8, z: 181 });
   } else {
     // Generic data-driven outdoor / camp layout (including taoxi_road and 03-10 extended maps)
     const sx = cfg.safeZone.x;
@@ -2639,9 +2735,7 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
 
     const rand = makePrng(hashSeed(`${mapId}_foliage_v1`));
     const treeKind: IsoPropSpec['kind'] =
-      mapId === 'snow_summit' || mapId === 'paragon_realm'
-        ? 'pine_tree'
-        : 'oak_tree';
+      mapId === 'paragon_realm' ? 'pine_tree' : 'oak_tree';
 
     for (let i = 0; i < 85; i++) {
       const tx = Math.round((rand() * 2 - 1) * (halfExtent - 16));

@@ -89,5 +89,12 @@
     "height": 512,
     "tileScale": 0.54,
     "pixelArt": false
+  },
+  "snow_field": {
+    "image": "./assets/iso/tiles/snow_field_pattern.png",
+    "width": 512,
+    "height": 512,
+    "tileScale": 0.56,
+    "pixelArt": false
   }
 }

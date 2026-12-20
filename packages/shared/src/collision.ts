@@ -630,6 +630,38 @@ export const SNOWLISTEN_PASS_STATIC_COLLIDERS: readonly MapStaticCollider[] = [
   { kind: 'box', id: 'sp_watchtower_e', minX: 187.5, maxX: 196.0, minZ: 4.0, maxZ: 12.0 },
 ];
 
+// ===== 10 映雪绝巅 · 墨雪论剑台（C 类，南麓大营 (0,195) + 冰蓝云涧三白玉云桥 + 双论剑台）=====
+export const SNOW_SUMMIT_RIVER: RiverChannelSpec = {
+  halfWidth: 4.5,
+  colorHex: '#7ac2d8',
+  controlPoints: [
+    { x: -242, z: 68 },
+    { x: -165, z: 72 },
+    { x: -95, z: 70 },
+    { x: 0, z: 68 },
+    { x: 95, z: 70 },
+    { x: 165, z: 68 },
+    { x: 242, z: 66 },
+  ],
+  bridges: [
+    { id: 'ss_bridge_w', x: -95, z: 70, axis: 'ns', halfAlong: 8.8, deckHalfAcross: 2.5, railOuterAcross: 4.2, assetKey: 'ss_jade_stair_ns' },
+    { id: 'ss_bridge_c', x: 0, z: 68, axis: 'ns', halfAlong: 8.8, deckHalfAcross: 2.8, railOuterAcross: 4.5, assetKey: 'ss_jade_stair_ns' },
+    { id: 'ss_bridge_e', x: 95, z: 70, axis: 'ns', halfAlong: 8.8, deckHalfAcross: 2.5, railOuterAcross: 4.2, assetKey: 'ss_jade_stair_ns' },
+  ],
+};
+
+export const SNOW_SUMMIT_STATIC_COLLIDERS: readonly MapStaticCollider[] = [
+  // 南麓映雪山门大营 (0, 195) 建筑（避开 5 位 NPC: (0,179),(14,191),(-14,191),(-12,207),(12,207) 与出生点 (0,198)）
+  { kind: 'box', id: 'ss_gate_l', minX: -12.5, maxX: -6.2, minZ: 215.5, maxZ: 219.5 },
+  { kind: 'box', id: 'ss_gate_r', minX: 6.2, maxX: 12.5, minZ: 215.5, maxZ: 219.5 },
+  { kind: 'box', id: 'ss_cloud_pavilion', minX: -24.8, maxX: -14.8, minZ: 205.5, maxZ: 214.5 },
+  { kind: 'box', id: 'ss_forge_furnace', minX: -24.5, maxX: -18.5, minZ: 185.0, maxZ: 191.5 },
+  { kind: 'box', id: 'ss_supply_stall', minX: 18.0, maxX: 25.0, minZ: 186.0, maxZ: 193.0 },
+  // 云海观剑坪古剑碑柱（对称点缀，错开主路）
+  { kind: 'circle', id: 'ss_pillar_w', x: -32, z: -112, radius: 1.8 },
+  { kind: 'circle', id: 'ss_pillar_e', x: 32, z: -112, radius: 1.8 },
+];
+
 export function getMapRiverSpec(mapId: MapId): RiverChannelSpec | null {
   if (mapId === 'cuisong_forest') return CUISONG_FOREST_RIVER;
   if (mapId === 'redmaple_valley') return REDMAPLE_VALLEY_RIVER;
@@ -637,6 +669,7 @@ export function getMapRiverSpec(mapId: MapId): RiverChannelSpec | null {
   if (mapId === 'bamboo_mist') return BAMBOO_MIST_RIVER;
   if (mapId === 'herb_marsh') return HERB_MARSH_RIVER;
   if (mapId === 'crimson_forge') return CRIMSON_FORGE_RIVER;
+  if (mapId === 'snow_summit') return SNOW_SUMMIT_RIVER;
   return null;
 }
 
@@ -671,6 +704,7 @@ export function getMapStaticColliders(mapId: MapId): readonly MapStaticCollider[
   if (mapId === 'herb_marsh') return HERB_MARSH_STATIC_COLLIDERS;
   if (mapId === 'crimson_forge') return CRIMSON_FORGE_STATIC_COLLIDERS;
   if (mapId === 'snowlisten_pass') return SNOWLISTEN_PASS_STATIC_COLLIDERS;
+  if (mapId === 'snow_summit') return SNOW_SUMMIT_STATIC_COLLIDERS;
   return EMPTY_COLLIDERS;
 }
 
