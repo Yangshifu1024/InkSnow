@@ -503,6 +503,14 @@ export class IsoWorldEngine implements WorldCanvasHandle {
   private activeStopReconcile = false;
   private lastHudSyncAt = 0;
   private lastHudFingerprint = '';
+  private lastMinimapDotsAt = 0;
+  private cachedMinimapDots: MinimapEntityDot[] = [];
+  private cachedMinimapDotsKey = '';
+  private cachedMinimapEntitySig = '';
+  private fpsCap = 120;
+  private fpsWindowStartMs = 0;
+  private fpsFrameCount = 0;
+  private measuredFps = 0;
   private activeCastBar: CastBarHudState | null = null;
   private serverActiveCast: ActiveCastDTO | null = null;
   private lastQuestView: QuestIndicatorSelfView | null = null;
@@ -521,12 +529,14 @@ export class IsoWorldEngine implements WorldCanvasHandle {
       initialZ: number;
       initialSelfMeta: WorldSelfMeta;
       callbacks: WorldCallbacks;
+      initialFpsCap?: number;
       onBackendReady?: (backend: 'pixi-iso-2d') => void;
     },
   ) {
     this.mapId = opts.mapId;
     this.localSessionId = opts.localSessionId;
     this.callbacks = opts.callbacks;
+    this.fpsCap = opts.initialFpsCap ?? 120;
     this.serverTargetX = opts.initialX;
     this.serverTargetZ = opts.initialZ;
     this.camWorldX = opts.initialX;
@@ -539,12 +549,20 @@ export class IsoWorldEngine implements WorldCanvasHandle {
     this.callbacks = callbacks;
   }
 
+  setFpsCap(fpsCap: number): void {
+    this.fpsCap = Math.max(0, Math.round(fpsCap));
+    if (this.app) {
+      this.app.ticker.maxFPS = this.fpsCap;
+    }
+  }
+
   private async boot(onBackendReady?: (backend: 'pixi-iso-2d') => void): Promise<void> {
     const app = new Application();
     await app.init({
       resizeTo: this.hostEl,
       backgroundColor: 0x84b06b,
-      antialias: true,
+      antialias: (window.devicePixelRatio || 1) < 1.5,
+      powerPreference: 'high-performance',
       roundPixels: true,
       resolution: Math.min(window.devicePixelRatio || 1, 2),
       autoDensity: true,
@@ -555,6 +573,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
     }
 
     this.app = app;
+    app.ticker.maxFPS = this.fpsCap;
     app.renderer.events.cursorStyles.default = 'inherit';
     app.renderer.events.cursorStyles.pointer = 'inherit';
     app.canvas.style.display = 'block';
@@ -1443,6 +1462,10 @@ export class IsoWorldEngine implements WorldCanvasHandle {
     this.pendingSkillCooldowns.clear();
     this.waypoints = [];
     this.lastHudSyncAt = 0;
+    this.lastMinimapDotsAt = 0;
+    this.cachedMinimapDots = [];
+    this.cachedMinimapDotsKey = '';
+    this.cachedMinimapEntitySig = '';
     this.pendingLootId = null;
     this.onArriveAction = null;
 
@@ -1690,28 +1713,50 @@ export class IsoWorldEngine implements WorldCanvasHandle {
     return bestId;
   }
 
-  private buildHudSnapshot(local: IsoPlayerEntity, nowMs: number): EngineHudSnapshot {
-    const minimapDots: MinimapEntityDot[] = [];
-    if (this.entityLayer) {
-      for (const npc of this.entityLayer.npcs.values()) {
-        minimapDots.push({ id: npc.id, kind: 'npc', name: npc.def.name, x: npc.x, z: npc.z });
+  private buildHudSnapshot(
+    local: IsoPlayerEntity,
+    nowDate: number,
+    nowPerf: number,
+  ): { snapshot: EngineHudSnapshot; dotsKey: string } {
+    const entitySig = this.entityLayer
+      ? `${this.entityLayer.npcs.size}:${this.entityLayer.players.size}:${this.entityLayer.monsters.size}`
+      : '0:0:0';
+    let minimapDots = this.cachedMinimapDots;
+    let dotsKey = this.cachedMinimapDotsKey;
+    if (
+      this.lastMinimapDotsAt === 0 ||
+      nowPerf - this.lastMinimapDotsAt >= 350 ||
+      entitySig !== this.cachedMinimapEntitySig
+    ) {
+      minimapDots = [];
+      if (this.entityLayer) {
+        for (const npc of this.entityLayer.npcs.values()) {
+          minimapDots.push({ id: npc.id, kind: 'npc', name: npc.def.name, x: npc.x, z: npc.z });
+        }
+        for (const p of this.entityLayer.players.values()) {
+          if (p.isLocal) continue;
+          minimapDots.push({ id: p.charId, kind: 'player', name: p.name, x: p.x, z: p.z });
+        }
+        for (const m of this.entityLayer.monsters.values()) {
+          if (m.state === 'dead' || m.hp <= 0) continue;
+          minimapDots.push({
+            id: m.id,
+            kind: 'monster',
+            name: m.name,
+            x: m.x,
+            z: m.z,
+            isBoss: m.isBoss,
+            isAggressive: m.isAggressive,
+          });
+        }
       }
-      for (const p of this.entityLayer.players.values()) {
-        if (p.isLocal) continue;
-        minimapDots.push({ id: p.charId, kind: 'player', name: p.name, x: p.x, z: p.z });
-      }
-      for (const m of this.entityLayer.monsters.values()) {
-        if (m.state === 'dead' || m.hp <= 0) continue;
-        minimapDots.push({
-          id: m.id,
-          kind: 'monster',
-          name: m.name,
-          x: m.x,
-          z: m.z,
-          isBoss: m.isBoss,
-          isAggressive: m.isAggressive,
-        });
-      }
+      dotsKey = minimapDots
+        .map((d) => `${d.id}:${Math.round(d.x)},${Math.round(d.z)}`)
+        .join(';');
+      this.cachedMinimapDots = minimapDots;
+      this.cachedMinimapDotsKey = dotsKey;
+      this.cachedMinimapEntitySig = entitySig;
+      this.lastMinimapDotsAt = nowPerf;
     }
 
     let selectedTarget: SelectedTargetHud | null = null;
@@ -1762,7 +1807,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
       }
     }
 
-    if (this.activeCastBar && nowMs >= this.activeCastBar.endsAt) {
+    if (this.activeCastBar && nowDate >= this.activeCastBar.endsAt) {
       this.activeCastBar = null;
     }
     const nowEpoch = Date.now();
@@ -1776,20 +1821,24 @@ export class IsoWorldEngine implements WorldCanvasHandle {
         : this.activeCastBar;
 
     return {
-      coords: { x: Number(local.x.toFixed(1)), z: Number(local.z.toFixed(1)) },
-      yaw: Number(local.yaw.toFixed(3)),
-      visiblePlayerCount: Math.max(1, this.entityLayer?.players.size ?? 1),
-      selectedTarget,
-      minimapDots,
-      nearestLootId: this.findNearestLootId(local),
-      castBar: hudCastBar,
-      navPath:
-        !this.isDead && !this.isStalling && this.waypoints.length > 0
-          ? this.waypoints.map((w) => ({
-              x: Number(w.x.toFixed(1)),
-              z: Number(w.z.toFixed(1)),
-            }))
-          : [],
+      snapshot: {
+        coords: { x: Number(local.x.toFixed(1)), z: Number(local.z.toFixed(1)) },
+        yaw: Number(local.yaw.toFixed(3)),
+        visiblePlayerCount: Math.max(1, this.entityLayer?.players.size ?? 1),
+        selectedTarget,
+        minimapDots,
+        nearestLootId: this.findNearestLootId(local),
+        castBar: hudCastBar,
+        navPath:
+          !this.isDead && !this.isStalling && this.waypoints.length > 0
+            ? this.waypoints.map((w) => ({
+                x: Number(w.x.toFixed(1)),
+                z: Number(w.z.toFixed(1)),
+              }))
+            : [],
+        fps: this.measuredFps,
+      },
+      dotsKey,
     };
   }
 
@@ -1801,7 +1850,17 @@ export class IsoWorldEngine implements WorldCanvasHandle {
     const nowPerf = performance.now();
     const nowDate = Date.now();
     const nowSec = nowPerf * 0.001;
+    this.fpsFrameCount++;
+    if (this.fpsWindowStartMs === 0) {
+      this.fpsWindowStartMs = nowPerf;
+    } else if (nowPerf - this.fpsWindowStartMs >= 500) {
+      const elapsed = nowPerf - this.fpsWindowStartMs;
+      this.measuredFps = Math.max(1, Math.round((this.fpsFrameCount * 1000) / elapsed));
+      this.fpsFrameCount = 0;
+      this.fpsWindowStartMs = nowPerf;
+    }
     const local = this.entityLayer.players.get(this.localSessionId);
+    let camSettled = true;
 
     if (local) {
       let moveDx = 0;
@@ -2069,19 +2128,20 @@ export class IsoWorldEngine implements WorldCanvasHandle {
       });
       this.camWorldX = camNext.x;
       this.camWorldZ = camNext.z;
+      camSettled = camNext.settled;
 
-      // HUD <=10Hz throttled sync
+      // HUD <=6Hz throttled sync (cached minimap dots to avoid rebuilding 167 items every tick)
       const hudIntervalMs =
         isMovingVisual ||
         this.waypoints.length > 0 ||
         this.selectedTarget ||
         this.autoAttackTarget ||
         this.activeCastBar
-          ? 140
-          : 250;
+          ? 180
+          : 300;
       if (nowPerf - this.lastHudSyncAt >= hudIntervalMs) {
         this.lastHudSyncAt = nowPerf;
-        const snapshot = this.buildHudSnapshot(local, nowDate);
+        const { snapshot, dotsKey } = this.buildHudSnapshot(local, nowDate, nowPerf);
         const selKey = snapshot.selectedTarget
           ? `${snapshot.selectedTarget.id}:${snapshot.selectedTarget.hp}:${snapshot.selectedTarget.partyId ?? ''}:${snapshot.selectedTarget.pkMode ? 1 : 0}:${snapshot.selectedTarget.stallTitle ?? ''}`
           : '';
@@ -2089,13 +2149,10 @@ export class IsoWorldEngine implements WorldCanvasHandle {
           ? `${snapshot.castBar.label}:${snapshot.castBar.endsAt}`
           : '';
         const yawDeg = Math.round((snapshot.yaw * 180) / Math.PI);
-        const dotsKey = snapshot.minimapDots
-          .map((d) => `${d.id}:${Math.round(d.x)},${Math.round(d.z)}`)
-          .join(';');
         const navPathKey = (snapshot.navPath ?? [])
           .map((p) => `${Math.round(p.x)},${Math.round(p.z)}`)
           .join(';');
-        const fingerprint = `${snapshot.coords.x},${snapshot.coords.z}|${yawDeg}|${snapshot.visiblePlayerCount}|${selKey}|${snapshot.nearestLootId ?? ''}|${castKey}|${navPathKey}|${dotsKey}`;
+        const fingerprint = `${snapshot.coords.x},${snapshot.coords.z}|${yawDeg}|${snapshot.visiblePlayerCount}|${snapshot.fps ?? 0}|${selKey}|${snapshot.nearestLootId ?? ''}|${castKey}|${navPathKey}|${dotsKey}`;
         if (fingerprint !== this.lastHudFingerprint) {
           this.lastHudFingerprint = fingerprint;
           this.callbacks.onHudTick(
@@ -2153,24 +2210,40 @@ export class IsoWorldEngine implements WorldCanvasHandle {
 
     const stage = this.mapRenderer.worldContainer;
     stage.scale.set(this.zoom);
-    stage.position.set(
-      Math.round(viewW * 0.5 - camScreen.sx * this.zoom + shake.x),
-      Math.round(viewH * 0.5 - camScreen.sy * this.zoom + shake.y),
-    );
+    const rawStageX = viewW * 0.5 - camScreen.sx * this.zoom + shake.x;
+    const rawStageY = viewH * 0.5 - camScreen.sy * this.zoom + shake.y;
+    const dpr = this.app.renderer.resolution || 1;
+    if (camSettled && Math.abs(shake.x) < 0.01 && Math.abs(shake.y) < 0.01) {
+      stage.position.set(
+        Math.round(rawStageX * dpr) / dpr,
+        Math.round(rawStageY * dpr) / dpr,
+      );
+    } else {
+      stage.position.set(rawStageX, rawStageY);
+    }
 
     const halfViewW = (viewW * 0.5) / this.zoom;
     const halfViewH = (viewH * 0.5) / this.zoom;
+    const viewMinX = camScreen.sx - halfViewW;
+    const viewMaxX = camScreen.sx + halfViewW;
+    const viewMinY = camScreen.sy - halfViewH;
+    const viewMaxY = camScreen.sy + halfViewH;
 
-    this.entityLayer.update(dt, nowPerf, nowSec);
+    this.entityLayer.update(dt, nowPerf, nowSec, {
+      minX: viewMinX,
+      maxX: viewMaxX,
+      minY: viewMinY,
+      maxY: viewMaxY,
+    });
     this.vfxLayer.update(dt);
     const localIso = localPlayer ? worldToIsoScreen(localPlayer.x, localPlayer.z) : null;
     this.mapRenderer.update(
       dt,
       nowSec,
-      camScreen.sx - halfViewW,
-      camScreen.sx + halfViewW,
-      camScreen.sy - halfViewH,
-      camScreen.sy + halfViewH,
+      viewMinX,
+      viewMaxX,
+      viewMinY,
+      viewMaxY,
       localIso?.sx,
       localIso?.sy,
     );

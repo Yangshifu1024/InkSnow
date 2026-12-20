@@ -6,13 +6,13 @@ import {
 } from '@inksnow/shared';
 import type { SelectedTargetHud } from '../../game/types.js';
 import { zoneClient } from '../../net/colyseusClient.js';
+import { useHudStore } from '../../state/hudStore.js';
 import { SealStamp, SectEmblem } from './WuxiaChrome.js';
 
 interface PartyHudPanelProps {
   party: PartyStateDTO;
   selfId: string;
   selfMapId: MapId;
-  selfCoords: { x: number; z: number };
   selectedTarget: SelectedTargetHud | null;
   friendIds: Set<string>;
   onSelectTeammate: (characterId: string) => boolean;
@@ -27,7 +27,6 @@ export function PartyHudPanel({
   party,
   selfId,
   selfMapId,
-  selfCoords,
   selectedTarget,
   friendIds,
   onSelectTeammate,
@@ -37,6 +36,7 @@ export function PartyHudPanel({
   onAddFriend,
   onOpenPartyModal,
 }: PartyHudPanelProps) {
+  const selfCoords = useHudStore((s) => s.coords);
   const [collapsed, setCollapsed] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteName, setInviteName] = useState('');

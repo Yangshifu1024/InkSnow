@@ -131,6 +131,17 @@ describe('hudStore dual character & inventory panels', () => {
     expect(useHudStore.getState().navPath).toEqual([]);
   });
 
+  it('updates currentFps when provided, preserves when omitted, and resets on leaveWorld', () => {
+    useHudStore.getState().updateHudTick({ x: 0, z: 0 }, 1, null, [], null, 0, null, [], 58);
+    expect(useHudStore.getState().currentFps).toBe(58);
+
+    useHudStore.getState().updateHudTick({ x: 1, z: 0 }, 1, null, [], null, 0, null);
+    expect(useHudStore.getState().currentFps).toBe(58);
+
+    useHudStore.getState().leaveWorld(null);
+    expect(useHudStore.getState().currentFps).toBe(0);
+  });
+
   it('toggles auto_hunt modal and closes dual character/inventory panels', () => {
     useHudStore.getState().toggleModal('inventory');
     expect(useHudStore.getState().characterPanelOpen).toBe(true);

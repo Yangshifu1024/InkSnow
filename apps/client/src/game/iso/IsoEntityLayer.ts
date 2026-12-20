@@ -319,6 +319,8 @@ export interface IsoPlayerEntity {
   cloakG: Graphics;
   cloakSprite: Sprite;
   auraG: Graphics;
+  hasAuraGraphics: boolean;
+  hasCloakGraphics: boolean;
   returnPortalSprite: Sprite | null;
   hpFill: Graphics;
   mpFill: Graphics;
@@ -1515,6 +1517,8 @@ export class IsoEntityLayer {
       cloakG,
       cloakSprite,
       auraG,
+      hasAuraGraphics: false,
+      hasCloakGraphics: false,
       returnPortalSprite,
       hpFill,
       mpFill,
@@ -2118,7 +2122,12 @@ export class IsoEntityLayer {
     }
   }
 
-  update(dt: number, nowMs: number, nowSec: number): void {
+  update(
+    dt: number,
+    nowMs: number,
+    nowSec: number,
+    viewBounds?: { minX: number; maxX: number; minY: number; maxY: number },
+  ): void {
     // Players interpolation, 8-dir baked animation, aura & cloak
     for (const vis of this.players.values()) {
       let moving = false;
@@ -2141,12 +2150,27 @@ export class IsoEntityLayer {
       }
 
       const scr = worldToIsoScreen(vis.x, vis.z);
+      if (
+        !vis.isLocal &&
+        viewBounds &&
+        (scr.sx + 240 < viewBounds.minX ||
+          scr.sx - 240 > viewBounds.maxX ||
+          scr.sy + 240 < viewBounds.minY ||
+          scr.sy - 240 > viewBounds.maxY)
+      ) {
+        vis.root.visible = false;
+        continue;
+      }
+      vis.root.visible = true;
       const terrainLift = Math.max(
         computeBridgeArchLiftPx(vis.x, vis.z, this.bridges, 94),
         computeHillMoundLiftPx(vis.x, vis.z, this.hills),
       );
       vis.root.position.set(scr.sx, scr.sy - terrainLift);
-      vis.root.zIndex = Math.round(scr.sy);
+      const nextPlayerZ = Math.round(scr.sy);
+      if (vis.root.zIndex !== nextPlayerZ) {
+        vis.root.zIndex = nextPlayerZ;
+      }
 
       const sheet: LoadedBakedCharacterSheet | null = this.registry.getCharacterSheetSync(
         vis.sect,
@@ -2326,28 +2350,42 @@ export class IsoEntityLayer {
         vis.weaponSprite.visible = false;
       }
 
-      // Enhance glow + qinggong + rage aura
-      vis.auraG.clear();
-      if (nowMs < vis.heavyStrikeUntil && vis.heavyStrikeUntil > vis.heavyStrikeStartedAt) {
+      // Enhance glow + qinggong + rage aura (avoid redundant Graphics.clear() when no aura is active)
+      const hasHeavyStrikeAura =
+        nowMs < vis.heavyStrikeUntil &&
+        vis.heavyStrikeUntil > vis.heavyStrikeStartedAt &&
+        (nowMs - vis.heavyStrikeStartedAt) / (vis.heavyStrikeUntil - vis.heavyStrikeStartedAt) < 0.22;
+      const enhance = getEnhanceVfxSpec(vis.weaponEnhance, vis.faction);
+      const needsAuraDraw =
+        hasHeavyStrikeAura ||
+        enhance.tier >= 1 ||
+        isAirborneQinggong ||
+        vis.isRage ||
+        vis.isMeditating;
+      if (needsAuraDraw) {
+        vis.auraG.clear();
+        vis.hasAuraGraphics = true;
+      } else if (vis.hasAuraGraphics) {
+        vis.auraG.clear();
+        vis.hasAuraGraphics = false;
+      }
+      if (hasHeavyStrikeAura) {
         const p = Math.max(
           0,
           Math.min(1, (nowMs - vis.heavyStrikeStartedAt) / (vis.heavyStrikeUntil - vis.heavyStrikeStartedAt)),
         );
-        if (p < 0.22) {
-          const e = p / 0.22;
-          const auraColor =
-            vis.faction === 'evil'
-              ? 0xff5722
-              : vis.faction === 'righteous'
-                ? 0x7dd3fc
-                : 0xf2cf82;
-          const radius = 34 - 16 * e;
-          vis.auraG
-            .ellipse(0, 0, radius, radius * 0.46)
-            .stroke({ color: auraColor, width: 2.2, alpha: 0.85 });
-        }
+        const e = p / 0.22;
+        const auraColor =
+          vis.faction === 'evil'
+            ? 0xff5722
+            : vis.faction === 'righteous'
+              ? 0x7dd3fc
+              : 0xf2cf82;
+        const radius = 34 - 16 * e;
+        vis.auraG
+          .ellipse(0, 0, radius, radius * 0.46)
+          .stroke({ color: auraColor, width: 2.2, alpha: 0.85 });
       }
-      const enhance = getEnhanceVfxSpec(vis.weaponEnhance, vis.faction);
       if (enhance.tier >= 1) {
         const pulse = 0.65 + Math.sin(nowSec * 4) * 0.25;
         vis.auraG
@@ -2479,7 +2517,7 @@ export class IsoEntityLayer {
       // Tiered dual-faction Low-Poly cloak rendering:
       // Prefer true 8-dir×22-frame depth-occluded baked sheets when available;
       // fall back cleanly to 10-cloak 2D cutouts + geometric cloak while loading.
-      vis.cloakG.clear();
+      let drewCloakGraphics = false;
       vis.cloakSprite.visible = false;
       const yOff = vis.isMeditating ? 10 : 0;
       vis.cloakContainer.position.set(vis.sprite.position.x, vis.sprite.position.y);
@@ -2527,6 +2565,8 @@ export class IsoEntityLayer {
                     0.58,
                   );
             if (bakedCloak.isLegendary) {
+              vis.cloakG.clear();
+              drewCloakGraphics = true;
               drawLegendaryCloakAura(vis.cloakG, vis.faction, vis.cloakDye, nowSec, -28 + yOff);
             }
           }
@@ -2602,9 +2642,13 @@ export class IsoEntityLayer {
             }
 
             if (isLegendary) {
+              vis.cloakG.clear();
+              drewCloakGraphics = true;
               drawLegendaryCloakAura(vis.cloakG, vis.faction, vis.cloakDye, nowSec, targetH * 0.48);
             }
           } else {
+            vis.cloakG.clear();
+            drewCloakGraphics = true;
             drawIsoCloak(
               vis.cloakG,
               dir,
@@ -2616,6 +2660,12 @@ export class IsoEntityLayer {
             );
           }
         }
+      }
+      if (drewCloakGraphics) {
+        vis.hasCloakGraphics = true;
+      } else if (vis.hasCloakGraphics) {
+        vis.cloakG.clear();
+        vis.hasCloakGraphics = false;
       }
     }
 
@@ -2645,14 +2695,31 @@ export class IsoEntityLayer {
       }
 
       const scr = worldToIsoScreen(m.x, m.z);
+      const isDead = m.state === 'dead' || m.hp <= 0;
+      if (
+        viewBounds &&
+        (scr.sx + 220 < viewBounds.minX ||
+          scr.sx - 220 > viewBounds.maxX ||
+          scr.sy + 220 < viewBounds.minY ||
+          scr.sy - 220 > viewBounds.maxY)
+      ) {
+        if (isDead && !m.despawnPuffPlayed && m.deadSince !== null && nowMs - m.deadSince >= MONSTER_DEATH_HOLD_MS) {
+          m.despawnPuffPlayed = true;
+        }
+        m.root.visible = false;
+        continue;
+      }
+
       const terrainLift = Math.max(
         computeBridgeArchLiftPx(m.x, m.z, this.bridges, 94),
         computeHillMoundLiftPx(m.x, m.z, this.hills),
       );
       m.root.position.set(scr.sx, scr.sy - terrainLift);
-      m.root.zIndex = Math.round(scr.sy);
+      const nextMonsterZ = Math.round(scr.sy);
+      if (m.root.zIndex !== nextMonsterZ) {
+        m.root.zIndex = nextMonsterZ;
+      }
 
-      const isDead = m.state === 'dead' || m.hp <= 0;
       const lifecycle = computeMonsterLifecycleVisual({
         isDead,
         deadSince: m.deadSince,
@@ -2702,7 +2769,7 @@ export class IsoEntityLayer {
         const dir8 = worldYawToIsoDir(m.yaw);
         const row = resolveMonsterDirectionRow(dir8, m.animSheet.meta.rows);
         const tex = m.animSheet.frames[row]?.[col] ?? m.animSheet.frames[0]?.[0];
-        if (tex) {
+        if (tex && m.animSprite.texture !== tex) {
           m.animSprite.texture = tex;
         }
 
@@ -2752,22 +2819,51 @@ export class IsoEntityLayer {
       }
     }
 
-    // Gentle breathing animation & animated quest indicators on NPCs
+    // Gentle breathing animation & animated quest indicators on NPCs (frustum-culled)
     for (const npc of this.npcs.values()) {
+      const nx = npc.root.position.x;
+      const ny = npc.root.position.y;
+      if (
+        viewBounds &&
+        (nx + 240 < viewBounds.minX ||
+          nx - 240 > viewBounds.maxX ||
+          ny + 240 < viewBounds.minY ||
+          ny - 240 > viewBounds.maxY)
+      ) {
+        npc.root.visible = false;
+        continue;
+      }
+      npc.root.visible = true;
       npc.body.scale.y = 1 + Math.sin(nowSec * 2.4 + npc.x * 0.2) * 0.015;
       if (npc.questIndicator && npc.questSprite.visible) {
         const qAnim = this.registry.getMiscAnim(npc.questIndicator);
         if (qAnim && qAnim.frames.length > 0) {
           const qIdx =
             Math.floor((nowSec + npc.x * 0.07) * qAnim.meta.fps) % qAnim.frames.length;
-          npc.questSprite.texture = qAnim.frames[qIdx]!;
+          const qTex = qAnim.frames[qIdx]!;
+          if (npc.questSprite.texture !== qTex) {
+            npc.questSprite.texture = qTex;
+          }
         }
         npc.questSprite.position.y = -96 + Math.sin(nowSec * 3.6 + npc.x) * 2.5;
       }
     }
 
-    // Gentle float on loots
+    // Gentle float on loots (frustum-culled)
     for (const l of this.loots.values()) {
+      const lx = l.root.position.x;
+      const ly = l.root.position.y;
+      if (
+        viewBounds &&
+        (lx + 160 < viewBounds.minX ||
+          lx - 160 > viewBounds.maxX ||
+          ly + 160 < viewBounds.minY ||
+          ly - 160 > viewBounds.maxY)
+      ) {
+        l.root.visible = false;
+        continue;
+      }
+      l.root.visible = true;
       l.glowG.alpha = 0.65 + Math.sin(nowSec * 4.5 + l.x) * 0.25;
       l.iconContainer.position.y =
         l.baseIconY + Math.sin(nowSec * 3.8 + l.x * 1.3 + l.z) * 2.4;

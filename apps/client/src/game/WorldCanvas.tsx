@@ -9,6 +9,7 @@ import {
 } from 'react';
 import type { AnySkillId, CombatEvent, MapId } from '@inksnow/shared';
 import type { ZoneStateLike } from '../net/colyseusClient.js';
+import { useHudStore } from '../state/hudStore.js';
 import { IsoWorldEngine } from './iso/IsoWorldEngine.js';
 import type {
   ActiveRendererBackend,
@@ -59,6 +60,7 @@ export const WorldCanvas = memo(
     const engineRef = useRef<IsoWorldEngine | null>(null);
     const callbacksRef = useRef(callbacks);
     callbacksRef.current = callbacks;
+    const fpsCap = useHudStore((s) => s.fpsCap);
 
     const stableHandleRef = useRef<WorldCanvasHandle>({
       setSelfMeta: (meta: WorldSelfMeta) => engineRef.current?.setSelfMeta(meta),
@@ -77,6 +79,7 @@ export const WorldCanvas = memo(
       clearSelectedTarget: () => engineRef.current?.clearSelectedTarget(),
       selectPlayerTarget: (characterId: string) =>
         engineRef.current?.selectPlayerTarget(characterId) ?? false,
+      setFpsCap: (nextCap: number) => engineRef.current?.setFpsCap(nextCap),
     });
 
     useImperativeHandle(ref, () => stableHandleRef.current, []);
@@ -84,6 +87,10 @@ export const WorldCanvas = memo(
     useEffect(() => {
       engineRef.current?.updateCallbacks(callbacks);
     }, [callbacks]);
+
+    useEffect(() => {
+      engineRef.current?.setFpsCap(fpsCap);
+    }, [fpsCap]);
 
     useEffect(() => {
       if (localSessionId) {
@@ -102,6 +109,7 @@ export const WorldCanvas = memo(
         initialZ,
         initialSelfMeta,
         callbacks: callbacksRef.current,
+        initialFpsCap: useHudStore.getState().fpsCap,
         onBackendReady: (backend) => onBackendChange?.(backend),
       });
       engineRef.current = engine;

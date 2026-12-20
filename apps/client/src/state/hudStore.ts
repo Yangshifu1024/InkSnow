@@ -109,6 +109,7 @@ interface HudStoreState {
   unlockedTitles: string[];
   mails: MailDTO[];
   fpsCap: FpsCapOption;
+  currentFps: number;
 
   cycleFpsCap: () => void;
   setSession: (
@@ -130,6 +131,7 @@ interface HudStoreState {
     playerYaw?: number,
     castBar?: CastBarHudState | null,
     navPath?: Array<{ x: number; z: number }>,
+    currentFps?: number,
   ) => void;
   setNotice: (notice: string | null) => void;
   pushToast: (level: 'info' | 'error', message: string) => void;
@@ -206,6 +208,7 @@ function buildInitialHudState(): HudStoreData {
     unlockedTitles: ['初入青墨'],
     mails: [] as MailDTO[],
     fpsCap: loadInitialFpsCap(),
+    currentFps: 0,
   };
 }
 
@@ -248,6 +251,7 @@ function buildHudStoreActions(set: StoreApi<HudStoreState>['setState']): HudStor
       worldMapInitialTab: 'zone',
       combatLogs: [],
       navPath: [],
+      currentFps: 0,
     }),
 
   leaveWorld: (notice = null) =>
@@ -274,6 +278,7 @@ function buildHudStoreActions(set: StoreApi<HudStoreState>['setState']): HudStor
       leaderboards: {},
       unlockedTitles: ['初入青墨'],
       mails: [],
+      currentFps: 0,
     }),
 
   setSelf: (self) => set({ self }),
@@ -290,6 +295,7 @@ function buildHudStoreActions(set: StoreApi<HudStoreState>['setState']): HudStor
     playerYaw,
     castBar = null,
     navPath,
+    currentFps,
   ) =>
     set((state) => ({
       coords,
@@ -300,6 +306,9 @@ function buildHudStoreActions(set: StoreApi<HudStoreState>['setState']): HudStor
       playerYaw: playerYaw ?? state.playerYaw,
       castBar,
       ...(navPath !== undefined ? { navPath } : {}),
+      ...(typeof currentFps === 'number' && currentFps !== state.currentFps
+        ? { currentFps }
+        : {}),
     })),
 
   setNotice: (notice) => set({ notice }),

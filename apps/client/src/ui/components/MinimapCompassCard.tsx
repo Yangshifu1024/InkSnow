@@ -81,6 +81,7 @@ export const MinimapCompassCard = memo(function MinimapCompassCard({
   const minimapDots = useHudStore((s) => s.minimapDots);
   const navPath = useHudStore((s) => s.navPath);
   const fpsCap = useHudStore((s) => s.fpsCap);
+  const currentFps = useHudStore((s) => s.currentFps);
   const cycleFpsCap = useHudStore((s) => s.cycleFpsCap);
   const [audioCfg, setAudioCfg] = useState<AudioSettings>(() => audioEngine.getSettings());
   const [viewMode, setViewMode] = useState<MinimapViewMode>('medium');
@@ -88,6 +89,10 @@ export const MinimapCompassCard = memo(function MinimapCompassCard({
   const mapCfg = WORLD_MAPS[mapId];
   const isoMapData = useMemo(() => buildIsoMapData(mapId), [mapId]);
   const spawnZones = useMemo(() => getSpawnZonesForMap(mapId), [mapId]);
+  const waypointObjects = useMemo(
+    () => isoMapData.gameObjects.filter((g) => g.kind === 'waypoint' || g.kind === 'portal'),
+    [isoMapData],
+  );
 
   const activeMode = VIEW_MODES.find((m) => m.key === viewMode) ?? VIEW_MODES[1]!;
   const activeRadius = activeMode.radius ?? 130;
@@ -113,9 +118,11 @@ export const MinimapCompassCard = memo(function MinimapCompassCard({
   const selfMapPt = project(coords.x, coords.z);
   const selfHeadingDeg = yawToIsoMapHeadingDeg(playerYaw);
   const safeZonePt = project(mapCfg.safeZone.x, mapCfg.safeZone.z);
-  const mapDiamondPoints = worldBoundsToIsoDiamondPoints(mapCfg.halfExtent, project);
-  const projectedNavPath = buildProjectedNavPath(coords, navPath, project);
   const paintedMinimapUrl = calibrated2To1?.url ?? HAND_PAINTED_MINIMAPS[mapId];
+  const mapDiamondPoints = paintedMinimapUrl
+    ? ''
+    : worldBoundsToIsoDiamondPoints(mapCfg.halfExtent, project);
+  const projectedNavPath = buildProjectedNavPath(coords, navPath, project);
   const paintedBounds = (() => {
     const ext = mapCfg.halfExtent;
     const pTop = project(-ext, -ext);
@@ -392,9 +399,7 @@ export const MinimapCompassCard = memo(function MinimapCompassCard({
               />
 
               {/* 驿碑 / 传送点 */}
-              {isoMapData.gameObjects
-                .filter((g) => g.kind === 'waypoint' || g.kind === 'portal')
-                .map((g) => {
+              {waypointObjects.map((g) => {
                   const gp = project(g.x, g.z);
                   return (
                     <polygon
@@ -612,18 +617,34 @@ export const MinimapCompassCard = memo(function MinimapCompassCard({
           <MusicIcon active={audioCfg.bgmEnabled && !audioCfg.muted} className="h-3.5 w-3.5" />
         </button>
 
-        <button
-          type="button"
-          onClick={cycleFpsCap}
-          title="切换渲染帧率上限（120帧 / 原刷 / 60帧）"
-          className="inksnow-hud-medallion-paper absolute bottom-0 left-[28px] z-20 flex h-7 w-9 items-center justify-center rounded-full text-[9px] font-bold leading-none tabular-nums"
-        >
-          {fpsCap === 0 ? '原刷' : `${fpsCap}`}
-        </button>
+        <div className="absolute bottom-0 left-[28px] z-20 flex flex-col items-center gap-0.5">
+          <div
+            data-testid="live-fps-badge"
+            className={`pointer-events-none whitespace-nowrap rounded-full border border-[rgba(107,82,52,0.42)] bg-[#f7efdc]/92 px-1.5 py-[2px] text-[9px] font-bold leading-none tabular-nums shadow-sm ${
+              currentFps >= 50
+                ? 'text-[#2d6a4f]'
+                : currentFps >= 30
+                  ? 'text-[#b45309]'
+                  : currentFps > 0
+                    ? 'text-[#b91c1c]'
+                    : 'text-[#6b5a42]'
+            }`}
+          >
+            {currentFps > 0 ? `${currentFps} FPS` : '-- FPS'}
+          </div>
+          <button
+            type="button"
+            onClick={cycleFpsCap}
+            title="切换渲染帧率上限（120帧 / 原刷 / 60帧）"
+            className="inksnow-hud-medallion-paper flex h-7 w-9 items-center justify-center rounded-full text-[9px] font-bold leading-none tabular-nums"
+          >
+            {fpsCap === 0 ? '原刷' : `${fpsCap}`}
+          </button>
+        </div>
       </div>
 
       {/* 盘底极简半透明坐标与同屏人数水印 */}
-      <div className="mt-1 flex items-center gap-1.5 rounded-full border border-[rgba(107,82,52,0.38)] bg-[#f7efdc]/82 px-2.5 py-0.5 text-[10px] font-semibold text-[#3f311f] shadow-sm backdrop-blur-[4px]">
+      <div className="mt-1 flex items-center gap-1.5 rounded-full border border-[rgba(107,82,52,0.38)] bg-[#f7efdc]/94 px-2.5 py-0.5 text-[10px] font-semibold text-[#3f311f] shadow-sm">
         <span className="tabular-nums">
           ({coords.x}, {coords.z})
         </span>

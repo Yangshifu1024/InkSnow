@@ -427,6 +427,7 @@ export function App() {
           detail?.yaw,
           detail?.castBar ?? null,
           detail?.navPath ?? [],
+          detail?.fps,
         ),
       onAttackRequest: (req) => zoneClient.sendAttack(req),
       onToggleQinggong: () => zoneClient.sendToggleQinggong(),

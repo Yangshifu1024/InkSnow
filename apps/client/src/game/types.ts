@@ -60,6 +60,7 @@ export interface EngineHudSnapshot {
   nearestLootId: string | null;
   castBar?: CastBarHudState | null;
   navPath?: Array<{ x: number; z: number }>;
+  fps?: number;
 }
 
 export interface WorldSelfMeta {
@@ -119,6 +120,7 @@ export interface WorldCanvasHandle {
   moveToWorld: (x: number, z: number) => void;
   clearSelectedTarget: () => void;
   selectPlayerTarget: (characterId: string) => boolean;
+  setFpsCap?: (fpsCap: number) => void;
 }
 
 export interface CharacterPreviewState {

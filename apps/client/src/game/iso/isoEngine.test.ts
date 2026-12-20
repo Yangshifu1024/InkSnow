@@ -54,6 +54,10 @@ import {
 } from './IsoSpriteRegistry.js';
 import { resolveNpcQuestIndicator } from './npcQuestIndicator.js';
 import {
+  intersectsIsoViewBounds,
+  isViewportInsideIsoDiamond,
+} from './IsoMapRenderer.js';
+import {
   resolveFactionSkillPalette,
   resolveQinggongPalette,
   computeIsoAoeEllipseRadii,
@@ -1551,5 +1555,33 @@ describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
         expect(manifest.diamondVerticesUv[v][1]).toBeCloseTo(cal.uv[v][1], 4);
       }
     }
+  });
+
+  it('culls off-screen iso ground bounds and skips base stencil mask inside diamond', () => {
+    expect(intersectsIsoViewBounds(100, 200, 100, 200, 150, 300, 150, 300)).toBe(true);
+    expect(intersectsIsoViewBounds(100, 200, 100, 200, 250, 400, 150, 300)).toBe(false);
+    expect(intersectsIsoViewBounds(100, 200, 100, 200, 250, 400, 150, 300, 60)).toBe(true);
+
+    // Center viewport well inside 320m diamond skips stencil mask
+    expect(isViewportInsideIsoDiamond(-800, 800, -450, 450, 320, 4)).toBe(true);
+    // Corner crossing north vertex (-320, -320) -> sx=0, sy=-8960 must keep mask enabled
+    const north = worldToIsoScreen(-320, -320);
+    expect(
+      isViewportInsideIsoDiamond(north.sx - 800, north.sx + 800, north.sy - 400, north.sy + 400, 320, 4),
+    ).toBe(false);
+    // Corner crossing east edge (x=320, z=0) -> sx=8960, sy=4480 must keep mask enabled
+    const eastEdge = worldToIsoScreen(320, 0);
+    expect(
+      isViewportInsideIsoDiamond(
+        eastEdge.sx - 600,
+        eastEdge.sx + 600,
+        eastEdge.sy - 400,
+        eastEdge.sy + 400,
+        320,
+        4,
+      ),
+    ).toBe(false);
+    // Non-positive usable extent always returns false
+    expect(isViewportInsideIsoDiamond(-10, 10, -10, 10, 4, 4)).toBe(false);
   });
 });

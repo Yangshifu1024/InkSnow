@@ -118,7 +118,6 @@ export function GameHud({
   onSelectPlayer,
 }: GameHudProps) {
   const self = useHudStore((s) => s.self);
-  const coords = useHudStore((s) => s.coords);
   const selectedTarget = useHudStore((s) => s.selectedTarget);
   const friends = useHudStore((s) => s.friends);
   const castBar = useHudStore((s) => s.castBar);
@@ -352,7 +351,6 @@ export function GameHud({
               party={self.party}
               selfId={self.id}
               selfMapId={self.mapId}
-              selfCoords={coords}
               selectedTarget={selectedTarget}
               friendIds={friendIdSet}
               onSelectTeammate={(id) => onSelectPlayer?.(id) ?? false}

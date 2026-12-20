@@ -24,6 +24,58 @@ import {
 
 const PX_PER_WORLD_METER = ISO_HALF_W * Math.SQRT2; // 28 * sqrt(2) ≈ 39.598
 
+/**
+ * Pure screen-space AABB overlap test for frustum culling ground decals, water layers, and props.
+ */
+export function intersectsIsoViewBounds(
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+  viewMinX: number,
+  viewMaxX: number,
+  viewMinY: number,
+  viewMaxY: number,
+  pad = 0,
+): boolean {
+  return (
+    maxX + pad >= viewMinX &&
+    minX - pad <= viewMaxX &&
+    maxY + pad >= viewMinY &&
+    minY - pad <= viewMaxY
+  );
+}
+
+/**
+ * Returns true when all 4 corners of the screen-space viewport lie comfortably inside the
+ * isometric world diamond [-halfExtent, halfExtent]^2, allowing the base grass stencil mask to be skipped.
+ */
+export function isViewportInsideIsoDiamond(
+  viewMinX: number,
+  viewMaxX: number,
+  viewMinY: number,
+  viewMaxY: number,
+  halfExtent: number,
+  marginWorld = 4,
+): boolean {
+  const limit = halfExtent - marginWorld;
+  if (limit <= 0) return false;
+  const inv2W = 1 / (2 * ISO_HALF_W);
+  const inv2H = 1 / (2 * ISO_HALF_H);
+  const corners: ReadonlyArray<readonly [number, number]> = [
+    [viewMinX, viewMinY],
+    [viewMaxX, viewMinY],
+    [viewMaxX, viewMaxY],
+    [viewMinX, viewMaxY],
+  ];
+  for (const [sx, sy] of corners) {
+    if (Math.abs(sx) * inv2W + Math.abs(sy) * inv2H > limit) {
+      return false;
+    }
+  }
+  return true;
+}
+
 interface CullableProp {
   node: Container;
   sx: number;
@@ -49,6 +101,17 @@ export class IsoMapRenderer {
   private mapData: IsoMapData;
   private propNodes: Container[] = [];
   private cullables: CullableProp[] = [];
+  private groundCullables: Array<{
+    node: Container;
+    mask?: Graphics;
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+  }> = [];
+  private baseGrassTiling: TilingSprite | null = null;
+  private baseGrassMask: Graphics | null = null;
+  private baseGrassHalfExtent = 0;
   private occludables: Array<{
     node: Container;
     sx: number;
@@ -63,10 +126,33 @@ export class IsoMapRenderer {
     animKey: MiscAnimKey;
     phase: number;
   }> = [];
-  private creekShimmer: Graphics | null = null;
-  private creekWaterTilings: Array<{ tiling: TilingSprite; speedX: number; speedY: number }> = [];
-  private cloudShadows: Array<{ node: Graphics; baseX: number; baseY: number; speed: number; span: number }> = [];
-  private lanternHalos: Array<{ g: Graphics; phase: number }> = [];
+  private creekShimmers: Array<{
+    node: Graphics;
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+  }> = [];
+  private creekWaterTilings: Array<{
+    tiling: TilingSprite;
+    mask: Graphics;
+    speedX: number;
+    speedY: number;
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+  }> = [];
+  private cloudShadows: Array<{
+    node: Graphics;
+    baseX: number;
+    baseY: number;
+    speed: number;
+    span: number;
+    rw: number;
+    rh: number;
+  }> = [];
+  private lanternHalos: Array<{ g: Graphics; phase: number; sx: number; sy: number }> = [];
   private ambientParticles: Array<{
     g: Graphics;
     kind: 'petal' | 'leaf' | 'smoke' | 'ember' | 'snow';
@@ -79,10 +165,17 @@ export class IsoMapRenderer {
     phase: number;
   }> = [];
   private ripples: RippleEffect[] = [];
-  private teleportCircles: Array<{ ringOuter: Graphics; ringInner: Graphics; wisps: Graphics }> = [];
-  private waterwheelEffects: Array<{ splashG: Graphics }> = [];
+  private teleportCircles: Array<{
+    ringOuter: Graphics;
+    ringInner: Graphics;
+    wisps: Graphics;
+    sx: number;
+    sy: number;
+  }> = [];
+  private waterwheelEffects: Array<{ splashG: Graphics; sx: number; sy: number }> = [];
   private navPathG: Graphics;
   private targetRing: Graphics;
+  private targetRingGeomKey = '';
   private ambientOverlay: Graphics;
   private chunkedTerrain: IsoChunkedTerrainLayer | null = null;
   private conceptOverlayContainer: Container | null = null;
@@ -302,16 +395,23 @@ export class IsoMapRenderer {
     );
     this.navPathG.clear();
     this.navPathG.visible = false;
+    this.targetRing.clear();
+    this.targetRing.visible = false;
+    this.targetRingGeomKey = '';
     for (const n of this.propNodes) {
       this.worldSortableLayer.removeChild(n);
       n.destroy({ children: true });
     }
     this.propNodes = [];
     this.cullables = [];
+    this.groundCullables = [];
+    this.baseGrassTiling = null;
+    this.baseGrassMask = null;
+    this.baseGrassHalfExtent = 0;
     this.occludables = [];
     this.swayingTrees = [];
     this.animatedProps = [];
-    this.creekShimmer = null;
+    this.creekShimmers = [];
     this.creekWaterTilings = [];
     this.cloudShadows = [];
     this.lanternHalos = [];
@@ -413,6 +513,9 @@ export class IsoMapRenderer {
         .poly(groundPoly.map((p) => ({ x: p.sx, y: p.sy })))
         .fill({ color: 0xffffff });
       grassTiling.mask = grassMask;
+      this.baseGrassTiling = grassTiling;
+      this.baseGrassMask = grassMask;
+      this.baseGrassHalfExtent = ext;
       this.groundLayer.addChild(grassMask, grassTiling);
     } else {
       // Subtle sunlit isometric grass grid & stone tiles when tile pattern is absent
@@ -519,6 +622,7 @@ export class IsoMapRenderer {
         .poly(pts.map((p) => ({ x: p.sx, y: p.sy })))
         .fill({ color: 0xffffff });
       tiling.mask = maskG;
+      this.groundCullables.push({ node: tiling, mask: maskG, minX, maxX, minY, maxY });
       if (targetList) {
         targetList.push(maskG, tiling);
       } else {
@@ -800,30 +904,39 @@ export class IsoMapRenderer {
           }
 
           const waterPoly = makePolyRibbon(0.0, 0.0, 0.0);
+          let wMinX = Infinity;
+          let wMaxX = -Infinity;
+          let wMinY = Infinity;
+          let wMaxY = -Infinity;
+          for (const p of waterPoly) {
+            if (p.x < wMinX) wMinX = p.x;
+            if (p.x > wMaxX) wMaxX = p.x;
+            if (p.y < wMinY) wMinY = p.y;
+            if (p.y > wMaxY) wMaxY = p.y;
+          }
           if (streamTile) {
-            let minX = Infinity;
-            let maxX = -Infinity;
-            let minY = Infinity;
-            let maxY = -Infinity;
-            for (const p of waterPoly) {
-              if (p.x < minX) minX = p.x;
-              if (p.x > maxX) maxX = p.x;
-              if (p.y < minY) minY = p.y;
-              if (p.y > maxY) maxY = p.y;
-            }
             const waterTiling = new TilingSprite({
               texture: streamTile.texture,
-              width: Math.max(1, Math.ceil(maxX - minX)),
-              height: Math.max(1, Math.ceil(maxY - minY)),
+              width: Math.max(1, Math.ceil(wMaxX - wMinX)),
+              height: Math.max(1, Math.ceil(wMaxY - wMinY)),
             });
-            waterTiling.position.set(minX, minY);
+            waterTiling.position.set(wMinX, wMinY);
             const wtScale = streamTile.meta.tileScale ?? 0.65;
             waterTiling.tileScale.set(wtScale, wtScale);
             waterTiling.alpha = 0.95;
             const waterMask = new Graphics().poly(waterPoly).fill({ color: 0xffffff });
             waterTiling.mask = waterMask;
             creekLayers.push(waterMask, waterTiling);
-            this.creekWaterTilings.push({ tiling: waterTiling, speedX: isLava ? -12 : -24, speedY: isLava ? 8 : 16 });
+            this.creekWaterTilings.push({
+              tiling: waterTiling,
+              mask: waterMask,
+              speedX: isLava ? -12 : -24,
+              speedY: isLava ? 8 : 16,
+              minX: wMinX,
+              maxX: wMaxX,
+              minY: wMinY,
+              maxY: wMaxY,
+            });
           } else {
             creekG.poly(waterPoly).fill({ color: isLava ? 0xf59e0b : 0x7ed4df, alpha: 0.94 });
           }
@@ -838,7 +951,13 @@ export class IsoMapRenderer {
               shimmer.ellipse(sc.sx + 8, sc.sy - 2.5, 11, 2.8).fill({ color: 0xffffff, alpha: isLava ? 0.36 : 0.44 });
             }
           }
-          this.creekShimmer = shimmer;
+          this.creekShimmers.push({
+            node: shimmer,
+            minX: wMinX,
+            maxX: wMaxX,
+            minY: wMinY,
+            maxY: wMaxY,
+          });
           creekShimmers.push(shimmer);
           continue;
         }
@@ -900,23 +1019,23 @@ export class IsoMapRenderer {
           .fill({ color: 0x7fd2da, alpha: 0.94 });
 
         const waterPoly = makeCreekRibbon(0.0, 0.0, 0.0);
+        let wMinX = Infinity;
+        let wMaxX = -Infinity;
+        let wMinY = Infinity;
+        let wMaxY = -Infinity;
+        for (const p of waterPoly) {
+          if (p.x < wMinX) wMinX = p.x;
+          if (p.x > wMaxX) wMaxX = p.x;
+          if (p.y < wMinY) wMinY = p.y;
+          if (p.y > wMaxY) wMaxY = p.y;
+        }
         if (creekWaterTile) {
-          let minX = Infinity;
-          let maxX = -Infinity;
-          let minY = Infinity;
-          let maxY = -Infinity;
-          for (const p of waterPoly) {
-            if (p.x < minX) minX = p.x;
-            if (p.x > maxX) maxX = p.x;
-            if (p.y < minY) minY = p.y;
-            if (p.y > maxY) maxY = p.y;
-          }
           const waterTiling = new TilingSprite({
             texture: creekWaterTile.texture,
-            width: Math.max(1, Math.ceil(maxX - minX)),
-            height: Math.max(1, Math.ceil(maxY - minY)),
+            width: Math.max(1, Math.ceil(wMaxX - wMinX)),
+            height: Math.max(1, Math.ceil(wMaxY - wMinY)),
           });
-          waterTiling.position.set(minX, minY);
+          waterTiling.position.set(wMinX, wMinY);
           const wtScale = creekWaterTile.meta.tileScale ?? 0.65;
           waterTiling.tileScale.set(wtScale, wtScale);
           waterTiling.alpha = 0.95;
@@ -924,7 +1043,16 @@ export class IsoMapRenderer {
           waterTiling.mask = waterMask;
           creekLayers.push(waterMask, waterTiling);
           // Isometric downstream flow vector follows +Z -> screen (-ISO_HALF_W, +ISO_HALF_H)
-          this.creekWaterTilings.push({ tiling: waterTiling, speedX: -28, speedY: 14 });
+          this.creekWaterTilings.push({
+            tiling: waterTiling,
+            mask: waterMask,
+            speedX: -28,
+            speedY: 14,
+            minX: wMinX,
+            maxX: wMaxX,
+            minY: wMinY,
+            maxY: wMaxY,
+          });
         } else {
           creekG
             .poly(waterPoly)
@@ -954,7 +1082,13 @@ export class IsoMapRenderer {
             shimmer.ellipse(br.sx, br.sy, 10, 3).fill({ color: 0xf4feff, alpha: 0.22 });
           }
         }
-        this.creekShimmer = shimmer;
+        this.creekShimmers.push({
+          node: shimmer,
+          minX: wMinX,
+          maxX: wMaxX,
+          minY: wMinY,
+          maxY: wMaxY,
+        });
         creekShimmers.push(shimmer);
         continue;
       }
@@ -1230,29 +1364,38 @@ export class IsoMapRenderer {
           .fill({ color: 0x7fd2da, alpha: 0.94 });
 
         const waterPoly = makePondPoly(0.94);
+        let pMinX = Infinity;
+        let pMaxX = -Infinity;
+        let pMinY = Infinity;
+        let pMaxY = -Infinity;
+        for (const p of waterPoly) {
+          if (p.x < pMinX) pMinX = p.x;
+          if (p.x > pMaxX) pMaxX = p.x;
+          if (p.y < pMinY) pMinY = p.y;
+          if (p.y > pMaxY) pMaxY = p.y;
+        }
         if (creekWaterTile) {
-          let minX = Infinity;
-          let maxX = -Infinity;
-          let minY = Infinity;
-          let maxY = -Infinity;
-          for (const p of waterPoly) {
-            if (p.x < minX) minX = p.x;
-            if (p.x > maxX) maxX = p.x;
-            if (p.y < minY) minY = p.y;
-            if (p.y > maxY) maxY = p.y;
-          }
           const waterTiling = new TilingSprite({
             texture: creekWaterTile.texture,
-            width: Math.max(1, Math.ceil(maxX - minX)),
-            height: Math.max(1, Math.ceil(maxY - minY)),
+            width: Math.max(1, Math.ceil(pMaxX - pMinX)),
+            height: Math.max(1, Math.ceil(pMaxY - pMinY)),
           });
-          waterTiling.position.set(minX, minY);
+          waterTiling.position.set(pMinX, pMinY);
           waterTiling.tileScale.set(0.62, 0.62);
           waterTiling.alpha = 0.94;
           const waterMask = new Graphics().poly(waterPoly).fill({ color: 0xffffff });
           waterTiling.mask = waterMask;
           creekLayers.push(waterMask, waterTiling);
-          this.creekWaterTilings.push({ tiling: waterTiling, speedX: -10, speedY: 6 });
+          this.creekWaterTilings.push({
+            tiling: waterTiling,
+            mask: waterMask,
+            speedX: -10,
+            speedY: 6,
+            minX: pMinX,
+            maxX: pMaxX,
+            minY: pMinY,
+            maxY: pMaxY,
+          });
         } else {
           creekG.poly(waterPoly).fill({ color: 0x5cb3c9, alpha: 0.94 });
         }
@@ -1269,6 +1412,13 @@ export class IsoMapRenderer {
             .ellipse(sp.sx, sp.sy, i % 2 === 0 ? 18 : 12, i % 2 === 0 ? 4.5 : 3)
             .fill({ color: i % 2 === 0 ? 0xe8fbff : 0xffffff, alpha: i % 2 === 0 ? 0.28 : 0.4 });
         }
+        this.creekShimmers.push({
+          node: shimmer,
+          minX: pMinX,
+          maxX: pMaxX,
+          minY: pMinY,
+          maxY: pMaxY,
+        });
         creekShimmers.push(shimmer);
         continue;
       }
@@ -1575,7 +1725,7 @@ export class IsoMapRenderer {
           .fill({ color: 0x1d3428, alpha: 0.032 });
         cg.position.set(cx, cy);
         this.ambientLayer.addChild(cg);
-        this.cloudShadows.push({ node: cg, baseX: cx, baseY: cy, speed, span: 6800 });
+        this.cloudShadows.push({ node: cg, baseX: cx, baseY: cy, speed, span: 6800, rw, rh });
       }
 
       // Ground micro-decals: fallen peach petals, autumn maple leaves & subtle path stepping stones
@@ -1987,7 +2137,7 @@ export class IsoMapRenderer {
             .circle(64, 8, 5)
             .fill({ color: 0xe6fbff, alpha: 0.72 });
           container.addChild(splashG);
-          this.waterwheelEffects.push({ splashG });
+          this.waterwheelEffects.push({ splashG, sx: scr.sx, sy: scr.sy });
         }
       }
       this.cullables.push({ node: container, sx: scr.sx, sy: scr.sy, pad: 360 });
@@ -2074,7 +2224,7 @@ export class IsoMapRenderer {
         .ellipse(0, -60, 4.2, 8.5)
         .fill({ color: 0xffffff, alpha: 0.82 });
       container.addChild(wisps);
-      this.teleportCircles.push({ ringOuter, ringInner, wisps });
+      this.teleportCircles.push({ ringOuter, ringInner, wisps, sx: scr.sx, sy: scr.sy });
 
       if (prop.label) {
         const lbl = new Text({
@@ -2107,7 +2257,7 @@ export class IsoMapRenderer {
         halo.circle(0, -56, 34).fill({ color: 0xffd27a, alpha: 0.14 });
         halo.circle(0, -56, 18).fill({ color: 0xffe8a6, alpha: 0.22 });
         container.addChild(halo, sp);
-        this.lanternHalos.push({ g: halo, phase: prop.x * 0.21 + prop.z * 0.37 });
+        this.lanternHalos.push({ g: halo, phase: prop.x * 0.21 + prop.z * 0.37, sx: scr.sx, sy: scr.sy });
       } else {
         const tex = this.registry.getPropTexture('lantern');
         if (tex) {
@@ -2640,15 +2790,20 @@ export class IsoMapRenderer {
     }
     const scr = worldToIsoScreen(target.x, target.z);
     const pulse = 1 + Math.sin(nowSec * 5.2) * 0.07;
+    const geomKey = `${target.radius.toFixed(3)}:${target.color}`;
+    if (geomKey !== this.targetRingGeomKey) {
+      this.targetRingGeomKey = geomKey;
+      this.targetRing.clear();
+      this.targetRing
+        .ellipse(0, 0, target.radius * 22, target.radius * 11)
+        .stroke({ color: target.color, width: 2.5, alpha: 0.92 });
+      this.targetRing
+        .ellipse(0, 0, target.radius * 16, target.radius * 8)
+        .fill({ color: target.color, alpha: 0.14 });
+    }
     this.targetRing.visible = true;
     this.targetRing.position.set(scr.sx, scr.sy);
-    this.targetRing.clear();
-    this.targetRing
-      .ellipse(0, 0, target.radius * 22 * pulse, target.radius * 11 * pulse)
-      .stroke({ color: target.color, width: 2.5, alpha: 0.92 });
-    this.targetRing
-      .ellipse(0, 0, target.radius * 16 * pulse, target.radius * 8 * pulse)
-      .fill({ color: target.color, alpha: 0.14 });
+    this.targetRing.scale.set(pulse);
   }
 
   update(
@@ -2661,33 +2816,131 @@ export class IsoMapRenderer {
     playerSx?: number,
     playerSy?: number,
   ): void {
-    // Animate chunked hand-painted terrain streaming, creek water, shimmer, cloud shadows, teleport rune circles, and waterwheel splash foam
+    // Animate chunked hand-painted terrain streaming
     this.chunkedTerrain?.updateViewport(viewMinX, viewMaxX, viewMinY, viewMaxY, dt);
-    for (const cw of this.creekWaterTilings) {
-      cw.tiling.tilePosition.x += cw.speedX * dt;
-      cw.tiling.tilePosition.y += cw.speedY * dt;
+
+    // Disable base grass stencil mask when viewport is safely inside the world diamond
+    if (this.baseGrassTiling && this.baseGrassMask) {
+      const inside = isViewportInsideIsoDiamond(
+        viewMinX,
+        viewMaxX,
+        viewMinY,
+        viewMaxY,
+        this.baseGrassHalfExtent,
+        4,
+      );
+      if (inside) {
+        if (this.baseGrassTiling.mask !== null) {
+          this.baseGrassTiling.mask = null;
+          this.baseGrassMask.visible = false;
+        }
+      } else if (this.baseGrassTiling.mask !== this.baseGrassMask) {
+        this.baseGrassTiling.mask = this.baseGrassMask;
+        this.baseGrassMask.visible = true;
+      }
     }
-    if (this.creekShimmer) {
-      this.creekShimmer.alpha = 0.68 + Math.sin(nowSec * 2.2) * 0.16;
-      this.creekShimmer.position.y = Math.sin(nowSec * 1.4) * 3;
+
+    // Frustum-cull stencil-masked ground decals (roads, plazas, biomes, terraces)
+    for (const gd of this.groundCullables) {
+      const vis = intersectsIsoViewBounds(
+        gd.minX,
+        gd.maxX,
+        gd.minY,
+        gd.maxY,
+        viewMinX,
+        viewMaxX,
+        viewMinY,
+        viewMaxY,
+        160,
+      );
+      if (gd.node.visible !== vis) {
+        gd.node.visible = vis;
+        if (gd.mask) gd.mask.visible = vis;
+      }
+    }
+
+    // Frustum-cull creek water tilings & shimmers
+    for (const cw of this.creekWaterTilings) {
+      const vis = intersectsIsoViewBounds(
+        cw.minX,
+        cw.maxX,
+        cw.minY,
+        cw.maxY,
+        viewMinX,
+        viewMaxX,
+        viewMinY,
+        viewMaxY,
+        180,
+      );
+      if (cw.tiling.visible !== vis) {
+        cw.tiling.visible = vis;
+        cw.mask.visible = vis;
+      }
+      if (vis) {
+        cw.tiling.tilePosition.x += cw.speedX * dt;
+        cw.tiling.tilePosition.y += cw.speedY * dt;
+      }
+    }
+    for (const sh of this.creekShimmers) {
+      const vis = intersectsIsoViewBounds(
+        sh.minX,
+        sh.maxX,
+        sh.minY,
+        sh.maxY,
+        viewMinX,
+        viewMaxX,
+        viewMinY,
+        viewMaxY,
+        180,
+      );
+      if (sh.node.visible !== vis) {
+        sh.node.visible = vis;
+      }
+      if (vis) {
+        sh.node.alpha = 0.68 + Math.sin(nowSec * 2.2) * 0.16;
+        sh.node.position.y = Math.sin(nowSec * 1.4) * 3;
+      }
     }
     for (const cs of this.cloudShadows) {
       const offset = ((nowSec * cs.speed) % cs.span) - cs.span * 0.5;
-      cs.node.position.set(cs.baseX + offset, cs.baseY + offset * 0.35);
+      const cx = cs.baseX + offset;
+      const cy = cs.baseY + offset * 0.35;
+      const vis =
+        cx + cs.rw + 180 >= viewMinX &&
+        cx - cs.rw - 180 <= viewMaxX &&
+        cy + cs.rh + 180 >= viewMinY &&
+        cy - cs.rh - 180 <= viewMaxY;
+      cs.node.visible = vis;
+      if (vis) {
+        cs.node.position.set(cx, cy);
+      }
     }
     for (const lh of this.lanternHalos) {
+      const vis =
+        lh.sx + 220 >= viewMinX &&
+        lh.sx - 220 <= viewMaxX &&
+        lh.sy + 220 >= viewMinY &&
+        lh.sy - 220 <= viewMaxY;
+      lh.g.visible = vis;
+      if (!vis) continue;
       lh.g.alpha = 0.78 + Math.sin(nowSec * 3.2 + lh.phase) * 0.22;
       lh.g.scale.set(0.95 + Math.sin(nowSec * 2.4 + lh.phase) * 0.06);
     }
     for (const p of this.ambientParticles) {
       p.life += dt;
       if (p.life >= p.maxLife) p.life -= p.maxLife;
-      const t = p.life / p.maxLife;
       const sway = Math.sin(nowSec * 2.1 + p.phase) * (p.kind === 'smoke' ? 14 : 26);
-      p.g.position.set(
-        p.originX + p.vx * p.life + sway,
-        p.originY + p.vy * p.life,
-      );
+      const px = p.originX + p.vx * p.life + sway;
+      const py = p.originY + p.vy * p.life;
+      const vis =
+        px + 180 >= viewMinX &&
+        px - 180 <= viewMaxX &&
+        py + 180 >= viewMinY &&
+        py - 180 <= viewMaxY;
+      p.g.visible = vis;
+      if (!vis) continue;
+      const t = p.life / p.maxLife;
+      p.g.position.set(px, py);
       if (p.kind === 'smoke') {
         p.g.scale.set(0.55 + t * 1.45);
         p.g.alpha = (1 - t) * 0.45;
@@ -2702,6 +2955,14 @@ export class IsoMapRenderer {
       }
     }
     for (const tc of this.teleportCircles) {
+      if (
+        tc.sx + 240 < viewMinX ||
+        tc.sx - 240 > viewMaxX ||
+        tc.sy + 240 < viewMinY ||
+        tc.sy - 240 > viewMaxY
+      ) {
+        continue;
+      }
       const pulse = 0.97 + Math.sin(nowSec * 3.1) * 0.04;
       tc.ringOuter.scale.set(pulse);
       tc.ringInner.alpha = 0.72 + Math.sin(nowSec * 4.6) * 0.28;
@@ -2709,6 +2970,14 @@ export class IsoMapRenderer {
       tc.wisps.alpha = 0.72 + Math.cos(nowSec * 3.4) * 0.25;
     }
     for (const ww of this.waterwheelEffects) {
+      if (
+        ww.sx + 240 < viewMinX ||
+        ww.sx - 240 > viewMaxX ||
+        ww.sy + 240 < viewMinY ||
+        ww.sy - 240 > viewMaxY
+      ) {
+        continue;
+      }
       ww.splashG.alpha = 0.62 + Math.sin(nowSec * 6.5) * 0.26;
       ww.splashG.scale.set(0.95 + Math.sin(nowSec * 5.2) * 0.06);
     }
