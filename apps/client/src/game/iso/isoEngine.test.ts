@@ -1,6 +1,15 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Container, Texture } from 'pixi.js';
-import { BLADE_SKILL_ORDER, isSelfCenteredAoeSkill, worldToIsoScreen } from '@inksnow/shared';
+import {
+  BLADE_SKILL_ORDER,
+  MAP_ORDER,
+  MONSTER_TEMPLATES,
+  getNpcsForMap,
+  isSelfCenteredAoeSkill,
+  worldToIsoScreen,
+} from '@inksnow/shared';
 import {
   MONSTER_DEATH_FADE_MS,
   MONSTER_DEATH_HOLD_MS,
@@ -1426,5 +1435,39 @@ describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
     expect(groundContainer.children.length).toBe(0);
     expect(sharedTex.destroyed).toBe(false);
     layer.dispose();
+  });
+
+  it('ships complete 2D hand-painted assets and manifests for all 11 maps, 56 NPCs, and 45 monsters', () => {
+    const publicDir = resolve(process.cwd(), 'public');
+    const isoDir = resolve(publicDir, 'assets/iso');
+    const npcManifest = JSON.parse(readFileSync(resolve(isoDir, 'npcs/npcs_manifest.json'), 'utf8')) as Record<
+      string,
+      { image: string }
+    >;
+    const monsterManifest = JSON.parse(
+      readFileSync(resolve(isoDir, 'monsters/monsters_manifest.json'), 'utf8'),
+    ) as Record<string, { image: string }>;
+
+    expect(MAP_ORDER.length).toBe(11);
+    for (const mapId of MAP_ORDER) {
+      expect(existsSync(resolve(isoDir, `maps/${mapId}.json`)), `missing maps/${mapId}.json`).toBe(true);
+      expect(existsSync(resolve(isoDir, `ui/${mapId}_map.png`)), `missing ui/${mapId}_map.png`).toBe(true);
+    }
+
+    const allNpcs = MAP_ORDER.flatMap((m) => getNpcsForMap(m));
+    expect(allNpcs.length).toBe(56);
+    for (const npc of allNpcs) {
+      const entry = npcManifest[npc.id];
+      expect(entry, `NPC ${npc.id} missing in npcs_manifest.json`).toBeTruthy();
+      expect(existsSync(resolve(publicDir, entry.image.replace(/^\.\//, ''))), `missing ${entry.image}`).toBe(true);
+    }
+
+    const monsterIds = Object.keys(MONSTER_TEMPLATES);
+    expect(monsterIds.length).toBe(45);
+    for (const mid of monsterIds) {
+      const entry = monsterManifest[mid];
+      expect(entry, `Monster ${mid} missing in monsters_manifest.json`).toBeTruthy();
+      expect(existsSync(resolve(publicDir, entry.image.replace(/^\.\//, ''))), `missing ${entry.image}`).toBe(true);
+    }
   });
 });

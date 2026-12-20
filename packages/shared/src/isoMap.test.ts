@@ -3,6 +3,7 @@ import {
   IsoCellFlag,
   IsoNavGrid,
   ITEM_TEMPLATES,
+  MAP_ORDER,
   MONSTER_TEMPLATES,
   TAOXI_BRIDGES,
   TAOXI_CREEK_HALF_WIDTH,
@@ -11,6 +12,7 @@ import {
   buildIsoMapData,
   getMapRiverPolyline,
   getMapRiverSpec,
+  getMapStaticColliders,
   getNpcsForMap,
   getPolylineNearest,
   getSpawnZonesForMap,
@@ -364,66 +366,107 @@ describe('@inksnow/shared isoMap projection & A* navigation', () => {
     }
   });
 
-  it('validates 03 cuisong_forest, 04 redmaple_valley, and 05 waterfall_plank rivers, bridges, NPC clearance, A* routes, and 6-sect drops', () => {
+  it('validates all 11 maps (01-11) colliders, NPCs, rivers/bridges, A* boss routes, and 03-11 6-sect drops', () => {
+    expect(MAP_ORDER.length).toBe(11);
+    let totalNpcs = 0;
+    const allSects = ['blade', 'sword', 'spear', 'medic', 'bow', 'twinblade'] as const;
+
     const cases: Array<{
-      mapId: 'cuisong_forest' | 'redmaple_valley' | 'waterfall_plank';
+      mapId: (typeof MAP_ORDER)[number];
       bossTargets: ReadonlyArray<[number, number]>;
-      waterSample: [number, number];
+      waterSample?: [number, number];
+      requireSixSects: boolean;
     }> = [
+      { mapId: 'starter_village', bossTargets: [], requireSixSects: true },
+      { mapId: 'taoxi_road', bossTargets: [], requireSixSects: true },
       {
         mapId: 'cuisong_forest',
-        bossTargets: [
-          [-185, 185],
-          [185, 185],
-        ],
+        bossTargets: [[-185, 185], [185, 185]],
         waterSample: [152, 42],
+        requireSixSects: true,
       },
       {
         mapId: 'redmaple_valley',
-        bossTargets: [
-          [-155, -196],
-          [155, -196],
-        ],
+        bossTargets: [[-155, -196], [155, -196]],
         waterSample: [-165, 102],
+        requireSixSects: true,
       },
       {
         mapId: 'waterfall_plank',
-        bossTargets: [
-          [-155, -196],
-          [155, -196],
-        ],
+        bossTargets: [[-155, -196], [155, -196]],
         waterSample: [-170, 162],
+        requireSixSects: true,
+      },
+      {
+        mapId: 'bamboo_mist',
+        bossTargets: [[-185, -185], [185, 185]],
+        waterSample: [-168, 46],
+        requireSixSects: true,
+      },
+      {
+        mapId: 'herb_marsh',
+        bossTargets: [[-185, 185], [185, -185]],
+        waterSample: [-162, 110],
+        requireSixSects: true,
+      },
+      {
+        mapId: 'crimson_forge',
+        bossTargets: [[-155, -196], [155, -196]],
+        waterSample: [-165, 72],
+        requireSixSects: true,
+      },
+      {
+        mapId: 'snowlisten_pass',
+        bossTargets: [[-155, -196], [155, -196]],
+        requireSixSects: true,
+      },
+      {
+        mapId: 'snow_summit',
+        bossTargets: [[-155, -196], [155, -196]],
+        waterSample: [-165, 72],
+        requireSixSects: true,
+      },
+      {
+        mapId: 'paragon_realm',
+        bossTargets: [[0, -89]],
+        waterSample: [-96, 39],
+        requireSixSects: true,
       },
     ];
-
-    const allSects = ['blade', 'sword', 'spear', 'medic', 'bow', 'twinblade'] as const;
 
     for (const tc of cases) {
       const cfg = WORLD_MAPS[tc.mapId];
       const data = buildIsoMapData(tc.mapId);
       const nav = new IsoNavGrid(data);
-      const river = getMapRiverSpec(tc.mapId)!;
-      const poly = getMapRiverPolyline(tc.mapId)!;
 
-      // All NPCs and spawnPoint stay completely clear of static colliders & walkable
-      expect(isPointInsideStaticCollider(tc.mapId, cfg.spawnPoint.x, cfg.spawnPoint.z)).toBe(false);
-      expect(nav.isWalkable(cfg.spawnPoint.x, cfg.spawnPoint.z)).toBe(true);
-      for (const npc of getNpcsForMap(tc.mapId)) {
+      // Every map owns bespoke static colliders
+      expect(getMapStaticColliders(tc.mapId).length, `${tc.mapId} static colliders`).toBeGreaterThan(0);
+
+      // SpawnPoint and all NPCs stay clear of static colliders & walkable
+      expect(isPointInsideStaticCollider(tc.mapId, cfg.spawnPoint.x, cfg.spawnPoint.z), `${tc.mapId} spawn collider`).toBe(false);
+      expect(nav.isWalkable(cfg.spawnPoint.x, cfg.spawnPoint.z), `${tc.mapId} spawn walkable`).toBe(true);
+      const npcs = getNpcsForMap(tc.mapId);
+      totalNpcs += npcs.length;
+      for (const npc of npcs) {
         expect(isPointInsideStaticCollider(tc.mapId, npc.x, npc.z), `${tc.mapId} NPC ${npc.id}`).toBe(false);
         expect(nav.isWalkable(npc.x, npc.z), `${tc.mapId} NPC ${npc.id} walkable`).toBe(true);
       }
 
       // River water blocks walking while bridge decks remain walkable
-      const sample = getPolylineNearest(poly, tc.waterSample[0], tc.waterSample[1], river.halfWidth);
-      expect(sample.inWater).toBe(true);
-      expect((nav.getFlag(sample.cx, sample.cz) & IsoCellFlag.WATER) === IsoCellFlag.WATER).toBe(true);
-      expect(nav.isWalkable(sample.cx, sample.cz)).toBe(false);
+      const river = getMapRiverSpec(tc.mapId);
+      const poly = getMapRiverPolyline(tc.mapId);
+      if (river && poly && tc.waterSample) {
+        const sample = getPolylineNearest(poly, tc.waterSample[0], tc.waterSample[1], river.halfWidth);
+        expect(sample.inWater, `${tc.mapId} water sample`).toBe(true);
+        expect((nav.getFlag(sample.cx, sample.cz) & IsoCellFlag.WATER) === IsoCellFlag.WATER, `${tc.mapId} water flag`).toBe(true);
+        expect(nav.isWalkable(sample.cx, sample.cz), `${tc.mapId} water blocked`).toBe(false);
 
-      for (const br of river.bridges) {
-        expect(nav.isWalkable(br.x, br.z), `${tc.mapId} bridge ${br.id}`).toBe(true);
+        for (const br of river.bridges) {
+          expect(nav.isWalkable(br.x, br.z), `${tc.mapId} bridge ${br.id}`).toBe(true);
+        }
       }
 
-      // A* routes cleanly from spawnPoint to both boss arenas
+      // A* routes cleanly from spawnPoint to all boss arenas
       for (const [bx, bz] of tc.bossTargets) {
         const path = nav.findPath(cfg.spawnPoint.x, cfg.spawnPoint.z, bx, bz, 6000);
         expect(path.length, `${tc.mapId} path to (${bx},${bz})`).toBeGreaterThanOrEqual(1);
@@ -432,19 +475,27 @@ describe('@inksnow/shared isoMap projection & A* navigation', () => {
         }
       }
 
-      // Full 6-sect drop coverage across the map's spawn-zone monsters
+      // All dropped item IDs (including itemPool) exist; all 11 maps cover all 6 sects
       const droppedSects = new Set<string>();
       for (const zone of getSpawnZonesForMap(tc.mapId)) {
         const tpl = MONSTER_TEMPLATES[zone.monsterId];
+        expect(tpl, `${tc.mapId} monster template ${zone.monsterId}`).toBeTruthy();
         if (!tpl) continue;
         for (const d of tpl.drops) {
-          const item = ITEM_TEMPLATES[d.itemId];
-          if (item?.sectReq) droppedSects.add(item.sectReq);
+          for (const itemId of d.itemPool ?? [d.itemId]) {
+            const item = ITEM_TEMPLATES[itemId];
+            expect(item, `${tc.mapId} ${tpl.id} missing item ${itemId}`).toBeTruthy();
+            if (item?.sectReq) droppedSects.add(item.sectReq);
+          }
         }
       }
-      for (const s of allSects) {
-        expect(droppedSects.has(s), `${tc.mapId} missing drop for sect ${s}`).toBe(true);
+      if (tc.requireSixSects) {
+        for (const s of allSects) {
+          expect(droppedSects.has(s), `${tc.mapId} missing drop for sect ${s}`).toBe(true);
+        }
       }
     }
+
+    expect(totalNpcs).toBe(56);
   });
 });
