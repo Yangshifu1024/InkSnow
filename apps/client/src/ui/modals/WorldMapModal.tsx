@@ -12,19 +12,25 @@ import { zoneClient } from '../../net/colyseusClient.js';
 import { useHudStore } from '../../state/hudStore.js';
 import { ModalFrame, SealStamp } from '../components/WuxiaChrome.js';
 import {
+  CALIBRATED_2TO1_MAPS,
   buildProjectedNavPath,
+  computeCalibratedImageRect,
   formatCompassDirection,
   getIsoMapPixelsPerMeter,
   isoMapPointToWorld,
+  isoMapPointToWorld2To1,
   worldBoundsToIsoDiamondPoints,
   worldRectToIsoPolygonPoints,
   worldToIsoMapPoint,
+  worldToIsoMapPoint2To1,
   yawToIsoMapHeadingDeg,
   yawToMapHeadingDeg,
 } from '../components/mapProjection.js';
 
 const LARGE_MAP_SIZE = 500;
 const LARGE_MAP_HALF = LARGE_MAP_SIZE / 2;
+const LARGE_MAP_2TO1_W = 640;
+const LARGE_MAP_2TO1_H = 320;
 
 const HAND_PAINTED_MAPS: Partial<Record<MapId, string>> = {
   starter_village: './assets/iso/ui/starter_village_map.png',
@@ -58,13 +64,13 @@ interface RegionPlaqueDef {
 }
 
 const STARTER_VILLAGE_PLAQUES: RegionPlaqueDef[] = [
-  { id: 'pl_bull_nw', label: '西北荒坡', levelText: 'Lv.10', x: -222, z: -222, tone: 'vermilion' },
-  { id: 'pl_wolf_w', label: '西苍松林', levelText: 'Lv.8', x: -242, z: -48, tone: 'vermilion' },
-  { id: 'pl_fox_n', label: '北郊枫林', levelText: 'Lv.4', x: 14, z: -194, tone: 'gold' },
-  { id: 'pl_bull_ne', label: '东北石坪', levelText: 'Lv.10', x: 230, z: -235, tone: 'vermilion' },
-  { id: 'pl_boar_sw', label: '西南竹林', levelText: 'Lv.6', x: -228, z: 205, tone: 'jade' },
-  { id: 'pl_toad_s', label: '南门湿地', levelText: 'Lv.1', x: -6, z: 162, tone: 'jade' },
-  { id: 'pl_boar_se', label: '东桥竹林', levelText: 'Lv.6', x: 230, z: 196, tone: 'jade' },
+  { id: 'pl_bull_nw', label: '西北荒坡', levelText: 'Lv.10', x: -242, z: -242, tone: 'vermilion' },
+  { id: 'pl_wolf_w', label: '西苍松林', levelText: 'Lv.8', x: -248, z: -48, tone: 'vermilion' },
+  { id: 'pl_fox_n', label: '北郊枫林', levelText: 'Lv.4', x: 0, z: -216, tone: 'gold' },
+  { id: 'pl_bull_ne', label: '东北石坪', levelText: 'Lv.10', x: 240, z: -240, tone: 'vermilion' },
+  { id: 'pl_boar_sw', label: '西南竹林', levelText: 'Lv.6', x: -248, z: 224, tone: 'jade' },
+  { id: 'pl_toad_s', label: '南门湿地', levelText: 'Lv.1', x: 24, z: 224, tone: 'jade' },
+  { id: 'pl_boar_se', label: '东桥竹林', levelText: 'Lv.6', x: 274, z: 120, tone: 'jade' },
 ];
 
 const TAOXI_ROAD_PLAQUES: RegionPlaqueDef[] = [
@@ -161,14 +167,14 @@ const REGION_PLAQUES_BY_MAP: Partial<Record<MapId, RegionPlaqueDef[]>> = {
 
 // 将各域安全营地 NPC 姓名错落排布在安全区内外缘（带细引线），彻底杜绝相互遮挡
 const NPC_LABEL_POSITIONS: Record<string, { dx: number; dy: number; anchor?: 'start' | 'middle' | 'end' }> = {
-  shen_qingya: { dx: 0, dy: -52, anchor: 'middle' },
-  gu_qingchuan: { dx: -52, dy: -40, anchor: 'end' },
-  su_jinniang: { dx: -58, dy: -16, anchor: 'end' },
-  tie_qianchui: { dx: -56, dy: 8, anchor: 'end' },
-  liu_ruyan: { dx: -44, dy: 34, anchor: 'end' },
-  lie_qianshan: { dx: 52, dy: -40, anchor: 'start' },
-  shen_xingyuan: { dx: 56, dy: -14, anchor: 'start' },
-  qian_manguan: { dx: 54, dy: 14, anchor: 'start' },
+  shen_qingya: { dx: 0, dy: -38, anchor: 'middle' },
+  gu_qingchuan: { dx: -44, dy: -22, anchor: 'end' },
+  su_jinniang: { dx: -48, dy: -4, anchor: 'end' },
+  tie_qianchui: { dx: -44, dy: 16, anchor: 'end' },
+  liu_ruyan: { dx: 24, dy: 24, anchor: 'start' },
+  lie_qianshan: { dx: 44, dy: -28, anchor: 'start' },
+  shen_xingyuan: { dx: 46, dy: -6, anchor: 'start' },
+  qian_manguan: { dx: 42, dy: 14, anchor: 'start' },
   // 02 桃溪古道
   lu_feiyu: { dx: 0, dy: -36, anchor: 'middle' },
   hua_xiaoman: { dx: 42, dy: -16, anchor: 'start' },
@@ -260,10 +266,24 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
 
   if (!self) return null;
 
-  const paintedMapUrl = HAND_PAINTED_MAPS[mapId];
-  const isoScale = getIsoMapPixelsPerMeter(mapCfg.halfExtent, LARGE_MAP_SIZE);
+  const calibrated2To1 = CALIBRATED_2TO1_MAPS[mapId];
+  const paintedMapUrl = calibrated2To1?.url ?? HAND_PAINTED_MAPS[mapId];
+  const svgW = calibrated2To1 ? LARGE_MAP_2TO1_W : LARGE_MAP_SIZE;
+  const svgH = calibrated2To1 ? LARGE_MAP_2TO1_H : LARGE_MAP_SIZE;
+  const isoScale = getIsoMapPixelsPerMeter(mapCfg.halfExtent, svgW);
   const project = (x: number, z: number) =>
-    worldToIsoMapPoint(x, z, mapCfg.halfExtent, LARGE_MAP_SIZE);
+    calibrated2To1
+      ? worldToIsoMapPoint2To1(x, z, mapCfg.halfExtent, LARGE_MAP_2TO1_W)
+      : worldToIsoMapPoint(x, z, mapCfg.halfExtent, LARGE_MAP_SIZE);
+  const paintedRect2To1 = calibrated2To1
+    ? computeCalibratedImageRect(
+        -LARGE_MAP_2TO1_W / 2,
+        LARGE_MAP_2TO1_W / 2,
+        -LARGE_MAP_2TO1_H / 2,
+        LARGE_MAP_2TO1_H / 2,
+        calibrated2To1.uv,
+      )
+    : null;
 
   const selfMapPt = project(coords.x, coords.z);
   const selfIsoHeadingDeg = yawToIsoMapHeadingDeg(playerYaw);
@@ -290,11 +310,11 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
 
   const clientPointToWorld = (e: React.MouseEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const svgX =
-      ((e.clientX - rect.left) / Math.max(1, rect.width)) * LARGE_MAP_SIZE - LARGE_MAP_HALF;
-    const svgY =
-      ((e.clientY - rect.top) / Math.max(1, rect.height)) * LARGE_MAP_SIZE - LARGE_MAP_HALF;
-    return isoMapPointToWorld(svgX, svgY, mapCfg.halfExtent, LARGE_MAP_SIZE);
+    const svgX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * svgW - svgW / 2;
+    const svgY = ((e.clientY - rect.top) / Math.max(1, rect.height)) * svgH - svgH / 2;
+    return calibrated2To1
+      ? isoMapPointToWorld2To1(svgX, svgY, mapCfg.halfExtent, LARGE_MAP_2TO1_W)
+      : isoMapPointToWorld(svgX, svgY, mapCfg.halfExtent, LARGE_MAP_SIZE);
   };
 
   return (
@@ -366,7 +386,7 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
               </span>
 
               <svg
-                viewBox={`${-LARGE_MAP_HALF} ${-LARGE_MAP_HALF} ${LARGE_MAP_SIZE} ${LARGE_MAP_SIZE}`}
+                viewBox={`${-svgW / 2} ${-svgH / 2} ${svgW} ${svgH}`}
                 onClick={(e) => {
                   const pt = clientPointToWorld(e);
                   navigateTo(pt.x, pt.z);
@@ -379,7 +399,7 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                   });
                 }}
                 onPointerLeave={() => setHoverWorld(null)}
-                className="aspect-square h-full w-full max-h-full max-w-full cursor-crosshair"
+                className={`${calibrated2To1 ? 'aspect-[2/1]' : 'aspect-square'} h-full w-full max-h-full max-w-full cursor-crosshair`}
               >
                 <defs>
                   <linearGradient id="worldMapFacingCone" x1="0" y1="0" x2="0" y2="-1">
@@ -400,10 +420,10 @@ export function WorldMapModal({ onMoveToWorld }: WorldMapModalProps) {
                   /* 1:1 真实坐标对齐的青绿山水手绘宣纸舆图底图 */
                   <image
                     href={paintedMapUrl}
-                    x={-LARGE_MAP_HALF}
-                    y={-LARGE_MAP_HALF}
-                    width={LARGE_MAP_SIZE}
-                    height={LARGE_MAP_SIZE}
+                    x={paintedRect2To1 ? paintedRect2To1.x : -LARGE_MAP_HALF}
+                    y={paintedRect2To1 ? paintedRect2To1.y : -LARGE_MAP_HALF}
+                    width={paintedRect2To1 ? paintedRect2To1.w : LARGE_MAP_SIZE}
+                    height={paintedRect2To1 ? paintedRect2To1.h : LARGE_MAP_SIZE}
                     preserveAspectRatio="none"
                     className="pointer-events-none"
                   />

@@ -13,7 +13,12 @@ describe('questNavHelper', () => {
     expect(hasQuestObjectiveNavOnMap(obj, 'starter_village')).toBe(true);
 
     const target = resolveQuestObjectiveNavTarget(obj, 'starter_village', { x: 0, z: 0 });
-    const toadZone = getSpawnZonesForMap('starter_village').find((z) => z.monsterId === 'toad')!;
+    const toadZones = getSpawnZonesForMap('starter_village').filter((z) => z.monsterId === 'toad');
+    const toadZone = toadZones.reduce((best, cur) => {
+      const bd = Math.hypot((best.xMin + best.xMax) * 0.5, (best.zMin + best.zMax) * 0.5);
+      const cd = Math.hypot((cur.xMin + cur.xMax) * 0.5, (cur.zMin + cur.zMax) * 0.5);
+      return cd < bd ? cur : best;
+    });
     expect(target).not.toBeNull();
     expect(target!.x).toBeCloseTo((toadZone.xMin + toadZone.xMax) * 0.5, 1);
     expect(target!.z).toBeCloseTo((toadZone.zMin + toadZone.zMax) * 0.5, 1);

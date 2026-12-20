@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { isoScreenDirToWorld } from '@inksnow/shared';
 import {
+  DEFAULT_2TO1_DIAMOND_UV,
   buildProjectedNavPath,
+  computeCalibratedImageRect,
   getIsoMapPixelsPerMeter,
   isoMapPointToWorld,
+  isoMapPointToWorld2To1,
   isoRadarPointToWorld,
+  isoRadarPointToWorld2To1,
   worldToIsoMapPoint,
+  worldToIsoMapPoint2To1,
   worldToIsoRadarPoint,
+  worldToIsoRadarPoint2To1,
   yawToIsoMapHeadingDeg,
 } from './mapProjection.js';
 
@@ -125,5 +131,27 @@ describe('@inksnow/client 2.5D isometric map projection', () => {
     expect(multi!.points).toHaveLength(4);
     expect(multi!.dest).toEqual(projectRadar(-10, 30));
     expect(multi!.pointsAttr.split(' ')).toHaveLength(4);
+  });
+
+  it('round-trips strict 2:1 isometric map & radar projections and calibrates margin rects', () => {
+    const mapPt = worldToIsoMapPoint2To1(64, -128, 320, 640);
+    // 2:1 aspect: vertical component is half of the 1:1 diamond projection
+    const mapPt1To1 = worldToIsoMapPoint(64, -128, 320, 640);
+    expect(mapPt.mx).toBeCloseTo(mapPt1To1.mx, 5);
+    expect(mapPt.my).toBeCloseTo(mapPt1To1.my * 0.5, 5);
+    const mapBack = isoMapPointToWorld2To1(mapPt.mx, mapPt.my, 320, 640);
+    expect(mapBack.x).toBeCloseTo(64, 5);
+    expect(mapBack.z).toBeCloseTo(-128, 5);
+
+    const radarPt = worldToIsoRadarPoint2To1(40, -18, 12, 16, 130, 166);
+    const radarBack = isoRadarPointToWorld2To1(radarPt.mx, radarPt.my, 12, 16, 130, 166, 320);
+    expect(radarBack.x).toBeCloseTo(40, 5);
+    expect(radarBack.z).toBeCloseTo(-18, 5);
+
+    const rect = computeCalibratedImageRect(-320, 320, -160, 160, DEFAULT_2TO1_DIAMOND_UV);
+    expect(rect.x + DEFAULT_2TO1_DIAMOND_UV.left[0] * rect.w).toBeCloseTo(-320, 5);
+    expect(rect.x + DEFAULT_2TO1_DIAMOND_UV.right[0] * rect.w).toBeCloseTo(320, 5);
+    expect(rect.y + DEFAULT_2TO1_DIAMOND_UV.top[1] * rect.h).toBeCloseTo(-160, 5);
+    expect(rect.y + DEFAULT_2TO1_DIAMOND_UV.bottom[1] * rect.h).toBeCloseTo(160, 5);
   });
 });

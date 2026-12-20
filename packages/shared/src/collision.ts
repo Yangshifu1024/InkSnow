@@ -41,53 +41,50 @@ export type MapStaticCollider =
  * 数值均基于 2.5D 等距建筑 PNG 贴图石基轮廓与锚点反算标定。
  */
 export const STARTER_VILLAGE_BUILDING_COLLIDERS: readonly MapStaticCollider[] = [
-  // 7 座主城建筑石基（晴雪亭为圆形石台，驿站为八角石台）
-  { kind: 'box', id: 'sv_moxue_hall', minX: -8.0, maxX: 7.7, minZ: -60.5, maxZ: -48.3 },
-  { kind: 'box', id: 'sv_bailian_forge', minX: -60.5, maxX: -49.9, minZ: -9.2, maxZ: 4.4 },
-  { kind: 'box', id: 'sv_jubao_shop', minX: 47.7, maxX: 60.6, minZ: -7.4, maxZ: 2.8 },
-  { kind: 'box', id: 'sv_chunfeng_inn', minX: -51.9, maxX: -41.7, minZ: 37.8, maxZ: 50.3 },
-  { kind: 'box', id: 'sv_jinxiu_dye', minX: -51.0, maxX: -42.9, minZ: -47.5, maxZ: -37.2 },
-  { kind: 'circle', id: 'sv_yizhan_pavilion', x: 48.4, z: -43.6, radius: 5.8 },
-  { kind: 'circle', id: 'sv_gaze_pavilion', x: 44.2, z: 44.1, radius: 4.4 },
-  // 4 座城门左右翼墙与门墩（[-7.5,-1.9] 与 [1.9,7.5] 严丝合缝衔接围墙 ±6.4，中央 [-1.9,1.9] 拱门洞畅通）
-  { kind: 'box', id: 'gate_north_l', minX: -7.5, maxX: -1.9, minZ: -97.4, maxZ: -94.4 },
-  { kind: 'box', id: 'gate_north_r', minX: 1.9, maxX: 7.5, minZ: -97.4, maxZ: -94.6 },
-  { kind: 'box', id: 'gate_south_l', minX: -7.5, maxX: -1.9, minZ: 94.6, maxZ: 97.6 },
-  { kind: 'box', id: 'gate_south_r', minX: 1.9, maxX: 7.5, minZ: 94.6, maxZ: 97.4 },
-  { kind: 'box', id: 'gate_west_n', minX: -97.4, maxX: -94.6, minZ: -7.5, maxZ: -1.9 },
-  { kind: 'box', id: 'gate_west_s', minX: -97.4, maxX: -94.4, minZ: 1.9, maxZ: 7.5 },
-  { kind: 'box', id: 'gate_east_n', minX: 94.6, maxX: 97.4, minZ: -7.5, maxZ: -1.9 },
-  { kind: 'box', id: 'gate_east_s', minX: 94.6, maxX: 97.6, minZ: 1.9, maxZ: 7.5 },
-  // 南大道跨街月亮门左右实墙（中央拱门洞通透可通行）
-  { kind: 'box', id: 'moon_gate_l', minX: -6.1, maxX: -1.5, minZ: 58.3, maxZ: 59.7 },
-  { kind: 'box', id: 'moon_gate_r', minX: 1.5, maxX: 6.1, minZ: 58.3, maxZ: 59.7 },
-  // 城外边脊与荒坡环抱岩崖/乱石台/苍松峰（与 starter_village_map.png 及 isoMap.ts 1:1 绑定）
-  { kind: 'circle', id: 'cliff_nw_summit', x: -286, z: -284, radius: 12 },
-  { kind: 'circle', id: 'cliff_nw_inner', x: -262, z: -268, radius: 9 },
-  { kind: 'circle', id: 'cliff_nw_west', x: -280, z: -218, radius: 10 },
-  { kind: 'circle', id: 'cliff_nw_sw', x: -242, z: -172, radius: 8.5 },
-  { kind: 'circle', id: 'cliff_nw_north', x: -218, z: -282, radius: 10 },
-  { kind: 'circle', id: 'cliff_nw_ne', x: -172, z: -244, radius: 8.5 },
-  { kind: 'circle', id: 'plateau_ne_west', x: 212, z: -268, radius: 11 },
-  { kind: 'circle', id: 'plateau_ne_main', x: 282, z: -274, radius: 12 },
-  { kind: 'circle', id: 'plateau_ne_east', x: 282, z: -198, radius: 9.5 },
-  { kind: 'circle', id: 'peak_west_north', x: -300, z: -135, radius: 11 },
-  { kind: 'circle', id: 'peak_west_inner', x: -232, z: -132, radius: 9 },
-  { kind: 'circle', id: 'peak_west_south', x: -276, z: 42, radius: 10 },
-  { kind: 'circle', id: 'peak_west_mid', x: -300, z: 18, radius: 10 },
+  // 7 座主城建筑石基（与 starter_village_map_2to1.png 六大院落 1:1 像素标定）
+  { kind: 'box', id: 'sv_moxue_hall', minX: -74.5, maxX: -53.5, minZ: -118.0, maxZ: -102.0 },
+  { kind: 'box', id: 'sv_bailian_forge', minX: -114.0, maxX: -98.0, minZ: 60.0, maxZ: 76.0 },
+  { kind: 'box', id: 'sv_jubao_shop', minX: 45.5, maxX: 62.5, minZ: -64.0, maxZ: -48.0 },
+  { kind: 'box', id: 'sv_chunfeng_inn', minX: 19.5, maxX: 36.5, minZ: 88.0, maxZ: 104.0 },
+  { kind: 'box', id: 'sv_jinxiu_dye', minX: -125.0, maxX: -111.0, minZ: -65.0, maxZ: -51.0 },
+  { kind: 'circle', id: 'sv_yizhan_pavilion', x: 76, z: -140, radius: 6.8 },
+  { kind: 'circle', id: 'sv_gaze_pavilion', x: 88, z: 78, radius: 5.2 },
+  // 4 座城门左右翼墙与门墩（[-9.5,-2.4] 与 [2.4,9.5] 衔接八角围墙 ±8.4，中央 [-2.4,2.4] 拱门洞畅通）
+  { kind: 'box', id: 'gate_north_l', minX: -9.5, maxX: -2.4, minZ: -175.6, maxZ: -172.4 },
+  { kind: 'box', id: 'gate_north_r', minX: 2.4, maxX: 9.5, minZ: -175.6, maxZ: -172.4 },
+  { kind: 'box', id: 'gate_south_l', minX: -9.5, maxX: -2.4, minZ: 172.4, maxZ: 175.6 },
+  { kind: 'box', id: 'gate_south_r', minX: 2.4, maxX: 9.5, minZ: 172.4, maxZ: 175.6 },
+  { kind: 'box', id: 'gate_west_n', minX: -175.6, maxX: -172.4, minZ: -9.5, maxZ: -2.4 },
+  { kind: 'box', id: 'gate_west_s', minX: -175.6, maxX: -172.4, minZ: 2.4, maxZ: 9.5 },
+  { kind: 'box', id: 'gate_east_n', minX: 172.4, maxX: 175.6, minZ: -9.5, maxZ: -2.4 },
+  { kind: 'box', id: 'gate_east_s', minX: 172.4, maxX: 175.6, minZ: 2.4, maxZ: 9.5 },
+  // 东北驿站庭院月亮门左右实墙（中央 (60, -90) 拱门洞畅通）
+  { kind: 'box', id: 'moon_gate_l', minX: 53.5, maxX: 58.3, minZ: -91.0, maxZ: -89.0 },
+  { kind: 'box', id: 'moon_gate_r', minX: 61.7, maxX: 66.5, minZ: -91.0, maxZ: -89.0 },
+  // 两处手绘浅水池塘（南荷塘与西芦苇塘）
+  { kind: 'circle', id: 'pond_south_lotus', x: 115, z: 281, radius: 22 },
+  { kind: 'circle', id: 'pond_west_reed', x: -253, z: 108, radius: 24 },
+  // 城外西北荒坡与东北乱石坪外缘峭壁（内部平坪与石阶畅通）
+  { kind: 'circle', id: 'cliff_nw_summit', x: -296, z: -294, radius: 12 },
+  { kind: 'circle', id: 'cliff_nw_west', x: -298, z: -242, radius: 10 },
+  { kind: 'circle', id: 'cliff_nw_north', x: -242, z: -298, radius: 10 },
+  { kind: 'circle', id: 'plateau_ne_main', x: 294, z: -292, radius: 12 },
+  { kind: 'circle', id: 'plateau_ne_west', x: 246, z: -298, radius: 10 },
+  { kind: 'circle', id: 'plateau_ne_east', x: 298, z: -242, radius: 10 },
+  { kind: 'circle', id: 'peak_west_north', x: -304, z: -142, radius: 11 },
 ];
 
-export const STARTER_VILLAGE_WALL_HALF = 96;
-export const STARTER_VILLAGE_WALL_CHAMFER = 18;
-export const STARTER_VILLAGE_WALL_STRAIGHT_END = 78; // 96 - 18
-export const STARTER_VILLAGE_WALL_DIAG = 174; // 96 * 2 - 18 (|x| + |z| = 174)
-export const STARTER_VILLAGE_WALL_GATE_HALF = 6.4;
+export const STARTER_VILLAGE_WALL_HALF = 174;
+export const STARTER_VILLAGE_WALL_CHAMFER = 75;
+export const STARTER_VILLAGE_WALL_STRAIGHT_END = 99; // 174 - 75
+export const STARTER_VILLAGE_WALL_DIAG = 273; // 174 * 2 - 75 (|x| + |z| = 273)
+export const STARTER_VILLAGE_WALL_GATE_HALF = 8.4;
 export const STARTER_VILLAGE_WALL_THICKNESS_HALF = 1.4;
 
-export const STARTER_VILLAGE_BRIDGE_ZS = [-140, 0, 140] as const;
-export const STARTER_VILLAGE_BRIDGE_DECK_HALF_Z = 2.2;
-export const STARTER_VILLAGE_BRIDGE_RAIL_OUTER_Z = 4.2;
-export const STARTER_VILLAGE_BRIDGE_HALF_X = 8.8;
+export const STARTER_VILLAGE_BRIDGE_ZS = [-166, -10, 174] as const;
+export const STARTER_VILLAGE_BRIDGE_DECK_HALF_Z = 2.6;
+export const STARTER_VILLAGE_BRIDGE_RAIL_OUTER_Z = 4.8;
+export const STARTER_VILLAGE_BRIDGE_HALF_X = 10.5;
 
 /**
  * 青墨镇轴对齐切角八边形围墙有符号距离函数（负值在城内，正值在城外，0 为墙中线）。
@@ -1035,20 +1032,73 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
+const STARTER_VILLAGE_CREEK_PTS: ReadonlyArray<readonly [number, number]> = [
+  [-320, 174],
+  [-280, 170],
+  [-225, 166],
+  [-166, 183],
+  [-106, 228],
+  [-55, 239],
+  [-10, 241],
+  [40, 241],
+  [100, 231],
+  [174, 244],
+  [240, 252],
+  [320, 256],
+];
+
 /**
  * 青墨镇村东清溪中心线 X 坐标（前后端共享）：
- * 以 x = 129.5 为基准做自然双频 S 形蜿蜒（x ∈ [121.3, 137.7]），
- * 保持西岸距城外环路（x = 106）充足净距、东岸避开野外刷怪区（x ≥ 148）。
+ * 基于 `starter_village_terrain_base.png` 水域像素掩码逐点采样并采用单调分段三次 Hermite (PCHIP) 插值，
+ * 精确穿越三座石拱桥河心 (z = -166 / -10 / 174 -> x = 183 / 241 / 244)。
  */
 export function getStarterVillageCreekCenterX(z: number): number {
-  return Number(
-    (129.5 + Math.sin(z * 0.036) * 5.8 + Math.sin(z * 0.088 + 1.2) * 2.4).toFixed(3),
-  );
+  const pts = STARTER_VILLAGE_CREEK_PTS;
+  const n = pts.length;
+  if (z <= pts[0]![0]) return pts[0]![1];
+  if (z >= pts[n - 1]![0]) return pts[n - 1]![1];
+
+  const slopes: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    slopes.push((pts[i + 1]![1] - pts[i]![1]) / (pts[i + 1]![0] - pts[i]![0]));
+  }
+  const tangents = new Array<number>(n).fill(0);
+  tangents[0] = slopes[0]!;
+  tangents[n - 1] = slopes[n - 2]!;
+  for (let i = 1; i < n - 1; i++) {
+    const s0 = slopes[i - 1]!;
+    const s1 = slopes[i]!;
+    if (s0 === 0 || s1 === 0 || Math.sign(s0) !== Math.sign(s1)) {
+      tangents[i] = 0;
+    } else {
+      tangents[i] = (2 * s0 * s1) / (s0 + s1);
+    }
+  }
+
+  let seg = 0;
+  for (let i = 0; i < n - 1; i++) {
+    if (z >= pts[i]![0] && z <= pts[i + 1]![0]) {
+      seg = i;
+      break;
+    }
+  }
+  const z0 = pts[seg]![0];
+  const z1 = pts[seg + 1]![0];
+  const h = z1 - z0;
+  const t = (z - z0) / h;
+  const t2 = t * t;
+  const t3 = t2 * t;
+  const x =
+    (2 * t3 - 3 * t2 + 1) * pts[seg]![1] +
+    (t3 - 2 * t2 + t) * h * tangents[seg]! +
+    (-2 * t3 + 3 * t2) * pts[seg + 1]![1] +
+    (t3 - t2) * h * tangents[seg + 1]!;
+  return Number(x.toFixed(3));
 }
 
 /**
  * 青墨镇村东清溪左右水岸边界 X 坐标（碰撞、导航与客户端渲染共享单一真值）。
- * 在三座拱桥（z = -140 / 0 / 140）附近平滑收束微起伏以贴合桥墩。
+ * 在三座石拱桥（z = -166 / -10 / 174）附近平滑收束微起伏以贴合桥墩。
  */
 export function getStarterVillageCreekEdges(z: number): {
   centerX: number;
@@ -1057,14 +1107,14 @@ export function getStarterVillageCreekEdges(z: number): {
   halfWidth: number;
 } {
   const centerX = getStarterVillageCreekCenterX(z);
-  const bridgeDist = Math.min(Math.abs(z + 140), Math.abs(z), Math.abs(z - 140));
+  const bridgeDist = Math.min(...STARTER_VILLAGE_BRIDGE_ZS.map((bz) => Math.abs(z - bz)));
   const bridgePinch = Math.min(1, Math.max(0, (bridgeDist - 4) / 14));
   const leftWob =
     (Math.sin(z * 0.073 + 0.5) * 0.65 + Math.cos(z * 0.155 + 1.7) * 0.32) * bridgePinch;
   const rightWob =
     (Math.cos(z * 0.068 - 0.8) * 0.65 + Math.sin(z * 0.148 + 0.4) * 0.32) * bridgePinch;
-  const leftHalf = 4.7 + leftWob;
-  const rightHalf = 4.7 + rightWob;
+  const leftHalf = 6.0 + leftWob;
+  const rightHalf = 6.0 + rightWob;
   return {
     centerX,
     leftX: Number((centerX - leftHalf).toFixed(3)),
@@ -1144,14 +1194,14 @@ export function getTerrainHeight(mapId: MapId, x: number, z: number): number {
       (wave * (1 - wetlandMask * 0.72) + mapleSlope + westHighland + northHighland + neBoulderHighland) *
       blend;
 
-    // 4) 东清溪河槽 (-0.45m) 与 z = -140 / 0 / 140 三座木拱桥拱面 (+0.35m)
+    // 4) 东清溪河槽 (-0.45m) 与三座石拱桥 (z = -166 / -10 / 174) 拱面 (+0.35m)
     const creekDx = Math.abs(x - getStarterVillageCreekCenterX(z));
-    if (creekDx < 11.5) {
-      const minBridgeDz = Math.min(Math.abs(z + 140), Math.abs(z), Math.abs(z - 140));
+    if (creekDx < 12.5) {
+      const minBridgeDz = Math.min(...STARTER_VILLAGE_BRIDGE_ZS.map((bz) => Math.abs(z - bz)));
       const bridgeMask = 1 - smoothstep(4.5, 13.5, minBridgeDz);
-      const bankFade = 1 - smoothstep(5.5, 11.5, creekDx);
-      const riverbedY = -0.45 * (1 - smoothstep(0, 9.2, creekDx));
-      const bridgeDeckY = 0.35 * Math.cos(Math.min(1, creekDx / 9.0) * Math.PI * 0.5);
+      const bankFade = 1 - smoothstep(6.2, 12.5, creekDx);
+      const riverbedY = -0.45 * (1 - smoothstep(0, 9.8, creekDx));
+      const bridgeDeckY = 0.35 * Math.cos(Math.min(1, creekDx / 10.5) * Math.PI * 0.5);
       const creekTargetY = riverbedY * (1 - bridgeMask) + bridgeDeckY * bridgeMask;
       h = h * (1 - bankFade) + creekTargetY * bankFade;
     }

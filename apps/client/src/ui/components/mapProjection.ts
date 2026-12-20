@@ -1,3 +1,5 @@
+import type { MapId } from '@inksnow/shared';
+
 const COMPASS_LABELS = [
   '正北',
   '东北',
@@ -150,6 +152,139 @@ export function isoRadarPointToWorld(
   const pxPerMeter = (mapSize * 0.5) / Math.max(1, viewRadius);
   const u = mx / pxPerMeter;
   const v = my / pxPerMeter;
+  const clampCoord = (val: number) => Math.max(-safeHalf, Math.min(safeHalf, val));
+  return {
+    x: clampCoord(centerX + (u + v) / Math.SQRT2),
+    z: clampCoord(centerZ + (v - u) / Math.SQRT2),
+  };
+}
+
+export interface DiamondVerticesUv {
+  top: [number, number];
+  right: [number, number];
+  bottom: [number, number];
+  left: [number, number];
+}
+
+export const DEFAULT_2TO1_DIAMOND_UV: DiamondVerticesUv = {
+  top: [0.5, 0.03125],
+  right: [0.96875, 0.5],
+  bottom: [0.5, 0.96875],
+  left: [0.03125, 0.5],
+};
+
+/**
+ * 登记已完成「严格 2:1 独立菱形设定母图 + 地形布局对齐」的地图。
+ * 未登记的地图自动保持既有 1:1 舆图映射，确保现网玩家点位零偏移。
+ */
+export const CALIBRATED_2TO1_MAPS: Partial<
+  Record<MapId, { url: string; uv: DiamondVerticesUv }>
+> = {
+  starter_village: {
+    url: './assets/iso/ui/starter_village_map.webp',
+    uv: {
+      top: [0.5, 0.041016],
+      right: [0.912109, 0.498047],
+      bottom: [0.5, 0.955078],
+      left: [0.087891, 0.498047],
+    },
+  },
+};
+
+/**
+ * 根据菱形四顶点归一化锚点计算 SVG `<image>` 放置矩形，使母图真实菱形边界精确对齐世界坐标边界。
+ */
+export function computeCalibratedImageRect(
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+  uv: DiamondVerticesUv,
+): { x: number; y: number; w: number; h: number } {
+  const spanU = Math.max(0.01, uv.right[0] - uv.left[0]);
+  const spanV = Math.max(0.01, uv.bottom[1] - uv.top[1]);
+  const w = (maxX - minX) / spanU;
+  const h = (maxY - minY) / spanV;
+  return {
+    x: minX - uv.left[0] * w,
+    y: minY - uv.top[1] * h,
+    w,
+    h,
+  };
+}
+
+/**
+ * 将世界坐标 (x, z) 投影到严格 2:1 等距菱形全图坐标系（width = mapWidth, height = mapWidth / 2）。
+ */
+export function worldToIsoMapPoint2To1(
+  x: number,
+  z: number,
+  halfExtent: number,
+  mapWidth: number,
+): MapPoint2D {
+  const scaleIso = mapWidth / (4 * Math.max(1, halfExtent));
+  return {
+    mx: (x - z) * scaleIso,
+    my: (x + z) * scaleIso * 0.5,
+  };
+}
+
+/**
+ * 将严格 2:1 等距菱形全图坐标 (mx, my) 反算为受地图边界约束的世界坐标 (x, z)。
+ */
+export function isoMapPointToWorld2To1(
+  mx: number,
+  my: number,
+  halfExtent: number,
+  mapWidth: number,
+): WorldPoint2D {
+  const safeHalf = Math.max(1, halfExtent);
+  const scaleIso = mapWidth / (4 * safeHalf);
+  const clampCoord = (v: number) => Math.max(-safeHalf, Math.min(safeHalf, v));
+  const sum = (my * 2) / scaleIso;
+  const diff = mx / scaleIso;
+  return {
+    x: clampCoord((sum + diff) * 0.5),
+    z: clampCoord((sum - diff) * 0.5),
+  };
+}
+
+/**
+ * 将世界坐标 (x, z) 投影到以 (centerX, centerZ) 为原点的严格 2:1 实时雷达坐标系。
+ */
+export function worldToIsoRadarPoint2To1(
+  x: number,
+  z: number,
+  centerX: number,
+  centerZ: number,
+  viewRadius: number,
+  mapSize: number,
+): MapPoint2D {
+  const pxPerMeter = (mapSize * 0.5) / Math.max(1, viewRadius);
+  const dx = x - centerX;
+  const dz = z - centerZ;
+  return {
+    mx: ((dx - dz) / Math.SQRT2) * pxPerMeter,
+    my: ((dx + dz) / Math.SQRT2) * pxPerMeter * 0.5,
+  };
+}
+
+/**
+ * 将严格 2:1 实时雷达坐标 (mx, my) 反算为受地图边界约束的世界坐标 (x, z)。
+ */
+export function isoRadarPointToWorld2To1(
+  mx: number,
+  my: number,
+  centerX: number,
+  centerZ: number,
+  viewRadius: number,
+  mapSize: number,
+  halfExtent: number,
+): WorldPoint2D {
+  const safeHalf = Math.max(1, halfExtent);
+  const pxPerMeter = (mapSize * 0.5) / Math.max(1, viewRadius);
+  const u = mx / pxPerMeter;
+  const v = (my * 2) / pxPerMeter;
   const clampCoord = (val: number) => Math.max(-safeHalf, Math.min(safeHalf, val));
   return {
     x: clampCoord(centerX + (u + v) / Math.SQRT2),

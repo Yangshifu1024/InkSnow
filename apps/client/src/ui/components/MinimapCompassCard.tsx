@@ -8,14 +8,20 @@ import {
 import { audioEngine, type AudioSettings } from '../../audio/AudioEngine.js';
 import { useHudStore } from '../../state/hudStore.js';
 import {
+  CALIBRATED_2TO1_MAPS,
   buildProjectedNavPath,
+  computeCalibratedImageRect,
   getIsoMapPixelsPerMeter,
   isoMapPointToWorld,
+  isoMapPointToWorld2To1,
   isoRadarPointToWorld,
+  isoRadarPointToWorld2To1,
   worldBoundsToIsoDiamondPoints,
   worldRectToIsoPolygonPoints,
   worldToIsoMapPoint,
+  worldToIsoMapPoint2To1,
   worldToIsoRadarPoint,
+  worldToIsoRadarPoint2To1,
   yawToIsoMapHeadingDeg,
   type MapPoint2D,
 } from './mapProjection.js';
@@ -94,17 +100,22 @@ export const MinimapCompassCard = memo(function MinimapCompassCard({
     setViewMode((cur) => (cur === 'close' ? 'medium' : cur === 'medium' ? 'full' : 'close'));
   };
 
+  const calibrated2To1 = CALIBRATED_2TO1_MAPS[mapId];
   const project = (x: number, z: number): MapPoint2D =>
     viewMode === 'full'
-      ? worldToIsoMapPoint(x, z, mapCfg.halfExtent, MINIMAP_SIZE)
-      : worldToIsoRadarPoint(x, z, coords.x, coords.z, activeRadius, MINIMAP_SIZE);
+      ? calibrated2To1
+        ? worldToIsoMapPoint2To1(x, z, mapCfg.halfExtent, MINIMAP_SIZE)
+        : worldToIsoMapPoint(x, z, mapCfg.halfExtent, MINIMAP_SIZE)
+      : calibrated2To1
+        ? worldToIsoRadarPoint2To1(x, z, coords.x, coords.z, activeRadius, MINIMAP_SIZE)
+        : worldToIsoRadarPoint(x, z, coords.x, coords.z, activeRadius, MINIMAP_SIZE);
 
   const selfMapPt = project(coords.x, coords.z);
   const selfHeadingDeg = yawToIsoMapHeadingDeg(playerYaw);
   const safeZonePt = project(mapCfg.safeZone.x, mapCfg.safeZone.z);
   const mapDiamondPoints = worldBoundsToIsoDiamondPoints(mapCfg.halfExtent, project);
   const projectedNavPath = buildProjectedNavPath(coords, navPath, project);
-  const paintedMinimapUrl = HAND_PAINTED_MINIMAPS[mapId];
+  const paintedMinimapUrl = calibrated2To1?.url ?? HAND_PAINTED_MINIMAPS[mapId];
   const paintedBounds = (() => {
     const ext = mapCfg.halfExtent;
     const pTop = project(-ext, -ext);
@@ -115,7 +126,9 @@ export const MinimapCompassCard = memo(function MinimapCompassCard({
     const maxX = Math.max(pTop.mx, pRight.mx, pBottom.mx, pLeft.mx);
     const minY = Math.min(pTop.my, pRight.my, pBottom.my, pLeft.my);
     const maxY = Math.max(pTop.my, pRight.my, pBottom.my, pLeft.my);
-    return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+    return calibrated2To1
+      ? computeCalibratedImageRect(minX, maxX, minY, maxY, calibrated2To1.uv)
+      : { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
   })();
 
   return (
@@ -160,16 +173,28 @@ export const MinimapCompassCard = memo(function MinimapCompassCard({
                 MINIMAP_HALF;
               const worldPt =
                 viewMode === 'full'
-                  ? isoMapPointToWorld(svgX, svgY, mapCfg.halfExtent, MINIMAP_SIZE)
-                  : isoRadarPointToWorld(
-                      svgX,
-                      svgY,
-                      coords.x,
-                      coords.z,
-                      activeRadius,
-                      MINIMAP_SIZE,
-                      mapCfg.halfExtent,
-                    );
+                  ? calibrated2To1
+                    ? isoMapPointToWorld2To1(svgX, svgY, mapCfg.halfExtent, MINIMAP_SIZE)
+                    : isoMapPointToWorld(svgX, svgY, mapCfg.halfExtent, MINIMAP_SIZE)
+                  : calibrated2To1
+                    ? isoRadarPointToWorld2To1(
+                        svgX,
+                        svgY,
+                        coords.x,
+                        coords.z,
+                        activeRadius,
+                        MINIMAP_SIZE,
+                        mapCfg.halfExtent,
+                      )
+                    : isoRadarPointToWorld(
+                        svgX,
+                        svgY,
+                        coords.x,
+                        coords.z,
+                        activeRadius,
+                        MINIMAP_SIZE,
+                        mapCfg.halfExtent,
+                      );
               onMinimapMove(worldPt.x, worldPt.z);
             }}
             className="cursor-pointer rounded-full bg-[#efe4cb] shadow-[inset_0_2px_10px_rgba(40,32,20,0.28)]"

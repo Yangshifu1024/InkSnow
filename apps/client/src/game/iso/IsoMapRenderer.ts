@@ -3,6 +3,7 @@ import {
   ISO_HALF_H,
   ISO_HALF_W,
   STARTER_VILLAGE_BRIDGE_ZS,
+  STARTER_VILLAGE_WALL_GATE_HALF,
   STARTER_VILLAGE_WALL_HALF,
   STARTER_VILLAGE_WALL_STRAIGHT_END,
   TAOXI_BRIDGES,
@@ -16,6 +17,10 @@ import {
   type MapId,
 } from '@inksnow/shared';
 import type { IsoSpriteRegistry, MiscAnimKey } from './IsoSpriteRegistry.js';
+import {
+  IsoChunkedTerrainLayer,
+  computeTerrainWorldPlacement,
+} from './IsoChunkedTerrain.js';
 
 const PX_PER_WORLD_METER = ISO_HALF_W * Math.SQRT2; // 28 * sqrt(2) ≈ 39.598
 
@@ -44,6 +49,13 @@ export class IsoMapRenderer {
   private mapData: IsoMapData;
   private propNodes: Container[] = [];
   private cullables: CullableProp[] = [];
+  private occludables: Array<{
+    node: Container;
+    sx: number;
+    sy: number;
+    halfW: number;
+    heightPx: number;
+  }> = [];
   private swayingTrees: Array<{ node: Container; phase: number }> = [];
   private animatedProps: Array<{
     container: Container;
@@ -72,6 +84,12 @@ export class IsoMapRenderer {
   private navPathG: Graphics;
   private targetRing: Graphics;
   private ambientOverlay: Graphics;
+  private chunkedTerrain: IsoChunkedTerrainLayer | null = null;
+  private conceptOverlayContainer: Container | null = null;
+  private conceptOverlaySprite: Sprite | null = null;
+  private conceptOverlayGrid: Graphics | null = null;
+  private conceptOverlayTex: Texture | null = null;
+  private conceptOverlayMode = 0;
   private buildToken = 0;
 
   constructor(
@@ -108,6 +126,17 @@ export class IsoMapRenderer {
 
   async loadAndRender(mapId: MapId): Promise<IsoMapData> {
     const token = ++this.buildToken;
+    const useChunkedTerrainParam =
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('chunkedTerrain') === '1';
+    const terrainPromise = useChunkedTerrainParam
+      ? IsoChunkedTerrainLayer.tryLoad(
+          mapId,
+          WORLD_MAPS[mapId].halfExtent,
+          this.registry,
+          mapId === 'crimson_forge',
+        )
+      : Promise.resolve(null);
     let data: IsoMapData | null = null;
     try {
       const res = await fetch(`./assets/iso/maps/${mapId}.json`);
@@ -117,16 +146,131 @@ export class IsoMapRenderer {
     } catch {
       // Fall back to deterministic generator
     }
+    const nextTerrain = await terrainPromise;
     if (!data) {
       data = buildIsoMapData(mapId);
     }
     if (token !== this.buildToken) {
+      nextTerrain?.dispose();
       return this.mapData;
     }
 
     this.mapData = data;
-    this.rebuildVisuals(data);
+    this.rebuildVisuals(data, nextTerrain);
     return data;
+  }
+
+  cycleConceptOverlayMode(): number {
+    this.conceptOverlayMode = (this.conceptOverlayMode + 1) % 3;
+    this.applyConceptOverlayMode();
+    return this.conceptOverlayMode;
+  }
+
+  private applyConceptOverlayMode(): void {
+    if (!this.conceptOverlayContainer) return;
+    if (this.conceptOverlayMode === 0) {
+      this.conceptOverlayContainer.visible = false;
+      return;
+    }
+    this.conceptOverlayContainer.visible = true;
+    if (this.conceptOverlaySprite) {
+      this.conceptOverlaySprite.alpha = this.conceptOverlayMode === 1 ? 0.48 : 0.82;
+    }
+    if (this.conceptOverlayGrid) {
+      this.conceptOverlayGrid.visible = this.conceptOverlayMode === 1;
+    }
+  }
+
+  private disposeConceptOverlay(): void {
+    if (this.conceptOverlayContainer) {
+      this.decalLayer.removeChild(this.conceptOverlayContainer);
+      this.conceptOverlayContainer.destroy({ children: true });
+      this.conceptOverlayContainer = null;
+    }
+    this.conceptOverlaySprite = null;
+    this.conceptOverlayGrid = null;
+    if (this.conceptOverlayTex) {
+      this.conceptOverlayTex.destroy(true);
+      this.conceptOverlayTex = null;
+    }
+  }
+
+  private buildConceptOverlay(data: IsoMapData, token: number): void {
+    if (
+      typeof window === 'undefined' ||
+      new URLSearchParams(window.location.search).get('overlay') !== 'concept'
+    ) {
+      return;
+    }
+    const container = new Container();
+    const grid = new Graphics();
+    const cs = data.cellSize;
+    const ext = data.halfExtent;
+    for (const [gx, gz, flags] of data.blockedCells) {
+      const wx = -ext + (gx + 0.5) * cs;
+      const wz = -ext + (gz + 0.5) * cs;
+      const h = cs * 0.48;
+      const poly = [
+        worldToIsoScreen(wx - h, wz - h),
+        worldToIsoScreen(wx + h, wz - h),
+        worldToIsoScreen(wx + h, wz + h),
+        worldToIsoScreen(wx - h, wz + h),
+      ].map((p) => ({ x: p.sx, y: p.sy }));
+      const isWater = (flags & 0x60) === 0x40;
+      grid.poly(poly).fill({ color: isWater ? 0x38bdf8 : 0xef4444, alpha: 0.32 });
+    }
+    container.addChild(grid);
+    this.decalLayer.addChildAt(container, 0);
+    this.conceptOverlayContainer = container;
+    this.conceptOverlayGrid = grid;
+    this.applyConceptOverlayMode();
+
+    const tryUrls = [
+      `./assets/iso/ui/${data.mapId}_map.webp`,
+      `./assets/iso/ui/${data.mapId}_map.png`,
+    ];
+    const tryLoad = (idx: number) => {
+      if (idx >= tryUrls.length || token !== this.buildToken) return;
+      const img = new Image();
+      img.onload = () => {
+        if (token !== this.buildToken || !this.conceptOverlayContainer) return;
+        const tex = Texture.from(img);
+        tex.source.scaleMode = 'linear';
+        const sprite = new Sprite(tex);
+        const isWide2To1 = img.naturalWidth > img.naturalHeight * 1.5;
+        const uv = this.chunkedTerrain?.manifest.diamondVerticesUv ??
+          (isWide2To1
+            ? {
+                top: [0.5, 0.03125] as [number, number],
+                right: [0.96875, 0.5] as [number, number],
+                bottom: [0.5, 0.96875] as [number, number],
+                left: [0.03125, 0.5] as [number, number],
+              }
+            : {
+                top: [0.5, 0] as [number, number],
+                right: [1, 0.5] as [number, number],
+                bottom: [0.5, 1] as [number, number],
+                left: [0, 0.5] as [number, number],
+              });
+        const placement = computeTerrainWorldPlacement(ext, {
+          fullWidth: img.naturalWidth,
+          fullHeight: img.naturalHeight,
+          chunkWidth: img.naturalWidth,
+          chunkHeight: img.naturalHeight,
+          diamondVerticesUv: uv,
+        });
+        sprite.position.set(placement.originX, placement.originY);
+        sprite.width = placement.worldImgW;
+        sprite.height = placement.worldImgH;
+        this.conceptOverlayTex = tex;
+        this.conceptOverlaySprite = sprite;
+        this.conceptOverlayContainer.addChildAt(sprite, 0);
+        this.applyConceptOverlayMode();
+      };
+      img.onerror = () => tryLoad(idx + 1);
+      img.src = tryUrls[idx]!;
+    };
+    tryLoad(0);
   }
 
   private clearLayer(layer: Container, keep?: Container | ReadonlyArray<Container>): void {
@@ -139,9 +283,23 @@ export class IsoMapRenderer {
     }
   }
 
-  private rebuildVisuals(data: IsoMapData): void {
+  private rebuildVisuals(
+    data: IsoMapData,
+    nextTerrain: IsoChunkedTerrainLayer | null = null,
+  ): void {
+    const currentToken = this.buildToken;
+    if (this.chunkedTerrain) {
+      this.groundLayer.removeChild(this.chunkedTerrain);
+      this.chunkedTerrain.dispose();
+      this.chunkedTerrain = null;
+    }
+    this.disposeConceptOverlay();
     this.clearLayer(this.groundLayer);
     this.clearLayer(this.decalLayer, [this.navPathG, this.targetRing]);
+    this.chunkedTerrain = nextTerrain;
+    const useChunkedTerrain = Boolean(
+      nextTerrain && nextTerrain.manifest.skipProceduralDecals !== false,
+    );
     this.navPathG.clear();
     this.navPathG.visible = false;
     for (const n of this.propNodes) {
@@ -150,6 +308,7 @@ export class IsoMapRenderer {
     }
     this.propNodes = [];
     this.cullables = [];
+    this.occludables = [];
     this.swayingTrees = [];
     this.animatedProps = [];
     this.creekShimmer = null;
@@ -212,6 +371,30 @@ export class IsoMapRenderer {
           return 'grass';
       }
     };
+    const isForgeMap = data.mapId === 'crimson_forge';
+    const isSnowMap =
+      data.mapId === 'snowlisten_pass' ||
+      data.mapId === 'snow_summit' ||
+      data.mapId === 'paragon_realm';
+
+    if (useChunkedTerrain && nextTerrain) {
+      this.groundLayer.addChild(groundG);
+      this.groundLayer.addChild(nextTerrain);
+      const safeRadius = cfg.safeZone.radius;
+      const safePts: Array<{ x: number; y: number }> = [];
+      for (let i = 0; i < 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const sp = worldToIsoScreen(
+          cfg.safeZone.x + Math.cos(a) * safeRadius,
+          cfg.safeZone.z + Math.sin(a) * safeRadius,
+        );
+        safePts.push({ x: sp.sx, y: sp.sy });
+      }
+      const safeRingG = new Graphics()
+        .poly(safePts, true)
+        .stroke({ color: 0xf2cf82, width: 2.5, alpha: 0.36 });
+      this.groundLayer.addChild(safeRingG);
+    } else {
     const grassTile =
       this.registry.getTilePattern(resolveBaseTileKey(data.mapId)) ??
       this.registry.getTilePattern('grass');
@@ -266,16 +449,13 @@ export class IsoMapRenderer {
     // 2. Decals (roads, circular plaza, biomes, wetlands, creek, wooden bridges)
     const stoneTile = this.registry.getTilePattern('stone');
     const earthTile = this.registry.getTilePattern('earth');
+    const grassTilePattern = this.registry.getTilePattern('grass');
     const autumnTile = this.registry.getTilePattern('autumn_leaf');
     const barrenTile = this.registry.getTilePattern('barren_rock');
+    const waterfallStoneTile = this.registry.getTilePattern('waterfall_stone');
     const bambooTile = this.registry.getTilePattern('bamboo_moss');
     const lavaStreamTile = this.registry.getTilePattern('lava_stream');
     const creekWaterTile = this.registry.getTilePattern('creek_water');
-    const isForgeMap = data.mapId === 'crimson_forge';
-    const isSnowMap =
-      data.mapId === 'snowlisten_pass' ||
-      data.mapId === 'snow_summit' ||
-      data.mapId === 'paragon_realm';
 
     // Macro sunlit/dappled-shade ground variation to eliminate wallpaper repetition
     const macroG = new Graphics();
@@ -291,22 +471,14 @@ export class IsoMapRenderer {
           ]
         : data.mapId === 'starter_village'
           ? [
-              [-180, -180, 140, 82, 0xe8c77a, 0.09],
-              [175, -155, 130, 76, 0xd8a862, 0.085],
-              [-160, 155, 135, 78, 0xf2df9b, 0.08],
-              [140, 170, 125, 72, 0x3b6e49, 0.07],
-              [-20, 120, 110, 62, 0xffe49e, 0.07],
-              [35, -145, 115, 65, 0x567a44, 0.06],
-              [-245, -40, 95, 58, 0x3f6342, 0.075],
-              [210, -25, 90, 56, 0xf7e3a8, 0.075],
-              // NW barren highland & NE rocky plateau macro variation (breaks tile repetition)
-              [-232, -238, 68, 42, 0x9b7e54, 0.14],
-              [-196, -206, 54, 34, 0xcab082, 0.13],
-              [-264, -200, 52, 32, 0x7b694a, 0.12],
-              [-216, -264, 58, 34, 0x8b7450, 0.13],
-              [230, -236, 70, 44, 0x9b7e54, 0.13],
-              [268, -214, 52, 32, 0x7b694a, 0.12],
-              [198, -260, 50, 32, 0xc7aa78, 0.12],
+              // 2:1 母图四向分区柔光微变，消除平铺地砖重复感
+              [-235, -235, 130, 82, 0xd8a862, 0.08], // NW 黄土荒坡暖赭
+              [120, -220, 140, 84, 0xe8b862, 0.085], // NE 秋枫金暖
+              [268, -228, 92, 68, 0x8ea0ab, 0.08], // ENE 乱石坪冷灰青
+              [180, 210, 128, 76, 0x3b6e49, 0.075], // SE 竹林梯田翠绿
+              [-190, 200, 135, 80, 0xf7cfd6, 0.075], // SW 桃林晴暖粉光
+              [-20, 120, 110, 62, 0xffe49e, 0.06],
+              [35, -135, 110, 60, 0xf2df9b, 0.055],
             ]
           : [];
     for (const [mx, mz, rx, ry, color, alpha] of macroPatches) {
@@ -767,6 +939,43 @@ export class IsoMapRenderer {
       }
 
       if (data.mapId === 'starter_village' && d.kind === 'plaza') {
+        const isCenterPlaza = Math.abs(d.x) < 1 && Math.abs(d.z) < 1;
+        if (isCenterPlaza) {
+          const hw = d.w * 0.5;
+          const hd = d.d * 0.5;
+          const sqPts = [
+            worldToIsoScreen(d.x - hw, d.z - hd),
+            worldToIsoScreen(d.x + hw, d.z - hd),
+            worldToIsoScreen(d.x + hw, d.z + hd),
+            worldToIsoScreen(d.x - hw, d.z + hd),
+          ];
+          if (stoneTile) {
+            buildTiledRect(sqPts, stoneTile, d.alpha ?? 0.96, 0.42, plazaOverlays, 0.74);
+          } else {
+            const fillG = new Graphics()
+              .poly(sqPts.map((p) => ({ x: p.sx, y: p.sy })))
+              .fill({ color: d.colorHex, alpha: d.alpha ?? 0.94 });
+            plazaOverlays.push(fillG);
+          }
+          const inHw = Math.max(2, hw - 3.5);
+          const inHd = Math.max(2, hd - 3.5);
+          const innerPts = [
+            worldToIsoScreen(d.x - inHw, d.z - inHd),
+            worldToIsoScreen(d.x + inHw, d.z - inHd),
+            worldToIsoScreen(d.x + inHw, d.z + inHd),
+            worldToIsoScreen(d.x - inHw, d.z + inHd),
+          ];
+          const decoG = new Graphics()
+            .poly(sqPts.map((p) => ({ x: p.sx, y: p.sy })))
+            .stroke({ color: 0x7a7060, width: 7, alpha: 0.68 })
+            .poly(sqPts.map((p) => ({ x: p.sx, y: p.sy })))
+            .stroke({ color: 0xd5cab6, width: 3, alpha: 0.9 })
+            .poly(innerPts.map((p) => ({ x: p.sx, y: p.sy })))
+            .stroke({ color: 0x9c8e78, width: 2.5, alpha: 0.58 });
+          plazaOverlays.push(decoG);
+          continue;
+        }
+
         const radius = Math.min(d.w, d.d) * 0.5;
         const circlePts: Array<{ sx: number; sy: number }> = [];
         for (let i = 0; i < 48; i++) {
@@ -799,7 +1008,8 @@ export class IsoMapRenderer {
           const medSp = new Sprite(medallion.texture);
           medSp.anchor.set(medallion.meta.anchorX, medallion.meta.anchorY);
           medSp.position.set(ctr.sx, ctr.sy);
-          const targetPxW = medallion.meta.worldUnitsWidth * PX_PER_WORLD_METER;
+          const targetMetersW = Math.min(d.w, d.d) * 0.86;
+          const targetPxW = targetMetersW * PX_PER_WORLD_METER;
           const scaleX = targetPxW / Math.max(1, medallion.meta.width);
           // 动态按贴图纵横比压回严格 2:1 等距圆，使圆盘四周与广场石沿完美同心
           const medallionAspect = medallion.meta.height / Math.max(1, medallion.meta.width);
@@ -811,14 +1021,14 @@ export class IsoMapRenderer {
           plazaOverlays.push(decoG, medWrap);
         } else {
           decoG
-            .ellipse(ctr.sx, ctr.sy, isoRx(22.5), isoRy(22.5))
+            .ellipse(ctr.sx, ctr.sy, isoRx(radius * 0.78), isoRy(radius * 0.78))
             .stroke({ color: 0x9c8e78, width: 3.5, alpha: 0.62 })
-            .ellipse(ctr.sx, ctr.sy, isoRx(12.2), isoRy(12.2))
+            .ellipse(ctr.sx, ctr.sy, isoRx(radius * 0.44), isoRy(radius * 0.44))
             .fill({ color: 0xd9a74a, alpha: 0.22 })
             .stroke({ color: 0xd9a74a, width: 4, alpha: 0.88 })
-            .ellipse(ctr.sx, ctr.sy, isoRx(9.4), isoRy(9.4))
+            .ellipse(ctr.sx, ctr.sy, isoRx(radius * 0.34), isoRy(radius * 0.34))
             .stroke({ color: 0xf2cf82, width: 2.5, alpha: 0.9 })
-            .ellipse(ctr.sx, ctr.sy, isoRx(5.2), isoRy(5.2))
+            .ellipse(ctr.sx, ctr.sy, isoRx(radius * 0.18), isoRy(radius * 0.18))
             .fill({ color: 0xe5b85c, alpha: 0.28 })
             .stroke({ color: 0xf6dfad, width: 2.5, alpha: 0.92 });
           plazaOverlays.push(decoG);
@@ -851,7 +1061,7 @@ export class IsoMapRenderer {
       }
 
       if (data.mapId === 'starter_village' && d.kind === 'road' && stoneTile) {
-        const wallR = 96;
+        const wallR = STARTER_VILLAGE_WALL_HALF;
         const isVertical = d.d > d.w;
         const innerPts = isVertical
           ? [
@@ -888,59 +1098,6 @@ export class IsoMapRenderer {
             .stroke({ color: 0x8e826e, width: 4.5, alpha: 0.68 });
         }
         curbOverlays.push(roadCurb);
-
-        const outerHalf = (isVertical ? d.d : d.w) * 0.5;
-        if (isVertical) {
-          renderOrganicDirtStrip(
-            [
-              { x: d.x, z: -wallR },
-              { x: d.x, z: -outerHalf * 0.65 },
-              { x: d.x, z: -outerHalf },
-            ],
-            d.w * 0.42,
-            false,
-            true,
-            false,
-            1.1,
-          );
-          renderOrganicDirtStrip(
-            [
-              { x: d.x, z: wallR },
-              { x: d.x, z: outerHalf * 0.65 },
-              { x: d.x, z: outerHalf },
-            ],
-            d.w * 0.42,
-            false,
-            true,
-            false,
-            2.3,
-          );
-        } else {
-          renderOrganicDirtStrip(
-            [
-              { x: -wallR, z: d.z },
-              { x: -outerHalf * 0.65, z: d.z },
-              { x: -outerHalf, z: d.z },
-            ],
-            d.d * 0.42,
-            false,
-            true,
-            false,
-            3.5,
-          );
-          renderOrganicDirtStrip(
-            [
-              { x: wallR, z: d.z },
-              { x: outerHalf * 0.65, z: d.z },
-              { x: outerHalf, z: d.z },
-            ],
-            d.d * 0.42,
-            false,
-            true,
-            true,
-            4.7,
-          );
-        }
         continue;
       }
 
@@ -999,19 +1156,146 @@ export class IsoMapRenderer {
             ? (Math.abs(p.x) <= 27 && Math.abs(p.z) <= 27) ||
               (Math.abs(Math.abs(p.x) - 185) <= 10 && Math.abs(p.z + 153) <= 10) ||
               TAOXI_BRIDGES.some((b) => Math.hypot(p.x - b.x, p.z - b.z) <= 10)
-            : Math.abs(p.x) <= 18 ||
-              Math.abs(p.z) <= 18 ||
-              Math.abs(Math.abs(p.x) - 106) <= 6 ||
-              Math.abs(Math.abs(p.z) - 106) <= 6;
+            : (Math.abs(p.x) <= 22 && Math.abs(p.z) <= 22) ||
+              (Math.abs(Math.abs(p.x) - STARTER_VILLAGE_WALL_HALF) <= 12 && Math.abs(p.z) <= 14) ||
+              (Math.abs(Math.abs(p.z) - STARTER_VILLAGE_WALL_HALF) <= 12 && Math.abs(p.x) <= 14) ||
+              STARTER_VILLAGE_BRIDGE_ZS.some(
+                (bz) =>
+                  Math.abs(p.z - bz) <= 8 &&
+                  Math.abs(p.x - getStarterVillageCreekEdges(bz).centerX) <= 16,
+              );
         const seedPhase = (first.x * 0.03 + first.z * 0.05) % 6.28;
         renderOrganicDirtStrip(
           d.points,
           d.w * 0.5,
           !isJunctionPt(first),
           !isJunctionPt(last),
-          data.mapId === 'taoxi_road',
+          data.mapId === 'taoxi_road' || data.mapId === 'starter_village',
           seedPhase,
         );
+        continue;
+      }
+
+      if (d.kind === 'pond') {
+        const rx = d.w * 0.5;
+        const rz = d.d * 0.5;
+        const seed = d.x * 0.07 + d.z * 0.11;
+        const makePondPoly = (scale: number): Array<{ x: number; y: number }> => {
+          const pts: Array<{ x: number; y: number }> = [];
+          for (let i = 0; i < 36; i++) {
+            const a = (i / 36) * Math.PI * 2;
+            const wob = 1 + 0.09 * Math.sin(a * 2 + seed) + 0.05 * Math.cos(a * 3 - seed);
+            const sp = worldToIsoScreen(
+              d.x + Math.cos(a) * rx * scale * wob,
+              d.z + Math.sin(a) * rz * scale * wob,
+            );
+            pts.push({ x: sp.sx, y: sp.sy });
+          }
+          return pts;
+        };
+        creekG
+          .poly(makePondPoly(1.2))
+          .fill({ color: 0x6f9458, alpha: 0.34 })
+          .poly(makePondPoly(1.11))
+          .fill({ color: 0x9ab072, alpha: 0.46 })
+          .poly(makePondPoly(1.04))
+          .fill({ color: 0xcab88c, alpha: 0.85 })
+          .poly(makePondPoly(0.99))
+          .fill({ color: 0x7fd2da, alpha: 0.94 });
+
+        const waterPoly = makePondPoly(0.94);
+        if (creekWaterTile) {
+          let minX = Infinity;
+          let maxX = -Infinity;
+          let minY = Infinity;
+          let maxY = -Infinity;
+          for (const p of waterPoly) {
+            if (p.x < minX) minX = p.x;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.y > maxY) maxY = p.y;
+          }
+          const waterTiling = new TilingSprite({
+            texture: creekWaterTile.texture,
+            width: Math.max(1, Math.ceil(maxX - minX)),
+            height: Math.max(1, Math.ceil(maxY - minY)),
+          });
+          waterTiling.position.set(minX, minY);
+          waterTiling.tileScale.set(0.62, 0.62);
+          waterTiling.alpha = 0.94;
+          const waterMask = new Graphics().poly(waterPoly).fill({ color: 0xffffff });
+          waterTiling.mask = waterMask;
+          creekLayers.push(waterMask, waterTiling);
+          this.creekWaterTilings.push({ tiling: waterTiling, speedX: -10, speedY: 6 });
+        } else {
+          creekG.poly(waterPoly).fill({ color: 0x5cb3c9, alpha: 0.94 });
+        }
+
+        const shimmer = new Graphics();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + seed * 0.5;
+          const rFrac = 0.28 + (i % 3) * 0.18;
+          const sp = worldToIsoScreen(
+            d.x + Math.cos(a) * rx * rFrac,
+            d.z + Math.sin(a) * rz * rFrac,
+          );
+          shimmer
+            .ellipse(sp.sx, sp.sy, i % 2 === 0 ? 18 : 12, i % 2 === 0 ? 4.5 : 3)
+            .fill({ color: i % 2 === 0 ? 0xe8fbff : 0xffffff, alpha: i % 2 === 0 ? 0.28 : 0.4 });
+        }
+        creekShimmers.push(shimmer);
+        continue;
+      }
+
+      if (d.kind === 'terrace_field') {
+        const hw = d.w * 0.5;
+        const hd = d.d * 0.5;
+        const basePts = [
+          worldToIsoScreen(d.x - hw, d.z - hd),
+          worldToIsoScreen(d.x + hw, d.z - hd),
+          worldToIsoScreen(d.x + hw, d.z + hd),
+          worldToIsoScreen(d.x - hw, d.z + hd),
+        ];
+        const baseTile = bambooTile ?? grassTilePattern;
+        if (baseTile) {
+          buildTiledRect(basePts, baseTile, 0.78, 0.54);
+        }
+        const bandCount = 5;
+        const zStart = -hd * 0.7;
+        const zEnd = hd * 0.7;
+        const stepZ = (zEnd - zStart) / bandCount;
+        for (let b = 0; b < bandCount; b++) {
+          const bz0 = d.z + zStart + b * stepZ;
+          const bz1 = bz0 + stepZ * 0.78;
+          const upper: Array<{ x: number; y: number }> = [];
+          const lower: Array<{ x: number; y: number }> = [];
+          const ridgeLine: Array<{ x: number; y: number }> = [];
+          const samples = 10;
+          for (let s = 0; s <= samples; s++) {
+            const t = s / samples;
+            const wx = d.x - hw * 0.88 + t * hw * 1.76;
+            const curve = Math.sin(t * Math.PI) * 3.8 + Math.sin(t * Math.PI * 2 + b) * 1.4;
+            const pu = worldToIsoScreen(wx, bz0 + curve);
+            const pl = worldToIsoScreen(wx, bz1 + curve);
+            upper.push({ x: pu.sx, y: pu.sy });
+            lower.push({ x: pl.sx, y: pl.sy });
+            ridgeLine.push({ x: pu.sx, y: pu.sy });
+          }
+          const bandPoly = [...upper, ...lower.reverse()];
+          underRoadG
+            .poly(bandPoly)
+            .fill({ color: 0x76ab56, alpha: 0.26 });
+          underRoadG.moveTo(ridgeLine[0]!.x, ridgeLine[0]!.y);
+          for (let s = 1; s < ridgeLine.length; s++) {
+            underRoadG.lineTo(ridgeLine[s]!.x, ridgeLine[s]!.y);
+          }
+          underRoadG.stroke({ color: 0x466b3b, width: 5, alpha: 0.46 });
+          underRoadG.moveTo(ridgeLine[0]!.x, ridgeLine[0]!.y - 2);
+          for (let s = 1; s < ridgeLine.length; s++) {
+            underRoadG.lineTo(ridgeLine[s]!.x, ridgeLine[s]!.y - 2);
+          }
+          underRoadG.stroke({ color: 0xdbe89c, width: 2.2, alpha: 0.52 });
+        }
         continue;
       }
 
@@ -1040,18 +1324,24 @@ export class IsoMapRenderer {
         const outerPoly = makeOrganicPoly(1.16);
         const midPoly = makeOrganicPoly(1.03);
         const innerPoly = makeOrganicPoly(0.88);
+        const isSlateRock =
+          d.kind === 'biome_barren' && d.colorHex.toLowerCase().startsWith('#9');
         const tile =
           d.kind === 'biome_autumn'
             ? autumnTile
-            : d.kind === 'biome_barren'
-              ? barrenTile
-              : bambooTile;
+            : isSlateRock
+              ? (waterfallStoneTile ?? barrenTile)
+              : d.kind === 'biome_barren'
+                ? barrenTile
+                : bambooTile;
         const skirtColor =
           d.kind === 'biome_autumn'
             ? 0xc49558
-            : d.kind === 'biome_barren'
-              ? 0xc2a97d
-              : 0x55844d;
+            : isSlateRock
+              ? 0x7d888f
+              : d.kind === 'biome_barren'
+                ? 0xc2a97d
+                : 0x55844d;
         underRoadG
           .poly(outerPoly.map((p) => ({ x: p.sx, y: p.sy })))
           .fill({ color: skirtColor, alpha: 0.22 });
@@ -1200,6 +1490,9 @@ export class IsoMapRenderer {
     for (const ov of plazaOverlays) {
       this.groundLayer.addChild(ov);
     }
+    }
+
+    this.buildConceptOverlay(data, currentToken);
 
     // 4. Props (baked buildings, gates, circular perimeter wall, trees, lanterns)
     for (const prop of data.props) {
@@ -1494,8 +1787,9 @@ export class IsoMapRenderer {
           .fill({ color: 0x16201a, alpha: 0.16 });
         container.addChild(shadow);
 
+        const propScale = prop.scale ?? 1.0;
         const targetPxW = baked.meta.worldUnitsWidth * PX_PER_WORLD_METER;
-        const scale = targetPxW / Math.max(1, baked.meta.width);
+        const scale = (targetPxW / Math.max(1, baked.meta.width)) * propScale;
 
         if (prop.kind === 'gate') {
           // 宽城门按左翼墙 / 中央门楼 / 右翼墙三段无缝切片独立深度排序，防止角色站在翼墙外侧时被中心 zIndex 反向遮挡
@@ -1503,23 +1797,26 @@ export class IsoMapRenderer {
           const h = baked.texture.height;
           const x1 = Math.round(w * 0.33);
           const x2 = Math.round(w * 0.67);
+          const wingOffset = 5.0 * propScale;
           const isNS =
             prop.assetKey === 'sv_town_gate_n' ||
             prop.assetKey === 'sv_town_gate_s' ||
             prop.assetKey === 'tx_bandit_gate';
           const slices = isNS
             ? [
-                { x0: 0, sw: x1, zSy: worldToIsoScreen(prop.x - 5.0, prop.z + 0.5).sy },
+                { x0: 0, sw: x1, zSy: worldToIsoScreen(prop.x - wingOffset, prop.z + 0.5).sy },
                 { x0: x1, sw: x2 - x1, zSy: worldToIsoScreen(prop.x, prop.z + 0.2).sy },
-                { x0: x2, sw: w - x2, zSy: worldToIsoScreen(prop.x + 5.0, prop.z + 0.2).sy },
+                { x0: x2, sw: w - x2, zSy: worldToIsoScreen(prop.x + wingOffset, prop.z + 0.2).sy },
               ]
             : [
-                { x0: 0, sw: x1, zSy: worldToIsoScreen(prop.x + 0.5, prop.z + 5.0).sy },
+                { x0: 0, sw: x1, zSy: worldToIsoScreen(prop.x + 0.5, prop.z + wingOffset).sy },
                 { x0: x1, sw: x2 - x1, zSy: worldToIsoScreen(prop.x + 0.2, prop.z).sy },
-                { x0: x2, sw: w - x2, zSy: worldToIsoScreen(prop.x + 0.2, prop.z - 5.0).sy },
+                { x0: x2, sw: w - x2, zSy: worldToIsoScreen(prop.x + 0.2, prop.z - wingOffset).sy },
               ];
           const baseOriginX = -baked.meta.width * baked.meta.anchorX * scale;
           const baseOriginY = -baked.meta.height * baked.meta.anchorY * scale;
+          const gateOccHalfW = baked.meta.width * scale * 0.42;
+          const gateOccH = baked.meta.height * baked.meta.anchorY * scale * 0.92;
           for (const sl of slices) {
             const seg = new Container();
             seg.position.set(scr.sx, scr.sy);
@@ -1535,6 +1832,13 @@ export class IsoMapRenderer {
             this.propNodes.push(seg);
             this.worldSortableLayer.addChild(seg);
             this.cullables.push({ node: seg, sx: scr.sx, sy: scr.sy, pad: 460 });
+            this.occludables.push({
+              node: seg,
+              sx: scr.sx,
+              sy: scr.sy,
+              halfW: gateOccHalfW,
+              heightPx: gateOccH,
+            });
           }
           // 保留原 container 仅作底部柔和接地阴影
           container.zIndex = Math.round(scr.sy) - 240;
@@ -1548,6 +1852,13 @@ export class IsoMapRenderer {
         sp.anchor.set(baked.meta.anchorX, baked.meta.anchorY);
         sp.scale.set(scale);
         container.addChild(sp);
+        this.occludables.push({
+          node: container,
+          sx: scr.sx,
+          sy: scr.sy,
+          halfW: baked.meta.width * scale * 0.46,
+          heightPx: baked.meta.height * baked.meta.anchorY * scale * 0.94,
+        });
 
         if (prop.label && prop.kind === 'building' && !baked.meta.hasBakedPlaque) {
           const plaqueMeta = baked.meta.plaque;
@@ -1857,10 +2168,28 @@ export class IsoMapRenderer {
         const sp = new Sprite(propAsset.texture);
         sp.anchor.set(propAsset.meta.anchorX, propAsset.meta.anchorY);
         const targetPxW = propAsset.meta.worldUnitsWidth * PX_PER_WORLD_METER;
-        sp.scale.set((targetPxW / Math.max(1, propAsset.meta.width)) * (prop.scale ?? 1.0));
+        const propScale = (targetPxW / Math.max(1, propAsset.meta.width)) * (prop.scale ?? 1.0);
+        sp.scale.set(propScale);
         container.addChild(sp);
         if (propAsset.meta.sway) {
           this.swayingTrees.push({ node: container, phase: prop.x * 0.13 + prop.z * 0.17 });
+        }
+        if (
+          prop.kind === 'peach_tree' ||
+          prop.kind === 'pine_tree' ||
+          prop.kind === 'maple_tree' ||
+          prop.kind === 'maple_tree_gold' ||
+          prop.kind === 'oak_tree' ||
+          prop.kind === 'willow_tree' ||
+          prop.kind === 'bamboo'
+        ) {
+          this.occludables.push({
+            node: container,
+            sx: scr.sx,
+            sy: scr.sy,
+            halfW: propAsset.meta.width * propScale * 0.42,
+            heightPx: propAsset.meta.height * propAsset.meta.anchorY * propScale * 0.92,
+          });
         }
       } else {
         const tex = this.registry.getPropTexture(prop.kind) ?? this.registry.getPropTexture('oak_tree');
@@ -1955,7 +2284,10 @@ export class IsoMapRenderer {
   private buildStarterVillageWall(): void {
     const H = STARTER_VILLAGE_WALL_HALF;
     const E = STARTER_VILLAGE_WALL_STRAIGHT_END;
-    const G = 6.6;
+    const G = STARTER_VILLAGE_WALL_GATE_HALF + 0.2;
+    const straightSegs = Math.max(8, Math.round((E - G) / 7.0));
+    const horizSegs = Math.max(4, Math.round(((H - E) * 2 * ISO_HALF_W) / 252));
+    const vertSegs = Math.max(2, Math.round(((H - E) * 2 * ISO_HALF_H) / 252));
 
     const wallRuns: Array<{
       x0: number;
@@ -1965,22 +2297,22 @@ export class IsoMapRenderer {
       kind: 'nw' | 'ne' | 'h' | 'v';
       segs: number;
     }> = [
-      // 北/南直墙 (8 段总长的一半 -> 4 条直段，每段 71.4m 分 10 节，斜率 +0.5)
-      { x0: -E, z0: -H, x1: -G, z1: -H, kind: 'nw', segs: 10 },
-      { x0: G, z0: -H, x1: E, z1: -H, kind: 'nw', segs: 10 },
-      { x0: -E, z0: H, x1: -G, z1: H, kind: 'nw', segs: 10 },
-      { x0: G, z0: H, x1: E, z1: H, kind: 'nw', segs: 10 },
-      // 西/东直墙 (4 条直段，每段 71.4m 分 10 节，斜率 -0.5)
-      { x0: -H, z0: -E, x1: -H, z1: -G, kind: 'ne', segs: 10 },
-      { x0: -H, z0: G, x1: -H, z1: E, kind: 'ne', segs: 10 },
-      { x0: H, z0: -E, x1: H, z1: -G, kind: 'ne', segs: 10 },
-      { x0: H, z0: G, x1: H, z1: E, kind: 'ne', segs: 10 },
-      // 西北/东南 45° 斜切 (屏幕严格水平 dx=1008px, dy=0 -> 4 节)
-      { x0: -H, z0: -E, x1: -E, z1: -H, kind: 'h', segs: 4 },
-      { x0: E, z0: H, x1: H, z1: E, kind: 'h', segs: 4 },
-      // 东北/西南 45° 斜切 (屏幕严格竖直 dx=0, dy=504px -> 2 节)
-      { x0: E, z0: -H, x1: H, z1: -E, kind: 'v', segs: 2 },
-      { x0: -H, z0: E, x1: -E, z1: H, kind: 'v', segs: 2 },
+      // 北/南直墙 (斜率 +0.5)
+      { x0: -E, z0: -H, x1: -G, z1: -H, kind: 'nw', segs: straightSegs },
+      { x0: G, z0: -H, x1: E, z1: -H, kind: 'nw', segs: straightSegs },
+      { x0: -E, z0: H, x1: -G, z1: H, kind: 'nw', segs: straightSegs },
+      { x0: G, z0: H, x1: E, z1: H, kind: 'nw', segs: straightSegs },
+      // 西/东直墙 (斜率 -0.5)
+      { x0: -H, z0: -E, x1: -H, z1: -G, kind: 'ne', segs: straightSegs },
+      { x0: -H, z0: G, x1: -H, z1: E, kind: 'ne', segs: straightSegs },
+      { x0: H, z0: -E, x1: H, z1: -G, kind: 'ne', segs: straightSegs },
+      { x0: H, z0: G, x1: H, z1: E, kind: 'ne', segs: straightSegs },
+      // 西北/东南 45° 斜切 (屏幕严格水平)
+      { x0: -H, z0: -E, x1: -E, z1: -H, kind: 'h', segs: horizSegs },
+      { x0: E, z0: H, x1: H, z1: E, kind: 'h', segs: horizSegs },
+      // 东北/西南 45° 斜切 (屏幕严格竖直)
+      { x0: E, z0: -H, x1: H, z1: -E, kind: 'v', segs: vertSegs },
+      { x0: -H, z0: E, x1: -E, z1: H, kind: 'v', segs: vertSegs },
     ];
 
     const wallNe = this.registry.getLandmark('sv_wall_seg_ne');
@@ -2294,8 +2626,11 @@ export class IsoMapRenderer {
     viewMaxX: number,
     viewMinY: number,
     viewMaxY: number,
+    playerSx?: number,
+    playerSy?: number,
   ): void {
-    // Animate scrolling hand-painted creek water, shimmer, cloud shadows, teleport rune circles, and waterwheel splash foam
+    // Animate chunked hand-painted terrain streaming, creek water, shimmer, cloud shadows, teleport rune circles, and waterwheel splash foam
+    this.chunkedTerrain?.updateViewport(viewMinX, viewMaxX, viewMinY, viewMaxY, dt);
     for (const cw of this.creekWaterTilings) {
       cw.tiling.tilePosition.x += cw.speedX * dt;
       cw.tiling.tilePosition.y += cw.speedY * dt;
@@ -2373,6 +2708,22 @@ export class IsoMapRenderer {
       if (!tree.node.visible) continue;
       tree.node.skew.x = Math.sin(nowSec * 1.3 + tree.phase) * 0.022;
     }
+    const fadeLerp = Math.min(1, dt * 12);
+    for (const occ of this.occludables) {
+      if (!occ.node.visible) continue;
+      const isBehind =
+        playerSx !== undefined &&
+        playerSy !== undefined &&
+        playerSy < occ.sy - 8 &&
+        playerSy > occ.sy - occ.heightPx &&
+        Math.abs(playerSx - occ.sx) < occ.halfW;
+      const targetAlpha = isBehind ? 0.45 : 1.0;
+      if (Math.abs(occ.node.alpha - targetAlpha) > 0.005) {
+        occ.node.alpha += (targetAlpha - occ.node.alpha) * fadeLerp;
+      } else {
+        occ.node.alpha = targetAlpha;
+      }
+    }
     for (const item of this.animatedProps) {
       if (!item.container.visible) continue;
       const anim = this.registry.getMiscAnim(item.animKey);
@@ -2384,6 +2735,12 @@ export class IsoMapRenderer {
 
   dispose(): void {
     this.buildToken++;
+    if (this.chunkedTerrain) {
+      this.groundLayer.removeChild(this.chunkedTerrain);
+      this.chunkedTerrain.dispose();
+      this.chunkedTerrain = null;
+    }
+    this.disposeConceptOverlay();
     this.clearLayer(this.groundLayer);
     this.clearLayer(this.decalLayer);
     this.clearLayer(this.worldSortableLayer);

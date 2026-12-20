@@ -61,6 +61,11 @@ import {
 import { getSkillIconUrl } from '../../ui/skillIcons.js';
 import { getItemIconUrl } from '../../ui/itemIcons.js';
 import { isOpenGmPanelCommand } from '../../ui/gmCommands.js';
+import {
+  computeTerrainWorldPlacement,
+  computeVisibleChunkKeys,
+  parseChunkRowCol,
+} from './IsoChunkedTerrain.js';
 
 describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
   it('resolves left-click as select-only for NPC/monster/player and right-click as walk/interact/attack', () => {
@@ -1469,5 +1474,35 @@ describe('@inksnow/client PixiJS 2D isometric engine helpers', () => {
       expect(entry, `Monster ${mid} missing in monsters_manifest.json`).toBeTruthy();
       expect(existsSync(resolve(publicDir, entry.image.replace(/^\.\//, ''))), `missing ${entry.image}`).toBe(true);
     }
+  });
+
+  it('computes calibrated 2:1 chunked terrain placement and viewport chunk culling accurately', () => {
+    expect(parseChunkRowCol('chunk_3_5')).toEqual({ row: 3, col: 5 });
+    expect(parseChunkRowCol('invalid_name')).toBeNull();
+
+    const placement = computeTerrainWorldPlacement(320, {
+      fullWidth: 8192,
+      fullHeight: 4096,
+      chunkWidth: 1024,
+      chunkHeight: 512,
+      diamondVerticesUv: {
+        top: [0.5, 0.03125],
+        right: [0.96875, 0.5],
+        bottom: [0.5, 0.96875],
+        left: [0.03125, 0.5],
+      },
+    });
+    // Left diamond vertex (0.03125) lands at exact world edge -2 * 320 * 28 = -17920
+    expect(placement.originX + 0.03125 * placement.worldImgW).toBeCloseTo(-17920, 4);
+    expect(placement.originX + 0.96875 * placement.worldImgW).toBeCloseTo(17920, 4);
+    expect(placement.originY + 0.03125 * placement.worldImgH).toBeCloseTo(-8960, 4);
+    expect(placement.originY + 0.96875 * placement.worldImgH).toBeCloseTo(8960, 4);
+
+    const sampleChunks = ['chunk_0_3', 'chunk_3_3', 'chunk_3_4', 'chunk_7_4'];
+    const visibleAtOrigin = computeVisibleChunkKeys(placement, sampleChunks, -500, 500, -300, 300, 640);
+    expect(visibleAtOrigin).toContain('chunk_3_3');
+    expect(visibleAtOrigin).toContain('chunk_3_4');
+    expect(visibleAtOrigin).not.toContain('chunk_0_3');
+    expect(visibleAtOrigin).not.toContain('chunk_7_4');
   });
 });

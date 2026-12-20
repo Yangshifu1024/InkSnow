@@ -207,11 +207,11 @@ describe('P3 full world roster, spawns & terrain height', () => {
     for (let z = -300; z <= 300; z += 10) {
       const cx = getStarterVillageCreekCenterX(z);
       expect(cx).toBeGreaterThanOrEqual(120);
-      expect(cx).toBeLessThanOrEqual(140);
+      expect(cx).toBeLessThanOrEqual(262);
       if (cx < minCx) minCx = cx;
       if (cx > maxCx) maxCx = cx;
     }
-    expect(maxCx - minCx).toBeGreaterThanOrEqual(10);
+    expect(maxCx - minCx).toBeGreaterThanOrEqual(80);
 
     // 城内 110m 安全区绝对平坦
     expect(getTerrainHeight('starter_village', 0, 0)).toBe(0);
@@ -222,8 +222,8 @@ describe('P3 full world roster, spawns & terrain height', () => {
     // 东清溪河槽下沉（避开桥位）
     expect(getTerrainHeight('starter_village', getStarterVillageCreekCenterX(60), 60)).toBeLessThan(-0.25);
 
-    // 三座木拱桥桥冠抬升
-    for (const bz of [-140, 0, 140]) {
+    // 三座石拱桥桥冠抬升
+    for (const bz of [-166, -10, 174]) {
       expect(getTerrainHeight('starter_village', getStarterVillageCreekCenterX(bz), bz)).toBeGreaterThan(0.15);
     }
 

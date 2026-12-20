@@ -680,8 +680,22 @@ export class IsoWorldEngine implements WorldCanvasHandle {
       this.mapRenderer?.spawnClickRipple(clamped.x, clamped.z);
     };
 
+    const isConceptOverlayEnabled =
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('overlay') === 'concept';
+
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0 && e.button !== 2) return;
+      if (e.button === 0 && e.altKey && isConceptOverlayEnabled) {
+        e.preventDefault();
+        const { world } = screenToStageAndWorld(e.clientX, e.clientY);
+        const rx = Math.round(world.x * 10) / 10;
+        const rz = Math.round(world.z * 10) / 10;
+        const text = `${rx}, ${rz}`;
+        console.info('[MapCalib]', { x: rx, z: rz });
+        void navigator.clipboard?.writeText?.(text).catch(() => {});
+        return;
+      }
       if (e.button === 2) {
         e.preventDefault();
       }
@@ -775,6 +789,21 @@ export class IsoWorldEngine implements WorldCanvasHandle {
       if (e.repeat) return;
 
       switch (e.code) {
+        case 'F9': {
+          if (isConceptOverlayEnabled && this.mapRenderer) {
+            e.preventDefault();
+            const mode = this.mapRenderer.cycleConceptOverlayMode();
+            const labels = [
+              '已关闭开发校准叠图（恢复正常高清画面）',
+              '【开发校准模式 F9】已叠加 48% 设定母图 + 碰撞网格（仅用于坐标核对，再按 F9 切换/关闭）',
+              '【开发校准模式 F9】已叠加 82% 设定母图（再按 F9 关闭）',
+            ];
+            const msg = labels[mode] ?? labels[0]!;
+            this.callbacks.onClientNotice?.('info', msg);
+            console.info(`[MapCalib] overlay mode ${mode}: ${msg}`);
+          }
+          break;
+        }
         case 'Tab': {
           e.preventDefault();
           const local = this.entityLayer?.players.get(this.localSessionId);
@@ -2134,6 +2163,7 @@ export class IsoWorldEngine implements WorldCanvasHandle {
 
     this.entityLayer.update(dt, nowPerf, nowSec);
     this.vfxLayer.update(dt);
+    const localIso = localPlayer ? worldToIsoScreen(localPlayer.x, localPlayer.z) : null;
     this.mapRenderer.update(
       dt,
       nowSec,
@@ -2141,6 +2171,8 @@ export class IsoWorldEngine implements WorldCanvasHandle {
       camScreen.sx + halfViewW,
       camScreen.sy - halfViewH,
       camScreen.sy + halfViewH,
+      localIso?.sx,
+      localIso?.sy,
     );
   }
 

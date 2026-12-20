@@ -343,29 +343,29 @@ export const MONSTER_TEMPLATES: Record<string, MonsterTemplate> = {
 };
 
 export const SPAWN_ZONES: SpawnZoneDef[] = [
-  // 01 青墨镇 · 映雪原（17 片区共 617 只，全员被动）
-  { id: 'sv_toad_south', name: '南门大湿地', mapId: 'starter_village', monsterId: 'toad', xMin: -65, xMax: 65, zMin: 126, zMax: 182, count: 42 },
-  { id: 'sv_toad_east', name: '东门溪畔浅滩', mapId: 'starter_village', monsterId: 'toad', xMin: 142, xMax: 196, zMin: -70, zMax: 70, count: 39 },
-  { id: 'sv_toad_west', name: '西门芦苇塘', mapId: 'starter_village', monsterId: 'toad', xMin: -196, xMax: -130, zMin: -70, zMax: 70, count: 39 },
+  // 01 青墨镇 · 映雪原（17 片区共 617 只，全员被动；与 starter_village_map_2to1.png 1:1 对齐）
+  { id: 'sv_toad_south', name: '南门大湿地', mapId: 'starter_village', monsterId: 'toad', xMin: -35, xMax: 82, zMin: 192, zMax: 256, count: 42 },
+  { id: 'sv_toad_east', name: '东门溪畔浅滩', mapId: 'starter_village', monsterId: 'toad', xMin: 258, xMax: 304, zMin: -58, zMax: 68, count: 39 },
+  { id: 'sv_toad_west', name: '西门芦苇塘', mapId: 'starter_village', monsterId: 'toad', xMin: -236, xMax: -188, zMin: 16, zMax: 132, count: 39 },
 
-  { id: 'sv_cat_se', name: '东南桃花草坪', mapId: 'starter_village', monsterId: 'wild_cat', xMin: 40, xMax: 112, zMin: 135, zMax: 205, count: 36 },
-  { id: 'sv_cat_sw', name: '西南林间草坡', mapId: 'starter_village', monsterId: 'wild_cat', xMin: -115, xMax: -35, zMin: 135, zMax: 205, count: 36 },
-  { id: 'sv_cat_south', name: '南郊驿道旁', mapId: 'starter_village', monsterId: 'wild_cat', xMin: -60, xMax: 60, zMin: 222, zMax: 281, count: 33 },
+  { id: 'sv_cat_se', name: '东南桃花草坪', mapId: 'starter_village', monsterId: 'wild_cat', xMin: 24, xMax: 148, zMin: 188, zMax: 244, count: 36 },
+  { id: 'sv_cat_sw', name: '西南林间草坡', mapId: 'starter_village', monsterId: 'wild_cat', xMin: -162, xMax: -32, zMin: 188, zMax: 262, count: 36 },
+  { id: 'sv_cat_south', name: '南郊驿道旁', mapId: 'starter_village', monsterId: 'wild_cat', xMin: -98, xMax: 42, zMin: 262, zMax: 306, count: 33 },
 
-  { id: 'sv_fox_ne', name: '东桥北岸赤狐林', mapId: 'starter_village', monsterId: 'fox', xMin: 145, xMax: 238, zMin: -175, zMax: -28, count: 42 },
-  { id: 'sv_fox_north', name: '北郊枫林坡', mapId: 'starter_village', monsterId: 'fox', xMin: -85, xMax: 85, zMin: -205, zMax: -132, count: 42 },
+  { id: 'sv_fox_ne', name: '东桥北岸赤狐林', mapId: 'starter_village', monsterId: 'fox', xMin: 88, xMax: 152, zMin: -268, zMax: -188, count: 42 },
+  { id: 'sv_fox_north', name: '北郊枫林坡', mapId: 'starter_village', monsterId: 'fox', xMin: -92, xMax: 92, zMin: -244, zMax: -188, count: 42 },
 
-  { id: 'sv_boar_se', name: '东桥南竹林', mapId: 'starter_village', monsterId: 'boar', xMin: 159, xMax: 303, zMin: 88, zMax: 304, count: 72 },
-  { id: 'sv_boar_sw', name: '西南翠竹林', mapId: 'starter_village', monsterId: 'boar', xMin: -291, xMax: -163, zMin: 116, zMax: 299, count: 72 },
+  { id: 'sv_boar_se', name: '东桥南竹林', mapId: 'starter_village', monsterId: 'boar', xMin: 262, xMax: 306, zMin: 20, zMax: 228, count: 72 },
+  { id: 'sv_boar_sw', name: '西南翠竹林', mapId: 'starter_village', monsterId: 'boar', xMin: -304, xMax: -190, zMin: 152, zMax: 302, count: 72 },
 
   { id: 'sv_wolf_west_1', name: '西苍松林·南丘', mapId: 'starter_village', monsterId: 'grey_wolf', xMin: -282.2, xMax: -254.2, zMin: -37, zMax: -17, count: 20, packCount: 2 },
   { id: 'sv_wolf_west_2', name: '西苍松林·北岭', mapId: 'starter_village', monsterId: 'grey_wolf', xMin: -266.9, xMax: -238.9, zMin: -86.7, zMax: -66.7, count: 20, packCount: 2 },
   { id: 'sv_wolf_west_3', name: '西苍松林·东坡', mapId: 'starter_village', monsterId: 'grey_wolf', xMin: -224.1, xMax: -196.1, zMin: -58.7, zMax: -38.7, count: 20, packCount: 2 },
   { id: 'sv_wolf_west_4', name: '西苍松林·西南岗', mapId: 'starter_village', monsterId: 'grey_wolf', xMin: -263.1, xMax: -235.1, zMin: 42.9, zMax: 62.9, count: 20, packCount: 2 },
-  { id: 'sv_wolf_north', name: '北麓松谷', mapId: 'starter_village', monsterId: 'grey_wolf', xMin: -125, xMax: 105, zMin: -285, zMax: -215, count: 36 },
+  { id: 'sv_wolf_north', name: '北麓松谷', mapId: 'starter_village', monsterId: 'grey_wolf', xMin: -120, xMax: 96, zMin: -304, zMax: -250, count: 36 },
 
-  { id: 'sv_bull_nw', name: '西北荒坡', mapId: 'starter_village', monsterId: 'mad_bull', xMin: -280, xMax: -165, zMin: -280, zMax: -165, count: 24 },
-  { id: 'sv_bull_ne', name: '东北乱石坪', mapId: 'starter_village', monsterId: 'mad_bull', xMin: 175, xMax: 285, zMin: -285, zMax: -185, count: 24 },
+  { id: 'sv_bull_nw', name: '西北荒坡', mapId: 'starter_village', monsterId: 'mad_bull', xMin: -286, xMax: -190, zMin: -286, zMax: -190, count: 24 },
+  { id: 'sv_bull_ne', name: '东北乱石坪', mapId: 'starter_village', monsterId: 'mad_bull', xMin: 212, xMax: 286, zMin: -286, zMax: -194, count: 24 },
 
   // 02 桃溪古道 · 青峰寨（8 片区共 354 只，渐进警戒）
   { id: 'tx_bandit_south', name: '桃溪南外道', mapId: 'taoxi_road', monsterId: 'taoxi_bandit', xMin: -85, xMax: 85, zMin: 48, zMax: 98, count: 66 },
