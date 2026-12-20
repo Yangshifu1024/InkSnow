@@ -1,0 +1,2972 @@
+{
+  "MONSTER_TEMPLATES": {
+    "toad": {
+      "id": "toad",
+      "name": "蛤蟆",
+      "level": 1,
+      "maxHp": 170,
+      "atk": 14,
+      "def": 2,
+      "aggroRange": 0,
+      "attackRange": 2.4,
+      "leashRange": 24,
+      "moveSpeed": 3.1,
+      "attackCooldownSec": 1.5,
+      "respawnSec": 3,
+      "exp": 32,
+      "goldMin": 8,
+      "goldMax": 16,
+      "isBoss": false,
+      "scale": 0.9,
+      "primaryColor": "#5fa35b",
+      "accentColor": "#c9e28c",
+      "drops": [
+        {
+          "itemId": "toad_leg",
+          "chance": 0.6
+        },
+        {
+          "itemId": "hp_potion_small",
+          "chance": 0.22
+        },
+        {
+          "itemId": "mp_potion_small",
+          "chance": 0.14
+        },
+        {
+          "itemId": "enhance_stone",
+          "chance": 0.08
+        }
+      ]
+    },
+    "wild_cat": {
+      "id": "wild_cat",
+      "name": "野猫",
+      "level": 2,
+      "maxHp": 285,
+      "atk": 23,
+      "def": 4,
+      "aggroRange": 0,
+      "attackRange": 2.5,
+      "leashRange": 26,
+      "moveSpeed": 4.1,
+      "attackCooldownSec": 1.35,
+      "respawnSec": 3.5,
+      "exp": 48,
+      "goldMin": 12,
+      "goldMax": 24,
+      "isBoss": false,
+      "scale": 0.95,
+      "primaryColor": "#e08e45",
+      "accentColor": "#fff1d0",
+      "drops": [
+        {
+          "itemId": "cat_pelt",
+          "chance": 0.58
+        },
+        {
+          "itemId": "hp_potion_small",
+          "chance": 0.25
+        },
+        {
+          "itemId": "mp_potion_small",
+          "chance": 0.18
+        },
+        {
+          "itemId": "enhance_stone",
+          "chance": 0.1
+        }
+      ]
+    },
+    "fox": {
+      "id": "fox",
+      "name": "狐狸",
+      "level": 4,
+      "maxHp": 555,
+      "atk": 38,
+      "def": 7,
+      "aggroRange": 0,
+      "attackRange": 2.6,
+      "leashRange": 28,
+      "moveSpeed": 4.5,
+      "attackCooldownSec": 1.35,
+      "respawnSec": 3.5,
+      "exp": 88,
+      "goldMin": 22,
+      "goldMax": 40,
+      "isBoss": false,
+      "scale": 1,
+      "primaryColor": "#d95d39",
+      "accentColor": "#f7ece1",
+      "drops": [
+        {
+          "itemId": "fox_tail",
+          "chance": 0.55
+        },
+        {
+          "itemId": "hp_potion_small",
+          "chance": 0.22
+        },
+        {
+          "itemId": "mp_potion_small",
+          "chance": 0.16
+        },
+        {
+          "itemId": "enhance_stone",
+          "chance": 0.14
+        },
+        {
+          "itemId": "leather_gloves",
+          "chance": 0.06,
+          "rarityRoll": "monster_default"
+        }
+      ]
+    },
+    "boar": {
+      "id": "boar",
+      "name": "野猪",
+      "level": 6,
+      "maxHp": 960,
+      "atk": 57,
+      "def": 12,
+      "aggroRange": 0,
+      "attackRange": 2.8,
+      "leashRange": 30,
+      "moveSpeed": 4.2,
+      "attackCooldownSec": 1.5,
+      "respawnSec": 4,
+      "exp": 145,
+      "goldMin": 34,
+      "goldMax": 60,
+      "isBoss": false,
+      "scale": 1.15,
+      "primaryColor": "#6d4c41",
+      "accentColor": "#d7ccc8",
+      "drops": [
+        {
+          "itemId": "boar_tusk",
+          "chance": 0.6
+        },
+        {
+          "itemId": "hp_potion_mid",
+          "chance": 0.28
+        },
+        {
+          "itemId": "enhance_stone",
+          "chance": 0.18
+        },
+        {
+          "itemId": "blue_armor",
+          "itemPool": [
+            "blue_armor",
+            "sword_ar_lv4",
+            "spear_ar_lv4",
+            "medic_ar_lv4",
+            "bow_ar_lv4",
+            "twinblade_ar_lv4"
+          ],
+          "chance": 0.05,
+          "rarityRoll": "monster_default"
+        }
+      ]
+    },
+    "grey_wolf": {
+      "id": "grey_wolf",
+      "name": "灰狼",
+      "level": 8,
+      "maxHp": 1440,
+      "atk": 78,
+      "def": 16,
+      "aggroRange": 0,
+      "attackRange": 2.9,
+      "leashRange": 32,
+      "moveSpeed": 4.8,
+      "attackCooldownSec": 1.35,
+      "respawnSec": 4,
+      "exp": 215,
+      "goldMin": 50,
+      "goldMax": 88,
+      "isBoss": false,
+      "scale": 1.2,
+      "primaryColor": "#78909c",
+      "accentColor": "#cfd8dc",
+      "drops": [
+        {
+          "itemId": "wolf_fang",
+          "chance": 0.62
+        },
+        {
+          "itemId": "mp_potion_mid",
+          "chance": 0.26
+        },
+        {
+          "itemId": "enhance_stone",
+          "chance": 0.24
+        },
+        {
+          "itemId": "iron_armor",
+          "itemPool": [
+            "iron_armor",
+            "sword_ar_lv7",
+            "spear_ar_lv7",
+            "medic_ar_lv7",
+            "bow_ar_lv7",
+            "twinblade_ar_lv7"
+          ],
+          "chance": 0.05,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "iron_gloves",
+          "chance": 0.05,
+          "rarityRoll": "monster_default"
+        }
+      ]
+    },
+    "mad_bull": {
+      "id": "mad_bull",
+      "name": "★ 狂牛",
+      "level": 10,
+      "maxHp": 3600,
+      "atk": 117,
+      "def": 22,
+      "aggroRange": 0,
+      "attackRange": 3.4,
+      "leashRange": 38,
+      "moveSpeed": 4.4,
+      "attackCooldownSec": 1.6,
+      "respawnSec": 8,
+      "exp": 520,
+      "goldMin": 140,
+      "goldMax": 240,
+      "isBoss": true,
+      "scale": 1.65,
+      "primaryColor": "#8d3b2f",
+      "accentColor": "#ffd54f",
+      "drops": [
+        {
+          "itemId": "bull_horn",
+          "chance": 0.9
+        },
+        {
+          "itemId": "enhance_stone",
+          "chance": 0.75,
+          "minQty": 1,
+          "maxQty": 2
+        },
+        {
+          "itemId": "hp_potion_mid",
+          "chance": 0.55
+        },
+        {
+          "itemId": "blade_wp_lv10",
+          "itemPool": [
+            "blade_wp_lv10",
+            "sword_wp_lv10",
+            "spear_wp_lv10",
+            "medic_wp_lv10",
+            "bow_wp_lv10",
+            "twinblade_wp_lv10"
+          ],
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "iron_armor",
+          "itemPool": [
+            "iron_armor",
+            "sword_ar_lv7",
+            "spear_ar_lv7",
+            "medic_ar_lv7",
+            "bow_ar_lv7",
+            "twinblade_ar_lv7"
+          ],
+          "chance": 0.14,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "wind_boots",
+          "chance": 0.12,
+          "rarityRoll": "monster_default"
+        }
+      ]
+    },
+    "taoxi_bandit": {
+      "id": "taoxi_bandit",
+      "name": "青峰小喽啰",
+      "level": 12,
+      "maxHp": 2150,
+      "atk": 112,
+      "def": 30,
+      "aggroRange": 0,
+      "attackRange": 3,
+      "leashRange": 34,
+      "moveSpeed": 4.5,
+      "attackCooldownSec": 1.45,
+      "respawnSec": 3.5,
+      "exp": 520,
+      "goldMin": 110,
+      "goldMax": 180,
+      "isBoss": false,
+      "scale": 1.05,
+      "primaryColor": "#455a64",
+      "accentColor": "#ef5350",
+      "drops": [
+        {
+          "itemId": "bandit_waistband",
+          "chance": 0.55
+        },
+        {
+          "itemId": "hp_potion_mid",
+          "chance": 0.28
+        },
+        {
+          "itemId": "enhance_stone",
+          "chance": 0.22
+        },
+        {
+          "itemId": "blade_ar_lv10",
+          "itemPool": [
+            "blade_ar_lv10",
+            "sword_ar_lv10",
+            "spear_ar_lv10",
+            "medic_ar_lv10",
+            "bow_ar_lv10",
+            "twinblade_ar_lv10"
+          ],
+          "chance": 0.05,
+          "rarityRoll": "monster_default"
+        }
+      ]
+    },
+    "taoxi_patrol": {
+      "id": "taoxi_patrol",
+      "name": "青峰巡山贼",
+      "level": 14,
+      "maxHp": 2750,
+      "atk": 128,
+      "def": 36,
+      "aggroRange": 0,
+      "attackRange": 3.1,
+      "leashRange": 36,
+      "moveSpeed": 4.7,
+      "attackCooldownSec": 1.4,
+      "respawnSec": 4,
+      "exp": 660,
+      "goldMin": 135,
+      "goldMax": 220,
+      "isBoss": false,
+      "scale": 1.1,
+      "primaryColor": "#37474f",
+      "accentColor": "#ffa726",
+      "drops": [
+        {
+          "itemId": "bandit_waistband",
+          "chance": 0.65
+        },
+        {
+          "itemId": "mp_potion_mid",
+          "chance": 0.26
+        },
+        {
+          "itemId": "enhance_stone",
+          "chance": 0.26
+        },
+        {
+          "itemId": "heavy_gl_lv10",
+          "itemPool": [
+            "heavy_gl_lv10",
+            "light_gl_lv10",
+            "robe_gl_lv10"
+          ],
+          "chance": 0.06,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "heavy_bt_lv10",
+          "itemPool": [
+            "heavy_bt_lv10",
+            "light_bt_lv10",
+            "robe_bt_lv10"
+          ],
+          "chance": 0.06,
+          "rarityRoll": "monster_default"
+        }
+      ]
+    },
+    "taoxi_leopard": {
+      "id": "taoxi_leopard",
+      "name": "迅捷花豹",
+      "level": 16,
+      "maxHp": 3450,
+      "atk": 146,
+      "def": 42,
+      "aggroRange": 7.5,
+      "attackRange": 3.2,
+      "leashRange": 38,
+      "moveSpeed": 5.5,
+      "attackCooldownSec": 1.25,
+      "respawnSec": 4.5,
+      "exp": 820,
+      "goldMin": 160,
+      "goldMax": 260,
+      "isBoss": false,
+      "scale": 1.22,
+      "primaryColor": "#d49a35",
+      "accentColor": "#3e2723",
+      "drops": [
+        {
+          "itemId": "leopard_pelt",
+          "chance": 0.62
+        },
+        {
+          "itemId": "hp_potion_mid",
+          "chance": 0.3
+        },
+        {
+          "itemId": "enhance_stone",
+          "chance": 0.32
+        },
+        {
+          "itemId": "blade_wp_lv10",
+          "itemPool": [
+            "blade_wp_lv10",
+            "sword_wp_lv10",
+            "spear_wp_lv10",
+            "medic_wp_lv10",
+            "bow_wp_lv10",
+            "twinblade_wp_lv10"
+          ],
+          "chance": 0.09,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "taoxi_chieftain": {
+      "id": "taoxi_chieftain",
+      "name": "★ 青峰寨三当家",
+      "level": 20,
+      "maxHp": 8200,
+      "atk": 195,
+      "def": 56,
+      "aggroRange": 8.5,
+      "attackRange": 3.8,
+      "leashRange": 42,
+      "moveSpeed": 4.8,
+      "attackCooldownSec": 1.45,
+      "respawnSec": 9,
+      "exp": 2200,
+      "goldMin": 420,
+      "goldMax": 680,
+      "isBoss": true,
+      "scale": 1.75,
+      "primaryColor": "#b71c1c",
+      "accentColor": "#ffd54f",
+      "drops": [
+        {
+          "itemId": "chieftain_token",
+          "chance": 0.92
+        },
+        {
+          "itemId": "enhance_stone",
+          "chance": 0.85,
+          "minQty": 2,
+          "maxQty": 3
+        },
+        {
+          "itemId": "protect_charm_mid",
+          "chance": 0.25
+        },
+        {
+          "itemId": "reroll_stone",
+          "chance": 0.45
+        },
+        {
+          "itemId": "blade_wp_lv20",
+          "itemPool": [
+            "blade_wp_lv20",
+            "sword_wp_lv20",
+            "spear_wp_lv20",
+            "medic_wp_lv20",
+            "bow_wp_lv20",
+            "twinblade_wp_lv20"
+          ],
+          "chance": 0.22,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "blade_ar_lv20",
+          "itemPool": [
+            "blade_ar_lv20",
+            "sword_ar_lv20",
+            "spear_ar_lv20",
+            "medic_ar_lv20",
+            "bow_ar_lv20",
+            "twinblade_ar_lv20"
+          ],
+          "chance": 0.18,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "acc_lv20",
+          "chance": 0.15,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "cuisong_squirrel": {
+      "id": "cuisong_squirrel",
+      "name": "林海松狸",
+      "level": 22,
+      "maxHp": 2800,
+      "atk": 155,
+      "def": 56,
+      "aggroRange": 0,
+      "attackRange": 2.8,
+      "leashRange": 34,
+      "moveSpeed": 5,
+      "attackCooldownSec": 1.35,
+      "respawnSec": 3.5,
+      "exp": 1250,
+      "goldMin": 190,
+      "goldMax": 290,
+      "isBoss": false,
+      "scale": 1,
+      "primaryColor": "#8d6e63",
+      "accentColor": "#d7ccc8",
+      "drops": [
+        {
+          "itemId": "hp_potion_mid",
+          "chance": 0.3
+        },
+        {
+          "itemId": "mp_potion_mid",
+          "chance": 0.25
+        },
+        {
+          "itemId": "enhance_stone",
+          "chance": 0.28
+        },
+        {
+          "itemId": "blade_wp_lv20",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "sword_wp_lv20",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "spear_wp_lv20",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "medic_wp_lv20",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "bow_wp_lv20",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "twinblade_wp_lv20",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        }
+      ]
+    },
+    "cuisong_ape": {
+      "id": "cuisong_ape",
+      "name": "林海白猿",
+      "level": 24,
+      "maxHp": 3500,
+      "atk": 178,
+      "def": 65,
+      "aggroRange": 7,
+      "attackRange": 3.1,
+      "leashRange": 36,
+      "moveSpeed": 5.2,
+      "attackCooldownSec": 1.35,
+      "respawnSec": 4,
+      "exp": 1550,
+      "goldMin": 220,
+      "goldMax": 340,
+      "isBoss": false,
+      "scale": 1.18,
+      "primaryColor": "#eceff1",
+      "accentColor": "#90a4ae",
+      "drops": [
+        {
+          "itemId": "hp_potion_mid",
+          "chance": 0.32
+        },
+        {
+          "itemId": "enhance_stone",
+          "chance": 0.34
+        },
+        {
+          "itemId": "reroll_stone",
+          "chance": 0.14
+        },
+        {
+          "itemId": "heavy_gl_lv30",
+          "chance": 0.04,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "light_gl_lv30",
+          "chance": 0.04,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "robe_gl_lv30",
+          "chance": 0.04,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "heavy_bt_lv30",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "light_bt_lv30",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "robe_bt_lv30",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        }
+      ]
+    },
+    "cuisong_bear": {
+      "id": "cuisong_bear",
+      "name": "苍松巡山罴",
+      "level": 27,
+      "maxHp": 4600,
+      "atk": 215,
+      "def": 80,
+      "aggroRange": 7.5,
+      "attackRange": 3.3,
+      "leashRange": 38,
+      "moveSpeed": 4.8,
+      "attackCooldownSec": 1.45,
+      "respawnSec": 4.5,
+      "exp": 1980,
+      "goldMin": 270,
+      "goldMax": 420,
+      "isBoss": false,
+      "scale": 1.35,
+      "primaryColor": "#4e342e",
+      "accentColor": "#81c784",
+      "drops": [
+        {
+          "itemId": "hp_potion_mid",
+          "chance": 0.36
+        },
+        {
+          "itemId": "enhance_stone",
+          "chance": 0.4
+        },
+        {
+          "itemId": "refined_iron",
+          "chance": 0.12
+        },
+        {
+          "itemId": "blade_wp_lv30",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_wp_lv30",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_wp_lv30",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_wp_lv30",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_wp_lv30",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_wp_lv30",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "cuisong_giantbear": {
+      "id": "cuisong_giantbear",
+      "name": "★ 玄松巨熊",
+      "level": 29,
+      "maxHp": 11200,
+      "atk": 310,
+      "def": 110,
+      "aggroRange": 8.5,
+      "attackRange": 3.8,
+      "leashRange": 44,
+      "moveSpeed": 4.9,
+      "attackCooldownSec": 1.5,
+      "respawnSec": 9,
+      "exp": 5200,
+      "goldMin": 680,
+      "goldMax": 1050,
+      "isBoss": true,
+      "scale": 1.8,
+      "primaryColor": "#2e4d34",
+      "accentColor": "#ffd54f",
+      "drops": [
+        {
+          "itemId": "enhance_stone",
+          "chance": 0.9,
+          "minQty": 2,
+          "maxQty": 4
+        },
+        {
+          "itemId": "refined_iron",
+          "chance": 0.45
+        },
+        {
+          "itemId": "reroll_stone",
+          "chance": 0.5
+        },
+        {
+          "itemId": "protect_charm_mid",
+          "chance": 0.28
+        },
+        {
+          "itemId": "acc_lv20",
+          "chance": 0.2,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "cloak_lv20",
+          "chance": 0.16,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "blade_ar_lv30",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_ar_lv30",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_ar_lv30",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_wp_lv30",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_ar_lv30",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_wp_lv30",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "redmaple_disciple": {
+      "id": "redmaple_disciple",
+      "name": "红枫谷弟子",
+      "level": 32,
+      "maxHp": 5800,
+      "atk": 265,
+      "def": 96,
+      "aggroRange": 0,
+      "attackRange": 3.1,
+      "leashRange": 34,
+      "moveSpeed": 4.9,
+      "attackCooldownSec": 1.35,
+      "respawnSec": 3.5,
+      "exp": 2450,
+      "goldMin": 340,
+      "goldMax": 520,
+      "isBoss": false,
+      "scale": 1.05,
+      "primaryColor": "#c62828",
+      "accentColor": "#ffcc80",
+      "drops": [
+        {
+          "itemId": "hp_potion_mid",
+          "chance": 0.34
+        },
+        {
+          "itemId": "enhance_stone",
+          "chance": 0.36
+        },
+        {
+          "itemId": "blade_ar_lv30",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "sword_ar_lv30",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "spear_ar_lv30",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "medic_ar_lv30",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "bow_ar_lv30",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "twinblade_ar_lv30",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        }
+      ]
+    },
+    "redmaple_swordsman": {
+      "id": "redmaple_swordsman",
+      "name": "红枫散修剑客",
+      "level": 34,
+      "maxHp": 7100,
+      "atk": 300,
+      "def": 112,
+      "aggroRange": 7.5,
+      "attackRange": 3.2,
+      "leashRange": 36,
+      "moveSpeed": 5.2,
+      "attackCooldownSec": 1.3,
+      "respawnSec": 4,
+      "exp": 2950,
+      "goldMin": 400,
+      "goldMax": 620,
+      "isBoss": false,
+      "scale": 1.12,
+      "primaryColor": "#ad1457",
+      "accentColor": "#ffe082",
+      "drops": [
+        {
+          "itemId": "mp_potion_mid",
+          "chance": 0.3
+        },
+        {
+          "itemId": "refined_iron",
+          "chance": 0.2
+        },
+        {
+          "itemId": "reroll_stone",
+          "chance": 0.18
+        },
+        {
+          "itemId": "blade_wp_lv40",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_wp_lv40",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_wp_lv40",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_wp_lv40",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_wp_lv40",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_wp_lv40",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "redmaple_puppet": {
+      "id": "redmaple_puppet",
+      "name": "秋霜刀傀",
+      "level": 37,
+      "maxHp": 8900,
+      "atk": 345,
+      "def": 132,
+      "aggroRange": 8,
+      "attackRange": 3.3,
+      "leashRange": 38,
+      "moveSpeed": 5,
+      "attackCooldownSec": 1.4,
+      "respawnSec": 4.5,
+      "exp": 3600,
+      "goldMin": 480,
+      "goldMax": 740,
+      "isBoss": false,
+      "scale": 1.24,
+      "primaryColor": "#8d6e63",
+      "accentColor": "#ff7043",
+      "drops": [
+        {
+          "itemId": "enhance_stone",
+          "chance": 0.45
+        },
+        {
+          "itemId": "refined_iron",
+          "chance": 0.25
+        },
+        {
+          "itemId": "heavy_gl_lv40",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_gl_lv40",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_gl_lv40",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "heavy_bt_lv40",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_bt_lv40",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_bt_lv40",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "redmaple_guardian": {
+      "id": "redmaple_guardian",
+      "name": "★ 剑谷试炼护法",
+      "level": 40,
+      "maxHp": 21500,
+      "atk": 460,
+      "def": 168,
+      "aggroRange": 9,
+      "attackRange": 3.9,
+      "leashRange": 44,
+      "moveSpeed": 5.2,
+      "attackCooldownSec": 1.45,
+      "respawnSec": 9,
+      "exp": 9200,
+      "goldMin": 1100,
+      "goldMax": 1680,
+      "isBoss": true,
+      "scale": 1.8,
+      "primaryColor": "#b71c1c",
+      "accentColor": "#ffe082",
+      "drops": [
+        {
+          "itemId": "enhance_stone",
+          "chance": 0.92,
+          "minQty": 3,
+          "maxQty": 5
+        },
+        {
+          "itemId": "refined_iron",
+          "chance": 0.6
+        },
+        {
+          "itemId": "protect_charm_mid",
+          "chance": 0.35
+        },
+        {
+          "itemId": "cloak_lv40",
+          "chance": 0.22,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "acc_lv40",
+          "chance": 0.22,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "blade_ar_lv40",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_ar_lv40",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_ar_lv40",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_ar_lv40",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_ar_lv40",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_ar_lv40",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "waterfall_snail": {
+      "id": "waterfall_snail",
+      "name": "瀑畔青螺精",
+      "level": 42,
+      "maxHp": 10800,
+      "atk": 390,
+      "def": 152,
+      "aggroRange": 0,
+      "attackRange": 3,
+      "leashRange": 34,
+      "moveSpeed": 4.5,
+      "attackCooldownSec": 1.45,
+      "respawnSec": 3.5,
+      "exp": 4200,
+      "goldMin": 560,
+      "goldMax": 850,
+      "isBoss": false,
+      "scale": 1.08,
+      "primaryColor": "#26a69a",
+      "accentColor": "#b2dfdb",
+      "drops": [
+        {
+          "itemId": "hp_potion_large",
+          "chance": 0.38
+        },
+        {
+          "itemId": "refined_iron",
+          "chance": 0.26
+        },
+        {
+          "itemId": "blade_ar_lv40",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "sword_ar_lv40",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "spear_ar_lv40",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "medic_ar_lv40",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "bow_ar_lv40",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        },
+        {
+          "itemId": "twinblade_ar_lv40",
+          "chance": 0.035,
+          "rarityRoll": "monster_default"
+        }
+      ]
+    },
+    "waterfall_crab": {
+      "id": "waterfall_crab",
+      "name": "铁甲瀑蟹",
+      "level": 44,
+      "maxHp": 13200,
+      "atk": 435,
+      "def": 175,
+      "aggroRange": 7.5,
+      "attackRange": 3.2,
+      "leashRange": 36,
+      "moveSpeed": 4.9,
+      "attackCooldownSec": 1.4,
+      "respawnSec": 4,
+      "exp": 4950,
+      "goldMin": 640,
+      "goldMax": 980,
+      "isBoss": false,
+      "scale": 1.2,
+      "primaryColor": "#546e7a",
+      "accentColor": "#4dd0e1",
+      "drops": [
+        {
+          "itemId": "mp_potion_large",
+          "chance": 0.32
+        },
+        {
+          "itemId": "refined_iron",
+          "chance": 0.32
+        },
+        {
+          "itemId": "reroll_stone",
+          "chance": 0.24
+        },
+        {
+          "itemId": "heavy_gl_lv50",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_gl_lv50",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_gl_lv50",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "heavy_bt_lv50",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_bt_lv50",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_bt_lv50",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "waterfall_swordfish": {
+      "id": "waterfall_swordfish",
+      "name": "激流剑鱼妖",
+      "level": 47,
+      "maxHp": 16200,
+      "atk": 490,
+      "def": 196,
+      "aggroRange": 8,
+      "attackRange": 3.4,
+      "leashRange": 38,
+      "moveSpeed": 5.5,
+      "attackCooldownSec": 1.28,
+      "respawnSec": 4.5,
+      "exp": 5900,
+      "goldMin": 740,
+      "goldMax": 1120,
+      "isBoss": false,
+      "scale": 1.28,
+      "primaryColor": "#0288d1",
+      "accentColor": "#e0f7fa",
+      "drops": [
+        {
+          "itemId": "refined_iron",
+          "chance": 0.36
+        },
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.14
+        },
+        {
+          "itemId": "blade_wp_lv50",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_wp_lv50",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_wp_lv50",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_wp_lv50",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_wp_lv50",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_wp_lv50",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "waterfall_dragon": {
+      "id": "waterfall_dragon",
+      "name": "★ 银练水蛟",
+      "level": 50,
+      "maxHp": 38000,
+      "atk": 630,
+      "def": 235,
+      "aggroRange": 9,
+      "attackRange": 4,
+      "leashRange": 45,
+      "moveSpeed": 5.4,
+      "attackCooldownSec": 1.4,
+      "respawnSec": 10,
+      "exp": 14800,
+      "goldMin": 1650,
+      "goldMax": 2450,
+      "isBoss": true,
+      "scale": 1.85,
+      "primaryColor": "#00838f",
+      "accentColor": "#80deea",
+      "drops": [
+        {
+          "itemId": "refined_iron",
+          "chance": 0.85,
+          "minQty": 2,
+          "maxQty": 4
+        },
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.42
+        },
+        {
+          "itemId": "protect_charm_high",
+          "chance": 0.2
+        },
+        {
+          "itemId": "acc_lv40",
+          "chance": 0.24,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "cloak_lv40",
+          "chance": 0.2,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "blade_ar_lv50",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_ar_lv50",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_ar_lv50",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_ar_lv50",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_ar_lv50",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_ar_lv50",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "bamboo_sentry": {
+      "id": "bamboo_sentry",
+      "name": "竹林哨兵傀儡",
+      "level": 52,
+      "maxHp": 19200,
+      "atk": 540,
+      "def": 220,
+      "aggroRange": 0,
+      "attackRange": 3.1,
+      "leashRange": 36,
+      "moveSpeed": 4.9,
+      "attackCooldownSec": 1.38,
+      "respawnSec": 3.5,
+      "exp": 7200,
+      "goldMin": 860,
+      "goldMax": 1300,
+      "isBoss": false,
+      "scale": 1.1,
+      "primaryColor": "#43a047",
+      "accentColor": "#dcedc8",
+      "drops": [
+        {
+          "itemId": "hp_potion_large",
+          "chance": 0.4
+        },
+        {
+          "itemId": "refined_iron",
+          "chance": 0.35
+        },
+        {
+          "itemId": "blade_ar_lv50",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_ar_lv50",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_ar_lv50",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_ar_lv50",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_ar_lv50",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_ar_lv50",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "bamboo_guard": {
+      "id": "bamboo_guard",
+      "name": "奇巧木甲卫",
+      "level": 54,
+      "maxHp": 23500,
+      "atk": 595,
+      "def": 245,
+      "aggroRange": 8,
+      "attackRange": 3.2,
+      "leashRange": 38,
+      "moveSpeed": 5.1,
+      "attackCooldownSec": 1.35,
+      "respawnSec": 4,
+      "exp": 8400,
+      "goldMin": 980,
+      "goldMax": 1480,
+      "isBoss": false,
+      "scale": 1.2,
+      "primaryColor": "#6d8b58",
+      "accentColor": "#ffe082",
+      "drops": [
+        {
+          "itemId": "mp_potion_large",
+          "chance": 0.34
+        },
+        {
+          "itemId": "refined_iron",
+          "chance": 0.4
+        },
+        {
+          "itemId": "reroll_stone",
+          "chance": 0.28
+        },
+        {
+          "itemId": "blade_wp_lv60",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_wp_lv60",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_wp_lv60",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_wp_lv60",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_wp_lv60",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_wp_lv60",
+          "chance": 0.035,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "bamboo_shadow": {
+      "id": "bamboo_shadow",
+      "name": "翠竹暗影侍",
+      "level": 57,
+      "maxHp": 28500,
+      "atk": 660,
+      "def": 270,
+      "aggroRange": 8.5,
+      "attackRange": 3.3,
+      "leashRange": 40,
+      "moveSpeed": 5.6,
+      "attackCooldownSec": 1.25,
+      "respawnSec": 4.5,
+      "exp": 9800,
+      "goldMin": 1120,
+      "goldMax": 1680,
+      "isBoss": false,
+      "scale": 1.24,
+      "primaryColor": "#2e7d32",
+      "accentColor": "#a5d6a7",
+      "drops": [
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.2
+        },
+        {
+          "itemId": "reroll_stone",
+          "chance": 0.34
+        },
+        {
+          "itemId": "heavy_gl_lv60",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_gl_lv60",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_gl_lv60",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "heavy_bt_lv60",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_bt_lv60",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_bt_lv60",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "bamboo_grandmaster": {
+      "id": "bamboo_grandmaster",
+      "name": "★ 竹阵宗师傀儡",
+      "level": 60,
+      "maxHp": 62000,
+      "atk": 820,
+      "def": 315,
+      "aggroRange": 9.5,
+      "attackRange": 4,
+      "leashRange": 46,
+      "moveSpeed": 5.3,
+      "attackCooldownSec": 1.4,
+      "respawnSec": 10,
+      "exp": 22000,
+      "goldMin": 2400,
+      "goldMax": 3500,
+      "isBoss": true,
+      "scale": 1.85,
+      "primaryColor": "#1b5e20",
+      "accentColor": "#ffd54f",
+      "drops": [
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.65,
+          "minQty": 1,
+          "maxQty": 2
+        },
+        {
+          "itemId": "protect_charm_high",
+          "chance": 0.3
+        },
+        {
+          "itemId": "luck_charm_large",
+          "chance": 0.25
+        },
+        {
+          "itemId": "cloak_lv60",
+          "chance": 0.24,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "acc_lv60",
+          "chance": 0.24,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "blade_ar_lv60",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_ar_lv60",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_ar_lv60",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_ar_lv60",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_ar_lv60",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_ar_lv60",
+          "chance": 0.12,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "herb_butterfly": {
+      "id": "herb_butterfly",
+      "name": "灵泽彩蝶精",
+      "level": 62,
+      "maxHp": 33000,
+      "atk": 710,
+      "def": 295,
+      "aggroRange": 0,
+      "attackRange": 3.2,
+      "leashRange": 36,
+      "moveSpeed": 5.4,
+      "attackCooldownSec": 1.35,
+      "respawnSec": 3.5,
+      "exp": 11200,
+      "goldMin": 1260,
+      "goldMax": 1880,
+      "isBoss": false,
+      "scale": 1.08,
+      "primaryColor": "#4db6ac",
+      "accentColor": "#f8bbd0",
+      "drops": [
+        {
+          "itemId": "hp_potion_xlarge",
+          "chance": 0.45
+        },
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.22
+        },
+        {
+          "itemId": "blade_ar_lv60",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_ar_lv60",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_ar_lv60",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_ar_lv60",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_ar_lv60",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_ar_lv60",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "heavy_bt_lv60",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_bt_lv60",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_bt_lv60",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "herb_guardian": {
+      "id": "herb_guardian",
+      "name": "灵泽护花兽",
+      "level": 64,
+      "maxHp": 39000,
+      "atk": 770,
+      "def": 325,
+      "aggroRange": 8,
+      "attackRange": 3.3,
+      "leashRange": 38,
+      "moveSpeed": 5.1,
+      "attackCooldownSec": 1.38,
+      "respawnSec": 4,
+      "exp": 12800,
+      "goldMin": 1420,
+      "goldMax": 2120,
+      "isBoss": false,
+      "scale": 1.25,
+      "primaryColor": "#66bb6a",
+      "accentColor": "#fff59d",
+      "drops": [
+        {
+          "itemId": "refined_iron",
+          "chance": 0.45
+        },
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.26
+        },
+        {
+          "itemId": "blade_wp_lv70",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_wp_lv70",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_wp_lv70",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_wp_lv70",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_wp_lv70",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_wp_lv70",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "heavy_bt_lv70",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_bt_lv70",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_bt_lv70",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "herb_vine": {
+      "id": "herb_vine",
+      "name": "沼泽毒藤妖",
+      "level": 67,
+      "maxHp": 46500,
+      "atk": 840,
+      "def": 350,
+      "aggroRange": 8.5,
+      "attackRange": 3.5,
+      "leashRange": 40,
+      "moveSpeed": 4.9,
+      "attackCooldownSec": 1.35,
+      "respawnSec": 4.5,
+      "exp": 14600,
+      "goldMin": 1620,
+      "goldMax": 2420,
+      "isBoss": false,
+      "scale": 1.3,
+      "primaryColor": "#388e3c",
+      "accentColor": "#ce93d8",
+      "drops": [
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.3
+        },
+        {
+          "itemId": "reroll_stone",
+          "chance": 0.38
+        },
+        {
+          "itemId": "blade_ar_lv70",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_ar_lv70",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_ar_lv70",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_ar_lv70",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_ar_lv70",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_ar_lv70",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "heavy_gl_lv70",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_gl_lv70",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_gl_lv70",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "herb_spiritking": {
+      "id": "herb_spiritking",
+      "name": "★ 百草灵王",
+      "level": 70,
+      "maxHp": 88000,
+      "atk": 1020,
+      "def": 395,
+      "aggroRange": 9.5,
+      "attackRange": 4.1,
+      "leashRange": 46,
+      "moveSpeed": 5.2,
+      "attackCooldownSec": 1.4,
+      "respawnSec": 10,
+      "exp": 30000,
+      "goldMin": 3100,
+      "goldMax": 4500,
+      "isBoss": true,
+      "scale": 1.9,
+      "primaryColor": "#00796b",
+      "accentColor": "#ffe082",
+      "drops": [
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.78,
+          "minQty": 2,
+          "maxQty": 3
+        },
+        {
+          "itemId": "protect_charm_high",
+          "chance": 0.38
+        },
+        {
+          "itemId": "acc_lv60",
+          "chance": 0.25,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "cloak_lv60",
+          "chance": 0.22,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "blade_wp_lv70",
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_wp_lv70",
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_wp_lv70",
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_wp_lv70",
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_wp_lv70",
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_wp_lv70",
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "forge_porter": {
+      "id": "forge_porter",
+      "name": "矿脉搬运工傀",
+      "level": 72,
+      "maxHp": 54000,
+      "atk": 910,
+      "def": 375,
+      "aggroRange": 0,
+      "attackRange": 3.2,
+      "leashRange": 36,
+      "moveSpeed": 4.8,
+      "attackCooldownSec": 1.4,
+      "respawnSec": 3.5,
+      "exp": 16800,
+      "goldMin": 1850,
+      "goldMax": 2750,
+      "isBoss": false,
+      "scale": 1.15,
+      "primaryColor": "#d84315",
+      "accentColor": "#ffcc80",
+      "drops": [
+        {
+          "itemId": "refined_iron",
+          "chance": 0.5
+        },
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.32
+        },
+        {
+          "itemId": "blade_ar_lv70",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_ar_lv70",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_ar_lv70",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_ar_lv70",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_ar_lv70",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_ar_lv70",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "heavy_bt_lv70",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_bt_lv70",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_bt_lv70",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "forge_smithpuppet": {
+      "id": "forge_smithpuppet",
+      "name": "赤金铸铁傀",
+      "level": 74,
+      "maxHp": 62000,
+      "atk": 980,
+      "def": 405,
+      "aggroRange": 8,
+      "attackRange": 3.3,
+      "leashRange": 38,
+      "moveSpeed": 5,
+      "attackCooldownSec": 1.35,
+      "respawnSec": 4,
+      "exp": 18600,
+      "goldMin": 2050,
+      "goldMax": 3050,
+      "isBoss": false,
+      "scale": 1.24,
+      "primaryColor": "#bf360c",
+      "accentColor": "#ffd54f",
+      "drops": [
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.38
+        },
+        {
+          "itemId": "reroll_stone",
+          "chance": 0.42
+        },
+        {
+          "itemId": "blade_wp_lv80",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_wp_lv80",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_wp_lv80",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_wp_lv80",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_wp_lv80",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_wp_lv80",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "heavy_gl_lv70",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_gl_lv70",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_gl_lv70",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "forge_flameguard": {
+      "id": "forge_flameguard",
+      "name": "烈焰熔铁卫",
+      "level": 77,
+      "maxHp": 72000,
+      "atk": 1060,
+      "def": 435,
+      "aggroRange": 8.5,
+      "attackRange": 3.5,
+      "leashRange": 40,
+      "moveSpeed": 5.3,
+      "attackCooldownSec": 1.3,
+      "respawnSec": 4.5,
+      "exp": 21000,
+      "goldMin": 2300,
+      "goldMax": 3450,
+      "isBoss": false,
+      "scale": 1.32,
+      "primaryColor": "#e65100",
+      "accentColor": "#fff176",
+      "drops": [
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.42
+        },
+        {
+          "itemId": "protect_charm_high",
+          "chance": 0.16
+        },
+        {
+          "itemId": "heavy_gl_lv80",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_gl_lv80",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_gl_lv80",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "heavy_bt_lv80",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_bt_lv80",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_bt_lv80",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "forge_ironcommander": {
+      "id": "forge_ironcommander",
+      "name": "★ 熔炉玄铁将",
+      "level": 80,
+      "maxHp": 118000,
+      "atk": 1220,
+      "def": 470,
+      "aggroRange": 9.5,
+      "attackRange": 4.1,
+      "leashRange": 46,
+      "moveSpeed": 5.3,
+      "attackCooldownSec": 1.4,
+      "respawnSec": 10,
+      "exp": 36000,
+      "goldMin": 3900,
+      "goldMax": 5600,
+      "isBoss": true,
+      "scale": 1.9,
+      "primaryColor": "#b71c1c",
+      "accentColor": "#ffd54f",
+      "drops": [
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.85,
+          "minQty": 2,
+          "maxQty": 4
+        },
+        {
+          "itemId": "protect_charm_high",
+          "chance": 0.45
+        },
+        {
+          "itemId": "cloak_lv80",
+          "chance": 0.25,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "acc_lv80",
+          "chance": 0.25,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "blade_wp_lv80",
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_wp_lv80",
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_wp_lv80",
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_wp_lv80",
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_wp_lv80",
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_wp_lv80",
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "snowpass_sentry": {
+      "id": "snowpass_sentry",
+      "name": "雄关巡哨卒",
+      "level": 82,
+      "maxHp": 78000,
+      "atk": 1110,
+      "def": 455,
+      "aggroRange": 0,
+      "attackRange": 3.2,
+      "leashRange": 38,
+      "moveSpeed": 5,
+      "attackCooldownSec": 1.38,
+      "respawnSec": 3.5,
+      "exp": 23000,
+      "goldMin": 2550,
+      "goldMax": 3800,
+      "isBoss": false,
+      "scale": 1.12,
+      "primaryColor": "#78909c",
+      "accentColor": "#ffd54f",
+      "drops": [
+        {
+          "itemId": "hp_potion_supreme",
+          "chance": 0.48
+        },
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.44
+        },
+        {
+          "itemId": "blade_ar_lv80",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_ar_lv80",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_ar_lv80",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_ar_lv80",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_ar_lv80",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_ar_lv80",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "heavy_bt_lv80",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_bt_lv80",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_bt_lv80",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "snowpass_goldguard": {
+      "id": "snowpass_goldguard",
+      "name": "雄关金甲卫",
+      "level": 84,
+      "maxHp": 88000,
+      "atk": 1190,
+      "def": 485,
+      "aggroRange": 8.5,
+      "attackRange": 3.4,
+      "leashRange": 40,
+      "moveSpeed": 5.2,
+      "attackCooldownSec": 1.35,
+      "respawnSec": 4,
+      "exp": 25500,
+      "goldMin": 2800,
+      "goldMax": 4200,
+      "isBoss": false,
+      "scale": 1.24,
+      "primaryColor": "#c99846",
+      "accentColor": "#fff8e1",
+      "drops": [
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.48
+        },
+        {
+          "itemId": "reroll_stone",
+          "chance": 0.46
+        },
+        {
+          "itemId": "blade_wp_lv90",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_wp_lv90",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_wp_lv90",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_wp_lv90",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_wp_lv90",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_wp_lv90",
+          "chance": 0.045,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "heavy_gl_lv80",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_gl_lv80",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_gl_lv80",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "snowpass_cavalry": {
+      "id": "snowpass_cavalry",
+      "name": "镇岳重甲骑",
+      "level": 87,
+      "maxHp": 99000,
+      "atk": 1280,
+      "def": 515,
+      "aggroRange": 9,
+      "attackRange": 3.5,
+      "leashRange": 42,
+      "moveSpeed": 5.7,
+      "attackCooldownSec": 1.3,
+      "respawnSec": 4.5,
+      "exp": 28500,
+      "goldMin": 3100,
+      "goldMax": 4600,
+      "isBoss": false,
+      "scale": 1.35,
+      "primaryColor": "#546e7a",
+      "accentColor": "#ffca28",
+      "drops": [
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.52
+        },
+        {
+          "itemId": "luck_charm_large",
+          "chance": 0.2
+        },
+        {
+          "itemId": "heavy_gl_lv90",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_gl_lv90",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_gl_lv90",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "heavy_bt_lv90",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_bt_lv90",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_bt_lv90",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "snowpass_commander": {
+      "id": "snowpass_commander",
+      "name": "★ 镇岳演武统领",
+      "level": 90,
+      "maxHp": 142000,
+      "atk": 1380,
+      "def": 540,
+      "aggroRange": 9.5,
+      "attackRange": 4.2,
+      "leashRange": 48,
+      "moveSpeed": 5.4,
+      "attackCooldownSec": 1.38,
+      "respawnSec": 11,
+      "exp": 42000,
+      "goldMin": 4600,
+      "goldMax": 6800,
+      "isBoss": true,
+      "scale": 1.92,
+      "primaryColor": "#f57f17",
+      "accentColor": "#e3f2fd",
+      "drops": [
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.9,
+          "minQty": 3,
+          "maxQty": 5
+        },
+        {
+          "itemId": "protect_charm_high",
+          "chance": 0.52
+        },
+        {
+          "itemId": "acc_lv80",
+          "chance": 0.25,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "cloak_lv80",
+          "chance": 0.22,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "blade_wp_lv90",
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_wp_lv90",
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_wp_lv90",
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_wp_lv90",
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_wp_lv90",
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_wp_lv90",
+          "chance": 0.14,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "summit_doorkeeper": {
+      "id": "summit_doorkeeper",
+      "name": "论剑台外门卫",
+      "level": 92,
+      "maxHp": 108000,
+      "atk": 1290,
+      "def": 525,
+      "aggroRange": 0,
+      "attackRange": 3.3,
+      "leashRange": 38,
+      "moveSpeed": 5.2,
+      "attackCooldownSec": 1.35,
+      "respawnSec": 3.5,
+      "exp": 31000,
+      "goldMin": 3400,
+      "goldMax": 5000,
+      "isBoss": false,
+      "scale": 1.15,
+      "primaryColor": "#90caf9",
+      "accentColor": "#ffffff",
+      "drops": [
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.52
+        },
+        {
+          "itemId": "reroll_stone",
+          "chance": 0.5
+        },
+        {
+          "itemId": "blade_ar_lv90",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "sword_ar_lv90",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "spear_ar_lv90",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "medic_ar_lv90",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "bow_ar_lv90",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "twinblade_ar_lv90",
+          "chance": 0.05,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "heavy_bt_lv90",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_bt_lv90",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_bt_lv90",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "summit_swordguard": {
+      "id": "summit_swordguard",
+      "name": "绝巅护剑卫",
+      "level": 94,
+      "maxHp": 120000,
+      "atk": 1360,
+      "def": 555,
+      "aggroRange": 8.5,
+      "attackRange": 3.4,
+      "leashRange": 40,
+      "moveSpeed": 5.4,
+      "attackCooldownSec": 1.32,
+      "respawnSec": 4,
+      "exp": 34500,
+      "goldMin": 3800,
+      "goldMax": 5600,
+      "isBoss": false,
+      "scale": 1.24,
+      "primaryColor": "#64b5f6",
+      "accentColor": "#e1f5fe",
+      "drops": [
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.55
+        },
+        {
+          "itemId": "protect_charm_high",
+          "chance": 0.22
+        },
+        {
+          "itemId": "blade_wp_lv100",
+          "chance": 0.03,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "sword_wp_lv100",
+          "chance": 0.03,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "blade_ar_lv100",
+          "chance": 0.03,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "sword_ar_lv100",
+          "chance": 0.03,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "spear_ar_lv100",
+          "chance": 0.03,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "heavy_gl_lv90",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "light_gl_lv90",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        },
+        {
+          "itemId": "robe_gl_lv90",
+          "chance": 0.04,
+          "rarityRoll": "rare_or_epic"
+        }
+      ]
+    },
+    "summit_swordshadow": {
+      "id": "summit_swordshadow",
+      "name": "晴雪剑宗影",
+      "level": 97,
+      "maxHp": 136000,
+      "atk": 1450,
+      "def": 585,
+      "aggroRange": 9,
+      "attackRange": 3.5,
+      "leashRange": 42,
+      "moveSpeed": 5.7,
+      "attackCooldownSec": 1.25,
+      "respawnSec": 4.5,
+      "exp": 38500,
+      "goldMin": 4200,
+      "goldMax": 6300,
+      "isBoss": false,
+      "scale": 1.32,
+      "primaryColor": "#42a5f5",
+      "accentColor": "#fffde7",
+      "drops": [
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.6
+        },
+        {
+          "itemId": "reroll_stone",
+          "chance": 0.55
+        },
+        {
+          "itemId": "spear_wp_lv100",
+          "chance": 0.03,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "medic_wp_lv100",
+          "chance": 0.03,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "bow_wp_lv100",
+          "chance": 0.03,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "twinblade_wp_lv100",
+          "chance": 0.03,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "medic_ar_lv100",
+          "chance": 0.03,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "bow_ar_lv100",
+          "chance": 0.03,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "twinblade_ar_lv100",
+          "chance": 0.03,
+          "rarityRoll": "epic_or_legendary"
+        }
+      ]
+    },
+    "summit_dazongshi": {
+      "id": "summit_dazongshi",
+      "name": "★ 墨雪论剑大宗师",
+      "level": 100,
+      "maxHp": 185000,
+      "atk": 1580,
+      "def": 610,
+      "aggroRange": 10,
+      "attackRange": 4.2,
+      "leashRange": 48,
+      "moveSpeed": 5.5,
+      "attackCooldownSec": 1.35,
+      "respawnSec": 12,
+      "exp": 52000,
+      "goldMin": 5800,
+      "goldMax": 8500,
+      "isBoss": true,
+      "scale": 1.95,
+      "primaryColor": "#1e88e5",
+      "accentColor": "#ffd54f",
+      "drops": [
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.95,
+          "minQty": 3,
+          "maxQty": 6
+        },
+        {
+          "itemId": "protect_charm_high",
+          "chance": 0.6
+        },
+        {
+          "itemId": "cloak_lv100",
+          "chance": 0.14,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "acc_lv100",
+          "chance": 0.18,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "blade_wp_lv100",
+          "chance": 0.12,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "sword_wp_lv100",
+          "chance": 0.12,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "spear_wp_lv100",
+          "chance": 0.12,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "medic_wp_lv100",
+          "chance": 0.12,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "bow_wp_lv100",
+          "chance": 0.12,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "twinblade_wp_lv100",
+          "chance": 0.12,
+          "rarityRoll": "epic_or_legendary"
+        }
+      ]
+    },
+    "paragon_swordshadow": {
+      "id": "paragon_swordshadow",
+      "name": "寒雪剑影",
+      "level": 100,
+      "maxHp": 155000,
+      "atk": 1560,
+      "def": 615,
+      "aggroRange": 9,
+      "attackRange": 3.5,
+      "leashRange": 42,
+      "moveSpeed": 5.6,
+      "attackCooldownSec": 1.3,
+      "respawnSec": 4,
+      "exp": 46000,
+      "goldMin": 5200,
+      "goldMax": 7800,
+      "isBoss": false,
+      "scale": 1.25,
+      "primaryColor": "#81d4fa",
+      "accentColor": "#ffffff",
+      "drops": [
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.65
+        },
+        {
+          "itemId": "reroll_stone",
+          "chance": 0.6
+        },
+        {
+          "itemId": "blade_ar_lv100",
+          "chance": 0.04,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "sword_ar_lv100",
+          "chance": 0.04,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "spear_ar_lv100",
+          "chance": 0.04,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "medic_ar_lv100",
+          "chance": 0.04,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "bow_ar_lv100",
+          "chance": 0.04,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "twinblade_ar_lv100",
+          "chance": 0.04,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "heavy_gl_lv100",
+          "chance": 0.05,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "light_gl_lv100",
+          "chance": 0.05,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "robe_gl_lv100",
+          "chance": 0.05,
+          "rarityRoll": "epic_or_legendary"
+        }
+      ]
+    },
+    "paragon_masterphantom": {
+      "id": "paragon_masterphantom",
+      "name": "宗师战意幻影",
+      "level": 100,
+      "maxHp": 178000,
+      "atk": 1680,
+      "def": 650,
+      "aggroRange": 9.5,
+      "attackRange": 3.6,
+      "leashRange": 44,
+      "moveSpeed": 5.8,
+      "attackCooldownSec": 1.25,
+      "respawnSec": 4.5,
+      "exp": 54000,
+      "goldMin": 6000,
+      "goldMax": 9000,
+      "isBoss": false,
+      "scale": 1.34,
+      "primaryColor": "#4fc3f7",
+      "accentColor": "#ffe082",
+      "drops": [
+        {
+          "itemId": "cold_crystal",
+          "chance": 0.72,
+          "minQty": 1,
+          "maxQty": 2
+        },
+        {
+          "itemId": "luck_charm_large",
+          "chance": 0.28
+        },
+        {
+          "itemId": "blade_wp_lv100",
+          "chance": 0.04,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "sword_wp_lv100",
+          "chance": 0.04,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "spear_wp_lv100",
+          "chance": 0.04,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "medic_wp_lv100",
+          "chance": 0.04,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "bow_wp_lv100",
+          "chance": 0.04,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "twinblade_wp_lv100",
+          "chance": 0.04,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "heavy_bt_lv100",
+          "chance": 0.06,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "light_bt_lv100",
+          "chance": 0.06,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "robe_bt_lv100",
+          "chance": 0.06,
+          "rarityRoll": "epic_or_legendary"
+        }
+      ]
+    },
+    "paragon_wujixuezun": {
+      "id": "paragon_wujixuezun",
+      "name": "★ 无极雪尊幻象",
+      "level": 100,
+      "maxHp": 260000,
+      "atk": 1860,
+      "def": 700,
+      "aggroRange": 10.5,
+      "attackRange": 4.4,
+      "leashRange": 50,
+      "moveSpeed": 5.6,
+      "attackCooldownSec": 1.3,
+      "respawnSec": 11,
+      "exp": 76000,
+      "goldMin": 8200,
+      "goldMax": 12000,
+      "isBoss": true,
+      "scale": 2,
+      "primaryColor": "#29b6f6",
+      "accentColor": "#ffd54f",
+      "drops": [
+        {
+          "itemId": "cold_crystal",
+          "chance": 1,
+          "minQty": 4,
+          "maxQty": 8
+        },
+        {
+          "itemId": "protect_charm_high",
+          "chance": 0.75
+        },
+        {
+          "itemId": "cloak_lv100",
+          "chance": 0.22,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "acc_lv100",
+          "chance": 0.26,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "blade_wp_lv100",
+          "chance": 0.14,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "sword_wp_lv100",
+          "chance": 0.14,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "spear_wp_lv100",
+          "chance": 0.14,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "medic_wp_lv100",
+          "chance": 0.14,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "bow_wp_lv100",
+          "chance": 0.14,
+          "rarityRoll": "epic_or_legendary"
+        },
+        {
+          "itemId": "twinblade_wp_lv100",
+          "chance": 0.14,
+          "rarityRoll": "epic_or_legendary"
+        }
+      ]
+    }
+  }
+}

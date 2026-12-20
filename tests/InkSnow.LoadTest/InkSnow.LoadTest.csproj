@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>InkSnow.LoadTest</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\InkSnow.Shared\InkSnow.Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="LiteNetLib" />
+    <PackageReference Include="MemoryPack" />
+    <PackageReference Include="NBomber" />
+  </ItemGroup>
+</Project>

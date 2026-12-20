@@ -15,7 +15,7 @@
   "tiles": [
     {
       "id": 0,
-      "image": "../../../apps/client/public/assets/iso/tiles/autumn_leaf_pattern.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/tiles/autumn_leaf_pattern.png",
       "imageheight": 512,
       "imagewidth": 512,
       "type": "tile",
@@ -39,7 +39,7 @@
     },
     {
       "id": 1,
-      "image": "../../../apps/client/public/assets/iso/tiles/bamboo_moss_pattern.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/tiles/bamboo_moss_pattern.png",
       "imageheight": 512,
       "imagewidth": 512,
       "type": "tile",
@@ -63,7 +63,7 @@
     },
     {
       "id": 2,
-      "image": "../../../apps/client/public/assets/iso/tiles/barren_rock_pattern.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/tiles/barren_rock_pattern.png",
       "imageheight": 512,
       "imagewidth": 512,
       "type": "tile",
@@ -87,7 +87,7 @@
     },
     {
       "id": 3,
-      "image": "../../../apps/client/public/assets/iso/tiles/creek_water_pattern.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/tiles/creek_water_pattern.png",
       "imageheight": 512,
       "imagewidth": 512,
       "type": "tile",
@@ -111,7 +111,7 @@
     },
     {
       "id": 4,
-      "image": "../../../apps/client/public/assets/iso/tiles/earth_pattern.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/tiles/earth_pattern.png",
       "imageheight": 512,
       "imagewidth": 512,
       "type": "tile",
@@ -135,7 +135,7 @@
     },
     {
       "id": 5,
-      "image": "../../../apps/client/public/assets/iso/tiles/forge_ochre_pattern.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/tiles/forge_ochre_pattern.png",
       "imageheight": 512,
       "imagewidth": 512,
       "type": "tile",
@@ -159,7 +159,7 @@
     },
     {
       "id": 6,
-      "image": "../../../apps/client/public/assets/iso/tiles/grass_pattern.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/tiles/grass_pattern.png",
       "imageheight": 512,
       "imagewidth": 512,
       "type": "tile",
@@ -183,7 +183,7 @@
     },
     {
       "id": 7,
-      "image": "../../../apps/client/public/assets/iso/tiles/lava_stream_pattern.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/tiles/lava_stream_pattern.png",
       "imageheight": 512,
       "imagewidth": 512,
       "type": "tile",
@@ -207,7 +207,7 @@
     },
     {
       "id": 8,
-      "image": "../../../apps/client/public/assets/iso/tiles/marsh_flower_pattern.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/tiles/marsh_flower_pattern.png",
       "imageheight": 512,
       "imagewidth": 512,
       "type": "tile",
@@ -231,7 +231,7 @@
     },
     {
       "id": 9,
-      "image": "../../../apps/client/public/assets/iso/tiles/pine_forest_pattern.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/tiles/pine_forest_pattern.png",
       "imageheight": 512,
       "imagewidth": 512,
       "type": "tile",
@@ -255,7 +255,7 @@
     },
     {
       "id": 10,
-      "image": "../../../apps/client/public/assets/iso/tiles/snow_field_pattern.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/tiles/snow_field_pattern.png",
       "imageheight": 512,
       "imagewidth": 512,
       "type": "tile",
@@ -279,7 +279,7 @@
     },
     {
       "id": 11,
-      "image": "../../../apps/client/public/assets/iso/tiles/snow_stone_pattern.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/tiles/snow_stone_pattern.png",
       "imageheight": 512,
       "imagewidth": 512,
       "type": "tile",
@@ -303,7 +303,7 @@
     },
     {
       "id": 12,
-      "image": "../../../apps/client/public/assets/iso/tiles/stone_pattern.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/tiles/stone_pattern.png",
       "imageheight": 512,
       "imagewidth": 512,
       "type": "tile",
@@ -327,7 +327,7 @@
     },
     {
       "id": 13,
-      "image": "../../../apps/client/public/assets/iso/tiles/waterfall_stone_pattern.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/tiles/waterfall_stone_pattern.png",
       "imageheight": 512,
       "imagewidth": 512,
       "type": "tile",
@@ -351,7 +351,7 @@
     },
     {
       "id": 14,
-      "image": "../../../apps/client/public/assets/iso/tiles/blue_brick_pattern.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/tiles/blue_brick_pattern.png",
       "imageheight": 512,
       "imagewidth": 512,
       "type": "tile",

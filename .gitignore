@@ -1,43 +1,39 @@
-# Dependencies & package managers
-node_modules/
-.pnpm-store/
-.npm/
+# OS & editors
+.DS_Store
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+.tiledmcp/
 
-# Build outputs & caches
-dist/
+# .NET build artifacts
+bin/
+obj/
+artifacts/
+*.nupkg
+*.snupkg
+TestResults/
+
+# Godot 4 generated cache
+.godot/
+src/InkSnow.Client/.godot/
+src/InkSnow.Client/assets/**/*.import
+src/InkSnow.Client/exports/
+exports/
 build/
-*.tsbuildinfo
-.vite/
-.turbo/
-coverage/
 
-# Runtime data & SQLite WAL
-data/
-apps/server/data/
-*.db
-*.db-wal
-*.db-shm
-*.sqlite*
-
-# Environment & secrets
+# Runtime SQLite & logs & env
 .env
 .env.*
 !.env.example
-
-# Logs & temp files
+*.db
+*.db-wal
+*.db-shm
+data/*.db
+data/*.db-wal
+data/*.db-shm
 logs/
-*.log
-npm-debug.log*
-pnpm-debug.log*
-*.tmp
 
-# OS & Editors
-.DS_Store
-Thumbs.db
-._*
-.vscode/*
-!.vscode/extensions.json
-!.vscode/settings.json
-.idea/
-*.swp
-*.swo
+# Tiled local editor session
+assets/tiled/*.tiled-session

@@ -1,0 +1,17 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>InkSnow.Client</RootNamespace>
+    <AssemblyName>InkSnow.Client</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\InkSnow.Shared\InkSnow.Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="LiteNetLib" />
+    <PackageReference Include="MemoryPack" />
+    <PackageReference Include="R3" />
+  </ItemGroup>
+</Project>

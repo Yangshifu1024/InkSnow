@@ -1,0 +1,541 @@
+{
+  "GAME_TITLE": "墨雪江湖",
+  "GAME_SUBTITLE": "InkSnow",
+  "MAX_LEVEL": 100,
+  "MAX_ENHANCE_LEVEL": 15,
+  "MAX_CHARACTERS_PER_ACCOUNT": 6,
+  "MAX_INVENTORY_SLOTS": 60,
+  "MAX_PARTY_SIZE": 6,
+  "PARTY_EXP_RADIUS": 80,
+  "PK_COOLDOWN_MS": 600000,
+  "RECALL_SKILL_CAST_MS": 5000,
+  "RECALL_SKILL_COOLDOWN_MS": 60000,
+  "OUT_OF_COMBAT_DELAY_MS": 10000,
+  "LOOT_PROTECT_MS": 30000,
+  "LOOT_EXPIRE_MS": 90000,
+  "BOSS_CHEST_MIN_DAMAGE_PCT": 0.03,
+  "ZERO_REWARD_LEVEL_DELTA": 5,
+  "UNDERLEVEL_SUPPRESSION_START_DELTA": 4,
+  "UNDERLEVEL_SEVERE_DELTA": 6,
+  "PVP_DAMAGE_MULT": 0.45,
+  "PVP_SHIELD_HEAL_MULT": 0.6,
+  "DEFAULT_MAP_ID": "starter_village",
+  "SERVER_SIM_HZ": 20,
+  "SERVER_SIM_MS": 50,
+  "SERVER_PATCH_HZ": 15,
+  "SERVER_PATCH_MS": 67,
+  "AOI_GRID_CELL_SIZE": 40,
+  "AOI_RADIUS": 120,
+  "BASE_MOVE_SPEED": 8.5,
+  "ISO_DEFAULT_CELL_SIZE": 2,
+  "ISO_HALF_W": 28,
+  "ISO_HALF_H": 14,
+  "HOTBAR_SKILL_KEYS": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5"
+  ],
+  "HOTBAR_SKILL_SLOT_COUNT": 5,
+  "PLAYER_TITLE_CATALOG": [
+    {
+      "id": "starter",
+      "title": "初入青墨",
+      "requirement": "初踏江湖即可佩戴"
+    },
+    {
+      "id": "tier1",
+      "title": "一转 · 淬脉入宗",
+      "requirement": "完成 Lv.10 一转分宗"
+    },
+    {
+      "id": "tier2",
+      "title": "二转 · 踏雪凌风",
+      "requirement": "完成 Lv.20 二转轻功"
+    },
+    {
+      "id": "tier3",
+      "title": "三转 · 横扫八方",
+      "requirement": "完成 Lv.40 三转群攻"
+    },
+    {
+      "id": "tier4",
+      "title": "四转 · 御风破虚",
+      "requirement": "完成 Lv.60 四转轻功升阶"
+    },
+    {
+      "id": "tier5",
+      "title": "五转 · 墨雪大宗师",
+      "requirement": "完成 Lv.80 五转终极绝学"
+    },
+    {
+      "id": "paragon",
+      "title": "无极雪境破界者",
+      "requirement": "达到 Lv.100 · 巅峰 1+"
+    },
+    {
+      "id": "enh7",
+      "title": "百炼流光侠客",
+      "requirement": "任意神兵强化至 +7"
+    },
+    {
+      "id": "enh10",
+      "title": "千锤神芒宗匠",
+      "requirement": "任意神兵强化至 +10"
+    },
+    {
+      "id": "enh15",
+      "title": "十五星无双绝世",
+      "requirement": "任意神兵强化至 +15"
+    },
+    {
+      "id": "righteous",
+      "title": "青云正盟护法",
+      "requirement": "加入「青云正盟」"
+    },
+    {
+      "id": "evil",
+      "title": "赤霄豪盟豪杰",
+      "requirement": "加入「赤霄豪盟」"
+    }
+  ],
+  "FACTION_LABELS": {
+    "none": "无门无派",
+    "righteous": "青云正盟",
+    "evil": "赤霄豪盟"
+  },
+  "SECT_LABELS": {
+    "blade": "断雪门",
+    "sword": "流云阁",
+    "spear": "破阵营",
+    "medic": "杏林谷",
+    "bow": "追星楼",
+    "twinblade": "听风堂"
+  },
+  "ALL_SECT_IDS": [
+    "blade",
+    "sword",
+    "spear",
+    "medic",
+    "bow",
+    "twinblade"
+  ],
+  "ALL_GENDERS": [
+    "male",
+    "female"
+  ],
+  "GENDER_LABELS": {
+    "male": "少侠",
+    "female": "女侠"
+  },
+  "CLOAK_DYE_PALETTE": {
+    "default": {
+      "id": "default",
+      "label": "素雪本色",
+      "hex": "#dce6f0",
+      "emissiveHex": "#94a3b8",
+      "faction": "any"
+    },
+    "qingyun_blue": {
+      "id": "qingyun_blue",
+      "label": "晴雪苍穹蓝",
+      "hex": "#38bdf8",
+      "emissiveHex": "#0284c7",
+      "faction": "righteous"
+    },
+    "qingyun_crane_blue": {
+      "id": "qingyun_crane_blue",
+      "label": "鹤羽青云蓝",
+      "hex": "#60a5fa",
+      "emissiveHex": "#2563eb",
+      "faction": "righteous"
+    },
+    "qingyun_emerald": {
+      "id": "qingyun_emerald",
+      "label": "翠松晴岚青",
+      "hex": "#34d399",
+      "emissiveHex": "#059669",
+      "faction": "righteous"
+    },
+    "qingyun_silver_snow": {
+      "id": "qingyun_silver_snow",
+      "label": "飞瀑银雪白",
+      "hex": "#e2e8f0",
+      "emissiveHex": "#bae6fd",
+      "faction": "righteous"
+    },
+    "qingyun_starlight": {
+      "id": "qingyun_starlight",
+      "label": "太虚雪莲辉",
+      "hex": "#93c5fd",
+      "emissiveHex": "#38bdf8",
+      "faction": "righteous"
+    },
+    "chixiao_red": {
+      "id": "chixiao_red",
+      "label": "赤霄墨焰红",
+      "hex": "#ef4444",
+      "emissiveHex": "#dc2626",
+      "faction": "evil"
+    },
+    "chixiao_amber_gold": {
+      "id": "chixiao_amber_gold",
+      "label": "烈焰暗金纹",
+      "hex": "#f59e0b",
+      "emissiveHex": "#d97706",
+      "faction": "evil"
+    },
+    "chixiao_bronze_flame": {
+      "id": "chixiao_bronze_flame",
+      "label": "熔炉赤铜红",
+      "hex": "#ea580c",
+      "emissiveHex": "#c2410c",
+      "faction": "evil"
+    },
+    "chixiao_violet_flame": {
+      "id": "chixiao_violet_flame",
+      "label": "修罗紫焰金",
+      "hex": "#c084fc",
+      "emissiveHex": "#9333ea",
+      "faction": "evil"
+    },
+    "chixiao_sovereign": {
+      "id": "chixiao_sovereign",
+      "label": "九霄墨焰至尊",
+      "hex": "#fb7185",
+      "emissiveHex": "#e11d48",
+      "faction": "evil"
+    }
+  },
+  "ALL_CLOAK_DYES": [
+    "default",
+    "qingyun_blue",
+    "qingyun_crane_blue",
+    "qingyun_emerald",
+    "qingyun_silver_snow",
+    "qingyun_starlight",
+    "chixiao_red",
+    "chixiao_amber_gold",
+    "chixiao_bronze_flame",
+    "chixiao_violet_flame",
+    "chixiao_sovereign"
+  ],
+  "CLOAK_DYE_LABELS": {
+    "default": "素雪本色",
+    "qingyun_blue": "晴雪苍穹蓝",
+    "qingyun_crane_blue": "鹤羽青云蓝",
+    "qingyun_emerald": "翠松晴岚青",
+    "qingyun_silver_snow": "飞瀑银雪白",
+    "qingyun_starlight": "太虚雪莲辉",
+    "chixiao_red": "赤霄墨焰红",
+    "chixiao_amber_gold": "烈焰暗金纹",
+    "chixiao_bronze_flame": "熔炉赤铜红",
+    "chixiao_violet_flame": "修罗紫焰金",
+    "chixiao_sovereign": "九霄墨焰至尊"
+  },
+  "RARITY_LABELS": {
+    "common": "普通",
+    "uncommon": "精良",
+    "rare": "稀有",
+    "epic": "史诗",
+    "legendary": "绝世"
+  },
+  "RARITY_COLORS": {
+    "common": "#e0e0e0",
+    "uncommon": "#69f0ae",
+    "rare": "#4fc3f7",
+    "epic": "#ffd54f",
+    "legendary": "#ff6e40"
+  },
+  "SECT_CONFIGS": {
+    "blade": {
+      "id": "blade",
+      "name": "断雪门",
+      "weaponLabel": "重刀",
+      "armorClass": "heavy",
+      "poem": [
+        "横刀断雪峰，一啸卷长虹。",
+        "侠骨迎霜立，豪情照碧空。"
+      ],
+      "summary": "高血高防、暴击爆发、怒气狂暴与受击反伤，正面硬刚与 360° 旋风群刷。",
+      "starterWeaponId": "wood_blade",
+      "starterArmorId": "cloth_robe",
+      "baseHp": 130,
+      "hpPerLv": 32,
+      "baseMp": 80,
+      "mpPerLv": 18,
+      "baseAtkMin": 7,
+      "atkMinPerLv": 3,
+      "baseAtkMax": 11,
+      "atkMaxPerLv": 4,
+      "baseDef": 5,
+      "defPerLv": 3,
+      "baseHit": 85,
+      "hitPerLv": 3,
+      "baseDodge": 5,
+      "dodgePerLv": 1.5,
+      "baseCritPct": 6,
+      "basicIntervalSec": 0.65,
+      "basicRange": 3.2,
+      "qinggongTier2Pct": 45,
+      "qinggongTier4Pct": 65,
+      "vfxRighteous": [
+        "#7dd3fc",
+        "#ffffff"
+      ],
+      "vfxEvil": [
+        "#ff5722",
+        "#ffd54f"
+      ]
+    },
+    "sword": {
+      "id": "sword",
+      "name": "流云阁",
+      "weaponLabel": "长剑",
+      "armorClass": "light",
+      "poem": [
+        "青锋裁晓雾，素袂逐流云。",
+        "踏月惊鸿影，松风剑底闻。"
+      ],
+      "summary": "全职业最高基础闪避与流畅攻速，闪避反刺与万剑剑阵连招灵动飘逸。",
+      "starterWeaponId": "sword_wp_lv1",
+      "starterArmorId": "sword_ar_lv1",
+      "baseHp": 110,
+      "hpPerLv": 25,
+      "baseMp": 95,
+      "mpPerLv": 22,
+      "baseAtkMin": 6,
+      "atkMinPerLv": 2.6,
+      "baseAtkMax": 10,
+      "atkMaxPerLv": 3.6,
+      "baseDef": 4,
+      "defPerLv": 2.2,
+      "baseHit": 92,
+      "hitPerLv": 3.8,
+      "baseDodge": 10,
+      "dodgePerLv": 2.6,
+      "baseCritPct": 7.5,
+      "basicIntervalSec": 0.65,
+      "basicRange": 3.2,
+      "qinggongTier2Pct": 48,
+      "qinggongTier4Pct": 70,
+      "vfxRighteous": [
+        "#38bdf8",
+        "#bae6fd"
+      ],
+      "vfxEvil": [
+        "#ef4444",
+        "#fca5a5"
+      ]
+    },
+    "spear": {
+      "id": "spear",
+      "name": "破阵营",
+      "weaponLabel": "长枪",
+      "armorClass": "heavy",
+      "poem": [
+        "红缨照晓阳，一骑破千行。",
+        "胆气凌云起，银枪定八荒。"
+      ],
+      "summary": "中程 3.8m 挑刺、霸道怒气循环与极致单体破甲，护盾冲锋聚怪一往无前。",
+      "starterWeaponId": "spear_wp_lv1",
+      "starterArmorId": "spear_ar_lv1",
+      "baseHp": 124,
+      "hpPerLv": 29,
+      "baseMp": 82,
+      "mpPerLv": 19,
+      "baseAtkMin": 8,
+      "atkMinPerLv": 3.2,
+      "baseAtkMax": 12,
+      "atkMaxPerLv": 4.3,
+      "baseDef": 5,
+      "defPerLv": 2.6,
+      "baseHit": 88,
+      "hitPerLv": 3.2,
+      "baseDodge": 6,
+      "dodgePerLv": 1.6,
+      "baseCritPct": 6.5,
+      "basicIntervalSec": 0.65,
+      "basicRange": 3.8,
+      "qinggongTier2Pct": 45,
+      "qinggongTier4Pct": 65,
+      "vfxRighteous": [
+        "#60a5fa",
+        "#e0f2fe"
+      ],
+      "vfxEvil": [
+        "#f97316",
+        "#fef08a"
+      ]
+    },
+    "medic": {
+      "id": "medic",
+      "name": "杏林谷",
+      "weaponLabel": "玉扇",
+      "armorClass": "robe",
+      "poem": [
+        "玉扇摇花雨，青囊济世人。",
+        "竹风随袖起，一笑满林春。"
+      ],
+      "summary": "半奶半输出双效融合，8.5m 远程扇波兼顾高额群伤、回血与团队灵盾。",
+      "starterWeaponId": "medic_wp_lv1",
+      "starterArmorId": "medic_ar_lv1",
+      "baseHp": 105,
+      "hpPerLv": 24,
+      "baseMp": 140,
+      "mpPerLv": 34,
+      "baseAtkMin": 7,
+      "atkMinPerLv": 2.8,
+      "baseAtkMax": 11,
+      "atkMaxPerLv": 3.9,
+      "baseDef": 4,
+      "defPerLv": 2,
+      "baseHit": 90,
+      "hitPerLv": 3.4,
+      "baseDodge": 7,
+      "dodgePerLv": 1.8,
+      "baseCritPct": 6.5,
+      "basicIntervalSec": 0.65,
+      "basicRange": 8.5,
+      "qinggongTier2Pct": 45,
+      "qinggongTier4Pct": 65,
+      "vfxRighteous": [
+        "#34d399",
+        "#a7f3d0"
+      ],
+      "vfxEvil": [
+        "#c084fc",
+        "#fde047"
+      ]
+    },
+    "bow": {
+      "id": "bow",
+      "name": "追星楼",
+      "weaponLabel": "长弓",
+      "armorClass": "light",
+      "poem": [
+        "登楼揽九天，落月满弓弦。",
+        "笑指穿杨处，流星破晓烟。"
+      ],
+      "summary": "11–13m 超远射程、极高命中与风筝专家，后跳减速与流星箭雨制霸远程。",
+      "starterWeaponId": "bow_wp_lv1",
+      "starterArmorId": "bow_ar_lv1",
+      "baseHp": 108,
+      "hpPerLv": 24,
+      "baseMp": 90,
+      "mpPerLv": 20,
+      "baseAtkMin": 7,
+      "atkMinPerLv": 2.9,
+      "baseAtkMax": 11,
+      "atkMaxPerLv": 4,
+      "baseDef": 4,
+      "defPerLv": 2.1,
+      "baseHit": 98,
+      "hitPerLv": 4.2,
+      "baseDodge": 8,
+      "dodgePerLv": 2.1,
+      "baseCritPct": 8.5,
+      "basicIntervalSec": 0.65,
+      "basicRange": 11,
+      "qinggongTier2Pct": 48,
+      "qinggongTier4Pct": 70,
+      "vfxRighteous": [
+        "#93c5fd",
+        "#f8fafc"
+      ],
+      "vfxEvil": [
+        "#fb7185",
+        "#fbbf24"
+      ]
+    },
+    "twinblade": {
+      "id": "twinblade",
+      "name": "听风堂",
+      "weaponLabel": "双刃",
+      "armorClass": "light",
+      "poem": [
+        "侧耳听风语，双锋映落霞。",
+        "来时惊宿鸟，去处踏飞花。"
+      ],
+      "summary": "0.60s 极速出刀与最高暴击暴伤峰值，踏影背刺 2 秒必暴、五连乱舞收割。",
+      "starterWeaponId": "twinblade_wp_lv1",
+      "starterArmorId": "twinblade_ar_lv1",
+      "baseHp": 112,
+      "hpPerLv": 25,
+      "baseMp": 88,
+      "mpPerLv": 20,
+      "baseAtkMin": 6,
+      "atkMinPerLv": 2.7,
+      "baseAtkMax": 10,
+      "atkMaxPerLv": 3.8,
+      "baseDef": 4,
+      "defPerLv": 2.1,
+      "baseHit": 92,
+      "hitPerLv": 3.6,
+      "baseDodge": 11,
+      "dodgePerLv": 2.8,
+      "baseCritPct": 9.5,
+      "basicIntervalSec": 0.65,
+      "basicRange": 3,
+      "qinggongTier2Pct": 50,
+      "qinggongTier4Pct": 72,
+      "vfxRighteous": [
+        "#a5f3fc",
+        "#e2e8f0"
+      ],
+      "vfxEvil": [
+        "#a855f7",
+        "#f43f5e"
+      ]
+    }
+  },
+  "GUILD_CHECKIN_CONTRIB": 50,
+  "GUILD_CHECKIN_GOLD_REWARD": 150,
+  "GUILD_CREATE_GOLD_COST": 500,
+  "GUILD_MAX_MEMBERS": 50,
+  "GUILD_RANK_LABELS": {
+    "leader": "帮主",
+    "vice": "副帮主",
+    "elder": "堂主",
+    "member": "帮众"
+  },
+  "LEADERBOARD_CACHE_TTL_MS": 60000,
+  "MAIL_EXPIRE_MS": 2592000000,
+  "STALL_MAX_PRICE": 999999999,
+  "STALL_MAX_SLOTS": 12,
+  "STALL_MIN_PRICE": 1,
+  "STALL_TAX_RATE": 0.03,
+  "STALL_TITLE_MAX_LEN": 20,
+  "DEFAULT_AUTO_SETTINGS": {
+    "autoPotionHpPct": 50,
+    "autoPotionMpPct": 50,
+    "autoHunt": false,
+    "autoBuyHpPotion": false,
+    "autoBuyHpTier": "auto",
+    "autoBuyHpMinQty": 5,
+    "autoBuyHpTargetQty": 30,
+    "autoBuyMpPotion": false,
+    "autoBuyMpTier": "auto",
+    "autoBuyMpMinQty": 5,
+    "autoBuyMpTargetQty": 30,
+    "autoEquipPolicy": {
+      "common": "keep",
+      "uncommon": "keep",
+      "rare": "keep"
+    },
+    "autoProcessOtherSectOnly": false,
+    "autoSellJunk": false,
+    "autoLootEnabled": true,
+    "autoLootMinRarity": "all",
+    "autoHuntRadius": 35,
+    "autoUseSkills": true,
+    "autoSkillMinMpPct": 20,
+    "autoOutOfSupplyAction": "stop"
+  },
+  "DEFAULT_PARAGON": {
+    "vitality": 0,
+    "might": 0,
+    "fortune": 0
+  }
+}

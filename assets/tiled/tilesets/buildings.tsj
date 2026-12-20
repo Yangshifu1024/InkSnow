@@ -15,7 +15,7 @@
   "tiles": [
     {
       "id": 0,
-      "image": "../../../apps/client/public/assets/iso/buildings/bm_bamboo_post.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/bm_bamboo_post.png",
       "imageheight": 554,
       "imagewidth": 600,
       "type": "building",
@@ -59,7 +59,7 @@
     },
     {
       "id": 1,
-      "image": "../../../apps/client/public/assets/iso/buildings/bm_bamboo_teahouse.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/bm_bamboo_teahouse.png",
       "imageheight": 572,
       "imagewidth": 620,
       "type": "building",
@@ -103,7 +103,7 @@
     },
     {
       "id": 2,
-      "image": "../../../apps/client/public/assets/iso/buildings/cf_forge_gate.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/cf_forge_gate.png",
       "imageheight": 620,
       "imagewidth": 599,
       "type": "building",
@@ -147,7 +147,7 @@
     },
     {
       "id": 3,
-      "image": "../../../apps/client/public/assets/iso/buildings/cf_ice_tea_pavilion.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/cf_ice_tea_pavilion.png",
       "imageheight": 575,
       "imagewidth": 600,
       "type": "building",
@@ -191,7 +191,7 @@
     },
     {
       "id": 4,
-      "image": "../../../apps/client/public/assets/iso/buildings/cs_post_pavilion.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/cs_post_pavilion.png",
       "imageheight": 601,
       "imagewidth": 620,
       "type": "building",
@@ -235,7 +235,7 @@
     },
     {
       "id": 5,
-      "image": "../../../apps/client/public/assets/iso/buildings/cs_tea_pavilion.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/cs_tea_pavilion.png",
       "imageheight": 532,
       "imagewidth": 600,
       "type": "building",
@@ -279,7 +279,7 @@
     },
     {
       "id": 6,
-      "image": "../../../apps/client/public/assets/iso/buildings/hm_floral_pavilion.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/hm_floral_pavilion.png",
       "imageheight": 600,
       "imagewidth": 585,
       "type": "building",
@@ -323,7 +323,7 @@
     },
     {
       "id": 7,
-      "image": "../../../apps/client/public/assets/iso/buildings/hm_herb_hall.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/hm_herb_hall.png",
       "imageheight": 455,
       "imagewidth": 620,
       "type": "building",
@@ -367,7 +367,7 @@
     },
     {
       "id": 8,
-      "image": "../../../apps/client/public/assets/iso/buildings/pr_array_spire.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/pr_array_spire.png",
       "imageheight": 600,
       "imagewidth": 445,
       "type": "building",
@@ -411,7 +411,7 @@
     },
     {
       "id": 9,
-      "image": "../../../apps/client/public/assets/iso/buildings/rm_maple_pavilion.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/rm_maple_pavilion.png",
       "imageheight": 600,
       "imagewidth": 574,
       "type": "building",
@@ -455,7 +455,7 @@
     },
     {
       "id": 10,
-      "image": "../../../apps/client/public/assets/iso/buildings/rm_valley_gate.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/rm_valley_gate.png",
       "imageheight": 618,
       "imagewidth": 620,
       "type": "building",
@@ -499,7 +499,7 @@
     },
     {
       "id": 11,
-      "image": "../../../apps/client/public/assets/iso/buildings/sp_pass_gate.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/sp_pass_gate.png",
       "imageheight": 507,
       "imagewidth": 620,
       "type": "building",
@@ -543,7 +543,7 @@
     },
     {
       "id": 12,
-      "image": "../../../apps/client/public/assets/iso/buildings/sp_tea_tower.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/sp_tea_tower.png",
       "imageheight": 569,
       "imagewidth": 600,
       "type": "building",
@@ -587,7 +587,7 @@
     },
     {
       "id": 13,
-      "image": "../../../apps/client/public/assets/iso/buildings/ss_cloud_pavilion.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/ss_cloud_pavilion.png",
       "imageheight": 600,
       "imagewidth": 530,
       "type": "building",
@@ -631,7 +631,7 @@
     },
     {
       "id": 14,
-      "image": "../../../apps/client/public/assets/iso/buildings/ss_jade_gate.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/ss_jade_gate.png",
       "imageheight": 600,
       "imagewidth": 620,
       "type": "building",
@@ -675,7 +675,7 @@
     },
     {
       "id": 15,
-      "image": "../../../apps/client/public/assets/iso/buildings/sv_bailian_forge.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/sv_bailian_forge.png",
       "imageheight": 552,
       "imagewidth": 600,
       "type": "building",
@@ -719,7 +719,7 @@
     },
     {
       "id": 16,
-      "image": "../../../apps/client/public/assets/iso/buildings/sv_chunfeng_inn.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/sv_chunfeng_inn.png",
       "imageheight": 590,
       "imagewidth": 600,
       "type": "building",
@@ -763,7 +763,7 @@
     },
     {
       "id": 17,
-      "image": "../../../apps/client/public/assets/iso/buildings/sv_gaze_pavilion.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/sv_gaze_pavilion.png",
       "imageheight": 600,
       "imagewidth": 541,
       "type": "building",
@@ -802,7 +802,7 @@
     },
     {
       "id": 18,
-      "image": "../../../apps/client/public/assets/iso/buildings/sv_jinxiu_dye.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/sv_jinxiu_dye.png",
       "imageheight": 581,
       "imagewidth": 600,
       "type": "building",
@@ -846,7 +846,7 @@
     },
     {
       "id": 19,
-      "image": "../../../apps/client/public/assets/iso/buildings/sv_jubao_shop.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/sv_jubao_shop.png",
       "imageheight": 583,
       "imagewidth": 600,
       "type": "building",
@@ -890,7 +890,7 @@
     },
     {
       "id": 20,
-      "image": "../../../apps/client/public/assets/iso/buildings/sv_moxue_hall.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/sv_moxue_hall.png",
       "imageheight": 605,
       "imagewidth": 620,
       "type": "building",
@@ -934,7 +934,7 @@
     },
     {
       "id": 21,
-      "image": "../../../apps/client/public/assets/iso/buildings/sv_town_gate_e.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/sv_town_gate_e.png",
       "imageheight": 600,
       "imagewidth": 577,
       "type": "building",
@@ -978,7 +978,7 @@
     },
     {
       "id": 22,
-      "image": "../../../apps/client/public/assets/iso/buildings/sv_town_gate_n.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/sv_town_gate_n.png",
       "imageheight": 600,
       "imagewidth": 577,
       "type": "building",
@@ -1022,7 +1022,7 @@
     },
     {
       "id": 23,
-      "image": "../../../apps/client/public/assets/iso/buildings/sv_town_gate_s.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/sv_town_gate_s.png",
       "imageheight": 600,
       "imagewidth": 577,
       "type": "building",
@@ -1066,7 +1066,7 @@
     },
     {
       "id": 24,
-      "image": "../../../apps/client/public/assets/iso/buildings/sv_town_gate_w.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/sv_town_gate_w.png",
       "imageheight": 600,
       "imagewidth": 577,
       "type": "building",
@@ -1110,7 +1110,7 @@
     },
     {
       "id": 25,
-      "image": "../../../apps/client/public/assets/iso/buildings/sv_yizhan_pavilion.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/sv_yizhan_pavilion.png",
       "imageheight": 600,
       "imagewidth": 449,
       "type": "building",
@@ -1154,7 +1154,7 @@
     },
     {
       "id": 26,
-      "image": "../../../apps/client/public/assets/iso/buildings/tx_bandit_gate.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/tx_bandit_gate.png",
       "imageheight": 606,
       "imagewidth": 620,
       "type": "building",
@@ -1198,7 +1198,7 @@
     },
     {
       "id": 27,
-      "image": "../../../apps/client/public/assets/iso/buildings/tx_bandit_hall.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/tx_bandit_hall.png",
       "imageheight": 603,
       "imagewidth": 620,
       "type": "building",
@@ -1242,7 +1242,7 @@
     },
     {
       "id": 28,
-      "image": "../../../apps/client/public/assets/iso/buildings/tx_bandit_hut.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/tx_bandit_hut.png",
       "imageheight": 491,
       "imagewidth": 560,
       "type": "building",
@@ -1281,7 +1281,7 @@
     },
     {
       "id": 29,
-      "image": "../../../apps/client/public/assets/iso/buildings/tx_camp_tent.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/tx_camp_tent.png",
       "imageheight": 451,
       "imagewidth": 560,
       "type": "building",
@@ -1320,7 +1320,7 @@
     },
     {
       "id": 30,
-      "image": "../../../apps/client/public/assets/iso/buildings/tx_camp_tent_r.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/tx_camp_tent_r.png",
       "imageheight": 451,
       "imagewidth": 560,
       "type": "building",
@@ -1359,7 +1359,7 @@
     },
     {
       "id": 31,
-      "image": "../../../apps/client/public/assets/iso/buildings/tx_tea_pavilion.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/tx_tea_pavilion.png",
       "imageheight": 545,
       "imagewidth": 600,
       "type": "building",
@@ -1403,7 +1403,7 @@
     },
     {
       "id": 32,
-      "image": "../../../apps/client/public/assets/iso/buildings/tx_watchtower.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/tx_watchtower.png",
       "imageheight": 580,
       "imagewidth": 340,
       "type": "building",
@@ -1442,7 +1442,7 @@
     },
     {
       "id": 33,
-      "image": "../../../apps/client/public/assets/iso/buildings/wf_lotus_pavilion.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/wf_lotus_pavilion.png",
       "imageheight": 535,
       "imagewidth": 600,
       "type": "building",
@@ -1486,7 +1486,7 @@
     },
     {
       "id": 34,
-      "image": "../../../apps/client/public/assets/iso/buildings/wf_plank_gate.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/buildings/wf_plank_gate.png",
       "imageheight": 620,
       "imagewidth": 484,
       "type": "building",

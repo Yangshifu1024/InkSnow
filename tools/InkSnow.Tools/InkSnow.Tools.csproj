@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>InkSnow.Tools</RootNamespace>
+    <AssemblyName>InkSnow.Tools</AssemblyName>
+  </PropertyGroup>
+</Project>

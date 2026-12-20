@@ -1,0 +1,2317 @@
+{
+  "MAP_ORDER": [
+    "starter_village",
+    "taoxi_road",
+    "cuisong_forest",
+    "redmaple_valley",
+    "waterfall_plank",
+    "bamboo_mist",
+    "herb_marsh",
+    "crimson_forge",
+    "snowlisten_pass",
+    "snow_summit",
+    "paragon_realm"
+  ],
+  "WORLD_MAPS": {
+    "starter_village": {
+      "id": "starter_village",
+      "name": "青墨镇 · 映雪原",
+      "subtitle": "新手主城与四向青野",
+      "recommendedLevelMin": 1,
+      "recommendedLevelMax": 10,
+      "minLevelReq": 1,
+      "requiresTransfer1": false,
+      "halfExtent": 320,
+      "safeZone": {
+        "x": 0,
+        "z": 0,
+        "radius": 110
+      },
+      "spawnPoint": {
+        "x": 0,
+        "z": 12
+      },
+      "allMonstersPassive": true,
+      "pkAllowed": false,
+      "terrainParadigm": "city",
+      "theme": {
+        "skyHex": "#cceaff",
+        "groundHex": "#84b06b",
+        "accentHex": "#b9935a",
+        "foliageHex": "#4f8f4b",
+        "waterHex": "#5cb3c9"
+      }
+    },
+    "taoxi_road": {
+      "id": "taoxi_road",
+      "name": "桃溪古道 · 青峰寨",
+      "subtitle": "十里桃林官道与青峰山寨",
+      "recommendedLevelMin": 11,
+      "recommendedLevelMax": 20,
+      "minLevelReq": 10,
+      "requiresTransfer1": true,
+      "halfExtent": 240,
+      "safeZone": {
+        "x": 0,
+        "z": 0,
+        "radius": 32
+      },
+      "spawnPoint": {
+        "x": 0,
+        "z": 4
+      },
+      "allMonstersPassive": false,
+      "pkAllowed": true,
+      "terrainParadigm": "A",
+      "theme": {
+        "skyHex": "#fde6ec",
+        "groundHex": "#8eb36e",
+        "accentHex": "#d97b96",
+        "foliageHex": "#f49cb8",
+        "waterHex": "#63b8c9"
+      }
+    },
+    "cuisong_forest": {
+      "id": "cuisong_forest",
+      "name": "翠松林海",
+      "subtitle": "千顷苍松铺道，轻功拉怪绝佳所在",
+      "recommendedLevelMin": 21,
+      "recommendedLevelMax": 30,
+      "minLevelReq": 20,
+      "requiresTransfer1": true,
+      "halfExtent": 240,
+      "safeZone": {
+        "x": 0,
+        "z": 0,
+        "radius": 32
+      },
+      "spawnPoint": {
+        "x": 0,
+        "z": 4
+      },
+      "allMonstersPassive": false,
+      "pkAllowed": true,
+      "terrainParadigm": "A",
+      "theme": {
+        "skyHex": "#bfe6f7",
+        "groundHex": "#7da868",
+        "accentHex": "#4f7a48",
+        "foliageHex": "#2f6d3b",
+        "waterHex": "#5ca9b8"
+      }
+    },
+    "redmaple_valley": {
+      "id": "redmaple_valley",
+      "name": "红枫剑谷",
+      "subtitle": "漫山红枫试剑，剑气由南向北渐盛",
+      "recommendedLevelMin": 31,
+      "recommendedLevelMax": 40,
+      "minLevelReq": 30,
+      "requiresTransfer1": true,
+      "halfExtent": 240,
+      "safeZone": {
+        "x": 0,
+        "z": 195,
+        "radius": 32
+      },
+      "spawnPoint": {
+        "x": 0,
+        "z": 198
+      },
+      "allMonstersPassive": false,
+      "pkAllowed": true,
+      "terrainParadigm": "B",
+      "theme": {
+        "skyHex": "#f6d8b8",
+        "groundHex": "#9d7c58",
+        "accentHex": "#b94a38",
+        "foliageHex": "#d45532",
+        "waterHex": "#639ca8"
+      }
+    },
+    "waterfall_plank": {
+      "id": "waterfall_plank",
+      "name": "飞瀑栈道",
+      "subtitle": "银练悬空垂落，多级水雾木栈连幽潭",
+      "recommendedLevelMin": 41,
+      "recommendedLevelMax": 50,
+      "minLevelReq": 40,
+      "requiresTransfer1": true,
+      "halfExtent": 240,
+      "safeZone": {
+        "x": 0,
+        "z": 195,
+        "radius": 32
+      },
+      "spawnPoint": {
+        "x": 0,
+        "z": 198
+      },
+      "allMonstersPassive": false,
+      "pkAllowed": true,
+      "terrainParadigm": "B",
+      "theme": {
+        "skyHex": "#cdeefa",
+        "groundHex": "#7d8e87",
+        "accentHex": "#4b8c98",
+        "foliageHex": "#4f8c69",
+        "waterHex": "#47b8c9"
+      }
+    },
+    "bamboo_mist": {
+      "id": "bamboo_mist",
+      "name": "烟雨竹海",
+      "subtitle": "万顷翠竹摇曳，暗藏巧匠八卦木甲阵",
+      "recommendedLevelMin": 51,
+      "recommendedLevelMax": 60,
+      "minLevelReq": 50,
+      "requiresTransfer1": true,
+      "halfExtent": 240,
+      "safeZone": {
+        "x": 0,
+        "z": 0,
+        "radius": 32
+      },
+      "spawnPoint": {
+        "x": 0,
+        "z": 4
+      },
+      "allMonstersPassive": false,
+      "pkAllowed": true,
+      "terrainParadigm": "A",
+      "theme": {
+        "skyHex": "#d5eee8",
+        "groundHex": "#6e9670",
+        "accentHex": "#4d7c59",
+        "foliageHex": "#49a067",
+        "waterHex": "#6ab4ab"
+      }
+    },
+    "herb_marsh": {
+      "id": "herb_marsh",
+      "name": "百草灵泽",
+      "subtitle": "灵花奇草遍野，彩蝶翩飞的晴朗水泽",
+      "recommendedLevelMin": 61,
+      "recommendedLevelMax": 70,
+      "minLevelReq": 60,
+      "requiresTransfer1": true,
+      "halfExtent": 240,
+      "safeZone": {
+        "x": 0,
+        "z": 0,
+        "radius": 32
+      },
+      "spawnPoint": {
+        "x": 0,
+        "z": 4
+      },
+      "allMonstersPassive": false,
+      "pkAllowed": true,
+      "terrainParadigm": "A",
+      "theme": {
+        "skyHex": "#cbeffd",
+        "groundHex": "#79a888",
+        "accentHex": "#3fa58d",
+        "foliageHex": "#52b274",
+        "waterHex": "#4ec0b4"
+      }
+    },
+    "crimson_forge": {
+      "id": "crimson_forge",
+      "name": "赤金熔炉谷",
+      "subtitle": "天地玄火映照赤金矿脉，百炼天炉所在",
+      "recommendedLevelMin": 71,
+      "recommendedLevelMax": 80,
+      "minLevelReq": 70,
+      "requiresTransfer1": true,
+      "halfExtent": 240,
+      "safeZone": {
+        "x": 0,
+        "z": 195,
+        "radius": 32
+      },
+      "spawnPoint": {
+        "x": 0,
+        "z": 198
+      },
+      "allMonstersPassive": false,
+      "pkAllowed": true,
+      "terrainParadigm": "B",
+      "theme": {
+        "skyHex": "#fae1bd",
+        "groundHex": "#a57958",
+        "accentHex": "#d97b2b",
+        "foliageHex": "#c26334",
+        "waterHex": "#e08e36"
+      }
+    },
+    "snowlisten_pass": {
+      "id": "snowlisten_pass",
+      "name": "听雪雄关",
+      "subtitle": "旌旗猎猎、金甲林立的阳光边塞校场",
+      "recommendedLevelMin": 81,
+      "recommendedLevelMax": 90,
+      "minLevelReq": 80,
+      "requiresTransfer1": true,
+      "halfExtent": 240,
+      "safeZone": {
+        "x": 0,
+        "z": 195,
+        "radius": 32
+      },
+      "spawnPoint": {
+        "x": 0,
+        "z": 198
+      },
+      "allMonstersPassive": false,
+      "pkAllowed": true,
+      "terrainParadigm": "B",
+      "theme": {
+        "skyHex": "#d9ecfb",
+        "groundHex": "#b8c3cc",
+        "accentHex": "#c99846",
+        "foliageHex": "#6c8d8f",
+        "waterHex": "#7fb5cf"
+      }
+    },
+    "snow_summit": {
+      "id": "snow_summit",
+      "name": "映雪绝巅 · 墨雪论剑台",
+      "subtitle": "晴雪耀眼云海翻涌，盘山直上南北论剑台",
+      "recommendedLevelMin": 91,
+      "recommendedLevelMax": 100,
+      "minLevelReq": 90,
+      "requiresTransfer1": true,
+      "halfExtent": 240,
+      "safeZone": {
+        "x": 0,
+        "z": 195,
+        "radius": 32
+      },
+      "spawnPoint": {
+        "x": 0,
+        "z": 198
+      },
+      "allMonstersPassive": false,
+      "pkAllowed": true,
+      "terrainParadigm": "C",
+      "theme": {
+        "skyHex": "#b9e3ff",
+        "groundHex": "#b2cbe0",
+        "accentHex": "#4f86b8",
+        "foliageHex": "#4d738e",
+        "waterHex": "#6ab4df"
+      }
+    },
+    "paragon_realm": {
+      "id": "paragon_realm",
+      "name": "无极雪境 · 墨雪巅峰秘境",
+      "subtitle": "巅峰 1+ 无限阶梯公共秘境，同层侠客共战雪坛",
+      "recommendedLevelMin": 100,
+      "recommendedLevelMax": 100,
+      "minLevelReq": 100,
+      "requiresTransfer1": true,
+      "halfExtent": 130,
+      "safeZone": {
+        "x": 0,
+        "z": 0,
+        "radius": 28
+      },
+      "spawnPoint": {
+        "x": 0,
+        "z": 4
+      },
+      "allMonstersPassive": false,
+      "pkAllowed": true,
+      "terrainParadigm": "paragon",
+      "theme": {
+        "skyHex": "#c9ebff",
+        "groundHex": "#a7c6e2",
+        "accentHex": "#428cd1",
+        "foliageHex": "#5e96be",
+        "waterHex": "#6ec4f5"
+      }
+    }
+  },
+  "WORLD_NPCS": {
+    "shen_qingya": {
+      "id": "shen_qingya",
+      "name": "沈青崖",
+      "title": "墨雪堂主",
+      "mapId": "starter_village",
+      "x": -58,
+      "z": -88,
+      "services": [
+        "quests",
+        "transfer"
+      ],
+      "greeting": "年轻人，既有胆气执起这把大刀，便要担起守护青墨镇的重任！城外野兽皆受阵法约束不会先手伤人，切记按 K 键勤修气功！"
+    },
+    "gu_qingchuan": {
+      "id": "gu_qingchuan",
+      "name": "顾清川",
+      "title": "青云正盟特使",
+      "mapId": "starter_village",
+      "x": -70,
+      "z": -82,
+      "services": [
+        "transfer",
+        "quests"
+      ],
+      "factionScope": "righteous",
+      "greeting": "一身正气护青野！少侠既已满十级，可愿随我入青云正盟，以晴雪刀光照亮十方？"
+    },
+    "lie_qianshan": {
+      "id": "lie_qianshan",
+      "name": "烈千山",
+      "title": "赤霄豪盟特使",
+      "mapId": "starter_village",
+      "x": -46,
+      "z": -88,
+      "services": [
+        "transfer",
+        "quests"
+      ],
+      "factionScope": "evil",
+      "greeting": "天大地大爽快最大！来我赤霄豪盟，大碗喝酒、挥赤焰重刀，才叫真江湖！"
+    },
+    "qian_manguan": {
+      "id": "qian_manguan",
+      "name": "钱满贯",
+      "title": "聚宝斋掌柜",
+      "mapId": "starter_village",
+      "x": 44,
+      "z": -30,
+      "services": [
+        "shop"
+      ],
+      "greeting": "客官来得正好！金创药、山参、强化石应有尽有，打到的战利品统统高价收！"
+    },
+    "tie_qianchui": {
+      "id": "tie_qianchui",
+      "name": "铁千锤",
+      "title": "百炼坊神匠",
+      "mapId": "starter_village",
+      "x": -70,
+      "z": 56,
+      "services": [
+        "forge",
+        "quests"
+      ],
+      "greeting": "哈哈哈！好刀配英雄！炉火正旺，百点祝福必成，拿上好兵刃尽管来砸！"
+    },
+    "liu_ruyan": {
+      "id": "liu_ruyan",
+      "name": "柳如烟",
+      "title": "春风楼老板娘",
+      "mapId": "starter_village",
+      "x": 26,
+      "z": 74,
+      "services": [
+        "heal",
+        "quests"
+      ],
+      "greeting": "哎哟，这位少侠风尘仆仆的，快进酒楼喝碗热茶歇歇脚！在我这儿疗伤回气分文不收~"
+    },
+    "su_jinniang": {
+      "id": "su_jinniang",
+      "name": "苏锦娘",
+      "title": "霓裳染坊掌柜",
+      "mapId": "starter_village",
+      "x": -76,
+      "z": -46,
+      "services": [
+        "dye"
+      ],
+      "greeting": "晴雪苍穹蓝也好，赤霄墨焰红也罢，披上一袭飘逸披风，才算真正踏入江湖！"
+    },
+    "shen_xingyuan": {
+      "id": "shen_xingyuan",
+      "name": "沈行远",
+      "title": "江湖驿站总管",
+      "mapId": "starter_village",
+      "x": 52,
+      "z": -90,
+      "services": [
+        "teleport"
+      ],
+      "greeting": "完成一转分宗后，老夫即可为你开启通往江湖十域与「无极雪境」的跨界传送阵！"
+    },
+    "lu_feiyu": {
+      "id": "lu_feiyu",
+      "name": "陆飞羽",
+      "title": "桃溪驿使",
+      "mapId": "taoxi_road",
+      "x": 0,
+      "z": -16,
+      "services": [
+        "teleport",
+        "quests"
+      ],
+      "greeting": "十里桃林风声虽美，林外花豹与山贼却不可大意，需要回青墨镇补给随时找我！"
+    },
+    "hua_xiaoman": {
+      "id": "hua_xiaoman",
+      "name": "花小满",
+      "title": "桃花行商",
+      "mapId": "taoxi_road",
+      "x": 14,
+      "z": -4,
+      "services": [
+        "shop",
+        "quests"
+      ],
+      "greeting": "中高阶金创药、山参精华、强化石和十至二十级神兵备齐了，锦斑花豹皮有多少我收多少！"
+    },
+    "lu_sanchui": {
+      "id": "lu_sanchui",
+      "name": "鲁三锤",
+      "title": "官道铁匠",
+      "mapId": "taoxi_road",
+      "x": -14,
+      "z": -4,
+      "services": [
+        "forge"
+      ],
+      "greeting": "俺是铁千锤的三徒弟！出师打到二十级新刀不用回城，原地就能继承强化！"
+    },
+    "wen_qingxue": {
+      "id": "wen_qingxue",
+      "name": "温晴雪",
+      "title": "桃溪茶娘",
+      "mapId": "taoxi_road",
+      "x": -12,
+      "z": 12,
+      "services": [
+        "heal"
+      ],
+      "greeting": "刚采集山泉与桃花瓣煮的热茶，快饮一盏，瞬间回满气血内力！"
+    },
+    "zhou_butou": {
+      "id": "zhou_butou",
+      "name": "周捕头",
+      "title": "驿道巡察官",
+      "mapId": "taoxi_road",
+      "x": 12,
+      "z": 12,
+      "services": [
+        "quests"
+      ],
+      "greeting": "青峰寨那帮山贼天天写打油诗挑衅官府！少侠若能肃清外道余孽并教训三当家，重重有赏！"
+    },
+    "lin_shufeng": {
+      "id": "lin_shufeng",
+      "name": "林疏风",
+      "title": "松林驿使",
+      "mapId": "cuisong_forest",
+      "x": 0,
+      "z": -16,
+      "services": [
+        "teleport"
+      ],
+      "greeting": "苍松千顷风正清！需要往返青墨镇或其他大域，尽管经由老夫传送阵。"
+    },
+    "song_renbo": {
+      "id": "song_renbo",
+      "name": "松仁伯",
+      "title": "山珍药商",
+      "mapId": "cuisong_forest",
+      "x": 14,
+      "z": -4,
+      "services": [
+        "shop"
+      ],
+      "greeting": "九转还魂丹、山参精华和二转到三转的好兵器都在货架上，欢迎选购！"
+    },
+    "shi_gandang": {
+      "id": "shi_gandang",
+      "name": "石敢当",
+      "title": "林间铁匠",
+      "mapId": "cuisong_forest",
+      "x": -14,
+      "z": -4,
+      "services": [
+        "forge"
+      ],
+      "greeting": "松木炭火旺得很！打了新神兵别忘了直接原地继承强化等级！"
+    },
+    "mu_wanqing": {
+      "id": "mu_wanqing",
+      "name": "木婉清",
+      "title": "松风茶娘",
+      "mapId": "cuisong_forest",
+      "x": -12,
+      "z": 12,
+      "services": [
+        "heal"
+      ],
+      "greeting": "刚采的嫩松针煮出清茶一壶，饮下即可回满气血内力，分文不取！"
+    },
+    "wei_changqing": {
+      "id": "wei_changqing",
+      "name": "卫长青",
+      "title": "护林巡使",
+      "mapId": "cuisong_forest",
+      "x": 12,
+      "z": 12,
+      "services": [
+        "quests"
+      ],
+      "greeting": "西南林洞和东南断松岗的玄松巨熊最近脾气见长，还请少侠前去切磋安抚！"
+    },
+    "ye_zhiqiu": {
+      "id": "ye_zhiqiu",
+      "name": "叶知秋",
+      "title": "剑谷驿使",
+      "mapId": "redmaple_valley",
+      "x": 0,
+      "z": 179,
+      "services": [
+        "teleport"
+      ],
+      "greeting": "秋风起，红枫落。剑谷驿站阵法长明，可直通诸域！"
+    },
+    "zhu_suanpan": {
+      "id": "zhu_suanpan",
+      "name": "朱算盘",
+      "title": "枫林行商",
+      "mapId": "redmaple_valley",
+      "x": 14,
+      "z": 191,
+      "services": [
+        "shop"
+      ],
+      "greeting": "算盘打得响，价钱最公道！三十至四十级补给与好货任君挑！"
+    },
+    "ding_liehuo": {
+      "id": "ding_liehuo",
+      "name": "丁烈火",
+      "title": "剑谷炉匠",
+      "mapId": "redmaple_valley",
+      "x": -14,
+      "z": 191,
+      "services": [
+        "forge"
+      ],
+      "greeting": "红枫映炉火，淬锋正当时！来试试冲一把高阶神芒！"
+    },
+    "hong_xiuniang": {
+      "id": "hong_xiuniang",
+      "name": "红袖娘",
+      "title": "枫亭茶娘",
+      "mapId": "redmaple_valley",
+      "x": -12,
+      "z": 207,
+      "services": [
+        "heal"
+      ],
+      "greeting": "在漫天落枫下饮一盏热茶，伤势劳顿即刻一扫而空~"
+    },
+    "situ_jian": {
+      "id": "situ_jian",
+      "name": "司徒剑",
+      "title": "演武裁判官",
+      "mapId": "redmaple_valley",
+      "x": 12,
+      "z": 207,
+      "services": [
+        "quests"
+      ],
+      "greeting": "越往谷北剑气越雄浑，敢不敢去东西两座剑台会会那两位护法？"
+    },
+    "jiang_zhulang": {
+      "id": "jiang_zhulang",
+      "name": "江逐浪",
+      "title": "栈道驿使",
+      "mapId": "waterfall_plank",
+      "x": 0,
+      "z": 179,
+      "services": [
+        "teleport"
+      ],
+      "greeting": "水雾飞瀑间驿阵常亮，少侠欲赴何方只管吩咐！"
+    },
+    "shui_ruyu": {
+      "id": "shui_ruyu",
+      "name": "水如玉",
+      "title": "瀑畔行商",
+      "mapId": "waterfall_plank",
+      "x": 14,
+      "z": 191,
+      "services": [
+        "shop"
+      ],
+      "greeting": "全用油纸密封的丹药和四十级百炼装，水雾再大也半点不潮！"
+    },
+    "lei_zhenzi": {
+      "id": "lei_zhenzi",
+      "name": "雷震子",
+      "title": "水力锤匠",
+      "mapId": "waterfall_plank",
+      "x": -14,
+      "z": 191,
+      "services": [
+        "forge"
+      ],
+      "greeting": "听这水车带动的百斤铁锤声！淬锋洗练继承，一站全包！"
+    },
+    "bai_hexian": {
+      "id": "bai_hexian",
+      "name": "白荷仙",
+      "title": "听瀑茶娘",
+      "mapId": "waterfall_plank",
+      "x": -12,
+      "z": 207,
+      "services": [
+        "heal"
+      ],
+      "greeting": "飞瀑清露煮的荷叶香茶，快喝一口恢复状态吧。"
+    },
+    "mo_canghai": {
+      "id": "mo_canghai",
+      "name": "莫沧海",
+      "title": "栈道总哨",
+      "mapId": "waterfall_plank",
+      "x": 12,
+      "z": 207,
+      "services": [
+        "quests"
+      ],
+      "greeting": "北面银练东西两瀑的银练水蛟最近兴风作浪，正缺少侠前去降服！"
+    },
+    "zhu_qingyun": {
+      "id": "zhu_qingyun",
+      "name": "竹青云",
+      "title": "竹海驿使",
+      "mapId": "bamboo_mist",
+      "x": 0,
+      "z": -16,
+      "services": [
+        "teleport"
+      ],
+      "greeting": "戴上斗笠听竹雨，传送阵随候少侠差遣。"
+    },
+    "mo_xiaoqiao": {
+      "id": "mo_xiaoqiao",
+      "name": "墨小巧",
+      "title": "机关百货商",
+      "mapId": "bamboo_mist",
+      "x": 14,
+      "z": -4,
+      "services": [
+        "shop"
+      ],
+      "greeting": "玄铁精炼石、洗练石和五十六十级神兵都备好了，尽管挑！"
+    },
+    "gongshu_tie": {
+      "id": "gongshu_tie",
+      "name": "公输铁",
+      "title": "机关铁匠",
+      "mapId": "bamboo_mist",
+      "x": -14,
+      "z": -4,
+      "services": [
+        "forge"
+      ],
+      "greeting": "机关讲机巧，锻兵靠恒心。强化失败不碎装，满百祝福稳稳晋阶！"
+    },
+    "liu_yanyu": {
+      "id": "liu_yanyu",
+      "name": "柳烟雨",
+      "title": "竹楼茶娘",
+      "mapId": "bamboo_mist",
+      "x": -12,
+      "z": 12,
+      "services": [
+        "heal"
+      ],
+      "greeting": "烟雨竹楼清心茶，一碗下肚精力倍增！"
+    },
+    "shen_mozhu": {
+      "id": "shen_mozhu",
+      "name": "沈墨竹",
+      "title": "竹阵教头",
+      "mapId": "bamboo_mist",
+      "x": 12,
+      "z": 12,
+      "services": [
+        "quests"
+      ],
+      "greeting": "八卦阵坛里的宗师傀儡可不会手软，带够药水再去破阵！"
+    },
+    "su_lingxi": {
+      "id": "su_lingxi",
+      "name": "苏灵溪",
+      "title": "灵泽驿使",
+      "mapId": "herb_marsh",
+      "x": 0,
+      "z": -16,
+      "services": [
+        "teleport"
+      ],
+      "greeting": "灵泽水暖花香，需要往返赤金熔炉谷或青墨镇，随时启阵。"
+    },
+    "hu_yitie": {
+      "id": "hu_yitie",
+      "name": "胡一帖",
+      "title": "百年药商",
+      "mapId": "herb_marsh",
+      "x": 14,
+      "z": -4,
+      "services": [
+        "shop"
+      ],
+      "greeting": "百年参丸与六七十级极品锻材，灵泽特产应有尽有！"
+    },
+    "xue_wanjin": {
+      "id": "xue_wanjin",
+      "name": "薛万斤",
+      "title": "灵泽铁匠",
+      "mapId": "herb_marsh",
+      "x": -14,
+      "z": -4,
+      "services": [
+        "forge"
+      ],
+      "greeting": "灵泽玄晶加天外寒铁晶，冲击 +12 光芒不成问题！"
+    },
+    "bai_zhirou": {
+      "id": "bai_zhirou",
+      "name": "白芷柔",
+      "title": "百草茶娘",
+      "mapId": "herb_marsh",
+      "x": -12,
+      "z": 12,
+      "services": [
+        "heal"
+      ],
+      "greeting": "来一碗暖胃回春百草汤，立刻恢复最佳精神！"
+    },
+    "yao_zhanglao": {
+      "id": "yao_zhanglao",
+      "name": "药长老",
+      "title": "采药总管",
+      "mapId": "herb_marsh",
+      "x": 12,
+      "z": 12,
+      "services": [
+        "quests"
+      ],
+      "greeting": "西南东北两座灵王池的百草灵王守护着稀有药材，切磋一番收获颇丰！"
+    },
+    "jin_wuque": {
+      "id": "jin_wuque",
+      "name": "金无缺",
+      "title": "熔炉谷驿使",
+      "mapId": "crimson_forge",
+      "x": 0,
+      "z": 179,
+      "services": [
+        "teleport"
+      ],
+      "greeting": "谷内热浪融融，南口驿站微风清爽，少侠随时可传送！"
+    },
+    "wanbaolou_xiaoer": {
+      "id": "wanbaolou_xiaoer",
+      "name": "万宝楼小二",
+      "title": "赤金行商",
+      "mapId": "crimson_forge",
+      "x": 14,
+      "z": 191,
+      "services": [
+        "shop"
+      ],
+      "greeting": "八十级宗师神兵坯子、天外寒铁晶和天工护心符都齐了，欢迎惠顾！"
+    },
+    "tie_bailian": {
+      "id": "tie_bailian",
+      "name": "铁百炼",
+      "title": "天工大师兄",
+      "mapId": "crimson_forge",
+      "x": -14,
+      "z": 191,
+      "services": [
+        "forge"
+      ],
+      "greeting": "老夫是铁千锤同门师兄！借天炉地火为你砸一柄 +15 神兵出来！"
+    },
+    "yan_ruobing": {
+      "id": "yan_ruobing",
+      "name": "炎若冰",
+      "title": "冰心茶娘",
+      "mapId": "crimson_forge",
+      "x": -12,
+      "z": 207,
+      "services": [
+        "heal"
+      ],
+      "greeting": "热谷里喝一口清凉冰心茶，全身气血内力立马舒畅满盈！"
+    },
+    "ouye_ming": {
+      "id": "ouye_ming",
+      "name": "欧冶明",
+      "title": "矿脉监工",
+      "mapId": "crimson_forge",
+      "x": 12,
+      "z": 207,
+      "services": [
+        "quests"
+      ],
+      "greeting": "天炉台的双玄铁将守着上好赤金晶，少侠五转前后正适合来磨刀！"
+    },
+    "qin_polu": {
+      "id": "qin_polu",
+      "name": "秦破虏",
+      "title": "雄关驿使",
+      "mapId": "snowlisten_pass",
+      "x": 0,
+      "z": 179,
+      "services": [
+        "teleport"
+      ],
+      "greeting": "听雪雄关号角长鸣，驿站四通八达，直通雪巅绝顶！"
+    },
+    "qian_baiwan": {
+      "id": "qian_baiwan",
+      "name": "钱百万",
+      "title": "军需行商",
+      "mapId": "snowlisten_pass",
+      "x": 14,
+      "z": 191,
+      "services": [
+        "shop"
+      ],
+      "greeting": "我弟弟钱满贯在青墨镇守小铺，我钱百万在此供应九十级百战军需！"
+    },
+    "huo_zhongchui": {
+      "id": "huo_zhongchui",
+      "name": "霍重锤",
+      "title": "军械铁匠",
+      "mapId": "snowlisten_pass",
+      "x": -14,
+      "z": 191,
+      "services": [
+        "forge"
+      ],
+      "greeting": "百战神兵不经一番寒铁淬锋哪成大器？来，咱们直接冲 +15！"
+    },
+    "shen_tingxue": {
+      "id": "shen_tingxue",
+      "name": "沈听雪",
+      "title": "关楼茶娘",
+      "mapId": "snowlisten_pass",
+      "x": -12,
+      "z": 207,
+      "services": [
+        "heal"
+      ],
+      "greeting": "关楼暖炉温着热茶，免费疗伤，饮罢再战点将台！"
+    },
+    "yue_zhenshan": {
+      "id": "yue_zhenshan",
+      "name": "岳镇山",
+      "title": "演武总兵",
+      "mapId": "snowlisten_pass",
+      "x": 12,
+      "z": 207,
+      "services": [
+        "quests"
+      ],
+      "greeting": "能打赢校场双演武统领的侠客，才有底气登临百级映雪绝巅！"
+    },
+    "yun_xiaoyao": {
+      "id": "yun_xiaoyao",
+      "name": "云逍遥",
+      "title": "绝巅驿使",
+      "mapId": "snow_summit",
+      "x": 0,
+      "z": 179,
+      "services": [
+        "teleport"
+      ],
+      "greeting": "晴雪无垠，前方便是百级圣地与「无极雪境」入口，随时为你引路！"
+    },
+    "xue_zhongsong": {
+      "id": "xue_zhongsong",
+      "name": "雪中送",
+      "title": "绝巅行商",
+      "mapId": "snow_summit",
+      "x": 14,
+      "z": 191,
+      "services": [
+        "shop"
+      ],
+      "greeting": "极品雪丹、天工护心符与百级神兵坯子齐备，助少侠登顶论剑！"
+    },
+    "feng_zhuxue": {
+      "id": "feng_zhuxue",
+      "name": "风铸雪",
+      "title": "宗师铁匠",
+      "mapId": "snow_summit",
+      "x": -14,
+      "z": 191,
+      "services": [
+        "forge"
+      ],
+      "greeting": "以雪水淬锋方能成就无双流光，百级绝世兵器务必拿来洗出专属绝世词缀！"
+    },
+    "ling_shuanghua": {
+      "id": "ling_shuanghua",
+      "name": "凌霜华",
+      "title": "云海茶娘",
+      "mapId": "snow_summit",
+      "x": -12,
+      "z": 207,
+      "services": [
+        "heal"
+      ],
+      "greeting": "云海翻涌之际捧上一碗雪莲暖茶，满状态再去挑战双论剑台宗师吧。"
+    },
+    "mo_shusheng": {
+      "id": "mo_shusheng",
+      "name": "墨书生",
+      "title": "论剑记名官",
+      "mapId": "snow_summit",
+      "x": 12,
+      "z": 207,
+      "services": [
+        "quests"
+      ],
+      "greeting": "东西双峰的论剑大宗师等待英雄百年一战，留名墨雪青史在此一举！"
+    },
+    "wuji_jieyinshi": {
+      "id": "wuji_jieyinshi",
+      "name": "无极接引使",
+      "title": "秘境阵灵",
+      "mapId": "paragon_realm",
+      "x": 0,
+      "z": -14,
+      "services": [
+        "teleport",
+        "quests"
+      ],
+      "greeting": "选择相同层数的天下侠客皆会汇入同一座雪坛空间！可随时切换层数或回青墨镇。"
+    },
+    "xuejing_xingshang": {
+      "id": "xuejing_xingshang",
+      "name": "雪境行商",
+      "title": "游方货郎",
+      "mapId": "paragon_realm",
+      "x": 12,
+      "z": -2,
+      "services": [
+        "shop"
+      ],
+      "greeting": "高阶锻材、洗练石与大还丹管够，高价收购你在无极雪坛爆出的战利品！"
+    },
+    "han_tiejiang": {
+      "id": "han_tiejiang",
+      "name": "寒铁匠",
+      "title": "秘境炉师",
+      "mapId": "paragon_realm",
+      "x": -12,
+      "z": -2,
+      "services": [
+        "forge"
+      ],
+      "greeting": "雪坛之内亦能随时洗练绝世词缀与强化继承，助你冲破巅峰极限！"
+    }
+  },
+  "SPAWN_ZONES": [
+    {
+      "id": "sv_toad_south",
+      "name": "南门大湿地",
+      "mapId": "starter_village",
+      "monsterId": "toad",
+      "xMin": -35,
+      "xMax": 82,
+      "zMin": 192,
+      "zMax": 256,
+      "count": 42
+    },
+    {
+      "id": "sv_toad_east",
+      "name": "东门溪畔浅滩",
+      "mapId": "starter_village",
+      "monsterId": "toad",
+      "xMin": 258,
+      "xMax": 304,
+      "zMin": -58,
+      "zMax": 68,
+      "count": 39
+    },
+    {
+      "id": "sv_toad_west",
+      "name": "西门芦苇塘",
+      "mapId": "starter_village",
+      "monsterId": "toad",
+      "xMin": -236,
+      "xMax": -188,
+      "zMin": 16,
+      "zMax": 132,
+      "count": 39
+    },
+    {
+      "id": "sv_cat_se",
+      "name": "东南桃花草坪",
+      "mapId": "starter_village",
+      "monsterId": "wild_cat",
+      "xMin": 24,
+      "xMax": 148,
+      "zMin": 188,
+      "zMax": 244,
+      "count": 36
+    },
+    {
+      "id": "sv_cat_sw",
+      "name": "西南林间草坡",
+      "mapId": "starter_village",
+      "monsterId": "wild_cat",
+      "xMin": -162,
+      "xMax": -32,
+      "zMin": 188,
+      "zMax": 262,
+      "count": 36
+    },
+    {
+      "id": "sv_cat_south",
+      "name": "南郊驿道旁",
+      "mapId": "starter_village",
+      "monsterId": "wild_cat",
+      "xMin": -98,
+      "xMax": 42,
+      "zMin": 262,
+      "zMax": 306,
+      "count": 33
+    },
+    {
+      "id": "sv_fox_ne",
+      "name": "东桥北岸赤狐林",
+      "mapId": "starter_village",
+      "monsterId": "fox",
+      "xMin": 88,
+      "xMax": 152,
+      "zMin": -268,
+      "zMax": -188,
+      "count": 42
+    },
+    {
+      "id": "sv_fox_north",
+      "name": "北郊枫林坡",
+      "mapId": "starter_village",
+      "monsterId": "fox",
+      "xMin": -92,
+      "xMax": 92,
+      "zMin": -244,
+      "zMax": -188,
+      "count": 42
+    },
+    {
+      "id": "sv_boar_se",
+      "name": "东桥南竹林",
+      "mapId": "starter_village",
+      "monsterId": "boar",
+      "xMin": 262,
+      "xMax": 306,
+      "zMin": 20,
+      "zMax": 228,
+      "count": 72
+    },
+    {
+      "id": "sv_boar_sw",
+      "name": "西南翠竹林",
+      "mapId": "starter_village",
+      "monsterId": "boar",
+      "xMin": -304,
+      "xMax": -190,
+      "zMin": 152,
+      "zMax": 302,
+      "count": 72
+    },
+    {
+      "id": "sv_wolf_west_1",
+      "name": "西苍松林·南丘",
+      "mapId": "starter_village",
+      "monsterId": "grey_wolf",
+      "xMin": -282.2,
+      "xMax": -254.2,
+      "zMin": -37,
+      "zMax": -17,
+      "count": 20,
+      "packCount": 2
+    },
+    {
+      "id": "sv_wolf_west_2",
+      "name": "西苍松林·北岭",
+      "mapId": "starter_village",
+      "monsterId": "grey_wolf",
+      "xMin": -266.9,
+      "xMax": -238.9,
+      "zMin": -86.7,
+      "zMax": -66.7,
+      "count": 20,
+      "packCount": 2
+    },
+    {
+      "id": "sv_wolf_west_3",
+      "name": "西苍松林·东坡",
+      "mapId": "starter_village",
+      "monsterId": "grey_wolf",
+      "xMin": -224.1,
+      "xMax": -196.1,
+      "zMin": -58.7,
+      "zMax": -38.7,
+      "count": 20,
+      "packCount": 2
+    },
+    {
+      "id": "sv_wolf_west_4",
+      "name": "西苍松林·西南岗",
+      "mapId": "starter_village",
+      "monsterId": "grey_wolf",
+      "xMin": -263.1,
+      "xMax": -235.1,
+      "zMin": 42.9,
+      "zMax": 62.9,
+      "count": 20,
+      "packCount": 2
+    },
+    {
+      "id": "sv_wolf_north",
+      "name": "北麓松谷",
+      "mapId": "starter_village",
+      "monsterId": "grey_wolf",
+      "xMin": -120,
+      "xMax": 96,
+      "zMin": -304,
+      "zMax": -250,
+      "count": 36
+    },
+    {
+      "id": "sv_bull_nw",
+      "name": "西北荒坡",
+      "mapId": "starter_village",
+      "monsterId": "mad_bull",
+      "xMin": -286,
+      "xMax": -190,
+      "zMin": -286,
+      "zMax": -190,
+      "count": 24
+    },
+    {
+      "id": "sv_bull_ne",
+      "name": "东北乱石坪",
+      "mapId": "starter_village",
+      "monsterId": "mad_bull",
+      "xMin": 212,
+      "xMax": 286,
+      "zMin": -286,
+      "zMax": -194,
+      "count": 24
+    },
+    {
+      "id": "tx_bandit_south",
+      "name": "桃溪南外道",
+      "mapId": "taoxi_road",
+      "monsterId": "taoxi_bandit",
+      "xMin": -85,
+      "xMax": 85,
+      "zMin": 48,
+      "zMax": 98,
+      "count": 66
+    },
+    {
+      "id": "tx_bandit_north",
+      "name": "桃溪北外坡",
+      "mapId": "taoxi_road",
+      "monsterId": "taoxi_bandit",
+      "xMin": -85,
+      "xMax": 85,
+      "zMin": -98,
+      "zMax": -48,
+      "count": 54
+    },
+    {
+      "id": "tx_patrol_east",
+      "name": "东岸巡山道",
+      "mapId": "taoxi_road",
+      "monsterId": "taoxi_patrol",
+      "xMin": 56,
+      "xMax": 158,
+      "zMin": -95,
+      "zMax": 95,
+      "count": 72
+    },
+    {
+      "id": "tx_patrol_west",
+      "name": "西溪密林坡",
+      "mapId": "taoxi_road",
+      "monsterId": "taoxi_patrol",
+      "xMin": -158,
+      "xMax": -56,
+      "zMin": -95,
+      "zMax": 95,
+      "count": 60
+    },
+    {
+      "id": "tx_leopard_south",
+      "name": "花豹幽谷(南)",
+      "mapId": "taoxi_road",
+      "monsterId": "taoxi_leopard",
+      "xMin": -115,
+      "xMax": 115,
+      "zMin": 118,
+      "zMax": 188,
+      "count": 45
+    },
+    {
+      "id": "tx_leopard_north",
+      "name": "花豹幽谷(北)",
+      "mapId": "taoxi_road",
+      "monsterId": "taoxi_leopard",
+      "xMin": -115,
+      "xMax": 115,
+      "zMin": -188,
+      "zMax": -118,
+      "count": 45
+    },
+    {
+      "id": "tx_boss_nw",
+      "name": "青峰寨前哨",
+      "mapId": "taoxi_road",
+      "monsterId": "taoxi_chieftain",
+      "xMin": -215,
+      "xMax": -155,
+      "zMin": -215,
+      "zMax": -155,
+      "count": 6
+    },
+    {
+      "id": "tx_boss_ne",
+      "name": "青峰寨聚义坪",
+      "mapId": "taoxi_road",
+      "monsterId": "taoxi_chieftain",
+      "xMin": 155,
+      "xMax": 215,
+      "zMin": -215,
+      "zMax": -155,
+      "count": 6
+    },
+    {
+      "id": "cs_squirrel_e",
+      "name": "松海近林(东)",
+      "mapId": "cuisong_forest",
+      "monsterId": "cuisong_squirrel",
+      "xMin": 48,
+      "xMax": 98,
+      "zMin": -80,
+      "zMax": 80,
+      "count": 54
+    },
+    {
+      "id": "cs_squirrel_w",
+      "name": "松海近林(西)",
+      "mapId": "cuisong_forest",
+      "monsterId": "cuisong_squirrel",
+      "xMin": -98,
+      "xMax": -48,
+      "zMin": -80,
+      "zMax": 80,
+      "count": 54
+    },
+    {
+      "id": "cs_ape_s",
+      "name": "阳光松道(南)",
+      "mapId": "cuisong_forest",
+      "monsterId": "cuisong_ape",
+      "xMin": -115,
+      "xMax": 115,
+      "zMin": 58,
+      "zMax": 155,
+      "count": 66
+    },
+    {
+      "id": "cs_ape_n",
+      "name": "阳光松道(北)",
+      "mapId": "cuisong_forest",
+      "monsterId": "cuisong_ape",
+      "xMin": -115,
+      "xMax": 115,
+      "zMin": -155,
+      "zMax": -58,
+      "count": 66
+    },
+    {
+      "id": "cs_bear_e",
+      "name": "深松古径(东)",
+      "mapId": "cuisong_forest",
+      "monsterId": "cuisong_bear",
+      "xMin": 118,
+      "xMax": 198,
+      "zMin": -135,
+      "zMax": 135,
+      "count": 54
+    },
+    {
+      "id": "cs_bear_w",
+      "name": "深松古径(西)",
+      "mapId": "cuisong_forest",
+      "monsterId": "cuisong_bear",
+      "xMin": -198,
+      "xMax": -118,
+      "zMin": -135,
+      "zMax": 135,
+      "count": 54
+    },
+    {
+      "id": "cs_boss_sw",
+      "name": "巨熊林洞",
+      "mapId": "cuisong_forest",
+      "monsterId": "cuisong_giantbear",
+      "xMin": -215,
+      "xMax": -155,
+      "zMin": 155,
+      "zMax": 215,
+      "count": 6
+    },
+    {
+      "id": "cs_boss_se",
+      "name": "断松岗",
+      "mapId": "cuisong_forest",
+      "monsterId": "cuisong_giantbear",
+      "xMin": 155,
+      "xMax": 215,
+      "zMin": 155,
+      "zMax": 215,
+      "count": 6
+    },
+    {
+      "id": "rm_disciple_s",
+      "name": "南谷枫林前坡",
+      "mapId": "redmaple_valley",
+      "monsterId": "redmaple_disciple",
+      "xMin": -140,
+      "xMax": 140,
+      "zMin": 75,
+      "zMax": 148,
+      "count": 102
+    },
+    {
+      "id": "rm_swordsman_w",
+      "name": "演武中谷(西)",
+      "mapId": "redmaple_valley",
+      "monsterId": "redmaple_swordsman",
+      "xMin": -185,
+      "xMax": -35,
+      "zMin": -55,
+      "zMax": 65,
+      "count": 66
+    },
+    {
+      "id": "rm_swordsman_e",
+      "name": "演武中谷(东)",
+      "mapId": "redmaple_valley",
+      "monsterId": "redmaple_swordsman",
+      "xMin": 35,
+      "xMax": 185,
+      "zMin": -55,
+      "zMax": 65,
+      "count": 66
+    },
+    {
+      "id": "rm_puppet_n",
+      "name": "霜叶北坡",
+      "mapId": "redmaple_valley",
+      "monsterId": "redmaple_puppet",
+      "xMin": -165,
+      "xMax": 165,
+      "zMin": -158,
+      "zMax": -65,
+      "count": 108
+    },
+    {
+      "id": "rm_boss_nw",
+      "name": "西剑台",
+      "mapId": "redmaple_valley",
+      "monsterId": "redmaple_guardian",
+      "xMin": -195,
+      "xMax": -115,
+      "zMin": -222,
+      "zMax": -170,
+      "count": 6
+    },
+    {
+      "id": "rm_boss_ne",
+      "name": "东剑台",
+      "mapId": "redmaple_valley",
+      "monsterId": "redmaple_guardian",
+      "xMin": 115,
+      "xMax": 195,
+      "zMin": -222,
+      "zMax": -170,
+      "count": 6
+    },
+    {
+      "id": "wf_snail_s",
+      "name": "浅滩湿石带",
+      "mapId": "waterfall_plank",
+      "monsterId": "waterfall_snail",
+      "xMin": -145,
+      "xMax": 145,
+      "zMin": 75,
+      "zMax": 148,
+      "count": 102
+    },
+    {
+      "id": "wf_crab_w",
+      "name": "栈道西石滩",
+      "mapId": "waterfall_plank",
+      "monsterId": "waterfall_crab",
+      "xMin": -190,
+      "xMax": -30,
+      "zMin": -55,
+      "zMax": 65,
+      "count": 66
+    },
+    {
+      "id": "wf_crab_e",
+      "name": "栈道东石滩",
+      "mapId": "waterfall_plank",
+      "monsterId": "waterfall_crab",
+      "xMin": 30,
+      "xMax": 190,
+      "zMin": -55,
+      "zMax": 65,
+      "count": 66
+    },
+    {
+      "id": "wf_fish_n",
+      "name": "激流悬崖潭",
+      "mapId": "waterfall_plank",
+      "monsterId": "waterfall_swordfish",
+      "xMin": -170,
+      "xMax": 170,
+      "zMin": -158,
+      "zMax": -65,
+      "count": 108
+    },
+    {
+      "id": "wf_boss_nw",
+      "name": "银练西瀑",
+      "mapId": "waterfall_plank",
+      "monsterId": "waterfall_dragon",
+      "xMin": -195,
+      "xMax": -115,
+      "zMin": -222,
+      "zMax": -170,
+      "count": 6
+    },
+    {
+      "id": "wf_boss_ne",
+      "name": "银练东瀑",
+      "mapId": "waterfall_plank",
+      "monsterId": "waterfall_dragon",
+      "xMin": 115,
+      "xMax": 195,
+      "zMin": -222,
+      "zMax": -170,
+      "count": 6
+    },
+    {
+      "id": "bm_sentry_e",
+      "name": "竹影外廊(东)",
+      "mapId": "bamboo_mist",
+      "monsterId": "bamboo_sentry",
+      "xMin": 48,
+      "xMax": 98,
+      "zMin": -80,
+      "zMax": 80,
+      "count": 51
+    },
+    {
+      "id": "bm_sentry_w",
+      "name": "竹影外廊(西)",
+      "mapId": "bamboo_mist",
+      "monsterId": "bamboo_sentry",
+      "xMin": -98,
+      "xMax": -48,
+      "zMin": -80,
+      "zMax": 80,
+      "count": 51
+    },
+    {
+      "id": "bm_guard_s",
+      "name": "烟雨竹径(南)",
+      "mapId": "bamboo_mist",
+      "monsterId": "bamboo_guard",
+      "xMin": -120,
+      "xMax": 120,
+      "zMin": 58,
+      "zMax": 155,
+      "count": 69
+    },
+    {
+      "id": "bm_guard_n",
+      "name": "烟雨竹径(北)",
+      "mapId": "bamboo_mist",
+      "monsterId": "bamboo_guard",
+      "xMin": -120,
+      "xMax": 120,
+      "zMin": -155,
+      "zMax": -58,
+      "count": 69
+    },
+    {
+      "id": "bm_shadow_e",
+      "name": "迷踪深竹区(东)",
+      "mapId": "bamboo_mist",
+      "monsterId": "bamboo_shadow",
+      "xMin": 118,
+      "xMax": 200,
+      "zMin": -135,
+      "zMax": 135,
+      "count": 57
+    },
+    {
+      "id": "bm_shadow_w",
+      "name": "迷踪深竹区(西)",
+      "mapId": "bamboo_mist",
+      "monsterId": "bamboo_shadow",
+      "xMin": -200,
+      "xMax": -118,
+      "zMin": -135,
+      "zMax": 135,
+      "count": 57
+    },
+    {
+      "id": "bm_boss_nw",
+      "name": "西北八卦阵坛",
+      "mapId": "bamboo_mist",
+      "monsterId": "bamboo_grandmaster",
+      "xMin": -215,
+      "xMax": -155,
+      "zMin": -215,
+      "zMax": -155,
+      "count": 6
+    },
+    {
+      "id": "bm_boss_se",
+      "name": "东南八卦阵坛",
+      "mapId": "bamboo_mist",
+      "monsterId": "bamboo_grandmaster",
+      "xMin": 155,
+      "xMax": 215,
+      "zMin": 155,
+      "zMax": 215,
+      "count": 6
+    },
+    {
+      "id": "hm_butterfly_s",
+      "name": "灵花草坪(南)",
+      "mapId": "herb_marsh",
+      "monsterId": "herb_butterfly",
+      "xMin": -85,
+      "xMax": 85,
+      "zMin": 48,
+      "zMax": 98,
+      "count": 51
+    },
+    {
+      "id": "hm_butterfly_n",
+      "name": "灵花草坪(北)",
+      "mapId": "herb_marsh",
+      "monsterId": "herb_butterfly",
+      "xMin": -85,
+      "xMax": 85,
+      "zMin": -98,
+      "zMax": -48,
+      "count": 51
+    },
+    {
+      "id": "hm_guardian_e",
+      "name": "碧水花洲(东)",
+      "mapId": "herb_marsh",
+      "monsterId": "herb_guardian",
+      "xMin": 56,
+      "xMax": 158,
+      "zMin": -95,
+      "zMax": 95,
+      "count": 69
+    },
+    {
+      "id": "hm_guardian_w",
+      "name": "碧水花洲(西)",
+      "mapId": "herb_marsh",
+      "monsterId": "herb_guardian",
+      "xMin": -158,
+      "xMax": -56,
+      "zMin": -95,
+      "zMax": 95,
+      "count": 69
+    },
+    {
+      "id": "hm_vine_s",
+      "name": "深泽古藤林(南)",
+      "mapId": "herb_marsh",
+      "monsterId": "herb_vine",
+      "xMin": -135,
+      "xMax": 135,
+      "zMin": 118,
+      "zMax": 198,
+      "count": 57
+    },
+    {
+      "id": "hm_vine_n",
+      "name": "深泽古藤林(北)",
+      "mapId": "herb_marsh",
+      "monsterId": "herb_vine",
+      "xMin": -135,
+      "xMax": 135,
+      "zMin": -198,
+      "zMax": -118,
+      "count": 57
+    },
+    {
+      "id": "hm_boss_sw",
+      "name": "西南灵王池",
+      "mapId": "herb_marsh",
+      "monsterId": "herb_spiritking",
+      "xMin": -215,
+      "xMax": -155,
+      "zMin": 155,
+      "zMax": 215,
+      "count": 6
+    },
+    {
+      "id": "hm_boss_ne",
+      "name": "东北灵王池",
+      "mapId": "herb_marsh",
+      "monsterId": "herb_spiritking",
+      "xMin": 155,
+      "xMax": 215,
+      "zMin": -215,
+      "zMax": -155,
+      "count": 6
+    },
+    {
+      "id": "cf_porter_s",
+      "name": "南矿堆场",
+      "mapId": "crimson_forge",
+      "monsterId": "forge_porter",
+      "xMin": -145,
+      "xMax": 145,
+      "zMin": 75,
+      "zMax": 148,
+      "count": 102
+    },
+    {
+      "id": "cf_smith_w",
+      "name": "赤金矿道(西)",
+      "mapId": "crimson_forge",
+      "monsterId": "forge_smithpuppet",
+      "xMin": -190,
+      "xMax": -30,
+      "zMin": -55,
+      "zMax": 65,
+      "count": 69
+    },
+    {
+      "id": "cf_smith_e",
+      "name": "赤金矿道(东)",
+      "mapId": "crimson_forge",
+      "monsterId": "forge_smithpuppet",
+      "xMin": 30,
+      "xMax": 190,
+      "zMin": -55,
+      "zMax": 65,
+      "count": 69
+    },
+    {
+      "id": "cf_guard_n",
+      "name": "炽焰高炉外围",
+      "mapId": "crimson_forge",
+      "monsterId": "forge_flameguard",
+      "xMin": -170,
+      "xMax": 170,
+      "zMin": -158,
+      "zMax": -65,
+      "count": 114
+    },
+    {
+      "id": "cf_boss_nw",
+      "name": "西天炉台",
+      "mapId": "crimson_forge",
+      "monsterId": "forge_ironcommander",
+      "xMin": -195,
+      "xMax": -115,
+      "zMin": -222,
+      "zMax": -170,
+      "count": 6
+    },
+    {
+      "id": "cf_boss_ne",
+      "name": "东天炉台",
+      "mapId": "crimson_forge",
+      "monsterId": "forge_ironcommander",
+      "xMin": 115,
+      "xMax": 195,
+      "zMin": -222,
+      "zMax": -170,
+      "count": 6
+    },
+    {
+      "id": "sp_sentry_s",
+      "name": "南关校场外围",
+      "mapId": "snowlisten_pass",
+      "monsterId": "snowpass_sentry",
+      "xMin": -145,
+      "xMax": 145,
+      "zMin": 75,
+      "zMax": 148,
+      "count": 102
+    },
+    {
+      "id": "sp_guard_w",
+      "name": "金甲演武营(西)",
+      "mapId": "snowlisten_pass",
+      "monsterId": "snowpass_goldguard",
+      "xMin": -190,
+      "xMax": -30,
+      "zMin": -55,
+      "zMax": 65,
+      "count": 69
+    },
+    {
+      "id": "sp_guard_e",
+      "name": "金甲演武营(东)",
+      "mapId": "snowlisten_pass",
+      "monsterId": "snowpass_goldguard",
+      "xMin": 30,
+      "xMax": 190,
+      "zMin": -55,
+      "zMax": 65,
+      "count": 69
+    },
+    {
+      "id": "sp_cavalry_n",
+      "name": "镇岳重骑坪",
+      "mapId": "snowlisten_pass",
+      "monsterId": "snowpass_cavalry",
+      "xMin": -170,
+      "xMax": 170,
+      "zMin": -158,
+      "zMax": -65,
+      "count": 114
+    },
+    {
+      "id": "sp_boss_nw",
+      "name": "西校场点将台",
+      "mapId": "snowlisten_pass",
+      "monsterId": "snowpass_commander",
+      "xMin": -195,
+      "xMax": -115,
+      "zMin": -222,
+      "zMax": -170,
+      "count": 6
+    },
+    {
+      "id": "sp_boss_ne",
+      "name": "东校场点将台",
+      "mapId": "snowlisten_pass",
+      "monsterId": "snowpass_commander",
+      "xMin": 115,
+      "xMax": 195,
+      "zMin": -222,
+      "zMax": -170,
+      "count": 6
+    },
+    {
+      "id": "ss_door_s",
+      "name": "山门晴雪坪",
+      "mapId": "snow_summit",
+      "monsterId": "summit_doorkeeper",
+      "xMin": -145,
+      "xMax": 145,
+      "zMin": 75,
+      "zMax": 148,
+      "count": 102
+    },
+    {
+      "id": "ss_guard_w",
+      "name": "西盘山雪阶",
+      "mapId": "snow_summit",
+      "monsterId": "summit_swordguard",
+      "xMin": -195,
+      "xMax": -45,
+      "zMin": -65,
+      "zMax": 65,
+      "count": 69
+    },
+    {
+      "id": "ss_guard_e",
+      "name": "东盘山雪阶",
+      "mapId": "snow_summit",
+      "monsterId": "summit_swordguard",
+      "xMin": 45,
+      "xMax": 195,
+      "zMin": -65,
+      "zMax": 65,
+      "count": 69
+    },
+    {
+      "id": "ss_shadow_n",
+      "name": "云海观剑坪",
+      "mapId": "snow_summit",
+      "monsterId": "summit_swordshadow",
+      "xMin": -160,
+      "xMax": 160,
+      "zMin": -158,
+      "zMax": -70,
+      "count": 114
+    },
+    {
+      "id": "ss_boss_nw",
+      "name": "墨雪西论剑台",
+      "mapId": "snow_summit",
+      "monsterId": "summit_dazongshi",
+      "xMin": -195,
+      "xMax": -115,
+      "zMin": -222,
+      "zMax": -170,
+      "count": 6
+    },
+    {
+      "id": "ss_boss_ne",
+      "name": "墨雪东论剑台",
+      "mapId": "snow_summit",
+      "monsterId": "summit_dazongshi",
+      "xMin": 115,
+      "xMax": 195,
+      "zMin": -222,
+      "zMax": -170,
+      "count": 6
+    },
+    {
+      "id": "pr_shadow_s",
+      "name": "南雪剑廊",
+      "mapId": "paragon_realm",
+      "monsterId": "paragon_swordshadow",
+      "xMin": -105,
+      "xMax": 105,
+      "zMin": 45,
+      "zMax": 112,
+      "count": 102
+    },
+    {
+      "id": "pr_phantom_e",
+      "name": "东宗师雪原",
+      "mapId": "paragon_realm",
+      "monsterId": "paragon_masterphantom",
+      "xMin": 46,
+      "xMax": 112,
+      "zMin": -65,
+      "zMax": 42,
+      "count": 72
+    },
+    {
+      "id": "pr_phantom_w",
+      "name": "西宗师雪原",
+      "mapId": "paragon_realm",
+      "monsterId": "paragon_masterphantom",
+      "xMin": -112,
+      "xMax": -46,
+      "zMin": -65,
+      "zMax": 42,
+      "count": 72
+    },
+    {
+      "id": "pr_boss_n",
+      "name": "正北无极雪坛",
+      "mapId": "paragon_realm",
+      "monsterId": "paragon_wujixuezun",
+      "xMin": -48,
+      "xMax": 48,
+      "zMin": -116,
+      "zMax": -62,
+      "count": 9
+    }
+  ],
+  "NPC_SHOPS": {
+    "qian_manguan": [
+      "hp_potion_small",
+      "hp_potion_mid",
+      "hp_potion_large",
+      "hp_potion_xlarge",
+      "hp_potion_supreme",
+      "mp_potion_small",
+      "mp_potion_mid",
+      "mp_potion_large",
+      "mp_potion_xlarge",
+      "mp_potion_supreme",
+      "hp_pool_1m",
+      "hp_pool_10m",
+      "mp_pool_1m",
+      "mp_pool_10m",
+      "enhance_stone",
+      "protect_charm_mid",
+      "luck_charm_small",
+      "wood_blade",
+      "cloth_robe",
+      "blue_armor",
+      "iron_armor",
+      "leather_gloves",
+      "straw_boots"
+    ],
+    "hua_xiaoman": [
+      "hp_potion_small",
+      "hp_potion_mid",
+      "mp_potion_small",
+      "mp_potion_mid",
+      "hp_pool_1m",
+      "hp_pool_10m",
+      "mp_pool_1m",
+      "mp_pool_10m",
+      "enhance_stone",
+      "refined_iron",
+      "cold_crystal",
+      "reroll_stone",
+      "protect_charm_mid",
+      "protect_charm_high",
+      "luck_charm_small",
+      "luck_charm_mid",
+      "luck_charm_large",
+      "blade_wp_lv10",
+      "blade_wp_lv20",
+      "blade_ar_lv10",
+      "blade_ar_lv20",
+      "heavy_gl_lv10",
+      "heavy_gl_lv20",
+      "heavy_bt_lv10",
+      "heavy_bt_lv20",
+      "acc_lv10",
+      "cloak_lv10",
+      "cloak_lv20",
+      "transfer_token_3",
+      "transfer_token_4",
+      "transfer_token_5"
+    ],
+    "song_renbo": [
+      "hp_potion_mid",
+      "hp_potion_large",
+      "mp_potion_mid",
+      "mp_potion_large",
+      "hp_pool_1m",
+      "hp_pool_10m",
+      "mp_pool_1m",
+      "mp_pool_10m",
+      "enhance_stone",
+      "refined_iron",
+      "reroll_stone",
+      "protect_charm_mid",
+      "luck_charm_small",
+      "blade_wp_lv20",
+      "sword_wp_lv20",
+      "spear_wp_lv20",
+      "medic_wp_lv20",
+      "bow_wp_lv20",
+      "twinblade_wp_lv20",
+      "blade_wp_lv30",
+      "sword_wp_lv30",
+      "spear_wp_lv30",
+      "medic_wp_lv30",
+      "bow_wp_lv30",
+      "twinblade_wp_lv30",
+      "acc_lv20",
+      "cloak_lv20"
+    ],
+    "zhu_suanpan": [
+      "hp_potion_large",
+      "mp_potion_large",
+      "hp_pool_1m",
+      "hp_pool_10m",
+      "mp_pool_1m",
+      "mp_pool_10m",
+      "enhance_stone",
+      "refined_iron",
+      "reroll_stone",
+      "protect_charm_mid",
+      "luck_charm_mid",
+      "blade_wp_lv30",
+      "sword_wp_lv30",
+      "spear_wp_lv30",
+      "medic_wp_lv30",
+      "bow_wp_lv30",
+      "twinblade_wp_lv30",
+      "blade_wp_lv40",
+      "sword_wp_lv40",
+      "spear_wp_lv40",
+      "medic_wp_lv40",
+      "bow_wp_lv40",
+      "twinblade_wp_lv40",
+      "acc_lv40",
+      "cloak_lv40",
+      "transfer_token_3"
+    ],
+    "shui_ruyu": [
+      "hp_potion_large",
+      "mp_potion_large",
+      "hp_pool_1m",
+      "hp_pool_10m",
+      "mp_pool_1m",
+      "mp_pool_10m",
+      "enhance_stone",
+      "refined_iron",
+      "cold_crystal",
+      "reroll_stone",
+      "protect_charm_mid",
+      "protect_charm_high",
+      "blade_wp_lv40",
+      "sword_wp_lv40",
+      "spear_wp_lv40",
+      "medic_wp_lv40",
+      "bow_wp_lv40",
+      "twinblade_wp_lv40",
+      "blade_wp_lv50",
+      "sword_wp_lv50",
+      "spear_wp_lv50",
+      "medic_wp_lv50",
+      "bow_wp_lv50",
+      "twinblade_wp_lv50",
+      "acc_lv40"
+    ],
+    "mo_xiaoqiao": [
+      "hp_potion_large",
+      "hp_potion_xlarge",
+      "mp_potion_large",
+      "mp_potion_xlarge",
+      "hp_pool_1m",
+      "hp_pool_10m",
+      "mp_pool_1m",
+      "mp_pool_10m",
+      "enhance_stone",
+      "refined_iron",
+      "cold_crystal",
+      "reroll_stone",
+      "protect_charm_high",
+      "luck_charm_mid",
+      "blade_wp_lv50",
+      "sword_wp_lv50",
+      "spear_wp_lv50",
+      "medic_wp_lv50",
+      "bow_wp_lv50",
+      "twinblade_wp_lv50",
+      "blade_wp_lv60",
+      "sword_wp_lv60",
+      "spear_wp_lv60",
+      "medic_wp_lv60",
+      "bow_wp_lv60",
+      "twinblade_wp_lv60",
+      "acc_lv60",
+      "cloak_lv60",
+      "transfer_token_4"
+    ],
+    "hu_yitie": [
+      "hp_potion_large",
+      "hp_potion_xlarge",
+      "mp_potion_large",
+      "mp_potion_xlarge",
+      "hp_pool_1m",
+      "hp_pool_10m",
+      "mp_pool_1m",
+      "mp_pool_10m",
+      "enhance_stone",
+      "refined_iron",
+      "cold_crystal",
+      "reroll_stone",
+      "protect_charm_high",
+      "luck_charm_large",
+      "blade_wp_lv60",
+      "sword_wp_lv60",
+      "spear_wp_lv60",
+      "medic_wp_lv60",
+      "bow_wp_lv60",
+      "twinblade_wp_lv60",
+      "blade_wp_lv70",
+      "sword_wp_lv70",
+      "spear_wp_lv70",
+      "medic_wp_lv70",
+      "bow_wp_lv70",
+      "twinblade_wp_lv70",
+      "acc_lv60"
+    ],
+    "wanbaolou_xiaoer": [
+      "hp_potion_xlarge",
+      "hp_potion_supreme",
+      "mp_potion_xlarge",
+      "mp_potion_supreme",
+      "hp_pool_1m",
+      "hp_pool_10m",
+      "mp_pool_1m",
+      "mp_pool_10m",
+      "enhance_stone",
+      "refined_iron",
+      "cold_crystal",
+      "reroll_stone",
+      "protect_charm_high",
+      "luck_charm_large",
+      "blade_wp_lv70",
+      "sword_wp_lv70",
+      "spear_wp_lv70",
+      "medic_wp_lv70",
+      "bow_wp_lv70",
+      "twinblade_wp_lv70",
+      "blade_wp_lv80",
+      "sword_wp_lv80",
+      "spear_wp_lv80",
+      "medic_wp_lv80",
+      "bow_wp_lv80",
+      "twinblade_wp_lv80",
+      "acc_lv80",
+      "cloak_lv80",
+      "transfer_token_5"
+    ],
+    "qian_baiwan": [
+      "hp_potion_xlarge",
+      "hp_potion_supreme",
+      "mp_potion_xlarge",
+      "mp_potion_supreme",
+      "hp_pool_1m",
+      "hp_pool_10m",
+      "mp_pool_1m",
+      "mp_pool_10m",
+      "enhance_stone",
+      "refined_iron",
+      "cold_crystal",
+      "reroll_stone",
+      "protect_charm_high",
+      "luck_charm_large",
+      "blade_wp_lv80",
+      "sword_wp_lv80",
+      "spear_wp_lv80",
+      "medic_wp_lv80",
+      "bow_wp_lv80",
+      "twinblade_wp_lv80",
+      "blade_wp_lv90",
+      "sword_wp_lv90",
+      "spear_wp_lv90",
+      "medic_wp_lv90",
+      "bow_wp_lv90",
+      "twinblade_wp_lv90",
+      "acc_lv80"
+    ],
+    "xue_zhongsong": [
+      "hp_potion_xlarge",
+      "hp_potion_supreme",
+      "mp_potion_xlarge",
+      "mp_potion_supreme",
+      "hp_pool_1m",
+      "hp_pool_10m",
+      "mp_pool_1m",
+      "mp_pool_10m",
+      "enhance_stone",
+      "refined_iron",
+      "cold_crystal",
+      "reroll_stone",
+      "protect_charm_high",
+      "luck_charm_large",
+      "blade_wp_lv90",
+      "sword_wp_lv90",
+      "spear_wp_lv90",
+      "medic_wp_lv90",
+      "bow_wp_lv90",
+      "twinblade_wp_lv90",
+      "acc_lv80",
+      "acc_lv100",
+      "cloak_lv80"
+    ],
+    "xuejing_xingshang": [
+      "hp_potion_xlarge",
+      "hp_potion_supreme",
+      "mp_potion_xlarge",
+      "mp_potion_supreme",
+      "hp_pool_1m",
+      "hp_pool_10m",
+      "mp_pool_1m",
+      "mp_pool_10m",
+      "enhance_stone",
+      "refined_iron",
+      "cold_crystal",
+      "reroll_stone",
+      "protect_charm_mid",
+      "protect_charm_high",
+      "luck_charm_mid",
+      "luck_charm_large",
+      "blade_wp_lv100",
+      "sword_wp_lv100",
+      "spear_wp_lv100",
+      "medic_wp_lv100",
+      "bow_wp_lv100",
+      "twinblade_wp_lv100",
+      "acc_lv100",
+      "cloak_lv100"
+    ]
+  },
+  "STARTER_VILLAGE_BRIDGE_DECK_HALF_Z": 2.6,
+  "STARTER_VILLAGE_BRIDGE_HALF_X": 10.5,
+  "STARTER_VILLAGE_BRIDGE_RAIL_OUTER_Z": 4.8,
+  "STARTER_VILLAGE_BRIDGE_ZS": [
+    -166,
+    -10,
+    174
+  ],
+  "STARTER_VILLAGE_WALL_CHAMFER": 75,
+  "STARTER_VILLAGE_WALL_DIAG": 273,
+  "STARTER_VILLAGE_WALL_GATE_HALF": 8.4,
+  "STARTER_VILLAGE_WALL_HALF": 174,
+  "STARTER_VILLAGE_WALL_STRAIGHT_END": 99,
+  "STARTER_VILLAGE_WALL_THICKNESS_HALF": 1.4,
+  "TAOXI_BRIDGES": [
+    {
+      "id": "tx_bridge_n",
+      "x": -154,
+      "z": -4,
+      "axis": "ew",
+      "halfAlong": 8.6,
+      "deckHalfAcross": 2.3,
+      "railOuterAcross": 4.2,
+      "assetKey": "tx_wood_bridge_ew"
+    },
+    {
+      "id": "tx_bridge_m",
+      "x": -152,
+      "z": 118,
+      "axis": "ew",
+      "halfAlong": 8.6,
+      "deckHalfAcross": 2.3,
+      "railOuterAcross": 4.2,
+      "assetKey": "tx_wood_bridge_ew"
+    },
+    {
+      "id": "tx_bridge_s",
+      "x": -16,
+      "z": 158,
+      "axis": "ns",
+      "halfAlong": 8.6,
+      "deckHalfAcross": 2.3,
+      "railOuterAcross": 4.2,
+      "assetKey": "tx_wood_bridge_ns"
+    }
+  ],
+  "TAOXI_CREEK_HALF_WIDTH": 4.6,
+  "TAOXI_STRONGHOLDS": [
+    {
+      "id": "nw",
+      "cx": -185,
+      "cz": -185,
+      "half": 32,
+      "gateGapHalf": 3.4
+    },
+    {
+      "id": "ne",
+      "cx": 185,
+      "cz": -185,
+      "half": 32,
+      "gateGapHalf": 3.4
+    }
+  ]
+}

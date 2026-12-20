@@ -15,7 +15,7 @@
   "tiles": [
     {
       "id": 0,
-      "image": "../../../apps/client/public/assets/iso/landmarks/bm_bagua_altar.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/bm_bagua_altar.png",
       "imageheight": 451,
       "imagewidth": 620,
       "type": "landmark",
@@ -54,7 +54,7 @@
     },
     {
       "id": 1,
-      "image": "../../../apps/client/public/assets/iso/landmarks/bm_bamboo_bridge_ew.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/bm_bamboo_bridge_ew.png",
       "imageheight": 376,
       "imagewidth": 560,
       "type": "landmark",
@@ -93,7 +93,7 @@
     },
     {
       "id": 2,
-      "image": "../../../apps/client/public/assets/iso/landmarks/bm_bamboo_bridge_ns.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/bm_bamboo_bridge_ns.png",
       "imageheight": 376,
       "imagewidth": 560,
       "type": "landmark",
@@ -132,7 +132,7 @@
     },
     {
       "id": 3,
-      "image": "../../../apps/client/public/assets/iso/landmarks/bm_bamboo_ridge_1.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/bm_bamboo_ridge_1.png",
       "imageheight": 438,
       "imagewidth": 660,
       "type": "landmark",
@@ -171,7 +171,7 @@
     },
     {
       "id": 4,
-      "image": "../../../apps/client/public/assets/iso/landmarks/bm_bamboo_ridge_2.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/bm_bamboo_ridge_2.png",
       "imageheight": 222,
       "imagewidth": 640,
       "type": "landmark",
@@ -210,7 +210,7 @@
     },
     {
       "id": 5,
-      "image": "../../../apps/client/public/assets/iso/landmarks/bm_mechanism_forge.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/bm_mechanism_forge.png",
       "imageheight": 538,
       "imagewidth": 560,
       "type": "landmark",
@@ -249,7 +249,7 @@
     },
     {
       "id": 6,
-      "image": "../../../apps/client/public/assets/iso/landmarks/bm_mechanism_pillar.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/bm_mechanism_pillar.png",
       "imageheight": 420,
       "imagewidth": 162,
       "type": "landmark",
@@ -288,7 +288,7 @@
     },
     {
       "id": 7,
-      "image": "../../../apps/client/public/assets/iso/landmarks/cf_blast_furnace.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/cf_blast_furnace.png",
       "imageheight": 560,
       "imagewidth": 470,
       "type": "landmark",
@@ -327,7 +327,7 @@
     },
     {
       "id": 8,
-      "image": "../../../apps/client/public/assets/iso/landmarks/cf_iron_bridge_ew.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/cf_iron_bridge_ew.png",
       "imageheight": 415,
       "imagewidth": 560,
       "type": "landmark",
@@ -366,7 +366,7 @@
     },
     {
       "id": 9,
-      "image": "../../../apps/client/public/assets/iso/landmarks/cf_iron_bridge_ns.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/cf_iron_bridge_ns.png",
       "imageheight": 415,
       "imagewidth": 560,
       "type": "landmark",
@@ -405,7 +405,7 @@
     },
     {
       "id": 10,
-      "image": "../../../apps/client/public/assets/iso/landmarks/cf_ore_cart.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/cf_ore_cart.png",
       "imageheight": 349,
       "imagewidth": 420,
       "type": "landmark",
@@ -444,7 +444,7 @@
     },
     {
       "id": 11,
-      "image": "../../../apps/client/public/assets/iso/landmarks/cf_redgold_peak_1.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/cf_redgold_peak_1.png",
       "imageheight": 348,
       "imagewidth": 660,
       "type": "landmark",
@@ -483,7 +483,7 @@
     },
     {
       "id": 12,
-      "image": "../../../apps/client/public/assets/iso/landmarks/cf_redgold_peak_2.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/cf_redgold_peak_2.png",
       "imageheight": 183,
       "imagewidth": 640,
       "type": "landmark",
@@ -522,7 +522,7 @@
     },
     {
       "id": 13,
-      "image": "../../../apps/client/public/assets/iso/landmarks/cf_sky_furnace_altar.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/cf_sky_furnace_altar.png",
       "imageheight": 442,
       "imagewidth": 620,
       "type": "landmark",
@@ -561,7 +561,7 @@
     },
     {
       "id": 14,
-      "image": "../../../apps/client/public/assets/iso/landmarks/cs_bear_cavern.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/cs_bear_cavern.png",
       "imageheight": 569,
       "imagewidth": 620,
       "type": "landmark",
@@ -600,7 +600,7 @@
     },
     {
       "id": 15,
-      "image": "../../../apps/client/public/assets/iso/landmarks/cs_broken_pine_altar.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/cs_broken_pine_altar.png",
       "imageheight": 575,
       "imagewidth": 620,
       "type": "landmark",
@@ -639,7 +639,7 @@
     },
     {
       "id": 16,
-      "image": "../../../apps/client/public/assets/iso/landmarks/cs_giant_pine.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/cs_giant_pine.png",
       "imageheight": 516,
       "imagewidth": 560,
       "type": "landmark",
@@ -678,7 +678,7 @@
     },
     {
       "id": 17,
-      "image": "../../../apps/client/public/assets/iso/landmarks/cs_herb_stall.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/cs_herb_stall.png",
       "imageheight": 421,
       "imagewidth": 440,
       "type": "landmark",
@@ -717,7 +717,7 @@
     },
     {
       "id": 18,
-      "image": "../../../apps/client/public/assets/iso/landmarks/cs_log_bridge_ew.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/cs_log_bridge_ew.png",
       "imageheight": 361,
       "imagewidth": 560,
       "type": "landmark",
@@ -756,7 +756,7 @@
     },
     {
       "id": 19,
-      "image": "../../../apps/client/public/assets/iso/landmarks/cs_log_bridge_ns.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/cs_log_bridge_ns.png",
       "imageheight": 361,
       "imagewidth": 560,
       "type": "landmark",
@@ -795,7 +795,7 @@
     },
     {
       "id": 20,
-      "image": "../../../apps/client/public/assets/iso/landmarks/cs_pine_ridge_1.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/cs_pine_ridge_1.png",
       "imageheight": 252,
       "imagewidth": 660,
       "type": "landmark",
@@ -834,7 +834,7 @@
     },
     {
       "id": 21,
-      "image": "../../../apps/client/public/assets/iso/landmarks/cs_pine_ridge_2.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/cs_pine_ridge_2.png",
       "imageheight": 238,
       "imagewidth": 640,
       "type": "landmark",
@@ -873,7 +873,7 @@
     },
     {
       "id": 22,
-      "image": "../../../apps/client/public/assets/iso/landmarks/hm_boardwalk_ew.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/hm_boardwalk_ew.png",
       "imageheight": 363,
       "imagewidth": 560,
       "type": "landmark",
@@ -912,7 +912,7 @@
     },
     {
       "id": 23,
-      "image": "../../../apps/client/public/assets/iso/landmarks/hm_boardwalk_ns.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/hm_boardwalk_ns.png",
       "imageheight": 363,
       "imagewidth": 560,
       "type": "landmark",
@@ -951,7 +951,7 @@
     },
     {
       "id": 24,
-      "image": "../../../apps/client/public/assets/iso/landmarks/hm_floral_hill_1.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/hm_floral_hill_1.png",
       "imageheight": 367,
       "imagewidth": 660,
       "type": "landmark",
@@ -990,7 +990,7 @@
     },
     {
       "id": 25,
-      "image": "../../../apps/client/public/assets/iso/landmarks/hm_floral_hill_2.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/hm_floral_hill_2.png",
       "imageheight": 225,
       "imagewidth": 640,
       "type": "landmark",
@@ -1029,7 +1029,7 @@
     },
     {
       "id": 26,
-      "image": "../../../apps/client/public/assets/iso/landmarks/hm_giant_lotus.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/hm_giant_lotus.png",
       "imageheight": 392,
       "imagewidth": 420,
       "type": "landmark",
@@ -1068,7 +1068,7 @@
     },
     {
       "id": 27,
-      "image": "../../../apps/client/public/assets/iso/landmarks/hm_herb_rack.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/hm_herb_rack.png",
       "imageheight": 440,
       "imagewidth": 371,
       "type": "landmark",
@@ -1107,7 +1107,7 @@
     },
     {
       "id": 28,
-      "image": "../../../apps/client/public/assets/iso/landmarks/hm_spirit_pool.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/hm_spirit_pool.png",
       "imageheight": 467,
       "imagewidth": 620,
       "type": "landmark",
@@ -1146,7 +1146,7 @@
     },
     {
       "id": 29,
-      "image": "../../../apps/client/public/assets/iso/landmarks/pr_ice_obelisk.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/pr_ice_obelisk.png",
       "imageheight": 440,
       "imagewidth": 149,
       "type": "landmark",
@@ -1185,7 +1185,7 @@
     },
     {
       "id": 30,
-      "image": "../../../apps/client/public/assets/iso/landmarks/pr_jade_bridge_ew.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/pr_jade_bridge_ew.png",
       "imageheight": 348,
       "imagewidth": 560,
       "type": "landmark",
@@ -1224,7 +1224,7 @@
     },
     {
       "id": 31,
-      "image": "../../../apps/client/public/assets/iso/landmarks/pr_jade_bridge_ns.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/pr_jade_bridge_ns.png",
       "imageheight": 348,
       "imagewidth": 560,
       "type": "landmark",
@@ -1263,7 +1263,7 @@
     },
     {
       "id": 32,
-      "image": "../../../apps/client/public/assets/iso/landmarks/pr_wuji_altar.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/pr_wuji_altar.png",
       "imageheight": 463,
       "imagewidth": 640,
       "type": "landmark",
@@ -1302,7 +1302,7 @@
     },
     {
       "id": 33,
-      "image": "../../../apps/client/public/assets/iso/landmarks/rm_crimson_ridge_1.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/rm_crimson_ridge_1.png",
       "imageheight": 370,
       "imagewidth": 660,
       "type": "landmark",
@@ -1341,7 +1341,7 @@
     },
     {
       "id": 34,
-      "image": "../../../apps/client/public/assets/iso/landmarks/rm_crimson_ridge_2.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/rm_crimson_ridge_2.png",
       "imageheight": 315,
       "imagewidth": 640,
       "type": "landmark",
@@ -1380,7 +1380,7 @@
     },
     {
       "id": 35,
-      "image": "../../../apps/client/public/assets/iso/landmarks/rm_stone_bridge_ew.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/rm_stone_bridge_ew.png",
       "imageheight": 369,
       "imagewidth": 560,
       "type": "landmark",
@@ -1419,7 +1419,7 @@
     },
     {
       "id": 36,
-      "image": "../../../apps/client/public/assets/iso/landmarks/rm_stone_bridge_ns.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/rm_stone_bridge_ns.png",
       "imageheight": 369,
       "imagewidth": 560,
       "type": "landmark",
@@ -1458,7 +1458,7 @@
     },
     {
       "id": 37,
-      "image": "../../../apps/client/public/assets/iso/landmarks/rm_sword_arena.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/rm_sword_arena.png",
       "imageheight": 493,
       "imagewidth": 620,
       "type": "landmark",
@@ -1497,7 +1497,7 @@
     },
     {
       "id": 38,
-      "image": "../../../apps/client/public/assets/iso/landmarks/rm_sword_monument.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/rm_sword_monument.png",
       "imageheight": 480,
       "imagewidth": 246,
       "type": "landmark",
@@ -1536,7 +1536,7 @@
     },
     {
       "id": 39,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sp_command_stage.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sp_command_stage.png",
       "imageheight": 543,
       "imagewidth": 620,
       "type": "landmark",
@@ -1575,7 +1575,7 @@
     },
     {
       "id": 40,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sp_fort_wall_ne.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sp_fort_wall_ne.png",
       "imageheight": 557,
       "imagewidth": 560,
       "type": "landmark",
@@ -1614,7 +1614,7 @@
     },
     {
       "id": 41,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sp_fort_wall_nw.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sp_fort_wall_nw.png",
       "imageheight": 557,
       "imagewidth": 560,
       "type": "landmark",
@@ -1653,7 +1653,7 @@
     },
     {
       "id": 42,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sp_snow_ridge_1.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sp_snow_ridge_1.png",
       "imageheight": 329,
       "imagewidth": 660,
       "type": "landmark",
@@ -1692,7 +1692,7 @@
     },
     {
       "id": 43,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sp_snow_ridge_2.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sp_snow_ridge_2.png",
       "imageheight": 201,
       "imagewidth": 640,
       "type": "landmark",
@@ -1731,7 +1731,7 @@
     },
     {
       "id": 44,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sp_war_banner.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sp_war_banner.png",
       "imageheight": 440,
       "imagewidth": 242,
       "type": "landmark",
@@ -1770,7 +1770,7 @@
     },
     {
       "id": 45,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sp_watchtower.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sp_watchtower.png",
       "imageheight": 540,
       "imagewidth": 406,
       "type": "landmark",
@@ -1809,7 +1809,7 @@
     },
     {
       "id": 46,
-      "image": "../../../apps/client/public/assets/iso/landmarks/ss_cloud_snow_peak_1.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/ss_cloud_snow_peak_1.png",
       "imageheight": 466,
       "imagewidth": 660,
       "type": "landmark",
@@ -1848,7 +1848,7 @@
     },
     {
       "id": 47,
-      "image": "../../../apps/client/public/assets/iso/landmarks/ss_cloud_snow_peak_2.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/ss_cloud_snow_peak_2.png",
       "imageheight": 229,
       "imagewidth": 640,
       "type": "landmark",
@@ -1887,7 +1887,7 @@
     },
     {
       "id": 48,
-      "image": "../../../apps/client/public/assets/iso/landmarks/ss_jade_stair_ne.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/ss_jade_stair_ne.png",
       "imageheight": 355,
       "imagewidth": 560,
       "type": "landmark",
@@ -1926,7 +1926,7 @@
     },
     {
       "id": 49,
-      "image": "../../../apps/client/public/assets/iso/landmarks/ss_jade_stair_nw.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/ss_jade_stair_nw.png",
       "imageheight": 355,
       "imagewidth": 560,
       "type": "landmark",
@@ -1965,7 +1965,7 @@
     },
     {
       "id": 50,
-      "image": "../../../apps/client/public/assets/iso/landmarks/ss_lunjian_platform.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/ss_lunjian_platform.png",
       "imageheight": 425,
       "imagewidth": 620,
       "type": "landmark",
@@ -2004,7 +2004,7 @@
     },
     {
       "id": 51,
-      "image": "../../../apps/client/public/assets/iso/landmarks/ss_sword_pillar.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/ss_sword_pillar.png",
       "imageheight": 440,
       "imagewidth": 224,
       "type": "landmark",
@@ -2043,7 +2043,7 @@
     },
     {
       "id": 52,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_autumn_ridge_ne.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_autumn_ridge_ne.png",
       "imageheight": 292,
       "imagewidth": 680,
       "type": "landmark",
@@ -2082,7 +2082,7 @@
     },
     {
       "id": 53,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_banner_evil.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_banner_evil.png",
       "imageheight": 380,
       "imagewidth": 127,
       "type": "landmark",
@@ -2121,7 +2121,7 @@
     },
     {
       "id": 54,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_banner_righteous.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_banner_righteous.png",
       "imageheight": 380,
       "imagewidth": 139,
       "type": "landmark",
@@ -2160,7 +2160,7 @@
     },
     {
       "id": 55,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_cliff_mesa_nw.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_cliff_mesa_nw.png",
       "imageheight": 660,
       "imagewidth": 626,
       "type": "landmark",
@@ -2199,7 +2199,7 @@
     },
     {
       "id": 56,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_creek_bank_rock.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_creek_bank_rock.png",
       "imageheight": 240,
       "imagewidth": 320,
       "type": "landmark",
@@ -2238,7 +2238,7 @@
     },
     {
       "id": 57,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_dye_rack.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_dye_rack.png",
       "imageheight": 420,
       "imagewidth": 389,
       "type": "landmark",
@@ -2277,7 +2277,7 @@
     },
     {
       "id": 58,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_dye_vats.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_dye_vats.png",
       "imageheight": 272,
       "imagewidth": 380,
       "type": "landmark",
@@ -2316,7 +2316,7 @@
     },
     {
       "id": 59,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_forge_furnace.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_forge_furnace.png",
       "imageheight": 243,
       "imagewidth": 380,
       "type": "landmark",
@@ -2355,7 +2355,7 @@
     },
     {
       "id": 60,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_low_hill.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_low_hill.png",
       "imageheight": 272,
       "imagewidth": 560,
       "type": "landmark",
@@ -2394,7 +2394,7 @@
     },
     {
       "id": 61,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_market_stall.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_market_stall.png",
       "imageheight": 394,
       "imagewidth": 420,
       "type": "landmark",
@@ -2433,7 +2433,7 @@
     },
     {
       "id": 62,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_market_stall_cloth.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_market_stall_cloth.png",
       "imageheight": 420,
       "imagewidth": 414,
       "type": "landmark",
@@ -2472,7 +2472,7 @@
     },
     {
       "id": 63,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_market_stall_tea.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_market_stall_tea.png",
       "imageheight": 413,
       "imagewidth": 420,
       "type": "landmark",
@@ -2511,7 +2511,7 @@
     },
     {
       "id": 64,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_pine_peak_w.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_pine_peak_w.png",
       "imageheight": 660,
       "imagewidth": 462,
       "type": "landmark",
@@ -2550,7 +2550,7 @@
     },
     {
       "id": 65,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_plaza_flowerbed.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_plaza_flowerbed.png",
       "imageheight": 277,
       "imagewidth": 380,
       "type": "landmark",
@@ -2589,7 +2589,7 @@
     },
     {
       "id": 66,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_plaza_medallion.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_plaza_medallion.png",
       "imageheight": 456,
       "imagewidth": 690,
       "type": "landmark",
@@ -2628,7 +2628,7 @@
     },
     {
       "id": 67,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_rock_plateau_ne.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_rock_plateau_ne.png",
       "imageheight": 377,
       "imagewidth": 640,
       "type": "landmark",
@@ -2667,7 +2667,7 @@
     },
     {
       "id": 68,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_snow_mountain_n.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_snow_mountain_n.png",
       "imageheight": 473,
       "imagewidth": 720,
       "type": "landmark",
@@ -2706,7 +2706,7 @@
     },
     {
       "id": 69,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_stable_fence.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_stable_fence.png",
       "imageheight": 287,
       "imagewidth": 420,
       "type": "landmark",
@@ -2745,7 +2745,7 @@
     },
     {
       "id": 70,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_stone_bridge.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_stone_bridge.png",
       "imageheight": 341,
       "imagewidth": 560,
       "type": "landmark",
@@ -2784,7 +2784,7 @@
     },
     {
       "id": 71,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_teleport_circle.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_teleport_circle.png",
       "imageheight": 254,
       "imagewidth": 540,
       "type": "landmark",
@@ -2823,7 +2823,7 @@
     },
     {
       "id": 72,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_terrace_slope.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_terrace_slope.png",
       "imageheight": 244,
       "imagewidth": 620,
       "type": "landmark",
@@ -2862,7 +2862,7 @@
     },
     {
       "id": 73,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_wall_seg_h.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_wall_seg_h.png",
       "imageheight": 213,
       "imagewidth": 560,
       "type": "landmark",
@@ -2901,7 +2901,7 @@
     },
     {
       "id": 74,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_wall_seg_ne.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_wall_seg_ne.png",
       "imageheight": 555,
       "imagewidth": 560,
       "type": "landmark",
@@ -2940,7 +2940,7 @@
     },
     {
       "id": 75,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_wall_seg_nw.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_wall_seg_nw.png",
       "imageheight": 555,
       "imagewidth": 560,
       "type": "landmark",
@@ -2979,7 +2979,7 @@
     },
     {
       "id": 76,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_wall_seg_v.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_wall_seg_v.png",
       "imageheight": 520,
       "imagewidth": 119,
       "type": "landmark",
@@ -3018,7 +3018,7 @@
     },
     {
       "id": 77,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_waterwheel.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_waterwheel.png",
       "imageheight": 431,
       "imagewidth": 440,
       "type": "landmark",
@@ -3057,7 +3057,7 @@
     },
     {
       "id": 78,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_wetland_pond.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_wetland_pond.png",
       "imageheight": 338,
       "imagewidth": 560,
       "type": "landmark",
@@ -3096,7 +3096,7 @@
     },
     {
       "id": 79,
-      "image": "../../../apps/client/public/assets/iso/landmarks/sv_wood_bridge.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/sv_wood_bridge.png",
       "imageheight": 394,
       "imagewidth": 560,
       "type": "landmark",
@@ -3135,7 +3135,7 @@
     },
     {
       "id": 80,
-      "image": "../../../apps/client/public/assets/iso/landmarks/tx_bandit_banner.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/tx_bandit_banner.png",
       "imageheight": 380,
       "imagewidth": 219,
       "type": "landmark",
@@ -3174,7 +3174,7 @@
     },
     {
       "id": 81,
-      "image": "../../../apps/client/public/assets/iso/landmarks/tx_flower_cart.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/tx_flower_cart.png",
       "imageheight": 412,
       "imagewidth": 440,
       "type": "landmark",
@@ -3213,7 +3213,7 @@
     },
     {
       "id": 82,
-      "image": "../../../apps/client/public/assets/iso/landmarks/tx_green_peak_1.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/tx_green_peak_1.png",
       "imageheight": 660,
       "imagewidth": 551,
       "type": "landmark",
@@ -3252,7 +3252,7 @@
     },
     {
       "id": 83,
-      "image": "../../../apps/client/public/assets/iso/landmarks/tx_green_peak_2.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/tx_green_peak_2.png",
       "imageheight": 335,
       "imagewidth": 600,
       "type": "landmark",
@@ -3291,7 +3291,7 @@
     },
     {
       "id": 84,
-      "image": "../../../apps/client/public/assets/iso/landmarks/tx_palisade_ne.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/tx_palisade_ne.png",
       "imageheight": 517,
       "imagewidth": 560,
       "type": "landmark",
@@ -3330,7 +3330,7 @@
     },
     {
       "id": 85,
-      "image": "../../../apps/client/public/assets/iso/landmarks/tx_palisade_nw.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/tx_palisade_nw.png",
       "imageheight": 517,
       "imagewidth": 560,
       "type": "landmark",
@@ -3369,7 +3369,7 @@
     },
     {
       "id": 86,
-      "image": "../../../apps/client/public/assets/iso/landmarks/tx_wood_bridge_ew.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/tx_wood_bridge_ew.png",
       "imageheight": 355,
       "imagewidth": 560,
       "type": "landmark",
@@ -3408,7 +3408,7 @@
     },
     {
       "id": 87,
-      "image": "../../../apps/client/public/assets/iso/landmarks/tx_wood_bridge_ns.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/tx_wood_bridge_ns.png",
       "imageheight": 355,
       "imagewidth": 560,
       "type": "landmark",
@@ -3447,7 +3447,7 @@
     },
     {
       "id": 88,
-      "image": "../../../apps/client/public/assets/iso/landmarks/wf_cascade_cliff.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/wf_cascade_cliff.png",
       "imageheight": 617,
       "imagewidth": 640,
       "type": "landmark",
@@ -3486,7 +3486,7 @@
     },
     {
       "id": 89,
-      "image": "../../../apps/client/public/assets/iso/landmarks/wf_mist_cliff_1.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/wf_mist_cliff_1.png",
       "imageheight": 660,
       "imagewidth": 467,
       "type": "landmark",
@@ -3525,7 +3525,7 @@
     },
     {
       "id": 90,
-      "image": "../../../apps/client/public/assets/iso/landmarks/wf_mist_cliff_2.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/wf_mist_cliff_2.png",
       "imageheight": 256,
       "imagewidth": 640,
       "type": "landmark",
@@ -3564,7 +3564,7 @@
     },
     {
       "id": 91,
-      "image": "../../../apps/client/public/assets/iso/landmarks/wf_plank_bridge_ew.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/wf_plank_bridge_ew.png",
       "imageheight": 396,
       "imagewidth": 560,
       "type": "landmark",
@@ -3603,7 +3603,7 @@
     },
     {
       "id": 92,
-      "image": "../../../apps/client/public/assets/iso/landmarks/wf_plank_bridge_ns.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/wf_plank_bridge_ns.png",
       "imageheight": 396,
       "imagewidth": 560,
       "type": "landmark",
@@ -3642,7 +3642,7 @@
     },
     {
       "id": 93,
-      "image": "../../../apps/client/public/assets/iso/landmarks/wf_waterwheel_forge.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/landmarks/wf_waterwheel_forge.png",
       "imageheight": 489,
       "imagewidth": 560,
       "type": "landmark",

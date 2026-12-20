@@ -15,7 +15,7 @@
   "tiles": [
     {
       "id": 0,
-      "image": "../../../apps/client/public/assets/iso/props/bamboo.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/bamboo.png",
       "imageheight": 320,
       "imagewidth": 236,
       "type": "prop",
@@ -54,7 +54,7 @@
     },
     {
       "id": 1,
-      "image": "../../../apps/client/public/assets/iso/props/boulder.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/boulder.png",
       "imageheight": 232,
       "imagewidth": 280,
       "type": "prop",
@@ -93,7 +93,7 @@
     },
     {
       "id": 2,
-      "image": "../../../apps/client/public/assets/iso/props/camellia_bush.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/camellia_bush.png",
       "imageheight": 215,
       "imagewidth": 260,
       "type": "prop",
@@ -132,7 +132,7 @@
     },
     {
       "id": 3,
-      "image": "../../../apps/client/public/assets/iso/props/camp_fire.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/camp_fire.png",
       "imageheight": 225,
       "imagewidth": 250,
       "type": "prop",
@@ -171,7 +171,7 @@
     },
     {
       "id": 4,
-      "image": "../../../apps/client/public/assets/iso/props/fern.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/fern.png",
       "imageheight": 195,
       "imagewidth": 230,
       "type": "prop",
@@ -210,7 +210,7 @@
     },
     {
       "id": 5,
-      "image": "../../../apps/client/public/assets/iso/props/flower_shrub.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/flower_shrub.png",
       "imageheight": 219,
       "imagewidth": 260,
       "type": "prop",
@@ -249,7 +249,7 @@
     },
     {
       "id": 6,
-      "image": "../../../apps/client/public/assets/iso/props/goods_chest.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/goods_chest.png",
       "imageheight": 250,
       "imagewidth": 260,
       "type": "prop",
@@ -288,7 +288,7 @@
     },
     {
       "id": 7,
-      "image": "../../../apps/client/public/assets/iso/props/lantern.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/lantern.png",
       "imageheight": 260,
       "imagewidth": 116,
       "type": "prop",
@@ -327,7 +327,7 @@
     },
     {
       "id": 8,
-      "image": "../../../apps/client/public/assets/iso/props/maple_tree.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/maple_tree.png",
       "imageheight": 346,
       "imagewidth": 380,
       "type": "prop",
@@ -366,7 +366,7 @@
     },
     {
       "id": 9,
-      "image": "../../../apps/client/public/assets/iso/props/maple_tree_gold.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/maple_tree_gold.png",
       "imageheight": 351,
       "imagewidth": 380,
       "type": "prop",
@@ -405,7 +405,7 @@
     },
     {
       "id": 10,
-      "image": "../../../apps/client/public/assets/iso/props/moon_gate.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/moon_gate.png",
       "imageheight": 393,
       "imagewidth": 420,
       "type": "prop",
@@ -444,7 +444,7 @@
     },
     {
       "id": 11,
-      "image": "../../../apps/client/public/assets/iso/props/moss_rock.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/moss_rock.png",
       "imageheight": 156,
       "imagewidth": 240,
       "type": "prop",
@@ -483,7 +483,7 @@
     },
     {
       "id": 12,
-      "image": "../../../apps/client/public/assets/iso/props/oak_tree.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/oak_tree.png",
       "imageheight": 365,
       "imagewidth": 380,
       "type": "prop",
@@ -522,7 +522,7 @@
     },
     {
       "id": 13,
-      "image": "../../../apps/client/public/assets/iso/props/peach_tree.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/peach_tree.png",
       "imageheight": 326,
       "imagewidth": 380,
       "type": "prop",
@@ -561,7 +561,7 @@
     },
     {
       "id": 14,
-      "image": "../../../apps/client/public/assets/iso/props/peony_pot.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/peony_pot.png",
       "imageheight": 240,
       "imagewidth": 192,
       "type": "prop",
@@ -600,7 +600,7 @@
     },
     {
       "id": 15,
-      "image": "../../../apps/client/public/assets/iso/props/pine_tree.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/pine_tree.png",
       "imageheight": 380,
       "imagewidth": 247,
       "type": "prop",
@@ -639,7 +639,7 @@
     },
     {
       "id": 16,
-      "image": "../../../apps/client/public/assets/iso/props/plum_bonsai.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/plum_bonsai.png",
       "imageheight": 240,
       "imagewidth": 217,
       "type": "prop",
@@ -678,7 +678,7 @@
     },
     {
       "id": 17,
-      "image": "../../../apps/client/public/assets/iso/props/reed.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/reed.png",
       "imageheight": 250,
       "imagewidth": 212,
       "type": "prop",
@@ -717,7 +717,7 @@
     },
     {
       "id": 18,
-      "image": "../../../apps/client/public/assets/iso/props/stone_lion_l.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/stone_lion_l.png",
       "imageheight": 260,
       "imagewidth": 185,
       "type": "prop",
@@ -756,7 +756,7 @@
     },
     {
       "id": 19,
-      "image": "../../../apps/client/public/assets/iso/props/stone_lion_r.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/stone_lion_r.png",
       "imageheight": 260,
       "imagewidth": 185,
       "type": "prop",
@@ -795,7 +795,7 @@
     },
     {
       "id": 20,
-      "image": "../../../apps/client/public/assets/iso/props/tall_grass.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/tall_grass.png",
       "imageheight": 167,
       "imagewidth": 230,
       "type": "prop",
@@ -834,7 +834,7 @@
     },
     {
       "id": 21,
-      "image": "../../../apps/client/public/assets/iso/props/tea_table.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/tea_table.png",
       "imageheight": 239,
       "imagewidth": 280,
       "type": "prop",
@@ -873,7 +873,7 @@
     },
     {
       "id": 22,
-      "image": "../../../apps/client/public/assets/iso/props/trail_sign.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/trail_sign.png",
       "imageheight": 240,
       "imagewidth": 170,
       "type": "prop",
@@ -912,7 +912,7 @@
     },
     {
       "id": 23,
-      "image": "../../../apps/client/public/assets/iso/props/weapon_rack.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/weapon_rack.png",
       "imageheight": 280,
       "imagewidth": 207,
       "type": "prop",
@@ -951,7 +951,7 @@
     },
     {
       "id": 24,
-      "image": "../../../apps/client/public/assets/iso/props/wildflower_yellow.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/wildflower_yellow.png",
       "imageheight": 157,
       "imagewidth": 220,
       "type": "prop",
@@ -990,7 +990,7 @@
     },
     {
       "id": 25,
-      "image": "../../../apps/client/public/assets/iso/props/willow_tree.png",
+      "image": "../../../src/InkSnow.Client/assets/iso/props/willow_tree.png",
       "imageheight": 380,
       "imagewidth": 374,
       "type": "prop",
