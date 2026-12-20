@@ -369,5 +369,26 @@
     "height": 260,
     "anchorX": 0.5,
     "anchorY": 0.94
+  },
+  "wuji_jieyinshi": {
+    "image": "./assets/iso/npcs/wuji_jieyinshi.png",
+    "width": 179,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "xuejing_xingshang": {
+    "image": "./assets/iso/npcs/xuejing_xingshang.png",
+    "width": 197,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
+  },
+  "han_tiejiang": {
+    "image": "./assets/iso/npcs/han_tiejiang.png",
+    "width": 173,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.94
   }
 }

@@ -56,6 +56,7 @@ const HAND_PAINTED_MINIMAPS: Partial<Record<MapId, string>> = {
   crimson_forge: './assets/iso/ui/crimson_forge_map.png',
   snowlisten_pass: './assets/iso/ui/snowlisten_pass_map.png',
   snow_summit: './assets/iso/ui/snow_summit_map.png',
+  paragon_realm: './assets/iso/ui/paragon_realm_map.png',
 };
 
 /**

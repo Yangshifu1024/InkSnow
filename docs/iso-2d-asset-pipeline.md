@@ -5,6 +5,7 @@
 > **延伸配套文档**：
 > - 动态人形角色/兵器/披风完整中文提示词与 Tripo/Mixamo 模具参数 → [tripo-model-prompts-and-pipeline.md](./tripo-model-prompts-and-pipeline.md)
 > - 青墨镇 21 项建筑/地标/环境道具提示词 → [starter-village-level-design.md](./starter-village-level-design.md)
+> - 2.5D 等距新地图设定图设计规范与 1 图 4 套产出标准 → [iso-map-design-spec.md](./iso-map-design-spec.md)
 > - 全仓唯一项目交接文档（架构、键位、风格圣经与下一步待办）→ [HANDOFF.md](./HANDOFF.md)
 
 ---
@@ -95,7 +96,9 @@ InkSnow/
     │   ├── monsters/                        # 2D 怪物 8 方向动态精灵表
     │   ├── npcs/                            # 2D NPC 精灵
     │   ├── props/                           # 植被/装饰小物件 PNG
-    │   ├── tiles/                           # 无缝等距地砖
+    │   ├── terrain/                         # 分块纯地表手绘底图 (<map_id>/chunk_<r>_<c>.webp + terrain_manifest.json)
+    │   ├── tiles/                           # 无缝等距地砖（存量地图过渡复用）
+    │   ├── ui/                              # UI 宣纸背景与各域 2:1 设定母图/舆图 (<map_id>_map.webp)
     │   └── weapons/                         # 76 把独立拆层兵器精灵表
     └── audio/                               # BGM 与音效
 ```

@@ -37,6 +37,7 @@ const HAND_PAINTED_MAPS: Partial<Record<MapId, string>> = {
   crimson_forge: './assets/iso/ui/crimson_forge_map.png',
   snowlisten_pass: './assets/iso/ui/snowlisten_pass_map.png',
   snow_summit: './assets/iso/ui/snow_summit_map.png',
+  paragon_realm: './assets/iso/ui/paragon_realm_map.png',
 };
 
 const PARADIGM_LABELS: Record<string, string> = {
@@ -150,6 +151,12 @@ const REGION_PLAQUES_BY_MAP: Partial<Record<MapId, RegionPlaqueDef[]>> = {
     { id: 'pl_ss_mid_e', label: '东盘山阶', levelText: 'Lv.94', x: 112, z: 10, tone: 'gold' },
     { id: 'pl_ss_south', label: '晴雪山坪', levelText: 'Lv.92', x: 0, z: 112, tone: 'jade' },
   ],
+  paragon_realm: [
+    { id: 'pl_pr_north', label: '无极雪坛', levelText: 'Lv.100+', x: 0, z: -89, tone: 'vermilion' },
+    { id: 'pl_pr_west', label: '西宗师原', levelText: 'Lv.100+', x: -78, z: -12, tone: 'gold' },
+    { id: 'pl_pr_east', label: '东宗师原', levelText: 'Lv.100+', x: 78, z: -12, tone: 'gold' },
+    { id: 'pl_pr_south', label: '南雪剑廊', levelText: 'Lv.100+', x: 0, z: 78, tone: 'jade' },
+  ],
 };
 
 // 将各域安全营地 NPC 姓名错落排布在安全区内外缘（带细引线），彻底杜绝相互遮挡
@@ -216,6 +223,10 @@ const NPC_LABEL_POSITIONS: Record<string, { dx: number; dy: number; anchor?: 'st
   feng_zhuxue: { dx: -42, dy: -14, anchor: 'end' },
   ling_shuanghua: { dx: -40, dy: 22, anchor: 'end' },
   mo_shusheng: { dx: 40, dy: 22, anchor: 'start' },
+  // ∞ 无极雪境
+  wuji_jieyinshi: { dx: 0, dy: -34, anchor: 'middle' },
+  xuejing_xingshang: { dx: 42, dy: -12, anchor: 'start' },
+  han_tiejiang: { dx: -42, dy: -12, anchor: 'end' },
 };
 
 interface WorldMapModalProps {

@@ -612,5 +612,26 @@
     "height": 320,
     "anchorX": 0.5,
     "anchorY": 0.92
+  },
+  "paragon_swordshadow": {
+    "image": "./assets/iso/monsters/paragon_swordshadow.png",
+    "width": 240,
+    "height": 270,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "paragon_masterphantom": {
+    "image": "./assets/iso/monsters/paragon_masterphantom.png",
+    "width": 280,
+    "height": 278,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "paragon_wujixuezun": {
+    "image": "./assets/iso/monsters/paragon_wujixuezun.png",
+    "width": 304,
+    "height": 320,
+    "anchorX": 0.5,
+    "anchorY": 0.92
   }
 }

@@ -662,6 +662,36 @@ export const SNOW_SUMMIT_STATIC_COLLIDERS: readonly MapStaticCollider[] = [
   { kind: 'circle', id: 'ss_pillar_e', x: 32, z: -112, radius: 1.8 },
 ];
 
+// ===== ∞ 无极雪境 · 墨雪巅峰秘境（halfExtent=130，中心阵枢岛 (0,0) + 冰蓝星河渠三白玉桥 + 正北无极雪坛）=====
+export const PARAGON_REALM_RIVER: RiverChannelSpec = {
+  halfWidth: 4.2,
+  colorHex: '#6ebfd8',
+  controlPoints: [
+    { x: -128, z: 40 },
+    { x: -72, z: 39 },
+    { x: -32, z: 37 },
+    { x: 0, z: 36 },
+    { x: 32, z: 37 },
+    { x: 72, z: 39 },
+    { x: 128, z: 40 },
+  ],
+  bridges: [
+    { id: 'pr_bridge_w', x: -56, z: 38, axis: 'ns', halfAlong: 8.6, deckHalfAcross: 2.5, railOuterAcross: 4.1, assetKey: 'pr_jade_bridge_ns' },
+    { id: 'pr_bridge_c', x: 0, z: 36, axis: 'ns', halfAlong: 8.6, deckHalfAcross: 2.7, railOuterAcross: 4.3, assetKey: 'pr_jade_bridge_ns' },
+    { id: 'pr_bridge_e', x: 56, z: 38, axis: 'ns', halfAlong: 8.6, deckHalfAcross: 2.5, railOuterAcross: 4.1, assetKey: 'pr_jade_bridge_ns' },
+  ],
+};
+
+export const PARAGON_REALM_STATIC_COLLIDERS: readonly MapStaticCollider[] = [
+  // 中心无极阵枢岛 (0,0) 建筑（避开 3 位 NPC: (0,-14),(12,-2),(-12,-2) 与出生点 (0,4)）
+  { kind: 'box', id: 'pr_array_spire', minX: -5.2, maxX: 5.2, minZ: -26.5, maxZ: -18.5 },
+  { kind: 'box', id: 'pr_forge_furnace', minX: -21.5, maxX: -15.5, minZ: -5.2, maxZ: 1.2 },
+  { kind: 'box', id: 'pr_supply_stall', minX: 15.5, maxX: 21.5, minZ: -5.2, maxZ: 1.2 },
+  // 北坛两侧冰晶剑碑
+  { kind: 'circle', id: 'pr_obelisk_nw', x: -32, z: -89, radius: 1.6 },
+  { kind: 'circle', id: 'pr_obelisk_ne', x: 32, z: -89, radius: 1.6 },
+];
+
 export function getMapRiverSpec(mapId: MapId): RiverChannelSpec | null {
   if (mapId === 'cuisong_forest') return CUISONG_FOREST_RIVER;
   if (mapId === 'redmaple_valley') return REDMAPLE_VALLEY_RIVER;
@@ -670,6 +700,7 @@ export function getMapRiverSpec(mapId: MapId): RiverChannelSpec | null {
   if (mapId === 'herb_marsh') return HERB_MARSH_RIVER;
   if (mapId === 'crimson_forge') return CRIMSON_FORGE_RIVER;
   if (mapId === 'snow_summit') return SNOW_SUMMIT_RIVER;
+  if (mapId === 'paragon_realm') return PARAGON_REALM_RIVER;
   return null;
 }
 
@@ -705,6 +736,7 @@ export function getMapStaticColliders(mapId: MapId): readonly MapStaticCollider[
   if (mapId === 'crimson_forge') return CRIMSON_FORGE_STATIC_COLLIDERS;
   if (mapId === 'snowlisten_pass') return SNOWLISTEN_PASS_STATIC_COLLIDERS;
   if (mapId === 'snow_summit') return SNOW_SUMMIT_STATIC_COLLIDERS;
+  if (mapId === 'paragon_realm') return PARAGON_REALM_STATIC_COLLIDERS;
   return EMPTY_COLLIDERS;
 }
 

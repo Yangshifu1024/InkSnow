@@ -28,6 +28,7 @@
 | [docs/forging-and-enhancement.md](./docs/forging-and-enhancement.md) | `+1~+15` 淬锋概率/材料、永不碎装、`100` 祝福保底、`0` 碎银全阶段免费无损继承、`7` 阶神兵流光 |
 | [docs/HANDOFF.md](./docs/HANDOFF.md) | **全仓唯一交接文档（铁律：后续所有交接仅原地更新 `docs/HANDOFF.md`，严禁新建其它交接文档）**：PixiJS 8 2.5D 等距客户端架构、Low-Poly 风格圣经、青墨镇资产清册、脚本速查与验收基线 |
 | [docs/iso-2d-asset-pipeline.md](./docs/iso-2d-asset-pipeline.md) | **2D 美术资产生产唯一真值**：三轨分流流水线（静物零 `.glb` 纯 2D 直出、主角离线 `.glb` 模具烘焙、野兽怪 4 方向纯 2D）、目录/命名红线与全仓资产实时总账 |
+| [docs/iso-map-design-spec.md](./iso-map-design-spec.md) | **新地图设定图设计规范与产出标准**：严格 `2:1` 独立菱形无天空投影、罗盘方位铁律、总图/纯地表切块/成组立面分层原则、1 图 4 套交付物路径/预算与 Prompt 模板 |
 | [docs/tripo-model-prompts-and-pipeline.md](./docs/tripo-model-prompts-and-pipeline.md) | **轨道二动态角色提示词库与离线模具 SOP**：4.5 头身标尺、Tripo HD v3.5 + Mixamo 53 骨参数与外部动作 JSON 重定向细则 |
 | [docs/pitfalls-and-fixes.md](./docs/pitfalls-and-fixes.md) | **实战踩坑与根因手册**：共享材质释放、贴图同步生成、`Hip` 水平根位移剥离、20Hz 移动同步防回退与挂机全拾要点 |
 | [docs/post-mvp-roadmap.md](./docs/post-mvp-roadmap.md) | **MVP 后续研发任务拆解蓝图**：`P1–P6` 里程碑规划（摆摊/音效/五大门派/`03–10` 大域/无极雪境/美术管线/帮派社交/压测部署） |

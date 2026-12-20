@@ -367,5 +367,16 @@
     "worldUnitsWidth": 12.6,
     "pixelArt": false,
     "hasBakedPlaque": true
+  },
+  "pr_array_spire": {
+    "image": "./assets/iso/buildings/pr_array_spire.png",
+    "label": "无极阵枢",
+    "width": 445,
+    "height": 600,
+    "anchorX": 0.5,
+    "anchorY": 0.82,
+    "worldUnitsWidth": 11.8,
+    "pixelArt": false,
+    "hasBakedPlaque": true
   }
 }

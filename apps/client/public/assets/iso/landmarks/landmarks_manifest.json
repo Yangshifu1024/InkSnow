@@ -898,5 +898,45 @@
     "anchorY": 0.80,
     "worldUnitsWidth": 54,
     "pixelArt": false
+  },
+  "pr_wuji_altar": {
+    "image": "./assets/iso/landmarks/pr_wuji_altar.png",
+    "label": "无极雪坛",
+    "width": 640,
+    "height": 463,
+    "anchorX": 0.5,
+    "anchorY": 0.60,
+    "worldUnitsWidth": 34,
+    "pixelArt": false
+  },
+  "pr_ice_obelisk": {
+    "image": "./assets/iso/landmarks/pr_ice_obelisk.png",
+    "label": "冰晶剑碑",
+    "width": 149,
+    "height": 440,
+    "anchorX": 0.5,
+    "anchorY": 0.90,
+    "worldUnitsWidth": 3.4,
+    "pixelArt": false
+  },
+  "pr_jade_bridge_ew": {
+    "image": "./assets/iso/landmarks/pr_jade_bridge_ew.png",
+    "label": "白玉冰桥",
+    "width": 560,
+    "height": 348,
+    "anchorX": 0.5,
+    "anchorY": 0.58,
+    "worldUnitsWidth": 18.8,
+    "pixelArt": false
+  },
+  "pr_jade_bridge_ns": {
+    "image": "./assets/iso/landmarks/pr_jade_bridge_ns.png",
+    "label": "白玉冰桥",
+    "width": 560,
+    "height": 348,
+    "anchorX": 0.5,
+    "anchorY": 0.58,
+    "worldUnitsWidth": 18.8,
+    "pixelArt": false
   }
 }

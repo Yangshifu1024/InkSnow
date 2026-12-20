@@ -16,6 +16,7 @@
 | [tech-architecture.md](./tech-architecture.md) | **已定稿 · 技术架构总纲** | **前后端全栈技术底座**：前端渲染与 UI 解耦、`Colyseus + 20Hz/15Hz + 网格 AOI`、`SQLite WAL + Drizzle`、JWT 四角色账号、防丢档与 Docker/Caddy 部署 |
 | [HANDOFF.md](./HANDOFF.md) | **全仓唯一交接文档** | **唯一交接入口（禁止新建其它交接文档）**：PixiJS 8 2.5D 等距引擎、Low-Poly 风格圣经、青墨镇资产清册、脚本速查与验收基线 |
 | [iso-2d-asset-pipeline.md](./iso-2d-asset-pipeline.md) | **已定稿 · 资产管线唯一真值** | **2D 等距资产三轨生产流水线**：静物/建筑纯 2D 直出（零 `.glb`）、动态人形角色离线模具烘焙、野兽怪 4 方向纯 2D、目录命名铁律与全仓资产实时总账 |
+| [iso-map-design-spec.md](./iso-map-design-spec.md) | **已定稿 · 新地图设计规范** | **2.5D 等距地图设定图设计规范与资源产出标准**：`2:1` 独立菱形无天空投影、罗盘方位铁律、纯地表切块 + 成组立面分层规范、1 图 4 套交付物预算、`terrain_manifest.json` 与三步同源 Prompt 模板 |
 | [starter-village-level-design.md](./starter-village-level-design.md) | **已定稿 · 场景总规** | **青墨镇 · 映雪原（`starter_village`）场景与 2D 建筑总规**：六大街区坐标、六大微地貌与 21 项纯 2D 等距建筑/地标/Props 设定图提示词 |
 | [worldview.md](./worldview.md) | 设定基石 | **世界观总纲**：「墨雪」核心意象、盛世武林背景、「墨雪六绝器」与十年论剑、正邪双盟哲学与《墨雪盟约》 |
 | [progression.md](./progression.md) | **已定稿** | **1. 等级与经验**：`Lv.100` 封顶（新手半小时 / 满级 1 个月）、五段严格卡级转职、`10` 级正邪分宗、`1/2/3/4/5/6` 分段气功点、自愿 PK 加成与「墨雪巅峰」无上限线性成长 |
