@@ -1,0 +1,10 @@
+<module name="">
+  <table name="TbMaps" value="MapConfig" input="maps.json#WORLD_MAPS" index="id" />
+  <table name="TbNpcs" value="NpcDef" input="maps.json#WORLD_NPCS" index="id" />
+  <table name="TbMonsters" value="MonsterTemplate" input="monsters.json#MONSTER_TEMPLATES" index="id" />
+  <table name="TbSkills" value="SkillDef" input="skills.json#ALL_SKILLS" index="id" />
+  <table name="TbQigongs" value="QigongDef" input="skills.json#ALL_QIGONGS" index="id" />
+  <table name="TbItems" value="ItemTemplate" input="items.json#ITEM_TEMPLATES" index="id" />
+  <table name="TbQuests" value="QuestDef" input="quests.json#QUEST_DEFS" index="id" />
+  <table name="TbEnhanceSteps" value="EnhanceStepSpec" input="forging.json#ENHANCE_STEPS" index="targetLevel" />
+</module>

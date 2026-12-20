@@ -76,7 +76,11 @@ public sealed partial class GameHud : Control
         _modalHost.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_modalHost);
 
-        _world.OnHudMetrics += (x, z, fps) => _minimap.UpdateMetrics(_session.CurrentMapId, x, z, fps, _world.FpsCapMode);
+        _world.OnHudMetrics += (x, z, fps) =>
+        {
+            var lp = _session.Self.Value is { } self && _world.EntityLayer.Players.TryGetValue(self.Id, out var pv) ? pv : null;
+            _minimap.UpdateMetrics(_session.CurrentMapId, x, z, lp?.Yaw ?? 0f, fps, _world.FpsCapMode, _world.Waypoints);
+        };
         _world.OnTargetChanged += (_, _) => RefreshTarget();
 
         _session.Self.Subscribe(s => { RefreshSelf(s); _activeModal?.Refresh(); }).AddTo(_subs);
@@ -97,7 +101,24 @@ public sealed partial class GameHud : Control
             if (inv is not null) _inviteLbl.Text = $"{inv.InviterName} 邀请你加入队伍";
         }).AddTo(_subs);
 
-        _session.OnNotice += PushToast;
+        _session.OnNotice += (lvl, msg) =>
+        {
+            PushToast(lvl, msg);
+            if (msg.Contains("拾取")) AudioManager.Instance?.PlaySfx("loot.ogg");
+            else if (msg.Contains("购买") || msg.Contains("出售") || msg.Contains("购走")) AudioManager.Instance?.PlaySfx("trade.ogg");
+        };
+        _session.OnCombatEvent += ev =>
+        {
+            if (ev.Kind == "skill") AudioManager.Instance?.PlaySfx($"slash_{Random.Shared.Next(3)}.ogg");
+            else if (ev.Kind == "damage") AudioManager.Instance?.PlaySfx(ev.IsCrit ? "crit.ogg" : "hit.ogg");
+            else if (ev.Kind == "heal") AudioManager.Instance?.PlaySfx("heal.ogg");
+            else if (ev.Kind == "levelup") AudioManager.Instance?.PlaySfx("levelup.ogg");
+        };
+        _session.LastEnhanceResult.Subscribe(res =>
+        {
+            if (res is not null) AudioManager.Instance?.PlaySfx(res.Success ? "enhance_ok.ogg" : "enhance_fail.ogg");
+            _activeModal?.Refresh();
+        }).AddTo(_subs);
         _session.OnChatMessage += msg => { _chatHistory.Add(msg); if (_chatHistory.Count > 80) _chatHistory.RemoveAt(0); RefreshChat(); };
     }
 
@@ -461,18 +482,34 @@ public sealed partial class GameHud : Control
             var skId = s.Hotbar.Slots[i];
             AddSkillSlot((i + 1).ToString(), skId, null);
         }
-        // Quick HP / MP potion buttons
-        var hpBtn = new Button { Text = "红药(Q)", CustomMinimumSize = new Vector2(64, 46) };
+        // Quick HP / MP potion buttons with real icons & bag counts
+        var hpCount = s.Inventory.Where(x => GameDataCatalog.Shared.HpPotionIds.Contains(x.ItemId)).Sum(x => x.Quantity);
+        var hpBtn = new Button
+        {
+            Text = $"Q×{hpCount}",
+            Icon = IsoAssetRegistry.Shared.GetItemIcon("hp_potion_small", "consumable"),
+            ExpandIcon = true,
+            CustomMinimumSize = new Vector2(68, 48),
+            TooltipText = "快捷气血丹药 (Q)",
+        };
         hpBtn.Pressed += () =>
         {
             var pItem = s.Inventory.FirstOrDefault(x => GameDataCatalog.Shared.HpPotionIds.Contains(x.ItemId));
-            if (pItem is not null) _session.Send(PacketType.UseItem, new UseItemPacket { ItemUid = pItem.Uid, Quantity = 1 });
+            if (pItem is not null) { AudioManager.Instance?.PlaySfx("heal.ogg"); _session.Send(PacketType.UseItem, new UseItemPacket { ItemUid = pItem.Uid, Quantity = 1 }); }
         };
-        var mpBtn = new Button { Text = "蓝药(E)", CustomMinimumSize = new Vector2(64, 46) };
+        var mpCount = s.Inventory.Where(x => GameDataCatalog.Shared.MpPotionIds.Contains(x.ItemId)).Sum(x => x.Quantity);
+        var mpBtn = new Button
+        {
+            Text = $"E×{mpCount}",
+            Icon = IsoAssetRegistry.Shared.GetItemIcon("mp_potion_small", "consumable"),
+            ExpandIcon = true,
+            CustomMinimumSize = new Vector2(68, 48),
+            TooltipText = "快捷内力丹药 (E)",
+        };
         mpBtn.Pressed += () =>
         {
             var pItem = s.Inventory.FirstOrDefault(x => GameDataCatalog.Shared.MpPotionIds.Contains(x.ItemId));
-            if (pItem is not null) _session.Send(PacketType.UseItem, new UseItemPacket { ItemUid = pItem.Uid, Quantity = 1 });
+            if (pItem is not null) { AudioManager.Instance?.PlaySfx("heal.ogg"); _session.Send(PacketType.UseItem, new UseItemPacket { ItemUid = pItem.Uid, Quantity = 1 }); }
         };
         _skillBar.AddChild(hpBtn);
         _skillBar.AddChild(mpBtn);
@@ -482,18 +519,31 @@ public sealed partial class GameHud : Control
     private void AddSkillSlot(string keyLabel, string? skillId, string? fallback)
     {
         var label = fallback ?? keyLabel;
+        Texture2D? icon = null;
+        double cdRemainSec = 0;
         if (!string.IsNullOrEmpty(skillId) && GameDataCatalog.Shared.Skills.TryGetValue(skillId, out var sk))
+        {
             label = sk.Name[..Math.Min(2, sk.Name.Length)];
+            icon = IsoAssetRegistry.Shared.GetSkillIcon(skillId);
+            if (_session.Self.Value?.Cooldowns.TryGetValue(skillId, out var cdEnd) == true)
+            {
+                var remMs = cdEnd - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                if (remMs > 0) cdRemainSec = remMs / 1000.0;
+            }
+        }
         var btn = new Button
         {
-            Text = $"{keyLabel}\n{label}",
-            CustomMinimumSize = new Vector2(58, 46),
+            Text = cdRemainSec > 0.05 ? $"{cdRemainSec:F1}s" : $"{keyLabel}\n{label}",
+            Icon = icon,
+            ExpandIcon = true,
+            CustomMinimumSize = new Vector2(64, 48),
             Disabled = string.IsNullOrEmpty(skillId),
+            Modulate = cdRemainSec > 0.05 ? new Color(0.65f, 0.65f, 0.65f, 0.9f) : Colors.White,
             TooltipText = !string.IsNullOrEmpty(skillId) && GameDataCatalog.Shared.Skills.TryGetValue(skillId, out var def)
                 ? $"{def.Name}\n{def.Description}"
                 : "",
         };
-        btn.AddThemeFontSizeOverride("font_size", 11);
+        btn.AddThemeFontSizeOverride("font_size", 10);
         if (!string.IsNullOrEmpty(skillId)) btn.Pressed += () => _world.CastSkill(skillId);
         _skillBar.AddChild(btn);
     }

@@ -157,9 +157,11 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
             var name = GameDataCatalog.Shared.GetItemDisplayName(it.ItemId, s.Faction);
             var cell = new Button
             {
-                CustomMinimumSize = new Vector2(82, 56),
-                Text = $"{(it.Locked ? "🔒" : "")}{name[..Math.Min(4, name.Length)]}\n{(it.EnhanceLevel > 0 ? $"+{it.EnhanceLevel} " : "")}x{it.Quantity}",
-                TooltipText = name,
+                CustomMinimumSize = new Vector2(88, 60),
+                Text = $"{(it.Locked ? "🔒" : "")}{(it.EnhanceLevel > 0 ? $"+{it.EnhanceLevel} " : "")}×{it.Quantity}",
+                Icon = IsoAssetRegistry.Shared.GetItemIcon(it.ItemId, it.SlotType),
+                ExpandIcon = true,
+                TooltipText = $"{name} ×{it.Quantity}",
             };
             cell.AddThemeFontSizeOverride("font_size", 11);
             cell.AddThemeStyleboxOverride("normal", WuxiaTheme.MakePaperButtonStyle(WuxiaTheme.PaperBg, WuxiaTheme.RarityColor(it.Rarity), it.Uid == _selectedItemUid ? 2 : 1, 6));

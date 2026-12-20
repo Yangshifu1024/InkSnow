@@ -292,4 +292,72 @@ public class ServerIntegrationTests : IDisposable
         var lb = _repo.GetLeaderboard("level");
         Assert.True(lb.Entries.Count >= 2);
     }
+
+    [Fact]
+    public void GameplayRedlines_PassiveStarter_ZeroReward_PkMatrix_LockedItems_BatchSalvage()
+    {
+        // 1. Starter village monsters strictly passive (aggro=0)
+        var svMonsters = new Dictionary<string, MonsterRuntime>();
+        var svGrid = new SpatialGrid<MonsterRuntime>();
+        CombatAndAiSystem.SpawnMonstersForMap("starter_village", 0, svMonsters, svGrid);
+        Assert.True(svMonsters.Count > 100);
+        Assert.All(svMonsters.Values, m => Assert.False(m.IsAggressive));
+
+        // 2. PK Matrix rules
+        var rSafe = GameFormulas.CanPlayerAttackPlayer("starter_village", 0, 0, "righteous", 2, true, null, 2, 0, "evil", 2, true, null);
+        Assert.False(rSafe.Allowed);
+        var rSameFac = GameFormulas.CanPlayerAttackPlayer("taoxi_road", 200, 200, "righteous", 2, true, null, 202, 200, "righteous", 2, true, null);
+        Assert.False(rSameFac.Allowed);
+        var rSameParty = GameFormulas.CanPlayerAttackPlayer("taoxi_road", 200, 200, "righteous", 2, true, "p1", 202, 200, "evil", 2, true, "p1");
+        Assert.False(rSameParty.Allowed);
+        var rOneOff = GameFormulas.CanPlayerAttackPlayer("taoxi_road", 200, 200, "righteous", 2, true, null, 202, 200, "evil", 2, false, null);
+        Assert.False(rOneOff.Allowed);
+        var rOk = GameFormulas.CanPlayerAttackPlayer("taoxi_road", 200, 200, "righteous", 2, true, null, 202, 200, "evil", 2, true, null);
+        Assert.True(rOk.Allowed);
+
+        // 3. Locked item protection across sell / salvage / enhance / inherit / reroll / stall
+        var (_, c) = CreateAccountAndChar("u_lock", "铁锁侠客");
+        var rec = _repo.LoadCharacterById(c.Id)!;
+        var p = new PlayerRuntime { SessionId = "sl", AccountId = rec.Row.AccountId, Record = rec, SendRaw = (_, _) => { }, DisconnectAsync = (_, _) => Task.CompletedTask };
+        var wp = p.Record.Items.First(i => i.EquippedSlot == "weapon");
+        wp.Locked = true;
+        Assert.False(ForgeSystem.EnhanceItem(p, _repo, wp.Uid, null, null, 0).Success);
+
+        var bagWp = new ItemInstance { Uid = Guid.NewGuid().ToString(), ItemId = wp.ItemId, SlotType = "weapon", Quantity = 1, Rarity = "common", Locked = true };
+        var bagUnlocked = new ItemInstance { Uid = Guid.NewGuid().ToString(), ItemId = wp.ItemId, SlotType = "weapon", Quantity = 1, Rarity = "common", Locked = false };
+        var bagEpic = new ItemInstance { Uid = Guid.NewGuid().ToString(), ItemId = wp.ItemId, SlotType = "weapon", Quantity = 1, Rarity = "epic", Locked = false };
+        p.Record.Items.AddRange([bagWp, bagUnlocked, bagEpic]);
+        Assert.False(ShopAndDyeSystem.SellItem(p, _repo, bagWp.Uid, 1).Ok);
+        Assert.False(ForgeSystem.SalvageItem(p, _repo, bagWp.Uid).Ok);
+        StallSystem.OpenStall(p, "锁测试");
+        Assert.False(StallSystem.AddSlot(p, bagWp.Uid, 100).Ok);
+
+        // 4. Batch salvage removes ONLY unlocked common/uncommon non-enhanced non-legendary items
+        var (salOk, _) = ForgeSystem.BatchSalvage(p, _repo, "uncommon", false);
+        Assert.True(salOk);
+        Assert.Contains(p.Record.Items, i => i.Uid == bagWp.Uid);
+        Assert.Contains(p.Record.Items, i => i.Uid == bagEpic.Uid);
+        Assert.DoesNotContain(p.Record.Items, i => i.Uid == bagUnlocked.Uid);
+
+        // 5. High level killing low monster (>5 delta) yields ZERO exp/gold/loot
+        p.Record.Row.Level = 50;
+        p.Record.Row.JobTier = 3;
+        p.Record.Row.Exp = 0;
+        p.Record.Row.Gold = 0;
+        p.RecomputeStats(0, false);
+        var lowMon = svMonsters.Values.First(m => m.Template.Level <= 10);
+        var loots = new Dictionary<string, LootRuntime>();
+        var lGrid = new SpatialGrid<LootRuntime>();
+        var players = new Dictionary<string, PlayerRuntime> { [p.CharId] = p };
+        p.X = lowMon.X; p.Z = lowMon.Z;
+        lowMon.Hp = 1;
+        CombatAndAiSystem.HandleAttack(p, "monster", lowMon.Id, "blade_putong_zhanji", players, svMonsters, loots, svGrid, lGrid, 1000, out _);
+        Assert.Equal(0, p.Record.Row.Exp);
+        Assert.Empty(loots);
+
+        // 6. Taking damage interrupts recall channel
+        p.RecallEndsAtMs = 999_999;
+        CombatAndAiSystem.ApplyDamageToPlayer(p, 5, 1000);
+        Assert.Equal(0, p.RecallEndsAtMs);
+    }
 }

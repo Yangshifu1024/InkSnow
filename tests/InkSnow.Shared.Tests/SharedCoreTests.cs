@@ -112,4 +112,36 @@ public class SharedCoreTests
         Assert.Equal(42, move!.Seq);
         Assert.Equal(0.5f, move.Dx);
     }
+
+    [Fact]
+    public void All6Sects_StatsAndQigongsAndLubanTables_Valid()
+    {
+        var tables = new InkSnow.Shared.Generated.Tables.InkSnowTables();
+        Assert.True(tables.VerifyCounts());
+
+        foreach (var sect in GameDataCatalog.Shared.AllSectIds)
+        {
+            var qg = GameFormulas.CreateDefaultQigongForSect(sect);
+            Assert.Equal(12, qg.Count);
+            var firstKey = qg.Keys.First();
+            qg[firstKey] = 10;
+            var stats = GameFormulas.ComputeDerivedStats(sect, 40, 3, qg, new ParagonAllocation { Might = 5, Vitality = 5 }, []);
+            Assert.True(stats.MaxHp > 300);
+            Assert.True(stats.AtkMax >= stats.AtkMin && stats.AtkMin > 0);
+            var hb = GameFormulas.CreateDefaultHotbar(sect, 40, 3);
+            Assert.Contains(hb.Slots, s => !string.IsNullOrEmpty(s));
+        }
+    }
+
+    [Fact]
+    public void StarterVillage_AStarPathFromSquareToBridgesAndGates()
+    {
+        var grid = new IsoNavGrid(GameDataCatalog.Shared.IsoMaps["starter_village"]);
+        var pathNorth = grid.FindPath(0, 0, 0, -160);
+        var pathEast = grid.FindPath(0, 0, 160, 0);
+        Assert.NotEmpty(pathNorth);
+        Assert.NotEmpty(pathEast);
+        Assert.True(pathNorth.Count > 1);
+        Assert.True(pathEast.Count > 1);
+    }
 }
