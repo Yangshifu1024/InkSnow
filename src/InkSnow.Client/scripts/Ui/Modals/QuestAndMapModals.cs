@@ -73,12 +73,76 @@ public sealed partial class WorldMapModal : WuxiaModalBase
     private readonly GameClientSession _session;
     private readonly Action<double, double> _onMoveWorld;
     private bool _showWorldAtlas;
-    private TextureRect _mapImg = null!;
+    private ZoneMapCanvas _zoneCanvas = null!;
+    private TextureRect _atlasImg = null!;
     private GridContainer _mapGrid = null!;
     private Label _mapInfoLbl = null!;
 
+    private sealed partial class ZoneMapCanvas : Control
+    {
+        public string MapId = "starter_village";
+        public float SelfX, SelfZ;
+        public event Action<double, double>? OnClickMove;
+
+        public override void _GuiInput(InputEvent @event)
+        {
+            if (@event is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
+            {
+                var ext = GameDataCatalog.Shared.Maps.TryGetValue(MapId, out var c) ? c.HalfExtent : 320.0;
+                float mapSize = GetEffectiveMapSize();
+                var center = Size * 0.5f;
+                var w = MapProjection.UnprojectMap(MapId, mb.Position.X - center.X, mb.Position.Y - center.Y, ext, mapSize, 2, 0, 0, 130);
+                OnClickMove?.Invoke(w.X, w.Z);
+                AcceptEvent();
+            }
+        }
+
+        private float GetEffectiveMapSize()
+        {
+            bool cal = MapProjection.IsCalibrated2To1(MapId);
+            return cal ? Math.Min(Size.X - 24f, (Size.Y - 24f) * 1.9f) : Math.Min(Size.X - 24f, Size.Y - 24f);
+        }
+
+        public override void _Draw()
+        {
+            DrawRect(new Rect2(Vector2.Zero, Size), WuxiaTheme.PaperBg);
+            var paper = IsoAssetRegistry.Shared.GetTexture("res://assets/iso/ui/xuan_paper_map_bg.png");
+            if (paper is not null) DrawTextureRect(paper, new Rect2(Vector2.Zero, Size), false, new Color(1, 1, 1, 0.45f));
+
+            var ext = GameDataCatalog.Shared.Maps.TryGetValue(MapId, out var cfg) ? cfg.HalfExtent : 320.0;
+            float mapSize = GetEffectiveMapSize();
+            var center = Size * 0.5f;
+            var rect = MapProjection.ComputePaintedBounds(MapId, ext, mapSize, 2, 0, 0, 130);
+            rect.Position += center;
+
+            var tex = IsoAssetRegistry.Shared.GetTexture(MapProjection.GetMapTexturePath(MapId));
+            if (tex is not null) DrawTextureRect(tex, rect, false);
+
+            Vector2 Project(double wx, double wz) =>
+                center + MapProjection.ProjectMap(MapId, wx, wz, ext, mapSize, 2, 0, 0, 130);
+
+            if (cfg is not null && cfg.SafeZone.Radius > 0)
+            {
+                var sp = Project(cfg.SafeZone.X, cfg.SafeZone.Z);
+                float sr = (float)cfg.SafeZone.Radius * MapProjection.GetIsoMapPixelsPerMeter(ext, mapSize);
+                DrawArc(sp, sr, 0, Mathf.Tau, 48, new Color(0.21f, 0.51f, 0.57f, 0.55f), 1.6f, true);
+            }
+
+            foreach (var npc in GameDataCatalog.Shared.GetNpcsForMap(MapId))
+            {
+                var np = Project(npc.X, npc.Z);
+                DrawCircle(np, 3.8f, Color.FromHtml("#e0a42b"));
+                DrawArc(np, 3.8f, 0, Mathf.Tau, 12, Color.FromHtml("#3b240c"), 1f, true);
+            }
+
+            var selfPt = Project(SelfX, SelfZ);
+            DrawCircle(selfPt, 5.5f, WuxiaTheme.Vermilion);
+            DrawArc(selfPt, 7f, 0, Mathf.Tau, 16, Colors.White, 1.5f, true);
+        }
+    }
+
     public WorldMapModal(GameClientSession session, Action<double, double> onMoveWorld)
-        : base("墨雪山河舆图（全 11 域）", "图", new Vector2(820, 560))
+        : base("墨雪山河舆图（全 11 域）", "图", new Vector2(880, 580))
     {
         _session = session;
         _onMoveWorld = onMoveWorld;
@@ -94,6 +158,7 @@ public sealed partial class WorldMapModal : WuxiaModalBase
         bar.AddChild(zoneBtn);
         bar.AddChild(worldBtn);
         _mapInfoLbl = new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right };
+        _mapInfoLbl.AddThemeColorOverride("font_color", WuxiaTheme.Ink);
         bar.AddChild(_mapInfoLbl);
         Body.AddChild(bar);
 
@@ -101,29 +166,24 @@ public sealed partial class WorldMapModal : WuxiaModalBase
         split.AddThemeConstantOverride("separation", 12);
         Body.AddChild(split);
 
-        _mapImg = new TextureRect
+        var mapHost = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true };
+        _zoneCanvas = new ZoneMapCanvas { MouseFilter = MouseFilterEnum.Stop };
+        _zoneCanvas.SetAnchorsPreset(LayoutPreset.FullRect);
+        _zoneCanvas.OnClickMove += (wx, wz) => { _onMoveWorld(wx, wz); CloseModal(); };
+        mapHost.AddChild(_zoneCanvas);
+
+        _atlasImg = new TextureRect
         {
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            SizeFlagsVertical = SizeFlags.ExpandFill,
+            Visible = false,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            MouseFilter = MouseFilterEnum.Stop,
+            Texture = WuxiaTheme.LoadTextureDirect("res://assets/iso/ui/jiuzhou_world_map.png"),
         };
-        _mapImg.GuiInput += ev =>
-        {
-            if (!_showWorldAtlas && ev is InputEventMouseButton mb && mb.Pressed && mb.ButtonIndex == MouseButton.Left)
-            {
-                var mapId = _session.CurrentMapId;
-                var ext = GameDataCatalog.Shared.Maps.TryGetValue(mapId, out var cfg) ? cfg.HalfExtent : 320;
-                var nx = (mb.Position.X / Math.Max(1f, _mapImg.Size.X) * 2 - 1) * ext;
-                var nz = (mb.Position.Y / Math.Max(1f, _mapImg.Size.Y) * 2 - 1) * ext;
-                _onMoveWorld(nx, nz);
-                CloseModal();
-            }
-        };
-        split.AddChild(_mapImg);
+        _atlasImg.SetAnchorsPreset(LayoutPreset.FullRect);
+        mapHost.AddChild(_atlasImg);
+        split.AddChild(mapHost);
 
-        var rightScroll = new ScrollContainer { CustomMinimumSize = new Vector2(240, 0) };
+        var rightScroll = new ScrollContainer { CustomMinimumSize = new Vector2(286, 0), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         _mapGrid = new GridContainer { Columns = 1, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _mapGrid.AddThemeConstantOverride("v_separation", 6);
         rightScroll.AddChild(_mapGrid);
@@ -136,10 +196,13 @@ public sealed partial class WorldMapModal : WuxiaModalBase
     {
         var curId = _session.CurrentMapId;
         var curCfg = GameDataCatalog.Shared.Maps.GetValueOrDefault(curId);
-        _mapInfoLbl.Text = curCfg is not null ? $"当前：{curCfg.Name}（Lv.{curCfg.RecommendedLevelMin}-{curCfg.RecommendedLevelMax}）" : curId;
-        _mapImg.Texture = _showWorldAtlas
-            ? WuxiaTheme.LoadTextureDirect("res://assets/iso/ui/jiuzhou_world_map.png")
-            : IsoAssetRegistry.Shared.GetMinimapTexture(curId);
+        _mapInfoLbl.Text = curCfg is not null ? $"当前：{curCfg.Name}（Lv.{curCfg.RecommendedLevelMin}-{curCfg.RecommendedLevelMax}）· 点击地图自动寻路" : curId;
+        _zoneCanvas.Visible = !_showWorldAtlas;
+        _atlasImg.Visible = _showWorldAtlas;
+        _zoneCanvas.MapId = curId;
+        _zoneCanvas.SelfX = _session.Self.Value?.X ?? 0;
+        _zoneCanvas.SelfZ = _session.Self.Value?.Z ?? 0;
+        _zoneCanvas.QueueRedraw();
 
         foreach (var c in _mapGrid.GetChildren()) c.QueueFree();
         foreach (var mid in GameDataCatalog.Shared.MapOrder)
@@ -149,7 +212,9 @@ public sealed partial class WorldMapModal : WuxiaModalBase
             {
                 Text = $"{mc.Name} (Lv.{mc.RecommendedLevelMin}-{mc.RecommendedLevelMax})",
                 Alignment = HorizontalAlignment.Left,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
             };
+            btn.AddThemeFontSizeOverride("font_size", 11);
             if (mid == curId) WuxiaTheme.StylePrimaryButton(btn);
             btn.Pressed += () =>
             {

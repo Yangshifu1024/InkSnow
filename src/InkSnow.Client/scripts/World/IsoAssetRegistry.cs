@@ -64,7 +64,8 @@ public sealed record ManifestAssetEntry(
     float AnchorY,
     float WorldUnitsWidth,
     bool Sway,
-    bool PixelArt);
+    bool PixelArt,
+    bool HasBakedPlaque = false);
 
 public sealed record TileManifestEntry(string ImagePath, float TileScale, bool PixelArt);
 
@@ -401,7 +402,8 @@ public sealed class IsoAssetRegistry
                 e.TryGetProperty("anchorY", out var ay) ? (float)ay.GetDouble() : 0.9f,
                 e.TryGetProperty("worldUnitsWidth", out var ww) ? (float)ww.GetDouble() : 6f,
                 e.TryGetProperty("sway", out var sw) && sw.GetBoolean(),
-                e.TryGetProperty("pixelArt", out var px) && px.GetBoolean());
+                e.TryGetProperty("pixelArt", out var px) && px.GetBoolean(),
+                e.TryGetProperty("hasBakedPlaque", out var bp) && bp.GetBoolean());
         }
     }
 

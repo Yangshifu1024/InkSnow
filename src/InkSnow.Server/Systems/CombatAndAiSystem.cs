@@ -642,10 +642,17 @@ public static class CombatAndAiSystem
             case "tp" or "map":
                 if (parts.Length >= 2 && GameDataCatalog.Shared.Maps.TryGetValue(parts[1], out var mc))
                 {
-                    requestTransfer(mc.Id, (float)mc.SpawnPoint.X, (float)mc.SpawnPoint.Z);
-                    return $"正在传送至 {mc.Name}";
+                    float tx = (float)mc.SpawnPoint.X;
+                    float tz = (float)mc.SpawnPoint.Z;
+                    if (parts.Length >= 4 && float.TryParse(parts[2], out var px) && float.TryParse(parts[3], out var pz))
+                    {
+                        tx = px;
+                        tz = pz;
+                    }
+                    requestTransfer(mc.Id, tx, tz);
+                    return $"正在传送至 {mc.Name} ({tx:F0}, {tz:F0})";
                 }
-                return "用法: /tp <mapId>";
+                return "用法: /tp <mapId> [x] [z]";
             case "heal":
                 p.RecomputeStats(nowMs, false);
                 p.Record.Row.Hp = p.Stats.MaxHp;

@@ -61,6 +61,9 @@ public static class WuxiaTheme
         return font;
     }
 
+    private static Theme? _cachedTheme;
+    public static Theme GetGlobalTheme() => _cachedTheme ??= BuildGlobalTheme();
+
     public static Theme BuildGlobalTheme()
     {
         var theme = new Theme();
@@ -85,13 +88,25 @@ public static class WuxiaTheme
         inputStyle.ContentMarginTop = 6;
         inputStyle.ContentMarginBottom = 6;
         theme.SetStylebox("normal", "LineEdit", inputStyle);
+        theme.SetStylebox("read_only", "LineEdit", inputStyle);
         theme.SetStylebox("focus", "LineEdit", MakePaperButtonStyle(new Color(1, 0.995f, 0.975f, 1f), Celadon, 2, 6));
         theme.SetColor("font_color", "LineEdit", Ink);
         theme.SetColor("caret_color", "LineEdit", CeladonDeep);
         theme.SetColor("font_placeholder_color", "LineEdit", new Color(InkMuted, 0.7f));
+        theme.SetColor("font_color", "HSeparator", new Color(Bamboo, 0.35f));
 
         theme.SetStylebox("panel", "PanelContainer", MakePaperPanelStyle(10));
         return theme;
+    }
+
+    public static void StyleLacquerButton(Button btn)
+    {
+        btn.AddThemeStyleboxOverride("normal", MakePaperButtonStyle(new Color(0.11f, 0.15f, 0.18f, 0.88f), new Color(Gold, 0.45f), 1, 8));
+        btn.AddThemeStyleboxOverride("hover", MakePaperButtonStyle(new Color(0.16f, 0.22f, 0.26f, 0.94f), GoldSoft, 1, 8));
+        btn.AddThemeStyleboxOverride("pressed", MakePaperButtonStyle(new Color(0.08f, 0.11f, 0.13f, 0.96f), Gold, 1, 8));
+        btn.AddThemeColorOverride("font_color", TextLight);
+        btn.AddThemeColorOverride("font_hover_color", Colors.White);
+        btn.AddThemeColorOverride("font_pressed_color", GoldSoft);
     }
 
     public static StyleBoxFlat MakePaperPanelStyle(int radius = 10, bool strongBorder = false)
