@@ -2201,6 +2201,102 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
     clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, -155, -196, 4.0);
     clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 155, -196, 4.0);
     gameObjects.push({ id: 'waterfall_plank_waypoint', kind: 'waypoint', name: '飞瀑栈道驿碑', x: 8, z: 181 });
+  } else if (mapId === 'bamboo_mist') {
+    const sx = cfg.safeZone.x;
+    const sz = cfg.safeZone.z;
+    const riverSpec = getMapRiverSpec(mapId)!;
+    const riverPoly = getMapRiverPolyline(mapId)!;
+
+    decals.push(
+      { kind: 'camp_pad', x: sx, z: sz, w: 56, d: 56, colorHex: '#cfd8c6', alpha: 0.96 },
+      { kind: 'creek', x: 0, z: 0, w: riverSpec.halfWidth * 2, d: 0, colorHex: '#6ab4ab', points: riverPoly.map((p) => ({ x: p.x, z: p.z })) },
+      { kind: 'arena_ring', x: -185, z: -185, w: 48, d: 48, colorHex: '#c8d4be', alpha: 0.72 },
+      { kind: 'arena_ring', x: 185, z: 185, w: 48, d: 48, colorHex: '#c8d4be', alpha: 0.72 },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.5, d: 0, colorHex: '#bfb594', points: [{ x: 0, z: -28 }, { x: -4, z: -86 }, { x: 0, z: -146 }, { x: 0, z: -206 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.0, d: 0, colorHex: '#bfb594', points: [{ x: -28, z: 0 }, { x: -86, z: 0 }, { x: -86, z: 72 }, { x: -112, z: 156 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.0, d: 0, colorHex: '#bfb594', points: [{ x: 0, z: 28 }, { x: 0, z: 104 }, { x: 0, z: 178 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 8.0, d: 0, colorHex: '#bfb594', points: [{ x: 28, z: 0 }, { x: 108, z: 12 }, { x: 108, z: 86 }, { x: 146, z: 146 }, { x: 185, z: 185 }] },
+      { kind: 'dirt_path', x: 0, z: 0, w: 7.5, d: 0, colorHex: '#bfb594', points: [{ x: -28, z: 0 }, { x: -96, z: -64 }, { x: -146, z: -136 }, { x: -185, z: -185 }] },
+    );
+
+    for (let gz = 0; gz < gridDim; gz++) {
+      for (let gx = 0; gx < gridDim; gx++) {
+        const pt = { x: -halfExtent + (gx + 0.5) * cellSize, z: -halfExtent + (gz + 0.5) * cellSize };
+        const near = getPolylineNearest(riverPoly, pt.x, pt.z, riverSpec.halfWidth + 0.6);
+        if (!near.inWater) continue;
+        const onBridge = riverSpec.bridges.some((br) =>
+          br.axis === 'ns'
+            ? Math.abs(pt.z - br.z) <= br.halfAlong && Math.abs(pt.x - br.x) <= br.deckHalfAcross + 0.4
+            : Math.abs(pt.x - br.x) <= br.halfAlong && Math.abs(pt.z - br.z) <= br.deckHalfAcross + 0.4,
+        );
+        if (!onBridge) {
+          cellMap.set(gz * gridDim + gx, IsoCellFlag.WATER | IsoCellFlag.BLOCKED);
+        }
+      }
+    }
+
+    props.push(
+      { id: 'bm_bamboo_post', kind: 'building', assetKey: 'bm_bamboo_post', x: 0, z: -26, w: 12.2, d: 8.5, label: '竹海驿亭', lightHex: '#fde68a' },
+      { id: 'bm_mechanism_forge', kind: 'building', assetKey: 'bm_mechanism_forge', x: -21.8, z: -5.0, w: 11.5, d: 7.5, label: '机关锻坊', lightHex: '#ffaa55' },
+      { id: 'bm_gadget_stall', kind: 'stall', assetKey: 'sv_market_stall_tea', x: 21.5, z: -5.2, w: 6.5, d: 6.5, label: '机关百货' },
+      { id: 'bm_bamboo_teahouse', kind: 'building', assetKey: 'bm_bamboo_teahouse', x: -20.0, z: 17.2, w: 13.0, d: 8.5, label: '烟雨竹舍', lightHex: '#fde68a' },
+      { id: 'bm_bounty_sign', kind: 'trail_sign', assetKey: 'prop_trail_sign', x: 18.5, z: 16.0, w: 2.2, d: 2.2 },
+      // 双八卦阵坛 + 机关木甲阵柱
+      { id: 'bm_bagua_nw', kind: 'terrain_landmark', assetKey: 'bm_bagua_altar', x: -185, z: -185, w: 28, d: 20, label: '西北八卦阵坛' },
+      { id: 'bm_bagua_se', kind: 'terrain_landmark', assetKey: 'bm_bagua_altar', x: 185, z: 185, w: 28, d: 20, label: '东南八卦阵坛' },
+      { id: 'bm_pillar_nw', kind: 'terrain_landmark', assetKey: 'bm_mechanism_pillar', x: -128, z: -128, w: 3.4, d: 3.0 },
+      { id: 'bm_pillar_ne', kind: 'terrain_landmark', assetKey: 'bm_mechanism_pillar', x: 128, z: -128, w: 3.4, d: 3.0 },
+      { id: 'bm_pillar_sw', kind: 'terrain_landmark', assetKey: 'bm_mechanism_pillar', x: -128, z: 128, w: 3.4, d: 3.0 },
+      { id: 'bm_pillar_se', kind: 'terrain_landmark', assetKey: 'bm_mechanism_pillar', x: 128, z: 128, w: 3.4, d: 3.0 },
+    );
+    for (const br of riverSpec.bridges) {
+      props.push({ id: br.id, kind: 'bridge', assetKey: br.assetKey, x: br.x, z: br.z, w: 10, d: 18 });
+    }
+
+    const rand = makePrng(hashSeed('bamboo_mist_v2'));
+    for (let i = 0; i < 102; i++) {
+      const tx = Math.round((rand() * 2 - 1) * (halfExtent - 20));
+      const tz = Math.round((rand() * 2 - 1) * (halfExtent - 20));
+      if (Math.hypot(tx - sx, tz - sz) < 42) continue;
+      if (Math.hypot(tx + 185, tz + 185) < 34 || Math.hypot(tx - 185, tz - 185) < 34) continue;
+      if (Math.abs(tx) < 11 || Math.abs(tz) < 11) continue;
+      if (getPolylineNearest(riverPoly, tx, tz, riverSpec.halfWidth + 8).inWater) continue;
+      if (!isClearOfPoints(tx, tz, npcs, 8)) continue;
+      props.push({
+        id: `bm_bamboo_${i}`,
+        kind: 'bamboo',
+        assetKey: 'prop_bamboo',
+        x: tx,
+        z: tz,
+        w: 4.5,
+        d: 4.5,
+        scale: 0.92 + rand() * 0.34,
+      });
+      stampBoxBlocked(cellMap, gridDim, halfExtent, cellSize, tx, tz, 1.0, 1.0, IsoCellFlag.BLOCKED);
+    }
+
+    const bmHorizon: Array<[string, string, number, number, number, number]> = [
+      ['bm_h_n1', 'bm_bamboo_ridge_1', -145, -268, 1.32, 56],
+      ['bm_h_n2', 'bm_bamboo_ridge_2', 0, -272, 1.4, 54],
+      ['bm_h_n3', 'bm_bamboo_ridge_1', 148, -268, 1.32, 56],
+      ['bm_h_e1', 'bm_bamboo_ridge_2', 268, -110, 1.3, 54],
+      ['bm_h_e2', 'bm_bamboo_ridge_1', 270, 95, 1.32, 56],
+      ['bm_h_w1', 'bm_bamboo_ridge_1', -268, -105, 1.32, 56],
+      ['bm_h_w2', 'bm_bamboo_ridge_2', -270, 98, 1.3, 54],
+      ['bm_h_s1', 'bm_bamboo_ridge_2', -125, 268, 1.3, 54],
+      ['bm_h_s2', 'bm_bamboo_ridge_1', 125, 268, 1.3, 56],
+    ];
+    for (const [id, key, x, z, sc, w] of bmHorizon) {
+      props.push({ id, kind: 'terrain_landmark', assetKey: key, x, z, w: w * sc, d: w * sc * 0.45, scale: sc });
+    }
+
+    for (const col of getMapStaticColliders(mapId)) {
+      stampStaticColliderBlocked(cellMap, gridDim, halfExtent, cellSize, col, IsoCellFlag.LOS_BLOCKED);
+    }
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 0, 4, 2.5);
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, -185, -185, 4.0);
+    clearCircleWalkable(cellMap, gridDim, halfExtent, cellSize, 185, 185, 4.0);
+    gameObjects.push({ id: 'bamboo_mist_waypoint', kind: 'waypoint', name: '烟雨竹海驿碑', x: 8, z: -14 });
   } else {
     // Generic data-driven outdoor / camp layout (including taoxi_road and 03-10 extended maps)
     const sx = cfg.safeZone.x;
@@ -2249,11 +2345,9 @@ export function buildIsoMapData(mapId: MapId): IsoMapData {
 
     const rand = makePrng(hashSeed(`${mapId}_foliage_v1`));
     const treeKind: IsoPropSpec['kind'] =
-      mapId === 'bamboo_mist'
-        ? 'bamboo'
-        : mapId === 'snowlisten_pass' || mapId === 'snow_summit' || mapId === 'paragon_realm'
-          ? 'pine_tree'
-          : 'oak_tree';
+      mapId === 'snowlisten_pass' || mapId === 'snow_summit' || mapId === 'paragon_realm'
+        ? 'pine_tree'
+        : 'oak_tree';
 
     for (let i = 0; i < 85; i++) {
       const tx = Math.round((rand() * 2 - 1) * (halfExtent - 16));

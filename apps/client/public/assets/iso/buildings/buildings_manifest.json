@@ -257,5 +257,27 @@
     "worldUnitsWidth": 12.6,
     "pixelArt": false,
     "hasBakedPlaque": true
+  },
+  "bm_bamboo_teahouse": {
+    "image": "./assets/iso/buildings/bm_bamboo_teahouse.png",
+    "label": "烟雨竹舍",
+    "width": 620,
+    "height": 572,
+    "anchorX": 0.5,
+    "anchorY": 0.82,
+    "worldUnitsWidth": 15.2,
+    "pixelArt": false,
+    "hasBakedPlaque": true
+  },
+  "bm_bamboo_post": {
+    "image": "./assets/iso/buildings/bm_bamboo_post.png",
+    "label": "竹海驿亭",
+    "width": 600,
+    "height": 554,
+    "anchorX": 0.5,
+    "anchorY": 0.82,
+    "worldUnitsWidth": 12.6,
+    "pixelArt": false,
+    "hasBakedPlaque": true
   }
 }

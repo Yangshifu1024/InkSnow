@@ -472,5 +472,33 @@
     "height": 320,
     "anchorX": 0.5,
     "anchorY": 0.92
+  },
+  "bamboo_sentry": {
+    "image": "./assets/iso/monsters/bamboo_sentry.png",
+    "width": 229,
+    "height": 260,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "bamboo_guard": {
+    "image": "./assets/iso/monsters/bamboo_guard.png",
+    "width": 241,
+    "height": 280,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "bamboo_shadow": {
+    "image": "./assets/iso/monsters/bamboo_shadow.png",
+    "width": 270,
+    "height": 259,
+    "anchorX": 0.5,
+    "anchorY": 0.92
+  },
+  "bamboo_grandmaster": {
+    "image": "./assets/iso/monsters/bamboo_grandmaster.png",
+    "width": 319,
+    "height": 320,
+    "anchorX": 0.5,
+    "anchorY": 0.92
   }
 }

@@ -520,10 +520,45 @@ export const WATERFALL_PLANK_STATIC_COLLIDERS: readonly MapStaticCollider[] = [
   { kind: 'box', id: 'wf_cliff_ne', minX: 138, maxX: 172, minZ: -228, maxZ: -213 },
 ];
 
+// ===== 06 烟雨竹海（A 类，中心竹舍营地 (0,0) + 翡翠曲流竹桥 + 西北/东南双八卦阵坛）=====
+export const BAMBOO_MIST_RIVER: RiverChannelSpec = {
+  halfWidth: 4.5,
+  colorHex: '#6ab4ab',
+  controlPoints: [
+    { x: -242, z: 32 },
+    { x: -168, z: 46 },
+    { x: -96, z: 68 },
+    { x: -42, z: 92 },
+    { x: 18, z: 108 },
+    { x: 86, z: 96 },
+    { x: 158, z: 64 },
+    { x: 242, z: 36 },
+  ],
+  bridges: [
+    { id: 'bm_bridge_w', x: -86, z: 72, axis: 'ns', halfAlong: 8.8, deckHalfAcross: 2.4, railOuterAcross: 4.1, assetKey: 'bm_bamboo_bridge_ns' },
+    { id: 'bm_bridge_c', x: 0, z: 104, axis: 'ns', halfAlong: 8.8, deckHalfAcross: 2.6, railOuterAcross: 4.3, assetKey: 'bm_bamboo_bridge_ns' },
+    { id: 'bm_bridge_e', x: 108, z: 86, axis: 'ns', halfAlong: 8.8, deckHalfAcross: 2.4, railOuterAcross: 4.1, assetKey: 'bm_bamboo_bridge_ns' },
+  ],
+};
+
+export const BAMBOO_MIST_STATIC_COLLIDERS: readonly MapStaticCollider[] = [
+  // 中心竹舍营地 (0,0) 建筑（避开 5 位 NPC: (0,-16),(14,-4),(-14,-4),(-12,12),(12,12) 与出生点 (0,4)）
+  { kind: 'box', id: 'bm_bamboo_post', minX: -6.0, maxX: 6.0, minZ: -30.0, maxZ: -21.5 },
+  { kind: 'box', id: 'bm_mechanism_forge', minX: -25.2, maxX: -18.2, minZ: -8.5, maxZ: -1.5 },
+  { kind: 'box', id: 'bm_gadget_stall', minX: 18.0, maxX: 25.0, minZ: -8.5, maxZ: -2.0 },
+  { kind: 'box', id: 'bm_bamboo_teahouse', minX: -25.5, maxX: -14.5, minZ: 13.0, maxZ: 21.5 },
+  // 机关木甲阵柱（外环四角）
+  { kind: 'circle', id: 'bm_pillar_nw', x: -128, z: -128, radius: 1.8 },
+  { kind: 'circle', id: 'bm_pillar_ne', x: 128, z: -128, radius: 1.8 },
+  { kind: 'circle', id: 'bm_pillar_sw', x: -128, z: 128, radius: 1.8 },
+  { kind: 'circle', id: 'bm_pillar_se', x: 128, z: 128, radius: 1.8 },
+];
+
 export function getMapRiverSpec(mapId: MapId): RiverChannelSpec | null {
   if (mapId === 'cuisong_forest') return CUISONG_FOREST_RIVER;
   if (mapId === 'redmaple_valley') return REDMAPLE_VALLEY_RIVER;
   if (mapId === 'waterfall_plank') return WATERFALL_PLANK_RIVER;
+  if (mapId === 'bamboo_mist') return BAMBOO_MIST_RIVER;
   return null;
 }
 
@@ -554,6 +589,7 @@ export function getMapStaticColliders(mapId: MapId): readonly MapStaticCollider[
   if (mapId === 'cuisong_forest') return CUISONG_FOREST_STATIC_COLLIDERS;
   if (mapId === 'redmaple_valley') return REDMAPLE_VALLEY_STATIC_COLLIDERS;
   if (mapId === 'waterfall_plank') return WATERFALL_PLANK_STATIC_COLLIDERS;
+  if (mapId === 'bamboo_mist') return BAMBOO_MIST_STATIC_COLLIDERS;
   return EMPTY_COLLIDERS;
 }
 

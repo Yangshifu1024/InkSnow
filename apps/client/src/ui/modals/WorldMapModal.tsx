@@ -32,6 +32,7 @@ const HAND_PAINTED_MAPS: Partial<Record<MapId, string>> = {
   cuisong_forest: './assets/iso/ui/cuisong_forest_map.png',
   redmaple_valley: './assets/iso/ui/redmaple_valley_map.png',
   waterfall_plank: './assets/iso/ui/waterfall_plank_map.png',
+  bamboo_mist: './assets/iso/ui/bamboo_mist_map.png',
 };
 
 const PARADIGM_LABELS: Record<string, string> = {
@@ -101,6 +102,16 @@ const REGION_PLAQUES_BY_MAP: Partial<Record<MapId, RegionPlaqueDef[]>> = {
     { id: 'pl_wf_crab_e', label: '东石滩', levelText: 'Lv.44', x: 110, z: 10, tone: 'gold' },
     { id: 'pl_wf_snail', label: '浅滩湿石', levelText: 'Lv.42', x: 0, z: 112, tone: 'jade' },
   ],
+  bamboo_mist: [
+    { id: 'pl_bm_nw', label: '西北阵坛', levelText: 'Lv.60', x: -185, z: -185, tone: 'vermilion' },
+    { id: 'pl_bm_se', label: '东南阵坛', levelText: 'Lv.60', x: 185, z: 185, tone: 'vermilion' },
+    { id: 'pl_bm_w', label: '西迷踪竹', levelText: 'Lv.57', x: -158, z: 0, tone: 'vermilion' },
+    { id: 'pl_bm_e', label: '东迷踪竹', levelText: 'Lv.57', x: 158, z: 0, tone: 'vermilion' },
+    { id: 'pl_bm_n', label: '北烟雨径', levelText: 'Lv.54', x: 0, z: -108, tone: 'gold' },
+    { id: 'pl_bm_s', label: '南烟雨径', levelText: 'Lv.54', x: 0, z: 108, tone: 'gold' },
+    { id: 'pl_bm_in_w', label: '西竹廊', levelText: 'Lv.52', x: -74, z: 0, tone: 'jade' },
+    { id: 'pl_bm_in_e', label: '东竹廊', levelText: 'Lv.52', x: 74, z: 0, tone: 'jade' },
+  ],
 };
 
 // 将各域安全营地 NPC 姓名错落排布在安全区内外缘（带细引线），彻底杜绝相互遮挡
@@ -137,6 +148,12 @@ const NPC_LABEL_POSITIONS: Record<string, { dx: number; dy: number; anchor?: 'st
   lei_zhenzi: { dx: -42, dy: -14, anchor: 'end' },
   bai_hexian: { dx: -40, dy: 22, anchor: 'end' },
   mo_canghai: { dx: 40, dy: 22, anchor: 'start' },
+  // 06 烟雨竹海
+  zhu_qingyun: { dx: 0, dy: -36, anchor: 'middle' },
+  mo_xiaoqiao: { dx: 42, dy: -16, anchor: 'start' },
+  gongshu_tie: { dx: -42, dy: -16, anchor: 'end' },
+  liu_yanyu: { dx: -40, dy: 24, anchor: 'end' },
+  shen_mozhu: { dx: 40, dy: 24, anchor: 'start' },
 };
 
 interface WorldMapModalProps {
