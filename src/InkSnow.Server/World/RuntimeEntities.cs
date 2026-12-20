@@ -41,6 +41,7 @@ public sealed class PlayerRuntime
     public long LastPotionAtMs { get; set; }
     public long LastRegenAtMs { get; set; }
     public long LastSaveAtMs { get; set; }
+    public int SelfSyncPhase { get; set; }
     public string? AutoTargetMonsterId { get; set; }
     public string? PartyId { get; set; }
     public string? GuildName { get; set; }

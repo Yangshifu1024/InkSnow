@@ -149,10 +149,14 @@ public sealed class LiteNetGameServer : IDisposable
 
     private static void SendToPeer(NetPeer peer, byte[] bytes, DeliveryMethod method, byte channel)
     {
-        if (peer.ConnectionState == ConnectionState.Connected)
+        if (peer.ConnectionState != ConnectionState.Connected) return;
+        // LiteNetLib Sequenced/Unreliable cannot exceed single-packet MTU (~1020 bytes); fall back to fragmented ReliableOrdered
+        if (method != DeliveryMethod.ReliableOrdered && bytes.Length > peer.GetMaxSinglePacketSize(method))
         {
-            peer.Send(bytes, channel, method);
+            method = DeliveryMethod.ReliableOrdered;
+            channel = 0;
         }
+        peer.Send(bytes, channel, method);
     }
 
     public void Dispose()

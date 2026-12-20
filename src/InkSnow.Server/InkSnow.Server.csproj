@@ -2,6 +2,7 @@
   <PropertyGroup>
     <RootNamespace>InkSnow.Server</RootNamespace>
     <AssemblyName>InkSnow.Server</AssemblyName>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\InkSnow.Shared\InkSnow.Shared.csproj" />

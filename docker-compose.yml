@@ -1,43 +1,47 @@
 services:
-  inksnow-app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: inksnow-app
-    restart: unless-stopped
-    environment:
-      NODE_ENV: production
-      PORT: 3001
-      DATABASE_PATH: /data/inksnow.db
-      BACKUP_DIR: /backups
-      JWT_SECRET: ${JWT_SECRET:?请设置长度不少于16位的随机JWT_SECRET}
-      ENABLE_GM_COMMANDS: ${ENABLE_GM_COMMANDS:-false}
-      MONITOR_USER: ${MONITOR_USER:-admin}
-      MONITOR_PASS: ${MONITOR_PASS:?请设置生产监控后台密码MONITOR_PASS}
-    volumes:
-      - inksnow_data:/data
-      - inksnow_backups:/backups
-    expose:
-      - "3001"
-
-  caddy:
-    image: caddy:2-alpine
-    container_name: inksnow-caddy
-    restart: unless-stopped
-    depends_on:
-      - inksnow-app
+  inksnow-server:
+    build: .
     ports:
-      - "80:80"
-      - "443:443"
+      - "3001:3001"
+      - "7777:7777/udp"
     environment:
-      INKSNOW_DOMAIN: ${INKSNOW_DOMAIN:-:80}
+      - DATABASE_PROVIDER=Postgres
+      - DATABASE_PATH=Host=postgres;Port=5432;Database=inksnow;Username=inksnow;Password=inksnow_dev
+      - JWT_SECRET=${JWT_SECRET:-inksnow-prod-secret-please-change-me}
+      - UDP_PORT=7777
+    depends_on:
+      - postgres
+      - garnet
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_DB=inksnow
+      - POSTGRES_USER=inksnow
+      - POSTGRES_PASSWORD=inksnow_dev
+    ports:
+      - "5432:5432"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
+      - pgdata:/var/lib/postgresql/data
+
+  garnet:
+    image: ghcr.io/microsoft/garnet:latest
+    ports:
+      - "6379:6379"
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
 
 volumes:
-  inksnow_data:
-  inksnow_backups:
-  caddy_data:
-  caddy_config:
+  pgdata:

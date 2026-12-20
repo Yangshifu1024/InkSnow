@@ -34,6 +34,14 @@ public sealed class ZoneInstance : IAsyncDisposable
 
     private readonly Queue<double> _tickSamplesMs = new();
     private long _tickCount;
+    private int _nextSyncPhase;
+    private readonly List<PlayerRuntime> _playersBuffer = new();
+    private readonly List<LootRuntime> _expiredLootsBuffer = new();
+    private readonly List<CombatEventDto> _eventsBuffer = new();
+    private readonly Dictionary<string, ZonePlayerEntityDto> _playerDtoCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ZoneMonsterEntityDto> _monsterDtoCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ZoneLootEntityDto> _lootDtoCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<(int Cx, int Cz), byte[]> _cellSnapshots = new();
 
     public int PlayerCount => _players.Count;
     public int MonsterCount => _monsters.Count;
@@ -50,6 +58,8 @@ public sealed class ZoneInstance : IAsyncDisposable
             }
         }
     }
+    public double MaxTickMs { get { lock (_tickSamplesMs) return _tickSamplesMs.Count == 0 ? 0 : _tickSamplesMs.Max(); } }
+    public void ResetMetrics() { lock (_tickSamplesMs) _tickSamplesMs.Clear(); }
 
     public ZoneInstance(string mapId, int paragonTier, GameRepository repo, SessionRegistry sessions, PartyManager parties, ZoneManager manager)
     {
@@ -75,12 +85,15 @@ public sealed class ZoneInstance : IAsyncDisposable
         player.Z = safe.Z;
         player.GuildName = _repo.GetGuildNameForCharacter(player.CharId);
         player.PartyId = _parties.GetPartyIdForChar(player.CharId);
-        player.RecomputeStats(NowMs());
+        var nowMs = NowMs();
+        player.LastSaveAtMs = nowMs;
+        player.SelfSyncPhase = _nextSyncPhase++ % 40;
+        player.RecomputeStats(nowMs);
         player.SelfDirty = true;
         _players[player.CharId] = player;
         _playerGrid.Update(player.CharId, player, player.X, player.Z);
-        SendSnapshotToPlayer(player, NowMs());
-        SendSelfAndMeta(player, NowMs());
+        SendSnapshotToPlayer(player, nowMs);
+        SendSelfAndMeta(player, nowMs);
     });
 
     public void RemovePlayer(string charId, bool save = true) => Enqueue(() =>
@@ -800,7 +813,14 @@ public sealed class ZoneInstance : IAsyncDisposable
                     try { action(); }
                     catch (Exception ex) { Console.Error.WriteLine($"[Zone:{RoomKey}] inbox err: {ex.Message}"); }
                 }
-                SimulationTick(GameConstants.ServerSimMs / 1000.0, NowMs());
+                try
+                {
+                    SimulationTick(GameConstants.ServerSimMs / 1000.0, NowMs());
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine($"[Zone:{RoomKey}] tick err: {ex.Message}");
+                }
                 sw.Stop();
                 RecordTickSample(sw.Elapsed.TotalMilliseconds);
             }
@@ -811,10 +831,13 @@ public sealed class ZoneInstance : IAsyncDisposable
     private void SimulationTick(double dt, long nowMs)
     {
         _tickCount++;
-        var events = new List<CombatEventDto>();
+        _eventsBuffer.Clear();
+        var events = _eventsBuffer;
 
         // 1. Players movement, pendingMove renewal, recall, rage expiry, regen, auto-hunt
-        foreach (var p in _players.Values.ToList())
+        _playersBuffer.Clear();
+        foreach (var p in _players.Values) _playersBuffer.Add(p);
+        foreach (var p in _playersBuffer)
         {
             if (p.IsRageActive && nowMs >= p.RageEndsAtMs)
             {
@@ -874,19 +897,17 @@ public sealed class ZoneInstance : IAsyncDisposable
             CombatAndAiSystem.TickAutoHunt(p, dt, nowMs, _players, _monsters, _loots, _monsterGrid, _lootGrid, events);
             _parties.SyncMemberState(p);
 
-            // Periodic save every 30s
-            if (nowMs - p.LastSaveAtMs >= 30_000)
-            {
-                p.LastSaveAtMs = nowMs;
-                _repo.SaveCharacterFull(p.Record);
-            }
+            // Periodic save handled amortized outside per-player loop
         }
 
         // 2. Monsters AI tick
         CombatAndAiSystem.TickMonsters(dt, nowMs, MapId, _monsters, _players, _monsterGrid, events);
 
         // 3. Expire old loot
-        foreach (var l in _loots.Values.Where(x => nowMs >= x.ExpiresAtMs).ToList())
+        _expiredLootsBuffer.Clear();
+        foreach (var l in _loots.Values)
+            if (nowMs >= l.ExpiresAtMs) _expiredLootsBuffer.Add(l);
+        foreach (var l in _expiredLootsBuffer)
         {
             _loots.Remove(l.Id);
             _lootGrid.Remove(l.Id);
@@ -894,11 +915,88 @@ public sealed class ZoneInstance : IAsyncDisposable
 
         if (events.Count > 0) BroadcastCombatEvents(events);
 
-        // 4. Broadcast AOI snapshots at ~20Hz & dirty self snapshots
+        // Periodic save check moved off hot broadcast path: save only 1 player per 5 ticks (amortized)
+        if (_tickCount % 5 == 0)
+        {
+            foreach (var p in _players.Values)
+            {
+                if (nowMs - p.LastSaveAtMs >= 30_000)
+                {
+                    p.LastSaveAtMs = nowMs;
+                    _repo.SaveCharacterFull(p.Record);
+                    break;
+                }
+            }
+        }
+
+        // 4. Broadcast AOI snapshots at ~15Hz (every tick skips redundant 4th tick) with lazy per-entity DTO caching
+        if (_tickCount % 4 != 0 && _players.Count > 0)
+        {
+            var r = GameConstants.AoiRadius;
+            _playerDtoCache.Clear();
+            _monsterDtoCache.Clear();
+            _lootDtoCache.Clear();
+            _cellSnapshots.Clear();
+
+            // Group players by AOI cell to avoid redundant O(N^2) spatial queries when crowded
+            foreach (var p in _players.Values)
+            {
+                var cellKey = ((int)System.Math.Floor(p.X / GameConstants.AoiGridCellSize), (int)System.Math.Floor(p.Z / GameConstants.AoiGridCellSize));
+                if (!_cellSnapshots.TryGetValue(cellKey, out var bytes))
+                {
+                    var pHits = _playerGrid.QueryRadius(p.X, p.Z, r);
+                    var pList = new List<ZonePlayerEntityDto>(pHits.Count);
+                    foreach (var x in pHits)
+                    {
+                        if (!_playerDtoCache.TryGetValue(x.CharId, out var dto))
+                        {
+                            dto = x.ToZoneEntity();
+                            _playerDtoCache[x.CharId] = dto;
+                        }
+                        pList.Add(dto);
+                    }
+
+                    var mHits = _monsterGrid.QueryRadius(p.X, p.Z, r);
+                    var mList = new List<ZoneMonsterEntityDto>(mHits.Count);
+                    foreach (var x in mHits)
+                    {
+                        if (!_monsterDtoCache.TryGetValue(x.Id, out var dto))
+                        {
+                            dto = x.ToDto();
+                            _monsterDtoCache[x.Id] = dto;
+                        }
+                        mList.Add(dto);
+                    }
+
+                    var lHits = _lootGrid.QueryRadius(p.X, p.Z, r);
+                    var lList = new List<ZoneLootEntityDto>(lHits.Count);
+                    foreach (var x in lHits)
+                    {
+                        if (!_lootDtoCache.TryGetValue(x.Id, out var dto))
+                        {
+                            dto = x.ToDto();
+                            _lootDtoCache[x.Id] = dto;
+                        }
+                        lList.Add(dto);
+                    }
+
+                    var snap = new ZoneSnapshotPacket
+                    {
+                        MapId = MapId,
+                        ServerTimeMs = nowMs,
+                        Players = pList,
+                        Monsters = mList,
+                        Loots = lList,
+                    };
+                    bytes = PacketEnvelope.Encode(PacketType.ZoneSnapshot, snap);
+                    _cellSnapshots[cellKey] = bytes;
+                }
+                p.SendRaw(PacketType.ZoneSnapshot, bytes);
+            }
+        }
         foreach (var p in _players.Values)
         {
-            if (_tickCount % 1 == 0) SendSnapshotToPlayer(p, nowMs);
-            if (p.SelfDirty || _tickCount % 20 == 0)
+            if (p.SelfDirty || (_tickCount + p.SelfSyncPhase) % 40 == 0)
             {
                 p.SelfDirty = false;
                 p.Send(PacketType.PlayerSelf, p.ToSelfSnapshot(nowMs, _parties.GetPartyForChar(p.CharId)));

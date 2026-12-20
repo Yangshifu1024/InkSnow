@@ -2,9 +2,11 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>InkSnow.LoadTest</RootNamespace>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\InkSnow.Shared\InkSnow.Shared.csproj" />
+    <ProjectReference Include="..\..\src\InkSnow.Server\InkSnow.Server.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="LiteNetLib" />
