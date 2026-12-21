@@ -241,15 +241,15 @@ public sealed partial class GameHud
         _questTracker.AddThemeConstantOverride("separation", 4);
         for (int i = 0; i < _questSlots.Length; i++)
         {
-            var slot = new QuestSlotView
-            {
-                Btn = new Button { Alignment = HorizontalAlignment.Left, Visible = false },
-            };
-            slot.Btn.AddThemeFontSizeOverride("font_size", 11);
-            WuxiaTheme.StyleLacquerButton(slot.Btn);
-            slot.Btn.Pressed += () => { if (!string.IsNullOrEmpty(slot.TargetNpcId)) _world.NavigateToNpc(slot.TargetNpcId); };
-            _questSlots[i] = slot;
-            _questTracker.AddChild(slot.Btn);
+            var card = new PanelContainer { Visible = false };
+            var cs = WuxiaTheme.MakePaperButtonStyle(new Color(0.08f, 0.12f, 0.14f, 0.65f), new Color(WuxiaTheme.Gold, 0.30f), 1, 6);
+            cs.ContentMarginLeft = 7; cs.ContentMarginRight = 7; cs.ContentMarginTop = 5; cs.ContentMarginBottom = 5;
+            card.AddThemeStyleboxOverride("panel", cs);
+            var box = new VBoxContainer();
+            box.AddThemeConstantOverride("separation", 2);
+            card.AddChild(box);
+            _questSlots[i] = new QuestSlotView { Card = card, Box = box };
+            _questTracker.AddChild(card);
         }
         qVb.AddChild(_questTracker);
         _questCard.AddChild(qVb);
@@ -404,34 +404,45 @@ public sealed partial class GameHud
             }
         }
 
-        // 任务追踪固定 3 槽复用
-        int qSlotIdx = 0;
-        for (int i = 0; i < s.Quests.Count && qSlotIdx < _questSlots.Length; i++)
+        // 任务追踪（展开子目标进度与点击寻路，指纹节流避免高频重建）
+        RefreshQuestTracker(s);
+
+        // 右下角导航红点与起舞状态同步
+        int readyQuestCount = 0;
+        for (int i = 0; i < s.Quests.Count; i++)
+            if (s.Quests[i].Status == QuestStatus.Ready) readyQuestCount++;
+        UpdateNavBadge("quest", readyQuestCount);
+        UpdateNavBadge("qigong", s.QigongPoints);
+        UpdateNavBadge("paragon", s.ParagonPoints);
+        if (_navBadges.TryGetValue("dance", out var danceNav) && danceNav.LastBadge != (s.IsDancing ? 1 : 0))
         {
-            var qp = s.Quests[i];
-            if (qp.Status is not (QuestStatus.Active or QuestStatus.Ready)) continue;
-            if (!GameDataCatalog.Shared.Quests.TryGetValue(qp.QuestId, out var qd)) continue;
-            var slot = _questSlots[qSlotIdx++];
-            slot.TargetNpcId = qp.Status == QuestStatus.Ready ? qd.TurnInNpcId : qd.GiverNpcId;
-            var txt = $"[{qd.Code}] {qd.Title}{(qp.Status == QuestStatus.Ready ? "（可交）" : "")}";
-            if (txt != slot.LastText) { slot.LastText = txt; slot.Btn.Text = txt; }
-            if (!slot.Btn.Visible) slot.Btn.Visible = true;
+            danceNav.LastBadge = s.IsDancing ? 1 : 0;
+            var cap = s.IsDancing ? "停舞" : "起舞";
+            if (_lastDanceLabel != cap) { _lastDanceLabel = cap; danceNav.Caption.Text = cap; }
+            if (_lastDanceActive != s.IsDancing)
+            {
+                _lastDanceActive = s.IsDancing;
+                if (s.IsDancing) WuxiaTheme.StyleGoldButton(danceNav.Btn);
+                else
+                {
+                    var bg = new Color(0.08f, 0.13f, 0.15f, 0.86f);
+                    danceNav.Btn.AddThemeStyleboxOverride("normal", WuxiaTheme.MakePaperButtonStyle(bg, new Color(WuxiaTheme.Gold, 0.65f), 1, 19));
+                    danceNav.Btn.AddThemeColorOverride("font_color", WuxiaTheme.GoldSoft);
+                }
+            }
         }
-        bool hasQuest = qSlotIdx > 0;
-        if (_questCard.Visible != hasQuest) _questCard.Visible = hasQuest;
-        for (int i = qSlotIdx; i < _questSlots.Length; i++)
-            if (_questSlots[i].Btn.Visible) _questSlots[i].Btn.Visible = false;
 
         // 动作条槽位差量更新（0 QueueFree、0 new Button）
         for (int i = 0; i < _skillSlots.Count; i++)
         {
             var skId = i < s.Hotbar.Slots.Count ? s.Hotbar.Slots[i] : null;
-            UpdateSkillSlot(_skillSlots[i], skId);
+            UpdateSkillSlot(_skillSlots[i], skId, s.Faction);
         }
 
         UpdateUtilSlot(_meditateSlot, s.IsMeditating);
         UpdateUtilSlot(_recallSlot, s.ActiveCast?.Kind == ActiveCastKind.Recall);
-        UpdateUtilSlot(_qinggongSlot, s.IsQinggongActive);
+        var qgIconId = GameDataCatalog.Shared.GetQinggongSkillForSect(s.Sect) ?? "blade_taxue_qinggong";
+        UpdateUtilSlot(_qinggongSlot, s.IsQinggongActive, qgIconId);
         UpdateUtilSlot(_pickupSlot, _world.GetNearestLootId() is not null);
 
         var mpId = !string.IsNullOrEmpty(s.Hotbar.MpPotionItemId) ? s.Hotbar.MpPotionItemId! : ItemIds.MpPotionSmall;
@@ -500,6 +511,140 @@ public sealed partial class GameHud
             _targetActions.Visible = true;
         }
         else _targetOuter.Visible = false;
+    }
+
+    private void RefreshQuestTracker(PlayerSelfSnapshot s)
+    {
+        var fp = new HashCode();
+        fp.Add(s.MapId, StringComparer.Ordinal);
+        int activeCount = 0;
+        for (int i = 0; i < s.Quests.Count && activeCount < _questSlots.Length; i++)
+        {
+            var qp = s.Quests[i];
+            if (qp.Status is not (QuestStatus.Active or QuestStatus.Ready)) continue;
+            fp.Add(qp.QuestId, StringComparer.Ordinal);
+            fp.Add(qp.Status);
+            foreach (var kv in qp.Progress)
+            {
+                fp.Add(kv.Key, StringComparer.Ordinal);
+                fp.Add(kv.Value);
+            }
+            activeCount++;
+        }
+        int hash = fp.ToHashCode();
+        if (_hasQuestTrackerFp && hash == _lastQuestTrackerFp) return;
+        _hasQuestTrackerFp = true;
+        _lastQuestTrackerFp = hash;
+
+        int qSlotIdx = 0;
+        for (int i = 0; i < s.Quests.Count && qSlotIdx < _questSlots.Length; i++)
+        {
+            var qp = s.Quests[i];
+            if (qp.Status is not (QuestStatus.Active or QuestStatus.Ready)) continue;
+            if (!GameDataCatalog.Shared.Quests.TryGetValue(qp.QuestId, out var qd)) continue;
+
+            var slot = _questSlots[qSlotIdx++];
+            foreach (var c in slot.Box.GetChildren()) c.QueueFree();
+
+            bool ready = qp.Status == QuestStatus.Ready;
+            var head = new HBoxContainer();
+            head.AddThemeConstantOverride("separation", 4);
+            var titleBtn = new Button
+            {
+                Text = $"[{qd.Code}] {qd.Title}",
+                Alignment = HorizontalAlignment.Left,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                Flat = true,
+                MouseDefaultCursorShape = CursorShape.PointingHand,
+            };
+            titleBtn.AddThemeFontSizeOverride("font_size", 11);
+            titleBtn.AddThemeColorOverride("font_color", ready ? Color.FromHtml("#7de3a6") : WuxiaTheme.GoldSoft);
+            var npcTarget = ready ? qd.TurnInNpcId : qd.GiverNpcId;
+            titleBtn.Pressed += () => _world.NavigateToNpc(npcTarget);
+            head.AddChild(titleBtn);
+
+            if (ready)
+            {
+                var turnInBtn = new Button { Text = "去交付", MouseDefaultCursorShape = CursorShape.PointingHand };
+                turnInBtn.AddThemeFontSizeOverride("font_size", 9);
+                WuxiaTheme.StylePrimaryButton(turnInBtn, WuxiaTheme.Celadon);
+                turnInBtn.Pressed += () => _world.NavigateToNpc(qd.TurnInNpcId);
+                head.AddChild(turnInBtn);
+            }
+            slot.Box.AddChild(head);
+
+            for (int oi = 0; oi < qd.Objectives.Count; oi++)
+            {
+                var obj = qd.Objectives[oi];
+                int cur = qp.Progress.TryGetValue(oi.ToString(), out var pv) ? pv : 0;
+                bool done = cur >= obj.Required;
+
+                var oRow = new HBoxContainer();
+                oRow.AddThemeConstantOverride("separation", 4);
+                var oLbl = new Label
+                {
+                    Text = $"· {obj.Label}：{cur}/{obj.Required}",
+                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                    AutowrapMode = TextServer.AutowrapMode.Word,
+                };
+                oLbl.AddThemeFontSizeOverride("font_size", 10);
+                oLbl.AddThemeColorOverride("font_color", done ? Color.FromHtml("#7de3a6") : WuxiaTheme.TextLight);
+                oRow.AddChild(oLbl);
+
+                if (!done)
+                {
+                    var navBtn = new Button
+                    {
+                        Text = "寻路",
+                        Flat = true,
+                        MouseDefaultCursorShape = CursorShape.PointingHand,
+                    };
+                    navBtn.AddThemeFontSizeOverride("font_size", 9);
+                    navBtn.AddThemeColorOverride("font_color", Color.FromHtml("#7dd3fc"));
+                    var capturedObj = obj;
+                    var capturedQd = qd;
+                    navBtn.Pressed += () => NavigateQuestObjective(s.MapId, capturedObj, capturedQd);
+                    oRow.AddChild(navBtn);
+                }
+                slot.Box.AddChild(oRow);
+            }
+
+            if (!slot.Card.Visible) slot.Card.Visible = true;
+        }
+
+        bool hasQuest = qSlotIdx > 0;
+        if (_questCard.Visible != hasQuest) _questCard.Visible = hasQuest;
+        for (int i = qSlotIdx; i < _questSlots.Length; i++)
+            if (_questSlots[i].Card.Visible) _questSlots[i].Card.Visible = false;
+    }
+
+    private void NavigateQuestObjective(string currentMapId, QuestObjectiveDef obj, QuestDef qd)
+    {
+        if (obj.Type == QuestObjectiveType.Talk && !string.IsNullOrEmpty(obj.TargetId))
+        {
+            _world.NavigateToNpc(obj.TargetId);
+            return;
+        }
+        if (!string.IsNullOrEmpty(obj.TargetId))
+        {
+            var cat = GameDataCatalog.Shared;
+            for (int i = 0; i < cat.SpawnZones.Count; i++)
+            {
+                var z = cat.SpawnZones[i];
+                if (z.MapId == currentMapId && z.MonsterId == obj.TargetId)
+                {
+                    _world.MoveToWorld((z.XMin + z.XMax) * 0.5, (z.ZMin + z.ZMax) * 0.5);
+                    return;
+                }
+            }
+            if (cat.NpcsById.ContainsKey(obj.TargetId))
+            {
+                _world.NavigateToNpc(obj.TargetId);
+                return;
+            }
+        }
+        if (!string.IsNullOrEmpty(qd.TurnInNpcId)) _world.NavigateToNpc(qd.TurnInNpcId);
+        else OpenModal(new QuestModal(_session, _world.NavigateToNpc));
     }
 
     private void ApplyTargetSealColor(string sealKey)

@@ -66,7 +66,15 @@ public sealed partial class GameHud : Control
     private readonly Label[] _partySlots = new Label[6];
     private readonly QuestSlotView[] _questSlots = new QuestSlotView[3];
     private readonly Label[] _chatSlots = new Label[24];
+    private readonly Dictionary<string, NavMedallionView> _navBadges = new(StringComparer.Ordinal);
     private string? _targetPlayerCharId, _targetPlayerName;
+    private WuxiaTooltipCard _tooltipCard = null!;
+    private PopupMenu _potionMenu = null!;
+    private bool _potionMenuIsHp;
+    private int _lastQuestTrackerFp = int.MinValue;
+    private bool _hasQuestTrackerFp;
+    private string? _lastDanceLabel;
+    private bool _lastDanceActive;
 
     // 脏检查缓存，消除相同数值下对 Godot Label/Style/Texture 的冗余 Interop 写入
     private string? _lastPortraitKey, _lastSelfName, _lastSelfTitle, _lastSelfMeta;
@@ -75,13 +83,22 @@ public sealed partial class GameHud : Control
     private bool _lastSelfRageActive, _lastPkMode, _lastAutoEnabled, _lastIsDead;
     private float _lastExpPct = -1f;
     private bool _deathOverlayInit;
-    private static StyleBoxFlat? _emptySkillDisabledStyle;
+    private static StyleBoxFlat? _emptySkillStyle;
+    private static StyleBoxFlat? _emptySkillHoverStyle;
+    private static StyleBoxFlat? _skillSlotRighteousStyle;
+    private static StyleBoxFlat? _skillSlotEvilStyle;
+    private static StyleBoxFlat? _skillSlotNoneStyle;
+    private static StyleBoxFlat? _skillSlotHoverStyle;
 
     private sealed class SkillSlotView
     {
         public required Button Btn { get; init; }
         public required Label CdLbl { get; init; }
+        public required Label EmptyLbl { get; init; }
+        public required Label SubLbl { get; init; }
+        public required string KeyLabel { get; init; }
         public string? BoundSkillId;
+        public string? BoundFaction;
         public string? LastCdText;
         public bool LastOnCd;
     }
@@ -89,6 +106,9 @@ public sealed partial class GameHud : Control
     private sealed class UtilSlotView
     {
         public required Button Btn { get; init; }
+        public required TextureRect IconRect { get; init; }
+        public required Label NameLbl { get; init; }
+        public string? BoundIconId;
         public bool LastActive;
         public bool Initialized;
     }
@@ -96,6 +116,9 @@ public sealed partial class GameHud : Control
     private sealed class PotionSlotView
     {
         public required Button Btn { get; init; }
+        public required Button DropBtn { get; init; }
+        public required TextureRect IconRect { get; init; }
+        public required Label CountLbl { get; init; }
         public required string KeyLabel { get; init; }
         public string? LastItemId;
         public int LastCount = -1;
@@ -103,9 +126,16 @@ public sealed partial class GameHud : Control
 
     private sealed class QuestSlotView
     {
+        public required PanelContainer Card { get; init; }
+        public required VBoxContainer Box { get; init; }
+    }
+
+    private sealed class NavMedallionView
+    {
         public required Button Btn { get; init; }
-        public string? TargetNpcId;
-        public string? LastText;
+        public required Label Caption { get; init; }
+        public required Label Badge { get; init; }
+        public int LastBadge = -1;
     }
 
     private Control _modalHost = null!;
@@ -162,6 +192,13 @@ public sealed partial class GameHud : Control
         _modalHost.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_modalHost);
 
+        _tooltipCard = new WuxiaTooltipCard();
+        AddChild(_tooltipCard);
+
+        _potionMenu = new PopupMenu();
+        _potionMenu.IdPressed += OnPotionMenuSelected;
+        AddChild(_potionMenu);
+
         _world.OnHudMetrics += (x, z, fps) =>
         {
             var lp = _session.Self.Value is { } self && _world.EntityLayer.Players.TryGetValue(self.Id, out var pv) ? pv : null;
@@ -183,7 +220,11 @@ public sealed partial class GameHud : Control
         _session.GuildList.Subscribe(_ => _activeModal?.Refresh()).AddTo(_subs);
         _session.Leaderboard.Subscribe(_ => _activeModal?.Refresh()).AddTo(_subs);
         _session.Titles.Subscribe(_ => _activeModal?.Refresh()).AddTo(_subs);
-        _session.Mails.Subscribe(_ => _activeModal?.Refresh()).AddTo(_subs);
+        _session.Mails.Subscribe(list =>
+        {
+            UpdateNavBadge("social", list?.Count(m => !m.Claimed) ?? 0);
+            _activeModal?.Refresh();
+        }).AddTo(_subs);
         _session.StallList.Subscribe(_ => _activeModal?.Refresh()).AddTo(_subs);
         _session.InspectedStall.Subscribe(_ => _activeModal?.Refresh()).AddTo(_subs);
         _session.InspectedPlayer.Subscribe(p => { if (p is not null) OpenModal(new PlayerInspectModal(_session)); }).AddTo(_subs);
