@@ -250,6 +250,8 @@ public sealed partial class IsoMapRenderer : Node2D
             AddTileIfExists(paintedPreload.Materials.Path);
             AddTileIfExists(paintedPreload.Materials.Stone);
             AddTileIfExists(paintedPreload.Materials.Water);
+            if (!string.IsNullOrEmpty(paintedPreload.Materials.GroundB)) AddTileIfExists(paintedPreload.Materials.GroundB);
+            if (!string.IsNullOrEmpty(paintedPreload.Materials.GroundC)) AddTileIfExists(paintedPreload.Materials.GroundC);
         }
         if (mapId == "crimson_forge") AddTileIfExists("lava_stream");
         for (int i = 0; i < mapData.Decals.Count; i++)

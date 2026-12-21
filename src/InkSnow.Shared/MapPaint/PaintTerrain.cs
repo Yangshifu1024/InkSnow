@@ -16,6 +16,12 @@ public enum PaintTerrainId : byte
     Cliff = 7,
     Wall = 8,
     Exit = 9,
+    GrassB = 10,
+    GrassC = 11,
+    SparseForestB = 12,
+    SparseForestC = 13,
+    DenseForestB = 14,
+    DenseForestC = 15,
 }
 
 public sealed record PaintPaletteEntry(byte Id, string Name, string Hex)
@@ -39,7 +45,7 @@ public sealed record PaletteDecodeResult(
     public bool Ok => Errors.Count == 0;
 }
 
-public readonly record struct SplatPixel(byte R, byte G, byte B, byte A, byte Shade);
+public readonly record struct SplatPixel(byte R, byte G, byte B, byte A, byte Shade, byte GroundB = 0, byte GroundC = 0);
 
 public static class PaintTerrain
 {
@@ -58,9 +64,35 @@ public static class PaintTerrain
         new((byte)PaintTerrainId.Cliff, "Cliff", "#303030"),
         new((byte)PaintTerrainId.Wall, "Wall", "#7b2cbf"),
         new((byte)PaintTerrainId.Exit, "Exit", "#ff00ff"),
+        new((byte)PaintTerrainId.GrassB, "GrassB", "#f0dc64"),
+        new((byte)PaintTerrainId.GrassC, "GrassC", "#ffbee6"),
+        new((byte)PaintTerrainId.SparseForestB, "SparseForestB", "#f08c1e"),
+        new((byte)PaintTerrainId.SparseForestC, "SparseForestC", "#e664a0"),
+        new((byte)PaintTerrainId.DenseForestB, "DenseForestB", "#821414"),
+        new((byte)PaintTerrainId.DenseForestC, "DenseForestC", "#5a1e6e"),
     ];
 
-    public static byte GetCollisionFlag(byte terrainId) => (PaintTerrainId)terrainId switch
+    public static byte BaseFamily(byte terrainId) => (PaintTerrainId)terrainId switch
+    {
+        PaintTerrainId.GrassB or PaintTerrainId.GrassC => (byte)PaintTerrainId.Grass,
+        PaintTerrainId.SparseForestB or PaintTerrainId.SparseForestC => (byte)PaintTerrainId.SparseForest,
+        PaintTerrainId.DenseForestB or PaintTerrainId.DenseForestC => (byte)PaintTerrainId.DenseForest,
+        _ => terrainId,
+    };
+
+    /// <summary>0 = base, 1 = B variant, 2 = C variant.</summary>
+    public static byte Variant(byte terrainId) => (PaintTerrainId)terrainId switch
+    {
+        PaintTerrainId.GrassB or PaintTerrainId.SparseForestB or PaintTerrainId.DenseForestB => 1,
+        PaintTerrainId.GrassC or PaintTerrainId.SparseForestC or PaintTerrainId.DenseForestC => 2,
+        _ => 0,
+    };
+
+    public static bool IsGrassFamily(byte terrainId) => BaseFamily(terrainId) == (byte)PaintTerrainId.Grass;
+    public static bool IsSparseFamily(byte terrainId) => BaseFamily(terrainId) == (byte)PaintTerrainId.SparseForest;
+    public static bool IsDenseFamily(byte terrainId) => BaseFamily(terrainId) == (byte)PaintTerrainId.DenseForest;
+
+    public static byte GetCollisionFlag(byte terrainId) => (PaintTerrainId)BaseFamily(terrainId) switch
     {
         PaintTerrainId.Grass => IsoCellFlag.Walkable,
         PaintTerrainId.Dirt => IsoCellFlag.Walkable,
@@ -75,20 +107,28 @@ public static class PaintTerrain
         _ => IsoCellFlag.Walkable,
     };
 
-    public static SplatPixel GetSplatPixel(byte terrainId) => (PaintTerrainId)terrainId switch
+    public static SplatPixel GetSplatPixel(byte terrainId)
     {
-        PaintTerrainId.Grass => new(255, 0, 0, 0, 0),
-        PaintTerrainId.Dirt => new(0, 255, 0, 0, 0),
-        PaintTerrainId.Stone => new(0, 0, 255, 0, 0),
-        PaintTerrainId.DeepWater => new(0, 0, 0, 255, 0),
-        PaintTerrainId.ShallowWater => new(115, 0, 0, 140, 0),
-        PaintTerrainId.DenseForest => new(255, 0, 0, 0, 255),
-        PaintTerrainId.SparseForest => new(255, 0, 0, 0, 115),
-        PaintTerrainId.Cliff => new(0, 0, 255, 0, 77),
-        PaintTerrainId.Wall => new(0, 0, 255, 0, 0),
-        PaintTerrainId.Exit => new(0, 255, 0, 0, 0),
-        _ => new(255, 0, 0, 0, 0),
-    };
+        byte baseId = BaseFamily(terrainId);
+        byte variant = Variant(terrainId);
+        var p = (PaintTerrainId)baseId switch
+        {
+            PaintTerrainId.Grass => new SplatPixel(255, 0, 0, 0, 0),
+            PaintTerrainId.Dirt => new SplatPixel(0, 255, 0, 0, 0),
+            PaintTerrainId.Stone => new SplatPixel(0, 0, 255, 0, 0),
+            PaintTerrainId.DeepWater => new SplatPixel(0, 0, 0, 255, 0),
+            PaintTerrainId.ShallowWater => new SplatPixel(115, 0, 0, 140, 0),
+            PaintTerrainId.DenseForest => new SplatPixel(255, 0, 0, 0, 255),
+            PaintTerrainId.SparseForest => new SplatPixel(255, 0, 0, 0, 115),
+            PaintTerrainId.Cliff => new SplatPixel(0, 0, 255, 0, 77),
+            PaintTerrainId.Wall => new SplatPixel(0, 0, 255, 0, 0),
+            PaintTerrainId.Exit => new SplatPixel(0, 255, 0, 0, 0),
+            _ => new SplatPixel(255, 0, 0, 0, 0),
+        };
+        if (variant == 1) return new SplatPixel(0, 0, 0, 0, p.Shade, 255, 0);
+        if (variant == 2) return new SplatPixel(0, 0, 0, 0, p.Shade, 0, 255);
+        return p;
+    }
 
     public static (byte R, byte G, byte B) GetColorForId(byte terrainId, IReadOnlyList<PaintPaletteEntry>? palette = null)
     {
@@ -135,6 +175,21 @@ public static class PaintTerrain
             rgba[o + 1] = p.G;
             rgba[o + 2] = p.B;
             rgba[o + 3] = p.A;
+        }
+        return rgba;
+    }
+
+    public static byte[] BuildSplat2Rgba(byte[] terrainGrid)
+    {
+        var rgba = new byte[terrainGrid.Length * 4];
+        for (int i = 0; i < terrainGrid.Length; i++)
+        {
+            var p = GetSplatPixel(terrainGrid[i]);
+            int o = i * 4;
+            rgba[o] = p.GroundB;
+            rgba[o + 1] = p.GroundC;
+            rgba[o + 2] = 0;
+            rgba[o + 3] = 0;
         }
         return rgba;
     }

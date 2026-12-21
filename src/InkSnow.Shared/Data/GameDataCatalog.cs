@@ -455,6 +455,8 @@ public sealed class IsoPaintedMaterials
     public string Path { get; set; } = "earth";
     public string Stone { get; set; } = "stone";
     public string Water { get; set; } = "creek_water";
+    public string GroundB { get; set; } = string.Empty;
+    public string GroundC { get; set; } = string.Empty;
 }
 
 public sealed class IsoPaintedSpec

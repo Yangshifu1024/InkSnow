@@ -235,4 +235,95 @@ public sealed class MapPaintTests
 
         Assert.Throws<InvalidDataException>(() => MapBakeWriter.ReplaceJsonObjectEntryText(original, "missing", "{}"));
     }
+
+    [Fact]
+    public void Palette_NewVariantColorsHavePairwiseDistanceAtLeast70()
+    {
+        var palette = PaintTerrain.DefaultPalette;
+        Assert.Equal(16, palette.Count);
+        for (int i = 0; i < palette.Count; i++)
+        {
+            var (r1, g1, b1) = palette[i].ToRgb();
+            for (int j = i + 1; j < palette.Count; j++)
+            {
+                var (r2, g2, b2) = palette[j].ToRgb();
+                double dist = System.Math.Sqrt((r1 - r2) * (r1 - r2) + (g1 - g2) * (g1 - g2) + (b1 - b2) * (b1 - b2));
+                bool involvesVariant = palette[i].Id >= 10 || palette[j].Id >= 10;
+                if (involvesVariant)
+                    Assert.True(dist >= 70.0, $"Variant pair {palette[i].Name} vs {palette[j].Name} too close: {dist:F1}");
+                else
+                    Assert.True(dist >= 60.0, $"Base pair {palette[i].Name} vs {palette[j].Name} too close: {dist:F1}");
+            }
+        }
+    }
+
+    [Fact]
+    public void RegionVariants_CollisionSplat2AndScatterFallback()
+    {
+        Assert.Equal(PaintTerrain.GetCollisionFlag((byte)PaintTerrainId.Grass), PaintTerrain.GetCollisionFlag((byte)PaintTerrainId.GrassB));
+        Assert.Equal(PaintTerrain.GetCollisionFlag((byte)PaintTerrainId.Grass), PaintTerrain.GetCollisionFlag((byte)PaintTerrainId.GrassC));
+        Assert.Equal(PaintTerrain.GetCollisionFlag((byte)PaintTerrainId.SparseForest), PaintTerrain.GetCollisionFlag((byte)PaintTerrainId.SparseForestB));
+        Assert.Equal(PaintTerrain.GetCollisionFlag((byte)PaintTerrainId.SparseForest), PaintTerrain.GetCollisionFlag((byte)PaintTerrainId.SparseForestC));
+        Assert.Equal(PaintTerrain.GetCollisionFlag((byte)PaintTerrainId.DenseForest), PaintTerrain.GetCollisionFlag((byte)PaintTerrainId.DenseForestB));
+        Assert.Equal(PaintTerrain.GetCollisionFlag((byte)PaintTerrainId.DenseForest), PaintTerrain.GetCollisionFlag((byte)PaintTerrainId.DenseForestC));
+
+        byte[] sampleTerrain =
+        [
+            (byte)PaintTerrainId.Grass,
+            (byte)PaintTerrainId.GrassB,
+            (byte)PaintTerrainId.SparseForestC,
+            (byte)PaintTerrainId.DenseForestB,
+        ];
+        var splat1 = PaintTerrain.BuildSplatRgba(sampleTerrain);
+        var splat2 = PaintTerrain.BuildSplat2Rgba(sampleTerrain);
+        Assert.Equal(255, splat1[0]);
+        Assert.Equal(0, splat2[0]);
+        // GrassB: main splat empty, splat2.r = 255
+        Assert.Equal(0, splat1[4]);
+        Assert.Equal(255, splat2[4]);
+        Assert.Equal(0, splat2[5]);
+        // SparseForestC: main splat empty, splat2.g = 255
+        Assert.Equal(0, splat1[8]);
+        Assert.Equal(0, splat2[8]);
+        Assert.Equal(255, splat2[9]);
+        // DenseForestB: main splat empty, splat2.r = 255
+        Assert.Equal(255, splat2[12]);
+
+        const int dim = 16;
+        var terrain = new byte[dim * dim];
+        for (int z = 0; z < dim; z++)
+            for (int x = 0; x < 8; x++)
+                terrain[z * dim + x] = (byte)PaintTerrainId.SparseForestB;
+        for (int z = 0; z < dim; z++)
+            for (int x = 8; x < dim; x++)
+                terrain[z * dim + x] = (byte)PaintTerrainId.SparseForestC;
+
+        var biome = new BiomeSpec
+        {
+            Seed = 7,
+            Meta = new BiomeMetaSpec { Name = "V", Subtitle = "V" },
+            Scatter = new BiomeScatterSpec
+            {
+                SparseForest = new ScatterRule { Spacing = 4, Chance = 1.0, Assets = [new ScatterAssetEntry { Key = "oak_tree", Weight = 1 }] },
+                SparseForestB = new ScatterRule { Spacing = 4, Chance = 1.0, Assets = [new ScatterAssetEntry { Key = "maple_tree", Weight = 1 }] },
+                // SparseForestC intentionally null -> falls back to SparseForest (oak_tree)
+            },
+        };
+        var manual = new ManualSpec
+        {
+            Zones = [new IsoZoneRegion { Id = "s", Name = "s", X = 0, Z = 0, Radius = 4, IsSafe = true }],
+        };
+        var res = MapBaker.Bake(new BakeInput("var_test", dim, 2.0, 16.0, terrain, biome, manual));
+        var nav = new IsoNavGrid(res.MapData);
+        var autoProps = res.MapData.Props.Where(p => p.Id.StartsWith("auto_", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(autoProps);
+        foreach (var p in autoProps)
+        {
+            var (gx, _) = nav.WorldToCell(p.X, p.Z);
+            if (gx < 8)
+                Assert.Equal("maple_tree", p.AssetKey);
+            else
+                Assert.Equal("oak_tree", p.AssetKey);
+        }
+    }
 }

@@ -26,8 +26,14 @@ public sealed class DenseForestScatterRule
 public sealed class BiomeScatterSpec
 {
     public ScatterRule? Grass { get; set; }
+    public ScatterRule? GrassB { get; set; }
+    public ScatterRule? GrassC { get; set; }
     public ScatterRule? SparseForest { get; set; }
+    public ScatterRule? SparseForestB { get; set; }
+    public ScatterRule? SparseForestC { get; set; }
     public DenseForestScatterRule? DenseForest { get; set; }
+    public DenseForestScatterRule? DenseForestB { get; set; }
+    public DenseForestScatterRule? DenseForestC { get; set; }
     public ScatterRule? Shore { get; set; }
     public ScatterRule? CliffEdge { get; set; }
     public ScatterRule? CliffInterior { get; set; }

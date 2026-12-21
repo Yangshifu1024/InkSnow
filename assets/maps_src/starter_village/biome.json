@@ -19,7 +19,9 @@
     "ground": "grass",
     "path": "earth",
     "stone": "stone",
-    "water": "creek_water"
+    "water": "creek_water",
+    "groundB": "autumn_leaf",
+    "groundC": "grass"
   },
   "tintHex": "#ffffff",
   "forestShadeHex": "#2f5d3a",
@@ -32,36 +34,51 @@
       "spacing": 12,
       "chance": 0.28,
       "assets": [
-        {
-          "key": "fern",
-          "weight": 1
-        }
+        { "key": "fern", "weight": 1 },
+        { "key": "wildflower_yellow", "weight": 1 }
+      ]
+    },
+    "grassB": {
+      "spacing": 14,
+      "chance": 0.25,
+      "assets": [
+        { "key": "wildflower_yellow", "weight": 1 }
+      ]
+    },
+    "grassC": {
+      "spacing": 12,
+      "chance": 0.3,
+      "assets": [
+        { "key": "flower_shrub", "weight": 1 },
+        { "key": "wildflower_yellow", "weight": 1 }
       ]
     },
     "sparseForest": {
       "spacing": 9,
       "chance": 0.65,
       "assets": [
-        {
-          "key": "willow_tree",
-          "weight": 2
-        },
-        {
-          "key": "peach_tree",
-          "weight": 2
-        },
-        {
-          "key": "bamboo",
-          "weight": 1
-        },
-        {
-          "key": "fern",
-          "weight": 1
-        },
-        {
-          "key": "camellia_bush",
-          "weight": 1
-        }
+        { "key": "oak_tree", "weight": 2 },
+        { "key": "willow_tree", "weight": 2 },
+        { "key": "bamboo", "weight": 2 },
+        { "key": "fern", "weight": 1 }
+      ]
+    },
+    "sparseForestB": {
+      "spacing": 8,
+      "chance": 0.7,
+      "assets": [
+        { "key": "maple_tree", "weight": 2 },
+        { "key": "maple_tree_gold", "weight": 2 },
+        { "key": "fern", "weight": 1 }
+      ]
+    },
+    "sparseForestC": {
+      "spacing": 8,
+      "chance": 0.7,
+      "assets": [
+        { "key": "peach_tree", "weight": 3 },
+        { "key": "flower_shrub", "weight": 1 },
+        { "key": "camellia_bush", "weight": 1 }
       ]
     },
     "denseForest": {
@@ -69,68 +86,47 @@
       "edgeSpacing": 6.5,
       "interiorSpacing": 12,
       "assets": [
-        {
-          "key": "willow_tree",
-          "weight": 1
-        },
-        {
-          "key": "peach_tree",
-          "weight": 1
-        },
-        {
-          "key": "bamboo",
-          "weight": 1
-        },
-        {
-          "key": "maple_tree_gold",
-          "weight": 1
-        },
-        {
-          "key": "maple_tree",
-          "weight": 1
-        },
-        {
-          "key": "oak_tree",
-          "weight": 1
-        },
-        {
-          "key": "pine_tree",
-          "weight": 1
-        }
+        { "key": "pine_tree", "weight": 1 },
+        { "key": "oak_tree", "weight": 1 }
+      ]
+    },
+    "denseForestB": {
+      "edgeBand": 3,
+      "edgeSpacing": 6.5,
+      "interiorSpacing": 12,
+      "assets": [
+        { "key": "maple_tree", "weight": 1 },
+        { "key": "maple_tree_gold", "weight": 1 }
+      ]
+    },
+    "denseForestC": {
+      "edgeBand": 3,
+      "edgeSpacing": 6.5,
+      "interiorSpacing": 12,
+      "assets": [
+        { "key": "peach_tree", "weight": 1 }
       ]
     },
     "shore": {
       "spacing": 6,
       "chance": 0.55,
       "assets": [
-        {
-          "key": "reed",
-          "weight": 1
-        }
+        { "key": "reed", "weight": 1 }
       ]
     },
     "cliffEdge": {
       "spacing": 7,
       "chance": 0.6,
       "assets": [
-        {
-          "key": "boulder",
-          "weight": 1
-        },
-        {
-          "key": "moss_rock",
-          "weight": 1
-        }
+        { "key": "boulder", "weight": 1 },
+        { "key": "moss_rock", "weight": 1 }
       ]
     },
     "cliffInterior": {
       "spacing": 32,
       "chance": 0.9,
       "assets": [
-        {
-          "key": "sv_cliff_mesa_nw",
-          "weight": 1
-        }
+        { "key": "sv_cliff_mesa_nw", "weight": 1 }
       ]
     }
   }

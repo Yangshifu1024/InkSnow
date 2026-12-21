@@ -9,6 +9,12 @@
     { "id": 6, "name": "SparseForest", "hex": "#9bd36a" },
     { "id": 7, "name": "Cliff", "hex": "#303030" },
     { "id": 8, "name": "Wall", "hex": "#7b2cbf" },
-    { "id": 9, "name": "Exit", "hex": "#ff00ff" }
+    { "id": 9, "name": "Exit", "hex": "#ff00ff" },
+    { "id": 10, "name": "GrassB", "hex": "#f0dc64" },
+    { "id": 11, "name": "GrassC", "hex": "#ffbee6" },
+    { "id": 12, "name": "SparseForestB", "hex": "#f08c1e" },
+    { "id": 13, "name": "SparseForestC", "hex": "#e664a0" },
+    { "id": 14, "name": "DenseForestB", "hex": "#821414" },
+    { "id": 15, "name": "DenseForestC", "hex": "#5a1e6e" }
   ]
 }

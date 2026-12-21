@@ -173,6 +173,8 @@ public static class MapBaker
                     Path = input.Biome.Materials.Path,
                     Stone = input.Biome.Materials.Stone,
                     Water = input.Biome.Materials.Water,
+                    GroundB = input.Biome.Materials.GroundB,
+                    GroundC = input.Biome.Materials.GroundC,
                 },
                 TintHex = input.Biome.TintHex,
                 ForestShadeHex = input.Biome.ForestShadeHex,

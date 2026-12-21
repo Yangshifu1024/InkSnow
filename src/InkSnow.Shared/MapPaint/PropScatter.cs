@@ -162,15 +162,20 @@ public static class PropScatter
             return false;
         }
 
-        // Precompute dense forest edge distance (0..edgeBand+1)
-        int edgeBand = System.Math.Max(1, biome.Scatter.DenseForest?.EdgeBand ?? 3);
+        // Precompute dense forest edge distance across the entire DenseForest family
+        int edgeBand = System.Math.Max(1, new[]
+        {
+            biome.Scatter.DenseForest?.EdgeBand ?? 3,
+            biome.Scatter.DenseForestB?.EdgeBand ?? 3,
+            biome.Scatter.DenseForestC?.EdgeBand ?? 3,
+        }.Max());
         var denseEdgeDist = new byte[gridDim * gridDim];
         for (int gz = 0; gz < gridDim; gz++)
         {
             for (int gx = 0; gx < gridDim; gx++)
             {
                 int idx = gz * gridDim + gx;
-                if (terrain[idx] != (byte)PaintTerrainId.DenseForest) continue;
+                if (!PaintTerrain.IsDenseFamily(terrain[idx])) continue;
                 byte minD = (byte)(edgeBand + 1);
                 for (int r = 1; r <= edgeBand; r++)
                 {
@@ -183,7 +188,7 @@ public static class PropScatter
                             if (System.Math.Abs(dx) != r && System.Math.Abs(dz) != r) continue;
                             int nx = gx + dx;
                             if (nx < 0 || nx >= gridDim || nz < 0 || nz >= gridDim ||
-                                terrain[nz * gridDim + nx] != (byte)PaintTerrainId.DenseForest)
+                                !PaintTerrain.IsDenseFamily(terrain[nz * gridDim + nx]))
                             {
                                 foundNonDense = true;
                                 break;
@@ -254,33 +259,52 @@ public static class PropScatter
         }
 
         // Fixed deterministic order of regions
-        if (biome.Scatter.DenseForest is { } df && df.Assets.Count > 0)
+        (byte Id, string Region, DenseForestScatterRule? Rule)[] densePasses =
+        [
+            ((byte)PaintTerrainId.DenseForest, "denseForest", biome.Scatter.DenseForest),
+            ((byte)PaintTerrainId.DenseForestB, "denseForestB", biome.Scatter.DenseForestB ?? biome.Scatter.DenseForest),
+            ((byte)PaintTerrainId.DenseForestC, "denseForestC", biome.Scatter.DenseForestC ?? biome.Scatter.DenseForest),
+        ];
+        // Shared spatial grid across dense variants so trees don't overlap on variant boundaries
+        double minDenseSpacing = 2.0;
+        bool anyDense = false;
+        foreach (var (_, _, dr) in densePasses)
         {
-            var placed = new SpatialPoints(halfExtent, System.Math.Max(2.0, System.Math.Min(df.EdgeSpacing, df.InteriorSpacing)));
-            var bucket = GetBucket("denseForest");
-            // Edge ring first so forest borders read clearly
-            for (int pass = 0; pass < 2; pass++)
+            if (dr is null || dr.Assets.Count == 0) continue;
+            anyDense = true;
+            minDenseSpacing = System.Math.Max(minDenseSpacing, System.Math.Min(dr.EdgeSpacing, dr.InteriorSpacing));
+        }
+        if (anyDense)
+        {
+            var placed = new SpatialPoints(halfExtent, minDenseSpacing);
+            foreach (var (tid, rName, df) in densePasses)
             {
-                bool edgePass = pass == 0;
-                double spacing = edgePass ? df.EdgeSpacing : df.InteriorSpacing;
-                if (spacing <= 0) continue;
-                for (int gz = 0; gz < gridDim; gz++)
+                if (df is null || df.Assets.Count == 0) continue;
+                var bucket = GetBucket(rName);
+                int rBand = System.Math.Max(1, df.EdgeBand);
+                for (int pass = 0; pass < 2; pass++)
                 {
-                    for (int gx = 0; gx < gridDim; gx++)
+                    bool edgePass = pass == 0;
+                    double spacing = edgePass ? df.EdgeSpacing : df.InteriorSpacing;
+                    if (spacing <= 0) continue;
+                    for (int gz = 0; gz < gridDim; gz++)
                     {
-                        int idx = gz * gridDim + gx;
-                        if (terrain[idx] != (byte)PaintTerrainId.DenseForest) continue;
-                        bool isEdge = denseEdgeDist[idx] <= edgeBand;
-                        if (isEdge != edgePass) continue;
-                        double wx = -halfExtent + (gx + 0.15 + rng.NextDouble() * 0.70) * cellSize;
-                        double wz = -halfExtent + (gz + 0.15 + rng.NextDouble() * 0.70) * cellSize;
-                        if (IsExcluded(wx, wz)) continue;
-                        if (!placed.CanPlace(wx, wz, spacing)) continue;
-                        string key = PickWeighted(df.Assets, ref rng);
-                        if (string.IsNullOrEmpty(key)) continue;
-                        placed.Add(wx, wz);
-                        double scale = System.Math.Round(0.85 + rng.NextDouble() * 0.30, 3);
-                        bucket.Add(new CandidateProp("denseForest", key, false, System.Math.Round(wx, 2), System.Math.Round(wz, 2), scale, rng.NextBool()));
+                        for (int gx = 0; gx < gridDim; gx++)
+                        {
+                            int idx = gz * gridDim + gx;
+                            if (terrain[idx] != tid) continue;
+                            bool isEdge = denseEdgeDist[idx] <= rBand;
+                            if (isEdge != edgePass) continue;
+                            double wx = -halfExtent + (gx + 0.15 + rng.NextDouble() * 0.70) * cellSize;
+                            double wz = -halfExtent + (gz + 0.15 + rng.NextDouble() * 0.70) * cellSize;
+                            if (IsExcluded(wx, wz)) continue;
+                            if (!placed.CanPlace(wx, wz, spacing)) continue;
+                            string key = PickWeighted(df.Assets, ref rng);
+                            if (string.IsNullOrEmpty(key)) continue;
+                            placed.Add(wx, wz);
+                            double scale = System.Math.Round(0.85 + rng.NextDouble() * 0.30, 3);
+                            bucket.Add(new CandidateProp(rName, key, false, System.Math.Round(wx, 2), System.Math.Round(wz, 2), scale, rng.NextBool()));
+                        }
                     }
                 }
             }
@@ -295,31 +319,49 @@ public static class PropScatter
         if (biome.Scatter.CliffEdge is { } ce)
         {
             ScatterCells("cliffEdge", ce.Assets, ce.Spacing, ce.Chance, false,
-                (gx, gz, t) => !IsForbiddenTerrain(t) && !IsWater(t) && t != (byte)PaintTerrainId.Cliff && t != (byte)PaintTerrainId.DenseForest &&
+                (gx, gz, t) => !IsForbiddenTerrain(t) && !IsWater(t) && t != (byte)PaintTerrainId.Cliff && !PaintTerrain.IsDenseFamily(t) &&
                                IsAdjacentTo(gx, gz, n => n == (byte)PaintTerrainId.Cliff));
         }
 
         if (biome.Scatter.Shore is { } sh)
         {
             ScatterCells("shore", sh.Assets, sh.Spacing, sh.Chance, false,
-                (gx, gz, t) => !IsForbiddenTerrain(t) && !IsWater(t) && t != (byte)PaintTerrainId.Cliff && t != (byte)PaintTerrainId.DenseForest &&
+                (gx, gz, t) => !IsForbiddenTerrain(t) && !IsWater(t) && t != (byte)PaintTerrainId.Cliff && !PaintTerrain.IsDenseFamily(t) &&
                                IsAdjacentTo(gx, gz, IsWater));
         }
 
-        if (biome.Scatter.SparseForest is { } sf)
+        (byte Id, string Region, ScatterRule? Rule)[] sparsePasses =
+        [
+            ((byte)PaintTerrainId.SparseForest, "sparseForest", biome.Scatter.SparseForest),
+            ((byte)PaintTerrainId.SparseForestB, "sparseForestB", biome.Scatter.SparseForestB ?? biome.Scatter.SparseForest),
+            ((byte)PaintTerrainId.SparseForestC, "sparseForestC", biome.Scatter.SparseForestC ?? biome.Scatter.SparseForest),
+        ];
+        foreach (var (tid, rName, sf) in sparsePasses)
         {
-            ScatterCells("sparseForest", sf.Assets, sf.Spacing, sf.Chance, false,
-                (_, _, t) => t == (byte)PaintTerrainId.SparseForest);
+            if (sf is not null)
+                ScatterCells(rName, sf.Assets, sf.Spacing, sf.Chance, false, (_, _, t) => t == tid);
         }
 
-        if (biome.Scatter.Grass is { } gr)
+        (byte Id, string Region, ScatterRule? Rule)[] grassPasses =
+        [
+            ((byte)PaintTerrainId.Grass, "grass", biome.Scatter.Grass),
+            ((byte)PaintTerrainId.GrassB, "grassB", biome.Scatter.GrassB ?? biome.Scatter.Grass),
+            ((byte)PaintTerrainId.GrassC, "grassC", biome.Scatter.GrassC ?? biome.Scatter.Grass),
+        ];
+        foreach (var (tid, rName, gr) in grassPasses)
         {
-            ScatterCells("grass", gr.Assets, gr.Spacing, gr.Chance, false,
-                (_, _, t) => t == (byte)PaintTerrainId.Grass);
+            if (gr is not null)
+                ScatterCells(rName, gr.Assets, gr.Spacing, gr.Chance, false, (_, _, t) => t == tid);
         }
 
         // Enforce maxAutoProps with proportional trimming across regions
-        string[] regionOrder = ["denseForest", "cliffInterior", "cliffEdge", "shore", "sparseForest", "grass"];
+        string[] regionOrder =
+        [
+            "denseForest", "denseForestB", "denseForestC",
+            "cliffInterior", "cliffEdge", "shore",
+            "sparseForest", "sparseForestB", "sparseForestC",
+            "grass", "grassB", "grassC",
+        ];
         int totalGenerated = regionBuckets.Values.Sum(b => b.Count);
         int maxProps = biome.MaxAutoProps > 0 ? biome.MaxAutoProps : 1500;
         var kept = new List<CandidateProp>(System.Math.Min(totalGenerated, maxProps));
