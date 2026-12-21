@@ -157,3 +157,23 @@ InkSnow/
     2. **CPU 帧耗时细分**：拆解 `WorldScene._Process`、`IsoEntityLayer.Update`、`IsoMapRenderer`、YSort 与 UI Layout 的真实毫秒占比；
     3. **切图卡顿与显存（VRAM）评估**：排查 `IsoAssetRegistry.GetTexture` 同步解码 PNG 的瞬时尖刺，评估是否迁移为 VRAM 压缩纹理或后台异步预加载；
     4. **托管内存与 GC 尖刺排查**：实机跑图 1~2 分钟，监控 .NET Gen0/Gen1/Gen2 GC 频率与微卡顿。
+
+---
+
+## 8. 语义草图地图管线（`paint-map` + Godot 地图编辑器）
+
+- **提交记录**：
+  - `490c971` `feat(shared): 新增语义草图地图烘焙核心与网格碰撞模式`
+  - `3bdbeac` `feat(tools): 新增 paint-map 语义草图烘焙/参考图反投影/预览命令`
+  - `5089418` `feat(client): 新增 splat 混合地表渲染与地图查看/快照场景`
+  - `05b5442` `feat(maps): 青墨镇迁移至语义草图烘焙管线`
+  - `ee7e23e` `fix(tools): 青墨镇城内主路导入为石板并修正雪地材质 key`
+  - `MapBakeWriter` 重构、交互式 `MapEditorScene` 与 `docs/map-painting-guide.md`（见当前提交）。
+- **当前状态**：
+  - **青墨镇（`starter_village`）已迁移**至 `assets/maps_src/starter_village/` + splat 混合地表 + 统一网格碰撞（`reachable=95544/95544`，`manualProps=83`，`autoProps=1499`，`blockedCells=6856`），并通过 `compile-maps --check`（内置 `paint-map --check`）。
+  - **其余 10 张地图仍走旧管线**（`IsoMapData.Painted == null`），渲染与碰撞行为完全不变。
+  - 使用说明见 `docs/map-painting-guide.md`。
+- **下一步建议**：
+  1. 在 Godot 地图编辑器中精修青墨镇（城内广场徽纹、桃花林密度与排除区）；
+  2. 逐张用 `paint-map <id> --init-from-legacy` 迁移其余 10 张地图，结合 `layout.png` 与 `biome.json` 对齐设定；
+  3. 补充崖壁边缘、岸线、路缘等过渡精灵资产，提升地形高低与边界立体感。
