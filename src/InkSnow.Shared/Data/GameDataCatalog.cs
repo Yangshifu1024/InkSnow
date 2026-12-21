@@ -449,6 +449,24 @@ public sealed class IsoAmbientLight
     public double DarknessAlpha { get; set; }
 }
 
+public sealed class IsoPaintedMaterials
+{
+    public string Ground { get; set; } = "grass";
+    public string Path { get; set; } = "earth";
+    public string Stone { get; set; } = "stone";
+    public string Water { get; set; } = "creek_water";
+}
+
+public sealed class IsoPaintedSpec
+{
+    public string TerrainGrid { get; set; } = string.Empty;
+    public string CollisionGrid { get; set; } = string.Empty;
+    public IsoPaintedMaterials Materials { get; set; } = new();
+    public string TintHex { get; set; } = "#ffffff";
+    public string ForestShadeHex { get; set; } = "#2f5d3a";
+    public List<string> LegacyFeatures { get; set; } = [];
+}
+
 public sealed class IsoMapData
 {
     public string MapId { get; set; } = string.Empty;
@@ -464,6 +482,7 @@ public sealed class IsoMapData
     public List<IsoDecalSpec> Decals { get; set; } = [];
     public List<IsoPropSpec> Props { get; set; } = [];
     public List<IsoGameObjectSpec> GameObjects { get; set; } = [];
+    public IsoPaintedSpec? Painted { get; set; }
 }
 
 public static class GameConstants

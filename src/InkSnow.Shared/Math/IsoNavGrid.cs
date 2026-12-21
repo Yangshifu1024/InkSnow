@@ -1,4 +1,5 @@
 using InkSnow.Shared.Data;
+using InkSnow.Shared.MapPaint;
 
 namespace InkSnow.Shared.Math;
 
@@ -38,21 +39,28 @@ public sealed class IsoNavGrid
         HalfExtent = data.HalfExtent;
         GridDim = data.GridDim;
         int total = GridDim * GridDim;
-        _cells = new byte[total];
+        if (!string.IsNullOrEmpty(data.Painted?.CollisionGrid))
+        {
+            _cells = GridCodec.Decode(data.Painted.CollisionGrid, total);
+        }
+        else
+        {
+            _cells = new byte[total];
+            foreach (var entry in data.BlockedCells)
+            {
+                if (entry.Length >= 3)
+                {
+                    var gx = entry[0];
+                    var gz = entry[1];
+                    if (gx >= 0 && gx < GridDim && gz >= 0 && gz < GridDim)
+                        _cells[gz * GridDim + gx] = (byte)entry[2];
+                }
+            }
+        }
         _gScore = new double[total];
         _cameFrom = new int[total];
         _seenStamp = new int[total];
         _closedStamp = new int[total];
-        foreach (var entry in data.BlockedCells)
-        {
-            if (entry.Length >= 3)
-            {
-                var gx = entry[0];
-                var gz = entry[1];
-                if (gx >= 0 && gx < GridDim && gz >= 0 && gz < GridDim)
-                    _cells[gz * GridDim + gx] = (byte)entry[2];
-            }
-        }
     }
 
     public (int Gx, int Gz) WorldToCell(double x, double z)

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using InkSnow.Shared.Data;
+using InkSnow.Shared.MapPaint;
 
 namespace InkSnow.Shared.Math;
 
@@ -7,6 +8,92 @@ public static class MapCollision
 {
     private const double ColliderCellSize = 16.0;
     private static readonly ConcurrentDictionary<string, StaticColliderGrid> ColliderGrids = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, PaintedGridEntry> PaintedGrids = new(StringComparer.Ordinal);
+
+    private sealed class PaintedGridEntry
+    {
+        public readonly byte[] Cells;
+        public readonly int GridDim;
+        public readonly double CellSize;
+        public readonly double HalfExtent;
+
+        public PaintedGridEntry(byte[] cells, int gridDim, double cellSize, double halfExtent)
+        {
+            Cells = cells;
+            GridDim = gridDim;
+            CellSize = cellSize;
+            HalfExtent = halfExtent;
+        }
+
+        public bool IsWalkable(double x, double z)
+        {
+            int gx = (int)System.Math.Floor((x + HalfExtent) / CellSize);
+            int gz = (int)System.Math.Floor((z + HalfExtent) / CellSize);
+            if (gx < 0 || gx >= GridDim || gz < 0 || gz >= GridDim) return false;
+            return (Cells[gz * GridDim + gx] & IsoCellFlag.Blocked) == 0;
+        }
+
+        public bool IsFootprintWalkable(double x, double z, double r) =>
+            IsWalkable(x, z) &&
+            IsWalkable(x - r, z - r) &&
+            IsWalkable(x + r, z - r) &&
+            IsWalkable(x - r, z + r) &&
+            IsWalkable(x + r, z + r);
+    }
+
+    public static void ResetGridCacheForTests() => PaintedGrids.Clear();
+
+    private static PaintedGridEntry GetPaintedGrid(string mapId, IsoMapData data)
+    {
+        return PaintedGrids.GetOrAdd(mapId, (_, d) =>
+        {
+            var cells = GridCodec.Decode(d.Painted!.CollisionGrid, d.GridDim * d.GridDim);
+            return new PaintedGridEntry(cells, d.GridDim, d.CellSize, d.HalfExtent);
+        }, data);
+    }
+
+    public static IsoWorldPoint ResolveGridMovement(
+        string mapId,
+        IsoMapData data,
+        double prevX,
+        double prevZ,
+        double targetX,
+        double targetZ,
+        double entityRadius = 0.55)
+    {
+        var grid = GetPaintedGrid(mapId, data);
+        if (grid.IsFootprintWalkable(targetX, targetZ, entityRadius))
+            return ClampToMap(mapId, targetX, targetZ);
+        if (grid.IsFootprintWalkable(targetX, prevZ, entityRadius))
+            return ClampToMap(mapId, targetX, prevZ);
+        if (grid.IsFootprintWalkable(prevX, targetZ, entityRadius))
+            return ClampToMap(mapId, prevX, targetZ);
+        if (grid.IsFootprintWalkable(prevX, prevZ, entityRadius))
+            return ClampToMap(mapId, prevX, prevZ);
+
+        // Stuck inside a blocked cell (e.g. spawn/teleport): BFS ring search up to radius 16 cells
+        int startGx = System.Math.Clamp((int)System.Math.Floor((prevX + grid.HalfExtent) / grid.CellSize), 0, grid.GridDim - 1);
+        int startGz = System.Math.Clamp((int)System.Math.Floor((prevZ + grid.HalfExtent) / grid.CellSize), 0, grid.GridDim - 1);
+        for (int r = 1; r <= 16; r++)
+        {
+            for (int dz = -r; dz <= r; dz++)
+            {
+                int nz = startGz + dz;
+                if (nz < 0 || nz >= grid.GridDim) continue;
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    if (System.Math.Abs(dx) != r && System.Math.Abs(dz) != r) continue;
+                    int nx = startGx + dx;
+                    if (nx < 0 || nx >= grid.GridDim) continue;
+                    double wx = -grid.HalfExtent + (nx + 0.5) * grid.CellSize;
+                    double wz = -grid.HalfExtent + (nz + 0.5) * grid.CellSize;
+                    if (grid.IsFootprintWalkable(wx, wz, entityRadius))
+                        return ClampToMap(mapId, wx, wz);
+                }
+            }
+        }
+        return ClampToMap(mapId, prevX, prevZ);
+    }
 
     private sealed class StaticColliderGrid
     {
@@ -233,6 +320,10 @@ public static class MapCollision
         double entityRadius = 0.55)
     {
         var cat = GameDataCatalog.Shared;
+        if (cat.IsoMaps.TryGetValue(mapId, out var isoData) && !string.IsNullOrEmpty(isoData.Painted?.CollisionGrid))
+        {
+            return ResolveGridMovement(mapId, isoData, prevX, prevZ, targetX, targetZ, entityRadius);
+        }
         var clampedStart = ClampToMap(mapId, targetX, targetZ);
         var x = clampedStart.X;
         var z = clampedStart.Z;
