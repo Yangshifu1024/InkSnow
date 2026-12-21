@@ -1,80 +1,147 @@
 using Godot;
 using InkSnow.Client.Net;
+using InkSnow.Client.World;
 using InkSnow.Shared.Data;
+using InkSnow.Shared.Domain;
 using InkSnow.Shared.Formulas;
 using InkSnow.Shared.Protocol;
+using static InkSnow.Client.Ui.Modals.ModalUi;
 
 namespace InkSnow.Client.Ui.Modals;
 
 public sealed partial class SkillsModal : WuxiaModalBase
 {
     private readonly GameClientSession _session;
-    private VBoxContainer _list = null!;
-    public SkillsModal(GameClientSession session) : base("门派武功秘籍", "武", new Vector2(680, 480)) => _session = session;
+    private readonly VBoxContainer _list = Column(5);
+    private readonly VBoxContainer _detail = Column(12);
+    private readonly Dictionary<string, Button> _entries = [];
+    private string? _selected;
+    private int? _lastSkills;
+
+    public SkillsModal(GameClientSession session) : base("门派武功", "武", new Vector2(864, 642)) => _session = session;
 
     public override void _Ready()
     {
-        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        _list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _list.AddThemeConstantOverride("separation", 6);
-        scroll.AddChild(_list);
-        Body.AddChild(scroll);
+        var split = Row(16);
+        split.SizeFlagsVertical = SizeFlags.ExpandFill;
+        var scroll = Scroll(_list);
+        scroll.CustomMinimumSize = new Vector2(340, 0);
+        split.AddChild(scroll);
+        var panel = Panel(Leaf, Rule, 18, 15);
+        panel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        panel.AddChild(_detail);
+        split.AddChild(panel);
+        Body.AddChild(split);
         Refresh();
     }
 
     public override void Refresh()
     {
         var s = _session.Self.Value;
-        if (s is null) return;
-        foreach (var c in _list.GetChildren()) c.QueueFree();
-        if (!GameDataCatalog.Shared.SkillOrderBySect.TryGetValue(s.Sect, out var order)) return;
+        var cat = GameDataCatalog.Shared;
+        if (s == null || !cat.SkillOrderBySect.TryGetValue(s.Sect, out var order)) return;
+        var hash = new HashCode();
+        hash.Add(s.Sect);
+        hash.Add(s.Level);
+        hash.Add(s.JobTier);
+        foreach (var id in s.Hotbar.Slots) hash.Add(id);
+        if (_lastSkills == hash.ToHashCode()) return;
+        _lastSkills = hash.ToHashCode();
+        TitleLbl.Text = $"{cat.SectLabels.GetValueOrDefault(s.Sect, s.Sect)}  ·  武功秘籍";
+        Clear(_list);
+        _entries.Clear();
+        _selected ??= s.Hotbar.Slots.FirstOrDefault(id => id != null && order.Contains(id)) ?? order.FirstOrDefault();
         foreach (var id in order)
         {
-            if (!GameDataCatalog.Shared.Skills.TryGetValue(id, out var sk)) continue;
-            bool unlocked = GameFormulas.IsSkillUnlocked(sk, s.Level, s.JobTier);
-            var card = new PanelContainer();
-            card.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperButtonStyle(unlocked ? WuxiaTheme.PaperBg : WuxiaTheme.PaperDeep, unlocked ? WuxiaTheme.Celadon : WuxiaTheme.Bamboo, 1, 8));
-            var vb = new VBoxContainer();
-            var h = new HBoxContainer();
-            h.AddThemeConstantOverride("separation", 6);
-            var tLbl = WuxiaTheme.MakeTitleLabel($"[{(sk.Hotkey == "A" ? "普攻 · 右键" : sk.Hotkey)}] {sk.Name}  {(unlocked ? "已习得" : $"Lv.{sk.UnlockLevel}/{sk.RequiredJobTier}转解锁")}", 15, unlocked ? WuxiaTheme.Ink : WuxiaTheme.InkMuted);
-            tLbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            h.AddChild(tLbl);
-            if (unlocked && !sk.IsToggle && !sk.IsBurst)
-            {
-                var eqHint = new Label { Text = "装配:" };
-                eqHint.AddThemeFontSizeOverride("font_size", 11);
-                eqHint.AddThemeColorOverride("font_color", WuxiaTheme.InkMuted);
-                h.AddChild(eqHint);
-                for (int slotIdx = 0; slotIdx < 5; slotIdx++)
-                {
-                    int capIdx = slotIdx;
-                    bool equippedHere = slotIdx < s.Hotbar.Slots.Count && s.Hotbar.Slots[slotIdx] == sk.Id;
-                    var sBtn = new Button { Text = (slotIdx + 1).ToString(), CustomMinimumSize = new Vector2(28, 24) };
-                    sBtn.AddThemeFontSizeOverride("font_size", 11);
-                    if (equippedHere) WuxiaTheme.StylePrimaryButton(sBtn, WuxiaTheme.Celadon);
-                    sBtn.Pressed += () =>
-                    {
-                        var curHb = _session.Self.Value?.Hotbar;
-                        if (curHb is null) return;
-                        var nextSlots = new List<string?>(curHb.Slots);
-                        while (nextSlots.Count < 5) nextSlots.Add(string.Empty);
-                        nextSlots[capIdx] = sk.Id;
-                        _session.Send(PacketType.UpdateHotbar, new InkSnow.Shared.Domain.HotbarConfig
-                        {
-                            Slots = nextSlots,
-                            HpPotionItemId = curHb.HpPotionItemId,
-                            MpPotionItemId = curHb.MpPotionItemId,
-                        });
-                    };
-                    h.AddChild(sBtn);
-                }
-            }
-            vb.AddChild(h);
-            vb.AddChild(new Label { Text = $"{sk.Description}\n耗蓝: {sk.MpCost}  冷却: {sk.CooldownSec}s  射程: {sk.Range}m  倍率: {sk.Multiplier * 100:F0}%", AutowrapMode = TextServer.AutowrapMode.Word });
-            card.AddChild(vb);
-            _list.AddChild(card);
+            if (!cat.Skills.TryGetValue(id, out var skill)) continue;
+            bool learned = GameFormulas.IsSkillUnlocked(skill, s.Level, s.JobTier);
+            int bound = s.Hotbar.Slots.IndexOf(id);
+            string status = !learned ? $"{skill.UnlockLevel} 级 · {skill.RequiredJobTier} 转"
+                : skill.IsBurst ? "怒气爆发" : skill.IsToggle ? "切换" : skill.Hotkey == "A" ? "右键普攻"
+                : bound >= 0 ? $"已装配  {bound + 1}" : "已习得";
+            var button = Button($"{skill.Name}     ·     {status}", () => Select(skill, s), 0, 54);
+            button.Alignment = HorizontalAlignment.Left;
+            button.Icon = IsoAssetRegistry.Shared.GetSkillIcon(id);
+            button.AddThemeConstantOverride("icon_max_width", 39);
+            button.AddThemeConstantOverride("h_separation", 14);
+            button.AddThemeColorOverride("icon_normal_color", learned ? Colors.White : new Color(1, 1, 1, 0.48f));
+            _entries[id] = button;
+            _list.AddChild(button);
         }
+        if (_selected != null && cat.Skills.TryGetValue(_selected, out var current)) Select(current, s);
+    }
+
+    private void Select(SkillDef skill, PlayerSelfSnapshot s)
+    {
+        _selected = skill.Id;
+        foreach (var (id, button) in _entries) Tab(button, id == skill.Id);
+        Clear(_detail);
+        var info = Column(12);
+        _detail.AddChild(Scroll(info));
+        var head = Row(16);
+        var icon = Panel(Pine, WuxiaTheme.Brass, 5, 5);
+        icon.AddChild(Image(IsoAssetRegistry.Shared.GetSkillIcon(skill.Id), 72, 72));
+        head.AddChild(icon);
+        var heading = Column(6);
+        heading.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        heading.AddChild(Text(skill.Name, 23, Pine, true));
+        bool learned = GameFormulas.IsSkillUnlocked(skill, s.Level, s.JobTier);
+        heading.AddChild(Text(learned ? "已习得" : $"达到 {skill.UnlockLevel} 级、{skill.RequiredJobTier} 转后习得", 15, learned ? Jade : Rust));
+        head.AddChild(heading);
+        info.AddChild(head);
+        info.AddChild(Line());
+        info.AddChild(Text(skill.Description, 17, wrap: true));
+        var cost = s.JobTier >= 4 ? skill.MpCostTier4 ?? skill.MpCost : skill.MpCost;
+        var facts = new (string Label, string Value)[]
+        {
+            ("内力消耗", $"{cost:0.#} 点"), ("冷却时间", $"{skill.CooldownSec:0.##} 秒"),
+            ("施展距离", $"{skill.Range:0.#} 米"), ("招式倍率", $"{skill.Multiplier * 100:0.#}%")
+        };
+        foreach (var (label, value) in facts)
+        {
+            var row = Row();
+            var key = Text(label, 15, Muted);
+            key.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(key);
+            row.AddChild(Text(value, 16, Jade, true));
+            info.AddChild(row);
+        }
+
+        _detail.AddChild(Line());
+        var canEquip = learned && !skill.IsToggle && !skill.IsBurst;
+        _detail.AddChild(Text(canEquip ? "选择装配位置" : "当前快捷栏", 16, Pine, true));
+        var slots = Row(8);
+        for (int index = 0; index < 5; index++)
+        {
+            int slot = index;
+            var current = s.Hotbar.Slots.ElementAtOrDefault(slot);
+            var button = Button((slot + 1).ToString(), () => Bind(slot, skill.Id), 0, 54);
+            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            if (!string.IsNullOrEmpty(current) && GameDataCatalog.Shared.Skills.TryGetValue(current, out var equipped))
+            {
+                button.Icon = IsoAssetRegistry.Shared.GetSkillIcon(current);
+                button.AddThemeConstantOverride("icon_max_width", 33);
+                button.TooltipText = equipped.Name;
+            }
+            Tab(button, current == skill.Id);
+            button.Disabled = !canEquip;
+            slots.AddChild(button);
+        }
+        _detail.AddChild(slots);
+    }
+
+    private void Bind(int slot, string id)
+    {
+        if (_session.Self.Value?.Hotbar is not { } hotbar) return;
+        var slots = new List<string?>(hotbar.Slots);
+        while (slots.Count < 5) slots.Add(null);
+        slots[slot] = id;
+        _session.Send(PacketType.UpdateHotbar, new HotbarConfig
+        {
+            Slots = slots,
+            HpPotionItemId = hotbar.HpPotionItemId,
+            MpPotionItemId = hotbar.MpPotionItemId
+        });
     }
 }
 
@@ -85,7 +152,8 @@ public sealed partial class QigongModal : WuxiaModalBase
     private GridContainer _grid = null!;
     private Button _resetBtn = null!, _resetCancelBtn = null!;
     private bool _confirmReset;
-    public QigongModal(GameClientSession session) : base("内功心法 · 十二气功", "气", new Vector2(760, 520)) => _session = session;
+    private int? _lastQigong;
+    public QigongModal(GameClientSession session) : base("内功心法 · 十二气功", "气", new Vector2(968, 652)) => _session = session;
 
     public override void _Ready()
     {
@@ -133,21 +201,28 @@ public sealed partial class QigongModal : WuxiaModalBase
     {
         var s = _session.Self.Value;
         if (s is null) return;
-        _ptsLbl.Text = $"可用气功点：{s.QigongPoints}（0~5 转每级 1/2/3/4/5/6 点）";
-        foreach (var c in _grid.GetChildren()) c.QueueFree();
         if (!GameDataCatalog.Shared.QigongOrderBySect.TryGetValue(s.Sect, out var order)) return;
+        var hash = new HashCode();
+        hash.Add(s.Level);
+        hash.Add(s.JobTier);
+        hash.Add(s.QigongPoints);
+        hash.Add(s.Stats.ExtraQigongLevels);
+        foreach (var id in order) hash.Add(s.Qigong.GetValueOrDefault(id));
+        if (_lastQigong == hash.ToHashCode()) return;
+        _lastQigong = hash.ToHashCode();
+        _ptsLbl.Text = $"可用气功点   {s.QigongPoints}      ·      每次升级获得 {GameFormulas.QigongPointsPerLevel(s.JobTier)} 点";
+        _ptsLbl.AddThemeColorOverride("font_color", Jade);
+        _ptsLbl.AddThemeFontSizeOverride("font_size", 17);
+        Clear(_grid);
         foreach (var qId in order)
         {
             if (!GameDataCatalog.Shared.Qigongs.TryGetValue(qId, out var q)) continue;
             int cur = s.Qigong.GetValueOrDefault(qId);
             bool unlocked = s.Level >= q.UnlockLevel && s.JobTier >= q.RequiredJobTier;
             bool hasBonus = cur > 0 && s.Stats.ExtraQigongLevels > 0;
-            var card = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            card.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperButtonStyle(
-                unlocked ? WuxiaTheme.PaperBg : WuxiaTheme.PaperDeep,
-                hasBonus ? WuxiaTheme.Gold : unlocked ? WuxiaTheme.Bamboo : new Color(WuxiaTheme.Bamboo, 0.4f),
-                hasBonus ? 2 : 1, 8));
-            var vb = new VBoxContainer();
+            var card = Panel(unlocked ? Leaf : WuxiaTheme.PaperMid, hasBonus ? WuxiaTheme.Gold : cur > 0 ? Jade : Rule, 13, 9);
+            card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            var vb = Column(6);
             var h = new HBoxContainer();
             h.AddThemeConstantOverride("separation", 4);
             var levelText = !unlocked
@@ -155,7 +230,7 @@ public sealed partial class QigongModal : WuxiaModalBase
                 : hasBonus
                     ? $"{q.Name} ({cur}+{s.Stats.ExtraQigongLevels}/{q.MaxLevel})"
                     : $"{q.Name} ({cur}/{q.MaxLevel})";
-            var titleLbl = WuxiaTheme.MakeTitleLabel(levelText, 14, !unlocked ? WuxiaTheme.InkMuted : hasBonus ? WuxiaTheme.Brass : WuxiaTheme.Ink);
+            var titleLbl = WuxiaTheme.MakeTitleLabel(levelText, 16, !unlocked ? WuxiaTheme.InkMuted : hasBonus ? WuxiaTheme.Brass : WuxiaTheme.Ink);
             titleLbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             h.AddChild(titleLbl);
             var add1 = new Button { Text = "+1" };
@@ -164,11 +239,12 @@ public sealed partial class QigongModal : WuxiaModalBase
             var add5 = new Button { Text = "+5" };
             add5.Disabled = !unlocked || s.QigongPoints <= 0 || cur >= q.MaxLevel;
             add5.Pressed += () => _session.Send(PacketType.AllocateQigong, new AllocateStatPacket { Key = qId, Amount = 5 });
+            if (unlocked) WuxiaTheme.StylePrimaryButton(add1, Jade);
             h.AddChild(add1);
             h.AddChild(add5);
             vb.AddChild(h);
             var desc = new Label { Text = q.Description, AutowrapMode = TextServer.AutowrapMode.Word };
-            desc.AddThemeFontSizeOverride("font_size", 11);
+            desc.AddThemeFontSizeOverride("font_size", 14);
             desc.AddThemeColorOverride("font_color", WuxiaTheme.InkMuted);
             vb.AddChild(desc);
             card.AddChild(vb);

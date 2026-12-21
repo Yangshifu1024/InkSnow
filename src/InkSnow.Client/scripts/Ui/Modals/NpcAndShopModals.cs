@@ -3,317 +3,203 @@ using InkSnow.Client.Net;
 using InkSnow.Client.World;
 using InkSnow.Shared.Data;
 using InkSnow.Shared.Domain;
-using InkSnow.Shared.Formulas;
 using InkSnow.Shared.Protocol;
+using static InkSnow.Client.Ui.Modals.ModalUi;
 
 namespace InkSnow.Client.Ui.Modals;
 
-/// <summary>
-/// NPC 交互总弹窗（整合城镇快捷服务 + 买/卖双页签商店 + 披风染坊 + 一转分宗与二~五转突破）。
-/// </summary>
+/// <summary>同一名 NPC 的交谈、货架和出售页共用会话，交付后原地更新。</summary>
 public sealed partial class NpcModal : WuxiaModalBase
 {
     private readonly GameClientSession _session;
     private readonly Action? _onOpenForge;
     private readonly Action? _onOpenWorldMap;
-    private VBoxContainer _content = null!;
-    private string _shopTab = "buy";
-    private string _buyFilter = "all";
-    private bool _buyMySectOnly;
-    private string? _confirmSellUid;
-
-    private static string StatusToCn(QuestStatus st) => st switch
-    {
-        QuestStatus.Available => "可接取",
-        QuestStatus.Active => "进行中",
-        QuestStatus.Ready => "可交付",
-        QuestStatus.Completed => "已完结",
-        _ => "进行中",
-    };
+    private Label? _wallet, _bagSpace;
+    internal string NpcId { get; }
+    private enum Page { Talk, Buy, Sell }
+    private Page _page;
+    private NpcDialogueDto? _lastDialogue;
+    private int? _lastContent;
+    private readonly Dictionary<Page, Button> _tabs = [];
+    private readonly HBoxContainer _workspace = Row(18);
+    private static GameDataCatalog Data => GameDataCatalog.Shared;
+    private bool Trading => _page != Page.Talk;
 
     public NpcModal(GameClientSession session, Action? onOpenForge = null, Action? onOpenWorldMap = null)
-        : base("江湖人物交谈", "谈", new Vector2(720, 520))
+        : base(session.NpcDialogue.Value?.Name ?? "江湖相逢", session.NpcDialogue.Value?.ShopItemIds.Count > 0 ? "商" : "谈",
+            session.NpcDialogue.Value?.ShopItemIds.Count > 0 ? new Vector2(960, 634) : new Vector2(828, 472))
     {
         _session = session;
         _onOpenForge = onOpenForge;
         _onOpenWorldMap = onOpenWorldMap;
+        NpcId = session.NpcDialogue.Value?.NpcId ?? "";
     }
 
     public override void _Ready()
     {
-        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        _content = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _content.AddThemeConstantOverride("separation", 8);
-        scroll.AddChild(_content);
-        Body.AddChild(scroll);
+        if (_session.NpcDialogue.Value is not { } dlg) return;
+        var shop = dlg.ShopItemIds.Count != 0;
+        var place = Data.Maps.GetValueOrDefault(_session.CurrentMapId)?.Name.Split('·')[0].Trim();
+        TitleLbl.Text = shop ? $"{dlg.Name}  ·  {dlg.Title}" : $"江湖相逢  ·  {place}";
+        if (shop)
+        {
+            _wallet = Text("", 16, Cream, true);
+            _bagSpace = Text("", 15, Muted);
+            HeaderTools.AddChild(_wallet);
+            _page = dlg.Quests.Count == 0 ? Page.Buy : Page.Talk;
+            var tabs = Row();
+            foreach (var (page, label) in new[] { (Page.Talk, "交谈"), (Page.Buy, "买入"), (Page.Sell, "卖出") })
+            {
+                var tab = Button(label, () =>
+                {
+                    if (_page == page) return;
+                    _page = page;
+                    _lastContent = null;
+                    Refresh();
+                }, 104, 36);
+                tabs.AddChild(tab);
+                _tabs.Add(page, tab);
+            }
+            tabs.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+            tabs.AddChild(_bagSpace);
+            Body.AddChild(tabs);
+        }
+        _workspace.SizeFlagsVertical = SizeFlags.ExpandFill;
+        Body.AddChild(_workspace);
         Refresh();
     }
 
     public override void Refresh()
     {
-        var dlg = _session.NpcDialogue.Value;
-        var s = _session.Self.Value;
-        if (dlg is null || s is null) return;
-        TitleLbl.Text = $"{dlg.Name} · {dlg.Title}";
-        foreach (var c in _content.GetChildren()) c.QueueFree();
+        if (_session.NpcDialogue.Value is not { } dlg || dlg.NpcId != NpcId || _session.Self.Value is not { } s) return;
+        if (_wallet != null) _wallet.Text = $"碎银   {s.Gold:N0} 两";
+        if (_bagSpace != null) _bagSpace.Text = $"行囊   {s.Inventory.Count} / {GameConstants.MaxInventorySlots}";
+        var content = Trading ? HashCode.Combine(ItemPresentation.Fingerprint(s), s.Gold)
+            : HashCode.Combine(s.Faction, s.JobTier, s.CloakDye, s.Level);
+        if (ReferenceEquals(dlg, _lastDialogue) && content == _lastContent) return;
+        _lastDialogue = dlg;
+        _lastContent = content;
+        DismissConfirmation();
+        foreach (var (page, button) in _tabs) Tab(button, _page == page);
+        Clear(_workspace);
+        if (Trading) BuildShop(dlg, s);
+        else BuildConversation(dlg, s);
+    }
 
-        _content.AddChild(new Label { Text = $"「{dlg.Greeting}」", AutowrapMode = TextServer.AutowrapMode.Word });
-
-        // 快捷城镇服务（免费喝茶回满 / 百炼台 / 驿站传送）
-        var hasHeal = dlg.Services.Contains("heal");
-        var hasForge = dlg.Services.Contains("forge") && _onOpenForge is not null;
-        var hasTeleport = dlg.Services.Contains("teleport") && _onOpenWorldMap is not null;
-        if (hasHeal || hasForge || hasTeleport)
-        {
-            var svcRow = new HBoxContainer();
-            svcRow.AddThemeConstantOverride("separation", 8);
-            if (hasHeal)
-            {
-                var healBtn = new Button { Text = "免费喝茶回满" };
-                WuxiaTheme.StylePrimaryButton(healBtn, WuxiaTheme.Celadon);
-                healBtn.Pressed += () => _session.Send(PacketType.HealAtNpc, new StringIdPacket { Id = dlg.NpcId });
-                svcRow.AddChild(healBtn);
-            }
-            if (hasForge)
-            {
-                var forgeBtn = new Button { Text = "打开百炼台" };
-                WuxiaTheme.StyleGoldButton(forgeBtn);
-                forgeBtn.Pressed += () => { CloseModal(); _onOpenForge!(); };
-                svcRow.AddChild(forgeBtn);
-            }
-            if (hasTeleport)
-            {
-                var tpBtn = new Button { Text = "驿站传送舆图" };
-                WuxiaTheme.StylePrimaryButton(tpBtn, WuxiaTheme.Azure);
-                tpBtn.Pressed += () => { CloseModal(); _onOpenWorldMap!(); };
-                svcRow.AddChild(tpBtn);
-            }
-            _content.AddChild(svcRow);
-        }
-
-        // 任务往来
+    private void BuildConversation(NpcDialogueDto dlg, PlayerSelfSnapshot s)
+    {
+        var portrait = Portrait(IsoAssetRegistry.Shared.GetNpcTexture(dlg.NpcId), dlg.Name, dlg.Title, true);
+        portrait.CustomMinimumSize = new Vector2(236, 0);
+        _workspace.AddChild(portrait);
+        var right = Column(14);
+        right.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _workspace.AddChild(right);
+        var speech = Column(10);
+        var scroll = Scroll(speech);
+        right.AddChild(scroll);
+        var greeting = Text($"「{dlg.Greeting}」", 18, wrap: true);
+        greeting.AddThemeConstantOverride("line_spacing", 8);
+        speech.AddChild(greeting);
+        speech.AddChild(Line());
         if (dlg.Quests.Count > 0)
-        {
-            _content.AddChild(WuxiaTheme.MakeTitleLabel("任务往来", 15));
-            foreach (var qp in dlg.Quests)
-            {
-                if (!GameDataCatalog.Shared.Quests.TryGetValue(qp.QuestId, out var qd)) continue;
-                var row = new HBoxContainer();
-                row.AddChild(new Label { Text = $"[{qd.Code}] {qd.Title} [{StatusToCn(qp.Status)}]", SizeFlagsHorizontal = SizeFlags.ExpandFill });
-                if (qp.Status == QuestStatus.Available)
-                {
-                    var acc = new Button { Text = "接取任务" };
-                    WuxiaTheme.StylePrimaryButton(acc);
-                    acc.Pressed += () => { _session.Send(PacketType.AcceptQuest, new StringIdPacket { Id = qp.QuestId }); _session.Send(PacketType.InteractNpc, new StringIdPacket { Id = dlg.NpcId }); };
-                    row.AddChild(acc);
-                }
-                else if (qp.Status == QuestStatus.Ready)
-                {
-                    var comp = new Button { Text = "交付领奖" };
-                    WuxiaTheme.StyleGoldButton(comp);
-                    comp.Pressed += () => { _session.Send(PacketType.CompleteQuest, new StringIdPacket { Id = qp.QuestId }); _session.Send(PacketType.InteractNpc, new StringIdPacket { Id = dlg.NpcId }); };
-                    row.AddChild(comp);
-                }
-                _content.AddChild(row);
-            }
-        }
-
-        // 转职与分宗
+            speech.AddChild(Text("任务往来", 16, Jade, true));
         if (dlg.CanTransfer)
         {
-            _content.AddChild(WuxiaTheme.MakeTitleLabel("选择阵营意向 · 交付后正式分宗，决定同盟与交手对象", 14));
-            var trRow = new HBoxContainer();
+            speech.AddChild(Text("选择阵营意向", 17, Rust, true));
+            speech.AddChild(Text("交付试炼后正式分宗，决定同盟与交手对象。", 15, Muted, wrap: true));
+            var row = Row();
             foreach (var (id, label) in new[] { ("righteous", "青云正盟 · 顾清川"), ("evil", "赤霄豪盟 · 烈千山") })
             {
-                var btn = new Button { Text = label };
-                WuxiaTheme.StylePrimaryButton(btn, id == "righteous" ? WuxiaTheme.Azure : WuxiaTheme.Vermilion);
-                btn.Pressed += () =>
+                var choose = Button(label, () =>
                 {
                     _session.Send(PacketType.RequestTransferFaction, new TransferFactionPacket { Faction = id });
                     CloseModal();
-                };
-                trRow.AddChild(btn);
+                }, 0, 38);
+                choose.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                WuxiaTheme.StylePrimaryButton(choose, id == "righteous" ? Jade : WuxiaTheme.Vermilion);
+                row.AddChild(choose);
             }
-            _content.AddChild(trRow);
+            speech.AddChild(row);
         }
-        else if (dlg.Services.Contains("transfer") && s.JobTier == 0)
-            _content.AddChild(new Label { Text = "一转需达到 10 级，并向沈青崖接取试炼、选择阵营。" });
+        foreach (var quest in dlg.Quests.OrderBy(q => q.Status == QuestStatus.Ready ? 0 : q.Status == QuestStatus.Available ? 1 : 2))
+            if (Data.Quests.TryGetValue(quest.QuestId, out var def)) AddQuest(speech, def, quest, s);
 
-        // 商店（买/卖双页签）
-        if (dlg.ShopItemIds.Count > 0)
-        {
-            _content.AddChild(WuxiaTheme.MakeTitleLabel($"掌柜货栈（碎银：{s.Gold:N0} 两）", 15));
-            var tabRow = new HBoxContainer();
-            tabRow.AddThemeConstantOverride("separation", 6);
-            var buyTabBtn = new Button { Text = "购买货栈" };
-            var sellTabBtn = new Button { Text = "出售行囊" };
-            if (_shopTab == "buy") WuxiaTheme.StylePrimaryButton(buyTabBtn);
-            else WuxiaTheme.StylePrimaryButton(sellTabBtn);
-            buyTabBtn.Pressed += () => { _shopTab = "buy"; _confirmSellUid = null; Refresh(); };
-            sellTabBtn.Pressed += () => { _shopTab = "sell"; _confirmSellUid = null; Refresh(); };
-            tabRow.AddChild(buyTabBtn);
-            tabRow.AddChild(sellTabBtn);
-            tabRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-            var sellJunkBtn = new Button { Text = "一键卖白装" };
-            WuxiaTheme.StyleGoldButton(sellJunkBtn);
-            sellJunkBtn.Pressed += () => _session.SendEmpty(PacketType.BatchSellJunk);
-            tabRow.AddChild(sellJunkBtn);
-            _content.AddChild(tabRow);
-
-            if (_shopTab == "buy") BuildBuyTab(dlg, s);
-            else BuildSellTab(s);
-        }
-
-        // 锦绣染坊
+        if (dlg.Services.Contains("transfer") && s.JobTier == 0 && !dlg.CanTransfer)
+            speech.AddChild(Text("一转需达到 10 级，向沈青崖接取试炼并选择阵营。", 14, Muted, wrap: true));
         if (dlg.Services.Contains("dye"))
         {
-            _content.AddChild(WuxiaTheme.MakeTitleLabel("锦绣染坊 · 披风配色", 15));
-            var dyeGrid = new GridContainer { Columns = 3 };
-            dyeGrid.AddThemeConstantOverride("h_separation", 6);
-            dyeGrid.AddThemeConstantOverride("v_separation", 6);
-            foreach (var kv in GameDataCatalog.Shared.CloakDyes)
+            speech.AddChild(Text("锦绣染坊  ·  披风配色", 17, Jade, true));
+            var grid = new GridContainer { Columns = 3 };
+            foreach (var (key, dye) in Data.CloakDyes)
             {
-                bool active = kv.Key == s.CloakDye;
-                var b = new Button { Text = active ? $"      {kv.Value.Label} ✓" : $"      {kv.Value.Label}", CustomMinimumSize = new Vector2(128, 32), Alignment = HorizontalAlignment.Left };
-                if (active) WuxiaTheme.StyleGoldButton(b);
-                var swatch = new ColorRect
+                var button = Button(dye.Label, () => _session.Send(PacketType.SetCloakDye, new StringIdPacket { Id = key }), 140);
+                Tab(button, key == s.CloakDye);
+                button.AddChild(new ColorRect
                 {
-                    Color = Color.FromHtml(kv.Value.Hex),
-                    Position = new Vector2(8, 9),
-                    Size = new Vector2(14, 14),
-                    MouseFilter = MouseFilterEnum.Ignore,
-                };
-                b.AddChild(swatch);
-                b.Pressed += () => _session.Send(PacketType.SetCloakDye, new StringIdPacket { Id = kv.Key });
-                dyeGrid.AddChild(b);
+                    Color = Color.FromHtml(dye.Hex), MouseFilter = MouseFilterEnum.Ignore,
+                    Position = new Vector2(8, 9), Size = new Vector2(14, 14)
+                });
+                grid.AddChild(button);
             }
-            _content.AddChild(dyeGrid);
+            speech.AddChild(grid);
         }
+
+        var services = Row();
+        void Service(string label, Action open)
+        {
+            var button = Button(label, open, 154, 40);
+            WuxiaTheme.StylePrimaryButton(button, Jade);
+            services.AddChild(button);
+        }
+        if (dlg.Services.Contains("heal"))
+            Service("免费喝茶回满", () => _session.Send(PacketType.HealAtNpc, new StringIdPacket { Id = NpcId }));
+        if (dlg.Services.Contains("forge") && _onOpenForge != null)
+            Service("打开百炼台", () => { CloseModal(); _onOpenForge(); });
+        if (dlg.Services.Contains("teleport") && _onOpenWorldMap != null)
+            Service("驿站传送舆图", () => { CloseModal(); _onOpenWorldMap(); });
+        if (_tabs.Count > 0) Service("看看货品", () => { _page = Page.Buy; _lastContent = null; Refresh(); });
+        services.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        services.AddChild(Button("告辞", CloseModal, 94, 40));
+        right.AddChild(services);
     }
 
-    private void BuildBuyTab(NpcDialogueDto dlg, PlayerSelfSnapshot s)
+    private void AddQuest(VBoxContainer parent, QuestDef def, QuestProgressDto quest, PlayerSelfSnapshot s)
     {
-        var filterRow = new HBoxContainer();
-        filterRow.AddThemeConstantOverride("separation", 5);
-        foreach (var (key, label) in new[] { ("all", "全部"), ("consumable", "丹药"), ("equip", "装备"), ("material", "材料") })
+        var card = Panel(Leaf, Rule, 15, 13);
+        var content = Column(8);
+        card.AddChild(content);
+        var heading = Row();
+        var ready = quest.Status == QuestStatus.Ready;
+        var available = quest.Status == QuestStatus.Available;
+        var title = Text(def.Title, 18, Pine, true, true);
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        heading.AddChild(title);
+        if (available || ready)
         {
-            var b = new Button { Text = label };
-            b.AddThemeFontSizeOverride("font_size", 10);
-            if (_buyFilter == key) WuxiaTheme.StylePrimaryButton(b);
-            b.Pressed += () => { _buyFilter = key; Refresh(); };
-            filterRow.AddChild(b);
+            var button = Button(ready ? "交付领奖" : "接取任务", () =>
+            {
+                _session.Send(ready ? PacketType.CompleteQuest : PacketType.AcceptQuest, new StringIdPacket { Id = def.Id });
+                _session.Send(PacketType.InteractNpc, new StringIdPacket { Id = NpcId });
+            }, 112, 36);
+            button.SetMeta("quest_id", def.Id);
+            button.TooltipText = def.Code;
+            if (ready) WuxiaTheme.StyleGoldButton(button);
+            else WuxiaTheme.StylePrimaryButton(button, Jade);
+            heading.AddChild(button);
         }
-        var sectCb = new CheckBox { Text = "仅本门派", ButtonPressed = _buyMySectOnly };
-        sectCb.AddThemeFontSizeOverride("font_size", 10);
-        sectCb.Toggled += on => { _buyMySectOnly = on; Refresh(); };
-        filterRow.AddChild(sectCb);
-        _content.AddChild(filterRow);
-
-        var cat = GameDataCatalog.Shared;
-        int shown = 0;
-        foreach (var itemId in dlg.ShopItemIds)
+        else heading.AddChild(Text("进行中", 14, Rust));
+        content.AddChild(heading);
+        content.AddChild(Text(def.Description, 15, wrap: true));
+        if (!available && !ready)
         {
-            if (!cat.Items.TryGetValue(itemId, out var tpl)) continue;
-            if (_buyFilter == "equip" && !tpl.Category.IsEquipment()) continue;
-            if (_buyFilter is "consumable" or "material" && tpl.Category.ToWireName() != _buyFilter) continue;
-            if (_buyMySectOnly && tpl.Category.IsEquipment() && ItemComparisonHelper.GetUnusableSectReason(tpl, s.Sect) is not null) continue;
-
-            shown++;
-            var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 6);
-            var icon = new TextureRect
+            for (var i = 0; i < def.Objectives.Count; i++)
             {
-                Texture = IsoAssetRegistry.Shared.GetItemIcon(itemId, tpl.Category.ToWireName(), s.Faction),
-                CustomMinimumSize = new Vector2(28, 28),
-                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            };
-            row.AddChild(icon);
-            var owned = 0;
-            for (int i = 0; i < s.Inventory.Count; i++)
-                if (s.Inventory[i].ItemId == itemId) owned += s.Inventory[i].Quantity;
-            var nameLbl = new Label
-            {
-                Text = $"{cat.GetItemDisplayName(itemId, s.Faction)} — {tpl.BuyPrice} 碎银  (持有 {owned})",
-                SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            };
-            nameLbl.AddThemeFontSizeOverride("font_size", 12);
-            row.AddChild(nameLbl);
-            foreach (var qty in new[] { 1, 5, 10 })
-            {
-                int capQty = qty;
-                var buyBtn = new Button { Text = $"买{qty}", Disabled = s.Gold < tpl.BuyPrice * qty };
-                buyBtn.AddThemeFontSizeOverride("font_size", 11);
-                buyBtn.Pressed += () => _session.Send(PacketType.BuyNpcItem, new BuyNpcItemPacket { NpcId = dlg.NpcId, ItemId = itemId, Quantity = capQty });
-                row.AddChild(buyBtn);
+                var target = def.Objectives[i];
+                var n = quest.Progress.GetValueOrDefault(i.ToString());
+                content.AddChild(Text($"{target.Label}   {n}/{target.Required}", 14, n >= target.Required ? Jade : Muted, wrap: true));
             }
-            _content.AddChild(row);
         }
-        if (shown == 0)
-            _content.AddChild(new Label { Text = "当前筛选下暂无货品。" });
-    }
-
-    private void BuildSellTab(PlayerSelfSnapshot s)
-    {
-        if (s.Inventory.Count == 0)
-        {
-            _content.AddChild(new Label { Text = "行囊空空，暂无可出售物品。" });
-            return;
-        }
-        var cat = GameDataCatalog.Shared;
-        foreach (var it in s.Inventory)
-        {
-            var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 6);
-            var icon = new TextureRect
-            {
-                Texture = IsoAssetRegistry.Shared.GetItemIcon(it.ItemId, it.SlotType.ToWireName(), s.Faction),
-                CustomMinimumSize = new Vector2(28, 28),
-                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            };
-            row.AddChild(icon);
-            var name = cat.GetItemDisplayName(it.ItemId, s.Faction);
-            var totalPrice = GameFormulas.ComputeItemUnitSellPrice(it) * it.Quantity;
-            var lbl = new Label
-            {
-                Text = $"{name}{(it.EnhanceLevel > 0 ? $" +{it.EnhanceLevel}" : "")} ×{it.Quantity} — {totalPrice:N0} 碎银",
-                SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            };
-            lbl.AddThemeFontSizeOverride("font_size", 12);
-            lbl.AddThemeColorOverride("font_color", WuxiaTheme.RarityColor(it.Rarity.ToWireName()));
-            row.AddChild(lbl);
-
-            if (it.Locked)
-            {
-                var lockLbl = new Label { Text = "已锁定" };
-                lockLbl.AddThemeFontSizeOverride("font_size", 11);
-                lockLbl.AddThemeColorOverride("font_color", WuxiaTheme.InkMuted);
-                row.AddChild(lockLbl);
-            }
-            else
-            {
-                bool highValue = it.Rarity >= ItemRarity.Epic;
-                bool confirming = _confirmSellUid == it.Uid;
-                var sellBtn = new Button { Text = confirming ? "确认出售" : "出售" };
-                sellBtn.AddThemeFontSizeOverride("font_size", 11);
-                if (confirming) WuxiaTheme.StyleDangerButton(sellBtn);
-                sellBtn.Pressed += () =>
-                {
-                    if (highValue && !confirming) { _confirmSellUid = it.Uid; Refresh(); return; }
-                    _confirmSellUid = null;
-                    _session.Send(PacketType.SellItem, new SellItemPacket { ItemUid = it.Uid, Quantity = it.Quantity });
-                };
-                row.AddChild(sellBtn);
-                if (confirming)
-                {
-                    var cancelBtn = new Button { Text = "取消" };
-                    cancelBtn.AddThemeFontSizeOverride("font_size", 11);
-                    cancelBtn.Pressed += () => { _confirmSellUid = null; Refresh(); };
-                    row.AddChild(cancelBtn);
-                }
-            }
-            _content.AddChild(row);
-        }
+        content.AddChild(ItemPresentation.Rewards(def, s));
+        parent.AddChild(card);
     }
 }

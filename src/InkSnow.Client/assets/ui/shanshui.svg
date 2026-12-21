@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="128" viewBox="0 0 800 64">
+<defs>
+ <linearGradient id="sky" x2=".88" y2=".3"><stop stop-color="#132a30"/><stop offset=".5" stop-color="#183238"/><stop offset=".76" stop-color="#285457"/><stop offset="1" stop-color="#10282e"/></linearGradient>
+ <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#76a395"/><stop offset="1" stop-color="#f4dda6" stop-opacity=".17"/></linearGradient>
+ <linearGradient id="fog"><stop stop-color="#152d32"/><stop offset=".46" stop-color="#152d32" stop-opacity=".12"/><stop offset=".72" stop-color="#142b31" stop-opacity=".05"/><stop offset="1" stop-color="#12282d"/></linearGradient>
+</defs>
+<path fill="url(#sky)" d="M0 0H800V64H0Z"/>
+<circle cx="518" cy="27" r="18" fill="#efd496"/>
+<path fill="url(#mist)" opacity=".6" d="M185 64L263 46 283 47 312 34 323 36 331 31 351 39 357 38 364 40 399 23 406 24 414 19 426 24 434 21 441 25 456 29 475 42 494 37 509 31 515 29 521 31 556 14 568 20 576 20 598 34 605 32 632 44 696 37 708 64Z"/>
+<path fill="#2a5351" d="M234 64L287 57 303 49 313 49 324 45 334 46 355 39 379 45 388 43 404 44 418 39 432 41 460 30 466 29 475 22 481 25 488 24 493 28 499 28 510 36 529 41 547 40 585 26 635 49 680 64Z"/>
+<path fill="none" stroke="#f3cf88" stroke-width=".65" d="M306 50L357 38 369 40 400 32 407 32 424 24 433 28 443 28 456 35 460 34 468 36 479 33 498 39 532 47 543 46 551 48 573 44M388 47L414 39 425 40 444 35 450 36M458 31L466 29 475 22 481 25 488 24 493 28 499 28 510 36 529 41M519 31L530 28 543 19 549 18 556 14 568 20 576 20 598 34"/>
+<path fill="#132f35" d="M208 64L288 45 310 51 338 46 361 50 384 46 420 53 444 48 452 49 482 56 507 50 520 51 542 42 550 43 588 24 592 26 615 14 628 20 646 19 674 34 698 30 730 32 754 64Z"/>
+<path stroke="#e3bb79" fill="none" stroke-width=".72" d="M495 53L520 51 542 42 550 43 588 24 592 26 615 14 628 20 646 19 674 34 698 30M557 44L568 42 576 37 588 34 600 26 605 26 615 14M298 54L369 61M568 50L589 43 615 41 639 31 653 32 664 28M474 41H508M522 26H549M402 47H426M544 32H562"/>
+<path fill="#f7dfab" d="M436 11q6 0 8 3 3-6 10-6-8 3-10 9-3-4-8-6m17 7q5 0 6 2 1-4 6-4-4 1-6 6-2-3-6-4m92-10q3-1 5 1 2-4 7-4-5 2-7 6-1-2-5-3"/>
+<path fill="url(#fog)" d="M0 0H800V64H0Z"/>
+<path fill="none" stroke="#e6c485" stroke-opacity=".55" stroke-width=".7" d="M0 3H800M0 61H800"/>
+</svg>

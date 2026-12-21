@@ -96,7 +96,7 @@ internal static class ItemComparisonHelper
         for (int i = 0; i < self.Inventory.Count; i++)
         {
             var it = self.Inventory[i];
-            if (!it.SlotType.IsEquipment() || it.Locked || it.EnhanceLevel > 0) continue;
+            if (!it.SlotType.IsEquipment() || it.Locked || it.EnhanceLevel > 0 || it.LegendaryAffixId != null) continue;
             if (it.Rarity > maxRarity || it.Rarity >= ItemRarity.Epic) continue;
             if (otherSectOnly)
             {

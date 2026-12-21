@@ -71,6 +71,22 @@ public static class WuxiaTheme
     private static Theme? _cachedTheme;
     public static Theme GetGlobalTheme() => _cachedTheme ??= BuildGlobalTheme();
 
+    private static Theme? _modalTheme;
+    public static Theme GetModalTheme()
+    {
+        if (_modalTheme != null) return _modalTheme;
+        var theme = BuildGlobalTheme();
+        theme.DefaultFontSize = 14;
+        theme.SetColor("font_focus_color", "Button", BambooDark);
+        theme.SetColor("font_focus_color", "CheckBox", BambooDark);
+        theme.SetStylebox("normal", "Button", MakePaperButtonStyle(Color.FromHtml("#fff9eb"), Color.FromHtml("#b49a6c"), 1, 5));
+        theme.SetStylebox("hover", "Button", MakePaperButtonStyle(Color.FromHtml("#ffeec8"), Brass, 1, 5));
+        var ring = MakePaperButtonStyle(Colors.Transparent, Brass, 1, 5);
+        ring.DrawCenter = false;
+        theme.SetStylebox("focus", "Button", ring);
+        return _modalTheme = theme;
+    }
+
     public static Theme BuildGlobalTheme()
     {
         var theme = new Theme();
@@ -133,6 +149,7 @@ public static class WuxiaTheme
         btn.AddThemeStyleboxOverride("hover", _lacquerHover);
         btn.AddThemeStyleboxOverride("pressed", _lacquerPressed);
         btn.AddThemeColorOverride("font_color", TextLight);
+        btn.AddThemeColorOverride("font_focus_color", TextLight);
         btn.AddThemeColorOverride("font_hover_color", Colors.White);
         btn.AddThemeColorOverride("font_pressed_color", GoldSoft);
     }
@@ -245,6 +262,7 @@ public static class WuxiaTheme
         btn.AddThemeStyleboxOverride("hover", styles.Hover);
         btn.AddThemeStyleboxOverride("pressed", styles.Pressed);
         btn.AddThemeColorOverride("font_color", TextLight);
+        btn.AddThemeColorOverride("font_focus_color", TextLight);
         btn.AddThemeColorOverride("font_hover_color", Colors.White);
         btn.AddThemeColorOverride("font_pressed_color", TextLight);
     }

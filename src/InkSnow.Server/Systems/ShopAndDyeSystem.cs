@@ -45,7 +45,7 @@ public static class ShopAndDyeSystem
 
     public static (bool Ok, string Message) BatchSellJunk(PlayerRuntime p, GameRepository repo)
     {
-        var junks = p.Record.Items.Where(InventoryHelper.IsJunk).ToList();
+        var junks = p.Record.Items.Where(GameFormulas.IsJunk).ToList();
         if (junks.Count == 0) return (false, "背包内无可一键售出的普通装备");
         long gain = 0;
         foreach (var it in junks)

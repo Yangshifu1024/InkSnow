@@ -27,7 +27,7 @@ public sealed partial class QuestModal : WuxiaModalBase
     };
 
     public QuestModal(GameClientSession session, Action<string> onNavigateNpc)
-        : base("江湖任务卷宗", "任", new Vector2(740, 520))
+        : base("江湖任务卷宗", "任", new Vector2(872, 622))
     {
         _session = session;
         _onNavigateNpc = onNavigateNpc;
@@ -39,8 +39,7 @@ public sealed partial class QuestModal : WuxiaModalBase
         tabRow.AddThemeConstantOverride("separation", 6);
         foreach (var (key, label) in new[] { ("current", "当前地图"), ("all", "全部"), ("main", "主线"), ("transfer", "转职"), ("bounty", "悬赏") })
         {
-            var b = new Button { Text = label };
-            b.AddThemeFontSizeOverride("font_size", 11);
+            var b = ModalUi.Button(label, width: 104);
             b.Pressed += () => { _tab = key; _confirmAbandonId = null; RefreshTabHighlight(); Refresh(); };
             _tabBtns[key] = b;
             tabRow.AddChild(b);
@@ -60,8 +59,7 @@ public sealed partial class QuestModal : WuxiaModalBase
     {
         foreach (var (k, b) in _tabBtns)
         {
-            if (k == _tab) WuxiaTheme.StylePrimaryButton(b);
-            else { b.RemoveThemeStyleboxOverride("normal"); b.RemoveThemeColorOverride("font_color"); }
+            ModalUi.Tab(b, k == _tab);
         }
     }
 
@@ -133,7 +131,6 @@ public sealed partial class QuestModal : WuxiaModalBase
 
         foreach (var (def, qp, rank, lockReason) in entries.OrderBy(e => e.SortRank).ThenBy(e => e.Def.MinLevel).ThenBy(e => e.Def.Code, StringComparer.Ordinal))
         {
-            var card = new PanelContainer();
             var border = rank switch
             {
                 0 => WuxiaTheme.Gold,
@@ -142,14 +139,17 @@ public sealed partial class QuestModal : WuxiaModalBase
                 3 => new Color(WuxiaTheme.Bamboo, 0.35f),
                 _ => new Color(WuxiaTheme.Bamboo, 0.25f),
             };
-            card.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperButtonStyle(WuxiaTheme.PaperBg, border, rank == 0 ? 2 : 1, 8));
-            var vb = new VBoxContainer();
-            vb.AddThemeConstantOverride("separation", 3);
+            var card = ModalUi.Panel(rank <= 2 ? ModalUi.Leaf : WuxiaTheme.PaperBg, border, 15, 12);
+            var vb = ModalUi.Column(7);
 
             var h = new HBoxContainer();
             h.AddThemeConstantOverride("separation", 6);
             var stLabel = qp is not null ? StatusToCn(qp.Status) : (lockReason is not null ? "未解锁" : "可接取");
-            var title = WuxiaTheme.MakeTitleLabel($"[{def.Code}] {def.Title} [{stLabel}]", 14);
+            var badge = ModalUi.Text(stLabel, 14, ModalUi.Leaf);
+            badge.AddThemeStyleboxOverride("normal", ModalUi.Surface(rank > 2 ? ModalUi.Muted : rank == 0 ? ModalUi.Rust : ModalUi.Jade, Colors.Transparent, 9, 4));
+            h.AddChild(badge);
+            var title = ModalUi.Text(def.Title, 18, ModalUi.Pine, true, true);
+            card.TooltipText = def.Code;
             title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             h.AddChild(title);
 
@@ -188,30 +188,14 @@ public sealed partial class QuestModal : WuxiaModalBase
 
             if (lockReason is not null)
             {
-                var lk = new Label { Text = $"解锁条件：{lockReason}" };
-                lk.AddThemeFontSizeOverride("font_size", 11);
-                lk.AddThemeColorOverride("font_color", WuxiaTheme.Vermilion);
-                vb.AddChild(lk);
+                vb.AddChild(ModalUi.Text(lockReason, 14, ModalUi.Rust, wrap: true));
             }
 
             var objText = string.Join("；", def.Objectives.Select((o, idx) =>
                 qp is not null ? $"{o.Label} ({qp.Progress.GetValueOrDefault(idx.ToString())}/{o.Required})" : $"{o.Label} (0/{o.Required})"));
-            var rewardParts = new List<string>();
-            if (def.RewardExp > 0) rewardParts.Add($"经验 {def.RewardExp:N0}");
-            if (def.RewardGold > 0) rewardParts.Add($"碎银 {def.RewardGold:N0}");
-            if (def.QigongPoints is > 0) rewardParts.Add($"气功点 +{def.QigongPoints}");
-            if (def.SilverCost > 0) rewardParts.Add($"需交付 {def.SilverCost} 碎银");
-            if (def.UnlockJobTier is > 0) rewardParts.Add($"解锁 {def.UnlockJobTier} 转");
-            foreach (var ri in def.RewardItems)
-                rewardParts.Add($"{cat.GetItemDisplayName(ri.ForSect(s.Sect), s.Faction)}×{ri.Count}");
-
-            var bodyLbl = new Label
-            {
-                Text = $"{def.Description}\n目标：{objText}\n奖励：{string.Join(" · ", rewardParts)}",
-                AutowrapMode = TextServer.AutowrapMode.Word,
-            };
-            bodyLbl.AddThemeFontSizeOverride("font_size", 11);
-            vb.AddChild(bodyLbl);
+            vb.AddChild(ModalUi.Text(def.Description, 15, wrap: true));
+            vb.AddChild(ModalUi.Text(objText, 14, ModalUi.Jade, wrap: true));
+            vb.AddChild(ItemPresentation.Rewards(def, s));
             card.AddChild(vb);
             _list.AddChild(card);
         }

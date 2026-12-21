@@ -10,6 +10,41 @@ namespace InkSnow.Shared.Tests;
 
 public class SharedCoreTests
 {
+    [Fact]
+    public void ShopCapacityIncludesPartialStacksButNotWornGear()
+    {
+        var potion = GameDataCatalog.Shared.Items["hp_potion_small"];
+        var blade = GameDataCatalog.Shared.Items["wood_blade"];
+        var bag = Enumerable.Range(0, GameConstants.MaxInventorySlots - 1)
+            .Select(_ => new ItemInstance { ItemId = blade.Id, SlotType = blade.Category }).ToList();
+        bag.Add(new ItemInstance { ItemId = blade.Id, SlotType = blade.Category, EquippedSlot = ItemCategory.Weapon });
+        Assert.Equal(1, GameFormulas.AvailableItemSpace(bag, blade));
+        Assert.Equal(potion.MaxStack, GameFormulas.AvailableItemSpace(bag, potion));
+        bag.Add(new ItemInstance { ItemId = potion.Id, SlotType = potion.Category, Quantity = potion.MaxStack - 2 });
+        Assert.Equal(0, GameFormulas.AvailableItemSpace(bag, blade));
+        Assert.Equal(2, GameFormulas.AvailableItemSpace(bag, potion));
+    }
+
+    [Fact]
+    public void BatchSalePreviewExcludesProtectedItems()
+    {
+        ItemInstance Gear() => new() { ItemId = "wood_blade", SlotType = ItemCategory.Weapon, Rarity = ItemRarity.Common };
+        var regular = Gear();
+        var worn = Gear();
+        worn.EquippedSlot = ItemCategory.Weapon;
+        var locked = Gear();
+        locked.Locked = true;
+        var enhanced = Gear();
+        enhanced.EnhanceLevel = 1;
+        var uncommon = Gear();
+        uncommon.Rarity = ItemRarity.Uncommon;
+        var affixed = Gear();
+        affixed.LegendaryAffixId = "bonus";
+        var herb = new ItemInstance { ItemId = "mp_potion_small", SlotType = ItemCategory.Consumable };
+        var bag = new[] { worn, locked, enhanced, uncommon, affixed, herb, regular };
+        Assert.Same(regular, Assert.Single(bag, GameFormulas.IsJunk));
+    }
+
     [Theory]
     [InlineData(1, 8, 1.0)]
     [InlineData(6, 1, 0.7)]

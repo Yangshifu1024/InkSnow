@@ -3,44 +3,38 @@ using InkSnow.Client.Net;
 using InkSnow.Client.World;
 using InkSnow.Shared.Data;
 using InkSnow.Shared.Domain;
+using InkSnow.Shared.Formulas;
 using InkSnow.Shared.Protocol;
+using static InkSnow.Client.Ui.Modals.ModalUi;
 
 namespace InkSnow.Client.Ui.Modals;
 
-/// <summary>
-/// 合并 角色面板 (基础 + 进阶武学属性) + 固定 60 格背包面板 (角标/对比/双击/批量分解) = BagWorkspaceOverlay。
-/// </summary>
 public sealed partial class CharacterAndBagModal : WuxiaModalBase
 {
     private readonly GameClientSession _session;
-    private VBoxContainer _equipList = null!;
-    private Label _statsHeaderLbl = null!;
-    private VBoxContainer _coreStatsBox = null!;
-    private VBoxContainer _martialStatsBox = null!;
-    private Label _goldLbl = null!;
-    private GridContainer _bagGrid = null!;
-    private VBoxContainer _detailBox = null!;
-    private TextureRect _previewTex = null!;
-    private Button _cloakBtn = null!;
+    private readonly VBoxContainer _equipList = Column(6);
+    private readonly VBoxContainer _coreStatsBox = Column(8);
+    private readonly VBoxContainer _martialStatsBox = Column(8);
+    private readonly Label _goldLbl = Text("", 16, Cream, true);
+    private readonly Label _identity = Text("", 14, WuxiaTheme.GoldSoft);
+    private readonly Label _capacity = Text("", 15, Muted);
+    private readonly GridContainer _bagGrid = new() { Columns = 6 };
+    private readonly VBoxContainer _detailBox = Column(9);
+    private readonly VBoxContainer _actions = Column(8);
+    private readonly HBoxContainer _tools = Row();
+    private readonly ScrollContainer _details;
+    private readonly ScrollContainer _items;
     private readonly Dictionary<string, Button> _filterBtns = new(StringComparer.Ordinal);
-    private readonly Dictionary<ItemRarity, Button> _salvageRarityBtns = new();
-    private CheckBox _otherSectCheck = null!;
-    private Label _salvagePreviewLbl = null!;
-    private Button _salvageBtn = null!;
-    private HBoxContainer _salvageConfirmRow = null!;
-    private Button _salvageConfirmBtn = null!;
-    private bool _confirmingSalvage;
-    private ItemRarity _salvageMaxRarity = ItemRarity.Common;
-    private bool _salvageOtherSectOnly;
-
+    private Button _cloakBtn = null!;
     private string? _pinnedItemUid;
     private string? _hoveredItemUid;
-    private string? _lastStatsHeader;
-    private string? _lastGoldText;
-    private int _lastBagFingerprint = int.MinValue;
-    private int _lastStatsFingerprint = int.MinValue;
-    private bool _hasBagSnapshot;
+    private int? _lastSnapshot;
+    private int _lastStatsFingerprint;
     private bool _hasStatsSnapshot;
+    private ItemRarity _salvageMaxRarity = ItemRarity.Common;
+    private bool _salvageOtherSectOnly;
+    private bool _salvaging;
+    private string _filter = "all";
     private readonly BagSlotView[] _bagSlots = new BagSlotView[GameConstants.MaxInventorySlots];
     private readonly List<ItemInstance?> _slotItems = new(GameConstants.MaxInventorySlots);
     private static readonly Dictionary<(Color Bg, Color Border, int Width), StyleBoxFlat> SlotStyleCache = new();
@@ -57,7 +51,6 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
         public required Label QtyLbl { get; init; }
         public required ColorRect PoolBg { get; init; }
         public required ColorRect PoolFill { get; init; }
-        public int SlotIndex;
         public string? BoundUid;
         public string? BoundItemId;
         public bool Occupied;
@@ -66,114 +59,209 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
         public int BoundBorderW;
     }
 
-    private string _filter = "all";
-
-    public CharacterAndBagModal(GameClientSession session)
-        : base("侠客行囊 · 经脉装备", "囊", new Vector2(960, 620))
+    public CharacterAndBagModal(GameClientSession session) : base("侠客行囊", "囊", new Vector2(1168, 692))
     {
         _session = session;
+        _details = Scroll(_detailBox);
+        _items = Scroll(_bagGrid);
     }
 
     public override void _Ready()
     {
-        var split = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        split.AddThemeConstantOverride("separation", 14);
+        HeaderTools.AddChild(_goldLbl);
+        var s = _session.Self.Value;
+        var split = Row(16);
+        split.SizeFlagsVertical = SizeFlags.ExpandFill;
         Body.AddChild(split);
-
-        // 左侧：角色预览 + 基础/进阶属性 + 披风开关 + 6 格已穿戴
-        var leftVb = new VBoxContainer { CustomMinimumSize = new Vector2(316, 0) };
-        leftVb.AddThemeConstantOverride("separation", 6);
-        split.AddChild(leftVb);
-
-        var previewRow = new HBoxContainer();
-        previewRow.AddThemeConstantOverride("separation", 8);
-        _previewTex = new TextureRect { CustomMinimumSize = new Vector2(92, 102), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
-        previewRow.AddChild(_previewTex);
-        _statsHeaderLbl = new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.Word };
-        _statsHeaderLbl.AddThemeFontSizeOverride("font_size", 12);
-        previewRow.AddChild(_statsHeaderLbl);
-        leftVb.AddChild(previewRow);
-
-        _cloakBtn = new Button { Text = "披风：已显示（点击隐藏）" };
-        _cloakBtn.AddThemeFontSizeOverride("font_size", 11);
-        _cloakBtn.Pressed += () =>
+        var left = Column(9);
+        left.CustomMinimumSize = new Vector2(293, 0);
+        split.AddChild(left);
+        var art = s == null ? null : IsoAssetRegistry.Shared.GetPortraitTexture(s.Sect, s.Gender);
+        var portrait = Portrait(art, s?.Name ?? "", "", false, _identity);
+        portrait.CustomMinimumSize = new Vector2(0, 199);
+        left.AddChild(portrait);
+        var switches = Row();
+        left.AddChild(switches);
+        var equipped = Scroll(_equipList);
+        var stats = Column(10);
+        stats.AddChild(Text("基础属性", 16, Jade, true));
+        stats.AddChild(_coreStatsBox);
+        stats.AddChild(Line());
+        stats.AddChild(Text("进阶武学", 16, Jade, true));
+        stats.AddChild(_martialStatsBox);
+        var attributes = Scroll(stats);
+        left.AddChild(equipped);
+        left.AddChild(attributes);
+        var gearTab = Button("身上装备");
+        var statsTab = Button("侠客属性");
+        gearTab.Pressed += () => ShowStats(false);
+        statsTab.Pressed += () => ShowStats(true);
+        void ShowStats(bool show)
         {
-            var s = _session.Self.Value;
-            if (s is not null) _session.Send(PacketType.SetHideCloak, new BoolTogglePacket { Enabled = !s.HideCloak });
-        };
-        leftVb.AddChild(_cloakBtn);
-
-        var statsScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 175) };
-        var statsInner = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        statsInner.AddThemeConstantOverride("separation", 4);
-        statsInner.AddChild(WuxiaTheme.MakeTitleLabel("基础属性", 13, WuxiaTheme.BambooDark));
-        _coreStatsBox = new VBoxContainer();
-        _coreStatsBox.AddThemeConstantOverride("separation", 2);
-        statsInner.AddChild(_coreStatsBox);
-        statsInner.AddChild(WuxiaTheme.MakeTitleLabel("进阶武学", 13, WuxiaTheme.CeladonDeep));
-        _martialStatsBox = new VBoxContainer();
-        _martialStatsBox.AddThemeConstantOverride("separation", 2);
-        statsInner.AddChild(_martialStatsBox);
-        statsScroll.AddChild(statsInner);
-        leftVb.AddChild(statsScroll);
-
-        leftVb.AddChild(WuxiaTheme.MakeTitleLabel("已穿戴（6 槽）", 13));
-        _equipList = new VBoxContainer();
-        _equipList.AddThemeConstantOverride("separation", 3);
-        leftVb.AddChild(_equipList);
-
-        // 右侧：筛选栏 + 固定 60 格背包 + 批量分解栏 + 富物品详情与对比卡
-        var rightVb = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        rightVb.AddThemeConstantOverride("separation", 7);
-        split.AddChild(rightVb);
-
-        var topBar = new HBoxContainer();
-        topBar.AddThemeConstantOverride("separation", 6);
-        foreach (var (key, label) in new[] { ("all", "全部"), ("equip", "装备"), ("consumable", "丹药"), ("material", "材料") })
-        {
-            var b = new Button { Text = label };
-            b.AddThemeFontSizeOverride("font_size", 11);
-            b.Pressed += () => { _filter = key; RefreshFilterHighlight(); Refresh(); };
-            _filterBtns[key] = b;
-            topBar.AddChild(b);
+            equipped.Visible = !show;
+            attributes.Visible = show;
+            Tab(gearTab, !show);
+            Tab(statsTab, show);
         }
-        RefreshFilterHighlight();
-        var sellJunkBtn = new Button { Text = "一键卖白装" };
-        sellJunkBtn.AddThemeFontSizeOverride("font_size", 11);
-        WuxiaTheme.StyleGoldButton(sellJunkBtn);
-        sellJunkBtn.Pressed += () => _session.SendEmpty(PacketType.BatchSellJunk);
-        topBar.AddChild(sellJunkBtn);
-        _goldLbl = new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right };
-        _goldLbl.AddThemeFontSizeOverride("font_size", 12);
-        topBar.AddChild(_goldLbl);
-        rightVb.AddChild(topBar);
+        gearTab.SizeFlagsHorizontal = statsTab.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        switches.AddChild(gearTab);
+        switches.AddChild(statsTab);
+        ShowStats(false);
 
-        var bagScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 290) };
-        _bagGrid = new GridContainer { Columns = 6 };
+        var middle = Column(10);
+        middle.CustomMinimumSize = new Vector2(443, 0);
+        split.AddChild(middle);
+        var top = Row(6);
+        foreach (var (key, label) in ItemPresentation.Filters)
+        {
+            var tab = Button(label, () =>
+            {
+                _filter = key;
+                _items.ScrollVertical = 0;
+                _pinnedItemUid = _hoveredItemUid = null;
+                UpdateSelection();
+            }, 66);
+            _filterBtns[key] = tab;
+            top.AddChild(tab);
+        }
+        _capacity.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _capacity.HorizontalAlignment = HorizontalAlignment.Right;
+        top.AddChild(_capacity);
+        middle.AddChild(top);
+
+        var well = Panel(Color.FromHtml("#16292d"), WuxiaTheme.Brass, 11, 11, 7);
+        well.SizeFlagsVertical = SizeFlags.ExpandFill;
+        middle.AddChild(well);
         _bagGrid.AddThemeConstantOverride("h_separation", 6);
         _bagGrid.AddThemeConstantOverride("v_separation", 6);
-        bagScroll.AddChild(_bagGrid);
-        rightVb.AddChild(bagScroll);
-
+        _bagGrid.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         BuildBagSlotPool();
-        BuildBatchSalvageBar(rightVb);
+        well.AddChild(_items);
+        middle.AddChild(_tools);
+        var hint = Text("单击选定物品    ·    双击穿戴或使用", 14, Muted);
+        hint.HorizontalAlignment = HorizontalAlignment.Center;
+        middle.AddChild(hint);
 
-        var detailPanel = new PanelContainer { CustomMinimumSize = new Vector2(0, 152) };
-        detailPanel.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperButtonStyle(WuxiaTheme.PaperMid, new Color(WuxiaTheme.Bamboo, 0.50f), 1, 8));
-        var dScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 138) };
-        _detailBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        _detailBox.AddThemeConstantOverride("separation", 5);
-        dScroll.AddChild(_detailBox);
-        detailPanel.AddChild(dScroll);
-        rightVb.AddChild(detailPanel);
-
+        var detail = Panel(Leaf, Rule, 17, 16, 7);
+        detail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        split.AddChild(detail);
+        var right = Column(10);
+        detail.AddChild(right);
+        right.AddChild(_details);
+        right.AddChild(_actions);
+        _cloakBtn = Button("", () =>
+        {
+            if (_session.Self.Value is { } self)
+                _session.Send(PacketType.SetHideCloak, new BoolTogglePacket { Enabled = !self.HideCloak });
+        });
+        left.AddChild(_cloakBtn);
         Refresh();
+    }
+
+    private void UpdateSelection()
+    {
+        if (_session.Self.Value is not { } s) return;
+        foreach (var (key, btn) in _filterBtns) Tab(btn, key == _filter);
+        var uid = _pinnedItemUid ?? _hoveredItemUid;
+        var selected = s.Inventory.FirstOrDefault(i => i.Uid == uid) ?? s.Equipped.Values.FirstOrDefault(i => i.Uid == uid);
+        if (selected == null)
+        {
+            _pinnedItemUid = _hoveredItemUid = null;
+            selected = s.Inventory.FirstOrDefault(MatchesFilter);
+        }
+        RefreshBagGrid(s, selected?.Uid);
+        ShowItem(s, selected);
+    }
+
+    public override void Refresh()
+    {
+        if (_session.Self.Value is not { } s || _cloakBtn == null) return;
+        _identity.Text = $"{GameDataCatalog.Shared.SectLabels.GetValueOrDefault(s.Sect, s.Sect)}    ·    {s.Level} 级    ·    {s.JobTier} 转";
+        _goldLbl.Text = $"碎银   {s.Gold:N0} 两";
+        _capacity.Text = $"行囊  {s.Inventory.Count} / {GameConstants.MaxInventorySlots}";
+        _cloakBtn.Text = s.HideCloak ? "显示披风" : "隐藏披风";
+        RefreshStatsPanel(s);
+        var hash = ItemPresentation.Fingerprint(s);
+        if (_lastSnapshot == hash) return;
+        _lastSnapshot = hash;
+        DismissConfirmation();
+        RefreshEquipList(s);
+        RefreshTools(s);
+        UpdateSelection();
+    }
+
+    private void RefreshTools(PlayerSelfSnapshot s)
+    {
+        Clear(_tools);
+        if (!_salvaging)
+        {
+            var sell = SellCommonButton(_session);
+            sell.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            _tools.AddChild(sell);
+            var salvage = Button("批量分解", () => { _salvaging = true; RefreshTools(s); });
+            salvage.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            _tools.AddChild(salvage);
+            return;
+        }
+        foreach (var (rarity, label) in new[] { (ItemRarity.Common, "白"), (ItemRarity.Uncommon, "≤绿"), (ItemRarity.Rare, "≤蓝") })
+        {
+            var b = Button(label, () => { _salvageMaxRarity = rarity; RefreshTools(s); });
+            Tab(b, rarity == _salvageMaxRarity);
+            _tools.AddChild(b);
+        }
+        var other = new CheckBox { Text = "仅异派", ButtonPressed = _salvageOtherSectOnly };
+        other.Toggled += on => { _salvageOtherSectOnly = on; RefreshTools(s); };
+        _tools.AddChild(other);
+        var preview = ItemComparisonHelper.ComputeBatchSalvagePreview(s, _salvageMaxRarity, _salvageOtherSectOnly);
+        var apply = Button($"分解 ({preview.Count})", () =>
+            Confirm("分解装备", $"将分解 {preview.Count} 件装备，预计获得 {preview.YieldSummary}。已锁定、已淬锋、史诗及以上装备不参与。",
+                "确认分解", () => _session.Send(PacketType.BatchSalvage, new BatchSalvagePacket
+                    { MaxRarity = _salvageMaxRarity, OtherSectOnly = _salvageOtherSectOnly })));
+        apply.Disabled = preview.Count == 0;
+        apply.TooltipText = preview.Count > 0 ? preview.YieldSummary : "没有符合条件的未锁定、未淬锋装备";
+        apply.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        WuxiaTheme.StylePrimaryButton(apply);
+        _tools.AddChild(apply);
+        _tools.AddChild(Button("返回", () => { _salvaging = false; RefreshTools(s); }));
+    }
+
+    private void RefreshEquipList(PlayerSelfSnapshot s)
+    {
+        Clear(_equipList);
+        foreach (var (slot, slotName) in new[] { ("weapon", "兵器"), ("armor", "衣甲"), ("gloves", "护腕"), ("boots", "战靴"), ("accessory", "护心玉"), ("cloak", "披风") })
+        {
+            var row = Row(4);
+            var tag = Text(slotName, 14, Muted);
+            tag.CustomMinimumSize = new Vector2(46, 0);
+            row.AddChild(tag);
+            s.Equipped.TryGetValue(slot, out var eq);
+            var button = Button(eq == null ? "未穿戴" : ItemPresentation.Name(eq, s.Faction), () =>
+            {
+                _pinnedItemUid = eq?.Uid;
+                UpdateSelection();
+            }, 0, 41);
+            button.Alignment = HorizontalAlignment.Left;
+            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            button.ClipText = true;
+            button.TooltipText = button.Text;
+            button.Disabled = eq == null;
+            if (eq != null)
+            {
+                button.Icon = IsoAssetRegistry.Shared.GetItemIcon(eq.ItemId, slot, s.Faction);
+                button.AddThemeConstantOverride("icon_max_width", 31);
+                button.AddThemeConstantOverride("h_separation", 10);
+                button.AddThemeStyleboxOverride("normal", Surface(Leaf, Rule, 10, 4));
+                button.AddThemeColorOverride("font_color", WuxiaTheme.RarityColor(eq.Rarity.ToWireName()).Darkened(0.24f));
+            }
+            row.AddChild(button);
+            _equipList.AddChild(row);
+        }
     }
 
     private void BuildBagSlotPool()
     {
-        _emptySlotStyle ??= WuxiaTheme.MakePaperButtonStyle(new Color(WuxiaTheme.PaperDeep, 0.45f), new Color(WuxiaTheme.Bamboo, 0.25f), 1, 6);
-        _emptySlotHoverStyle ??= WuxiaTheme.MakePaperButtonStyle(new Color(WuxiaTheme.PaperMid, 0.72f), new Color(WuxiaTheme.Celadon, 0.55f), 1, 6);
+        _emptySlotStyle ??= WuxiaTheme.MakePaperButtonStyle(Color.FromHtml("#21373b"), Color.FromHtml("#405354"), 1, 6);
+        _emptySlotHoverStyle ??= WuxiaTheme.MakePaperButtonStyle(Pine, new Color(WuxiaTheme.Celadon, 0.55f), 1, 6);
 
         for (int i = 0; i < _bagSlots.Length; i++)
         {
@@ -187,8 +275,8 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
 
             var iconRect = new TextureRect
             {
-                Position = new Vector2(14, 7),
-                Size = new Vector2(36, 36),
+                Position = new Vector2(11, 6),
+                Size = new Vector2(42, 42),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                 MouseFilter = MouseFilterEnum.Ignore,
@@ -197,18 +285,19 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
             btn.AddChild(iconRect);
 
             var enhanceLbl = new Label { Position = new Vector2(3, 1), Visible = false, MouseFilter = MouseFilterEnum.Ignore };
-            enhanceLbl.AddThemeFontSizeOverride("font_size", 9);
+            enhanceLbl.AddThemeFontSizeOverride("font_size", 12);
             enhanceLbl.AddThemeColorOverride("font_color", WuxiaTheme.GoldSoft);
             enhanceLbl.AddThemeColorOverride("font_outline_color", Colors.Black);
             enhanceLbl.AddThemeConstantOverride("outline_size", 2);
             btn.AddChild(enhanceLbl);
 
-            var lockLbl = new Label { Text = "🔒", Position = new Vector2(3, 35), Visible = false, MouseFilter = MouseFilterEnum.Ignore };
-            lockLbl.AddThemeFontSizeOverride("font_size", 9);
+            var lockLbl = new Label { Text = "锁", Position = new Vector2(3, 35), Visible = false, MouseFilter = MouseFilterEnum.Ignore };
+            lockLbl.AddThemeFontSizeOverride("font_size", 12);
+            lockLbl.AddThemeColorOverride("font_color", Cream);
             btn.AddChild(lockLbl);
 
             var cmpLbl = new Label { Position = new Vector2(48, 1), Visible = false, MouseFilter = MouseFilterEnum.Ignore };
-            cmpLbl.AddThemeFontSizeOverride("font_size", 10);
+            cmpLbl.AddThemeFontSizeOverride("font_size", 12);
             cmpLbl.AddThemeColorOverride("font_outline_color", Colors.Black);
             cmpLbl.AddThemeConstantOverride("outline_size", 2);
             btn.AddChild(cmpLbl);
@@ -221,7 +310,7 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
                 Visible = false,
                 MouseFilter = MouseFilterEnum.Ignore,
             };
-            qtyLbl.AddThemeFontSizeOverride("font_size", 10);
+            qtyLbl.AddThemeFontSizeOverride("font_size", 13);
             qtyLbl.AddThemeColorOverride("font_color", Colors.White);
             qtyLbl.AddThemeColorOverride("font_outline_color", Colors.Black);
             qtyLbl.AddThemeConstantOverride("outline_size", 2);
@@ -242,7 +331,6 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
                 QtyLbl = qtyLbl,
                 PoolBg = poolBg,
                 PoolFill = poolFill,
-                SlotIndex = i,
             };
 
             btn.MouseEntered += () =>
@@ -252,11 +340,11 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
                 var cur = _session.Self.Value;
                 if (cur is null) return;
                 var hit = cur.Inventory.FirstOrDefault(x => x.Uid == sv.BoundUid);
-                if (hit is not null) RefreshDetail(cur, hit, pinned: false);
-            };
-            btn.MouseExited += () =>
-            {
-                if (_hoveredItemUid == sv.BoundUid) _hoveredItemUid = null;
+                if (hit is not null)
+                {
+                    RefreshBagGrid(cur, hit.Uid);
+                    ShowItem(cur, hit);
+                }
             };
             btn.Pressed += () =>
             {
@@ -264,14 +352,13 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
                 if (cur is null) return;
                 if (string.IsNullOrEmpty(sv.BoundUid))
                 {
-                    _pinnedItemUid = null;
-                    _lastBagFingerprint = int.MinValue;
-                    Refresh();
+                    _pinnedItemUid = _hoveredItemUid = null;
+                    UpdateSelection();
                     return;
                 }
+                _hoveredItemUid = sv.BoundUid;
                 _pinnedItemUid = _pinnedItemUid == sv.BoundUid ? null : sv.BoundUid;
-                _lastBagFingerprint = int.MinValue;
-                Refresh();
+                UpdateSelection();
             };
             btn.GuiInput += ev =>
             {
@@ -279,7 +366,8 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
                 var cur = _session.Self.Value;
                 if (cur is null || string.IsNullOrEmpty(sv.BoundUid)) return;
                 var hit = cur.Inventory.FirstOrDefault(x => x.Uid == sv.BoundUid);
-                if (hit is null) return;
+                if (hit is null || !GameDataCatalog.Shared.Items.TryGetValue(hit.ItemId, out var tpl) ||
+                    ItemComparisonHelper.GetUnusableReason(tpl, cur.Sect, cur.Level) != null) return;
                 if (hit.SlotType == ItemCategory.Consumable)
                     _session.Send(PacketType.UseItem, new UseItemPacket { ItemUid = hit.Uid, Quantity = 1 });
                 else if (hit.SlotType.IsEquipment())
@@ -289,98 +377,6 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
             _bagSlots[i] = sv;
             _bagGrid.AddChild(btn);
         }
-    }
-
-    private void BuildBatchSalvageBar(VBoxContainer parent)
-    {
-        var bar = new PanelContainer();
-        var bs = WuxiaTheme.MakePaperButtonStyle(new Color(WuxiaTheme.PaperDeep, 0.72f), new Color(WuxiaTheme.Bamboo, 0.35f), 1, 6);
-        bs.ContentMarginLeft = 8; bs.ContentMarginRight = 8; bs.ContentMarginTop = 5; bs.ContentMarginBottom = 5;
-        bar.AddThemeStyleboxOverride("panel", bs);
-        var vb = new VBoxContainer();
-        vb.AddThemeConstantOverride("separation", 3);
-        bar.AddChild(vb);
-
-        var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 5);
-        foreach (var (r, lbl) in new[] { (ItemRarity.Common, "白"), (ItemRarity.Uncommon, "≤绿"), (ItemRarity.Rare, "≤蓝") })
-        {
-            var b = new Button { Text = lbl };
-            b.AddThemeFontSizeOverride("font_size", 10);
-            b.Pressed += () => { _salvageMaxRarity = r; _confirmingSalvage = false; RefreshSalvageBar(); };
-            _salvageRarityBtns[r] = b;
-            row.AddChild(b);
-        }
-
-        _otherSectCheck = new CheckBox { Text = "仅异派" };
-        _otherSectCheck.AddThemeFontSizeOverride("font_size", 10);
-        _otherSectCheck.Toggled += on => { _salvageOtherSectOnly = on; _confirmingSalvage = false; RefreshSalvageBar(); };
-        row.AddChild(_otherSectCheck);
-        row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-
-        _salvageBtn = new Button { Text = "一键分解" };
-        _salvageBtn.AddThemeFontSizeOverride("font_size", 10);
-        WuxiaTheme.StyleGoldButton(_salvageBtn);
-        _salvageBtn.Pressed += () => { _confirmingSalvage = true; RefreshSalvageBar(); };
-        row.AddChild(_salvageBtn);
-
-        _salvageConfirmRow = new HBoxContainer { Visible = false };
-        _salvageConfirmRow.AddThemeConstantOverride("separation", 4);
-        _salvageConfirmBtn = new Button { Text = "确认" };
-        _salvageConfirmBtn.AddThemeFontSizeOverride("font_size", 10);
-        WuxiaTheme.StyleDangerButton(_salvageConfirmBtn);
-        _salvageConfirmBtn.Pressed += () =>
-        {
-            _session.Send(PacketType.BatchSalvage, new BatchSalvagePacket { MaxRarity = _salvageMaxRarity, OtherSectOnly = _salvageOtherSectOnly });
-            _confirmingSalvage = false;
-            RefreshSalvageBar();
-        };
-        var cancelBtn = new Button { Text = "取消" };
-        cancelBtn.AddThemeFontSizeOverride("font_size", 10);
-        cancelBtn.Pressed += () => { _confirmingSalvage = false; RefreshSalvageBar(); };
-        _salvageConfirmRow.AddChild(_salvageConfirmBtn);
-        _salvageConfirmRow.AddChild(cancelBtn);
-        row.AddChild(_salvageConfirmRow);
-        vb.AddChild(row);
-
-        _salvagePreviewLbl = new Label { Text = "无可分解低阶装（锁/+1强化/紫橙保护）" };
-        _salvagePreviewLbl.AddThemeFontSizeOverride("font_size", 10);
-        _salvagePreviewLbl.AddThemeColorOverride("font_color", WuxiaTheme.InkMuted);
-        vb.AddChild(_salvagePreviewLbl);
-        parent.AddChild(bar);
-    }
-
-    public override void Refresh()
-    {
-        var s = _session.Self.Value;
-        if (s is null) return;
-        var sheet = IsoAssetRegistry.Shared.GetCharacterSheet(s.Sect, s.Gender, s.JobTier, s.Faction);
-        _previewTex.Texture = sheet?.GetStateFrame(0, "idle", 0);
-
-        var header = $"{s.Name}\nLv.{s.Level} · {s.JobTier}转 · {GameDataCatalog.Shared.SectLabels.GetValueOrDefault(s.Sect, s.Sect)}";
-        if (header != _lastStatsHeader) { _lastStatsHeader = header; _statsHeaderLbl.Text = header; }
-
-        var goldText = $"碎银: {s.Gold:N0}  ({s.Inventory.Count}/{GameConstants.MaxInventorySlots})";
-        if (goldText != _lastGoldText) { _lastGoldText = goldText; _goldLbl.Text = goldText; }
-        _cloakBtn.Text = s.HideCloak ? "披风：已隐藏（点击显示）" : "披风：已显示（点击隐藏）";
-
-        RefreshStatsPanel(s);
-
-        int fp = ComputeBagFingerprint(s, _filter, _pinnedItemUid);
-        if (_hasBagSnapshot && fp == _lastBagFingerprint) return;
-        _hasBagSnapshot = true;
-        _lastBagFingerprint = fp;
-
-        RefreshEquipList(s);
-        RefreshBagGrid(s);
-        RefreshSalvageBar();
-
-        var activeUid = _pinnedItemUid ?? _hoveredItemUid;
-        var sel = !string.IsNullOrEmpty(activeUid)
-            ? s.Inventory.FirstOrDefault(i => i.Uid == activeUid) ?? s.Equipped.Values.FirstOrDefault(i => i.Uid == activeUid)
-            : null;
-        if (sel is not null) RefreshDetail(s, sel, pinned: activeUid == _pinnedItemUid);
-        else ShowEmptyDetailHint();
     }
 
     private void RefreshStatsPanel(PlayerSelfSnapshot s)
@@ -418,15 +414,15 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
     private static void AddStatPairRow(VBoxContainer parent, string l1, string v1, bool h1, string l2, string v2, bool h2)
     {
         var row = new HBoxContainer();
-        row.AddThemeConstantOverride("separation", 6);
+        row.AddThemeConstantOverride("separation", 18);
         foreach (var (lbl, val, hl) in new[] { (l1, v1, h1), (l2, v2, h2) })
         {
             var box = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             var lk = new Label { Text = lbl, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            lk.AddThemeFontSizeOverride("font_size", 11);
+            lk.AddThemeFontSizeOverride("font_size", 14);
             lk.AddThemeColorOverride("font_color", WuxiaTheme.InkMuted);
             var lv = new Label { Text = val };
-            lv.AddThemeFontSizeOverride("font_size", 11);
+            lv.AddThemeFontSizeOverride("font_size", 14);
             lv.AddThemeColorOverride("font_color", hl ? WuxiaTheme.CeladonDeep : WuxiaTheme.Ink);
             box.AddChild(lk);
             box.AddChild(lv);
@@ -435,51 +431,18 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
         parent.AddChild(row);
     }
 
-    private void RefreshEquipList(PlayerSelfSnapshot s)
+    private bool MatchesFilter(ItemInstance it) => _filter switch
     {
-        foreach (var c in _equipList.GetChildren()) c.QueueFree();
-        foreach (var (slot, slotName) in new[] { ("weapon", "兵器"), ("armor", "衣甲"), ("gloves", "护腕"), ("boots", "战靴"), ("accessory", "护心玉"), ("cloak", "披风") })
-        {
-            var row = new HBoxContainer();
-            if (s.Equipped.TryGetValue(slot, out var eq))
-            {
-                var name = GameDataCatalog.Shared.GetItemDisplayName(eq.ItemId, s.Faction);
-                var btn = new Button
-                {
-                    Text = $"{slotName}: {name}{(eq.EnhanceLevel > 0 ? $" +{eq.EnhanceLevel}" : "")}",
-                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                    Alignment = HorizontalAlignment.Left,
-                };
-                btn.AddThemeFontSizeOverride("font_size", 11);
-                btn.AddThemeColorOverride("font_color", WuxiaTheme.RarityColor(eq.Rarity.ToWireName()));
-                btn.Pressed += () => { _pinnedItemUid = eq.Uid; RefreshDetail(s, eq, pinned: true); };
-                row.AddChild(btn);
-                var un = new Button { Text = "卸下" };
-                un.AddThemeFontSizeOverride("font_size", 10);
-                un.Pressed += () => _session.Send(PacketType.UnequipItem, new StringIdPacket { Id = slot });
-                row.AddChild(un);
-            }
-            else
-            {
-                var lbl = new Label { Text = $"{slotName}: （未穿戴）" };
-                lbl.AddThemeFontSizeOverride("font_size", 11);
-                lbl.AddThemeColorOverride("font_color", WuxiaTheme.InkMuted);
-                row.AddChild(lbl);
-            }
-            _equipList.AddChild(row);
-        }
-    }
+        "equip" => it.SlotType.IsEquipment(),
+        "all" => true,
+        _ => it.SlotType.ToWireName() == _filter
+    };
 
-    private void RefreshBagGrid(PlayerSelfSnapshot s)
+    private void RefreshBagGrid(PlayerSelfSnapshot s, string? selectedUid)
     {
         _slotItems.Clear();
-        for (int i = 0; i < s.Inventory.Count; i++)
-        {
-            var it = s.Inventory[i];
-            if (_filter == "equip") { if (!it.SlotType.IsEquipment()) continue; }
-            else if (_filter != "all" && it.SlotType.ToWireName() != _filter) continue;
-            _slotItems.Add(it);
-        }
+        foreach (var it in s.Inventory)
+            if (MatchesFilter(it)) _slotItems.Add(it);
 
         var cat = GameDataCatalog.Shared;
         for (int i = 0; i < _bagSlots.Length; i++)
@@ -492,6 +455,7 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
                     sv.Occupied = false;
                     sv.BoundUid = null;
                     sv.BoundItemId = null;
+                    sv.BoundBorderW = 0;
                     sv.IconRect.Visible = false;
                     sv.EnhanceLbl.Visible = false;
                     sv.LockLbl.Visible = false;
@@ -513,7 +477,7 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
             var displayName = cat.GetItemDisplayName(it.ItemId, s.Faction);
             var unusableReason = tpl is not null ? ItemComparisonHelper.GetUnusableReason(tpl, s.Sect, s.Level) : null;
             bool isUnusable = unusableReason is not null;
-            bool isPinned = it.Uid == _pinnedItemUid;
+            bool isPinned = it.Uid == selectedUid;
 
             if (it.ItemId != sv.BoundItemId)
             {
@@ -560,12 +524,12 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
             }
 
             var rarityCol = WuxiaTheme.RarityColor(it.Rarity.ToWireName());
-            var bg = isUnusable ? new Color(0.88f, 0.42f, 0.36f, 0.30f)
-                : isPinned ? Color.FromHtml("#f4dfb0")
-                : WuxiaTheme.PaperBg;
-            var border = isUnusable ? WuxiaTheme.VermilionBright
-                : isPinned ? WuxiaTheme.Gold
-                : new Color(rarityCol, 0.72f);
+            var bg = isUnusable ? Color.FromHtml("#513839")
+                : isPinned ? Color.FromHtml("#5a5034")
+                : Color.FromHtml("#273d41").Lerp(rarityCol, 0.14f);
+            var border = isPinned ? WuxiaTheme.GoldSoft
+                : isUnusable ? WuxiaTheme.VermilionBright
+                : WuxiaTheme.RarityLightColor(it.Rarity.ToWireName()).Darkened(0.32f);
             int bw = isPinned ? 2 : 1;
             if (bg != sv.BoundBg || border != sv.BoundBorder || bw != sv.BoundBorderW)
             {
@@ -578,55 +542,6 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
         }
     }
 
-    private void RefreshSalvageBar()
-    {
-        foreach (var (r, b) in _salvageRarityBtns)
-        {
-            if (r == _salvageMaxRarity) WuxiaTheme.StylePrimaryButton(b);
-            else { b.RemoveThemeStyleboxOverride("normal"); b.RemoveThemeColorOverride("font_color"); }
-        }
-        var s = _session.Self.Value;
-        if (s is null) return;
-        var preview = ItemComparisonHelper.ComputeBatchSalvagePreview(s, _salvageMaxRarity, _salvageOtherSectOnly);
-        _salvagePreviewLbl.Text = preview.Count > 0
-            ? $"预计：{preview.YieldSummary}（锁/+1强化/紫橙保护）"
-            : "无可分解低阶装（锁/+1强化/紫橙保护）";
-        _salvageBtn.Text = preview.Count > 0 ? $"一键分解 ({preview.Count})" : "一键分解";
-        _salvageBtn.Disabled = preview.Count == 0;
-        _salvageBtn.Visible = !(_confirmingSalvage && preview.Count > 0);
-        _salvageConfirmRow.Visible = _confirmingSalvage && preview.Count > 0;
-        _salvageConfirmBtn.Text = $"确认({preview.Count})";
-    }
-
-    private static int ComputeBagFingerprint(PlayerSelfSnapshot s, string filter, string? pinnedUid)
-    {
-        var h = new HashCode();
-        h.Add(filter, StringComparer.Ordinal);
-        h.Add(pinnedUid, StringComparer.Ordinal);
-        h.Add(s.Faction, StringComparer.Ordinal);
-        h.Add(s.Level);
-        h.Add(s.Equipped.Count);
-        foreach (var kv in s.Equipped)
-        {
-            h.Add(kv.Key, StringComparer.Ordinal);
-            h.Add(kv.Value.Uid, StringComparer.Ordinal);
-            h.Add(kv.Value.EnhanceLevel);
-            h.Add(kv.Value.Locked);
-        }
-        h.Add(s.Inventory.Count);
-        for (int i = 0; i < s.Inventory.Count; i++)
-        {
-            var it = s.Inventory[i];
-            h.Add(it.Uid, StringComparer.Ordinal);
-            h.Add(it.Quantity);
-            h.Add(it.EnhanceLevel);
-            h.Add(it.Locked);
-            h.Add(it.Rarity);
-            h.Add(it.PoolRemaining);
-        }
-        return h.ToHashCode();
-    }
-
     private static StyleBoxFlat GetSlotStyle(Color bg, Color border, int borderW)
     {
         var key = (bg, border, borderW);
@@ -636,15 +551,6 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
             SlotStyleCache[key] = sb;
         }
         return sb;
-    }
-
-    private void RefreshFilterHighlight()
-    {
-        foreach (var (k, b) in _filterBtns)
-        {
-            if (k == _filter) WuxiaTheme.StylePrimaryButton(b);
-            else { b.RemoveThemeStyleboxOverride("normal"); b.RemoveThemeColorOverride("font_color"); }
-        }
     }
 
     internal static string FormatAffix(Affix a) => a.Type switch

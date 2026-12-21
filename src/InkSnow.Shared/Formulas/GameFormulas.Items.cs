@@ -51,6 +51,28 @@ public static partial class GameFormulas
         return hasLock ? baseCost * 2 : baseCost;
     }
 
+    /// <summary>
+    /// 仅将“未穿戴、未锁定、未淬锋、无绝世词缀的普通装备”视为可一键出售杂物，避免误卖高价值装备。
+    /// </summary>
+    public static bool IsJunk(ItemInstance it)
+    {
+        if (it.EquippedSlot is not null || it.Locked || it.EnhanceLevel > 0 || it.LegendaryAffixId is not null)
+            return false;
+        if (!GameDataCatalog.Shared.Items.TryGetValue(it.ItemId, out var tpl)) return false;
+        return tpl.Category.IsEquipment() && it.Rarity == ItemRarity.Common;
+    }
+
+    public static long AvailableItemSpace(IEnumerable<ItemInstance> inventory, ItemTemplate tpl)
+    {
+        long capacity = (long)GameConstants.MaxInventorySlots * (tpl.Stackable ? tpl.MaxStack : 1);
+        foreach (var it in inventory)
+        {
+            if (it.EquippedSlot != null) continue;
+            capacity -= !tpl.Stackable ? 1 : it.ItemId == tpl.Id ? it.Quantity : tpl.MaxStack;
+        }
+        return System.Math.Max(0, capacity);
+    }
+
     public static long ComputeItemUnitSellPrice(ItemInstance item)
     {
         if (!GameDataCatalog.Shared.Items.TryGetValue(item.ItemId, out var tpl)) return 1;

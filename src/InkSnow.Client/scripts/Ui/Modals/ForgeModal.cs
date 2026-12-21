@@ -24,25 +24,9 @@ public sealed partial class ForgeModal : WuxiaModalBase
         h.Add(_tab);
         h.Add(_selectedUid, StringComparer.Ordinal);
         h.Add(s.Gold);
-        h.Add(s.Faction, StringComparer.Ordinal);
+        h.Add(_inheritTargetUid, StringComparer.Ordinal);
+        h.Add(ItemPresentation.Fingerprint(s));
         h.Add(_session.LastEnhanceResult.Value?.Message, StringComparer.Ordinal);
-        h.Add(s.Equipped.Count);
-        foreach (var kv in s.Equipped)
-        {
-            h.Add(kv.Value.Uid, StringComparer.Ordinal);
-            h.Add(kv.Value.EnhanceLevel);
-            h.Add(kv.Value.Blessing);
-        }
-        h.Add(s.Inventory.Count);
-        for (int i = 0; i < s.Inventory.Count; i++)
-        {
-            var it = s.Inventory[i];
-            h.Add(it.Uid, StringComparer.Ordinal);
-            h.Add(it.Quantity);
-            h.Add(it.EnhanceLevel);
-            h.Add(it.Blessing);
-            h.Add(it.Locked);
-        }
         return h.ToHashCode();
     }
     private string? _inheritTargetUid;
@@ -52,7 +36,7 @@ public sealed partial class ForgeModal : WuxiaModalBase
     private readonly Button[] _tabBtns = new Button[4];
 
     public ForgeModal(GameClientSession session)
-        : base("百炼淬锋 · 神兵工坊", "炼", new Vector2(760, 520))
+        : base("百炼淬锋 · 神兵工坊", "炼", new Vector2(944, 618))
     {
         _session = session;
     }
@@ -63,7 +47,8 @@ public sealed partial class ForgeModal : WuxiaModalBase
         tabs.AddThemeConstantOverride("separation", 8);
         foreach (var (idx, label) in new[] { (0, "淬锋强化"), (1, "0碎银无损继承"), (2, "词条重铸"), (3, "拆解/合成") })
         {
-            var b = new Button { Text = label, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            var b = ModalUi.Button(label, height: 36);
+            b.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             b.Pressed += () => { _tab = idx; RefreshTabHighlight(); Refresh(); };
             _tabBtns[idx] = b;
             tabs.AddChild(b);
@@ -75,7 +60,7 @@ public sealed partial class ForgeModal : WuxiaModalBase
         split.AddThemeConstantOverride("separation", 12);
         Body.AddChild(split);
 
-        var leftScroll = new ScrollContainer { CustomMinimumSize = new Vector2(280, 0), SizeFlagsVertical = SizeFlags.ExpandFill };
+        var leftScroll = new ScrollContainer { CustomMinimumSize = new Vector2(314, 0), SizeFlagsVertical = SizeFlags.ExpandFill };
         _itemList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _itemList.AddThemeConstantOverride("separation", 4);
         leftScroll.AddChild(_itemList);
@@ -83,7 +68,11 @@ public sealed partial class ForgeModal : WuxiaModalBase
 
         _detailBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _detailBox.AddThemeConstantOverride("separation", 10);
-        split.AddChild(_detailBox);
+        var detail = ModalUi.Panel(ModalUi.Leaf, ModalUi.Rule, 20, 15);
+        detail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _detailBox.SizeFlagsVertical = SizeFlags.ExpandFill;
+        detail.AddChild(ModalUi.Scroll(_detailBox));
+        split.AddChild(detail);
 
         _resultLbl = new Label { AutowrapMode = TextServer.AutowrapMode.Word };
         _resultLbl.AddThemeColorOverride("font_color", WuxiaTheme.CeladonDeep);
@@ -94,32 +83,38 @@ public sealed partial class ForgeModal : WuxiaModalBase
 
     public override void Refresh()
     {
-        RefreshTabHighlight();
         var s = _session.Self.Value;
         if (s is null) return;
         int fp = ComputeForgeFingerprint(s);
         if (_hasForgeSnapshot && fp == _lastForgeFingerprint) return;
         _hasForgeSnapshot = true;
         _lastForgeFingerprint = fp;
-        foreach (var c in _itemList.GetChildren()) c.QueueFree();
-        foreach (var c in _detailBox.GetChildren()) c.QueueFree();
+        ModalUi.Clear(_itemList);
+        ModalUi.Clear(_detailBox);
+        DismissConfirmation();
 
         var allEquips = s.Equipped.Values.Concat(s.Inventory.Where(i => i.SlotType.IsEquipment())).ToList();
+        if (allEquips.All(i => i.Uid != _selectedUid))
+            _selectedUid = s.Equipped.GetValueOrDefault("weapon")?.Uid ?? allEquips.FirstOrDefault()?.Uid;
         foreach (var it in allEquips)
         {
             var name = GameDataCatalog.Shared.GetItemDisplayName(it.ItemId, s.Faction);
-            var tag = it.EquippedSlot is not null ? "[穿]" : "[包]";
+            var tag = it.EquippedSlot is not null ? "穿戴  · " : "行囊  · ";
             var btn = new Button
             {
                 Text = $"{tag} {name}{(it.EnhanceLevel > 0 ? $" +{it.EnhanceLevel}" : "")}",
                 Alignment = HorizontalAlignment.Left,
             };
-            if (it.Uid == _selectedUid) WuxiaTheme.StylePrimaryButton(btn);
-            btn.Pressed += () => { _selectedUid = it.Uid; Refresh(); };
+            btn.Icon = World.IsoAssetRegistry.Shared.GetItemIcon(it.ItemId, it.SlotType.ToWireName(), s.Faction);
+            btn.AddThemeConstantOverride("icon_max_width", 35);
+            btn.AddThemeConstantOverride("h_separation", 12);
+            btn.AddThemeFontSizeOverride("font_size", 15);
+            btn.CustomMinimumSize = new Vector2(0, 49);
+            ModalUi.Tab(btn, it.Uid == _selectedUid);
+            btn.Pressed += () => { _selectedUid = it.Uid; _inheritTargetUid = null; Refresh(); };
             _itemList.AddChild(btn);
         }
 
-        if (_selectedUid is null && allEquips.Count > 0) _selectedUid = allEquips[0].Uid;
         var sel = allEquips.FirstOrDefault(i => i.Uid == _selectedUid);
         if (_session.LastEnhanceResult.Value is { } res) _resultLbl.Text = res.Message;
 
@@ -145,16 +140,17 @@ public sealed partial class ForgeModal : WuxiaModalBase
             _detailBox.AddChild(craftRow);
 
             var batchCommon = new Button { Text = "批量拆解普通(白)装备" };
-            batchCommon.Pressed += () => _session.Send(PacketType.BatchSalvage, new BatchSalvagePacket { MaxRarity = ItemRarity.Common });
+            BatchButton(batchCommon, ItemRarity.Common, s);
             var batchUnc = new Button { Text = "批量拆解精良以下(白+绿)装备" };
-            batchUnc.Pressed += () => _session.Send(PacketType.BatchSalvage, new BatchSalvagePacket { MaxRarity = ItemRarity.Uncommon });
+            BatchButton(batchUnc, ItemRarity.Uncommon, s);
             _detailBox.AddChild(batchCommon);
             _detailBox.AddChild(batchUnc);
             if (sel is not null && sel.EquippedSlot is null)
             {
                 var salOne = new Button { Text = sel.Locked ? "已锁定（请先在行囊解锁）" : "拆解当前选中背包装备", Disabled = sel.Locked };
                 WuxiaTheme.StyleDangerButton(salOne);
-                salOne.Pressed += () => _session.Send(PacketType.SalvageItem, new StringIdPacket { Id = sel.Uid });
+                salOne.Pressed += () => Confirm("拆解装备", $"拆解{ItemPresentation.Name(sel, s.Faction)}后无法恢复。", "确认拆解",
+                    () => _session.Send(PacketType.SalvageItem, new StringIdPacket { Id = sel.Uid }));
                 _detailBox.AddChild(salOne);
             }
             return;
@@ -167,7 +163,11 @@ public sealed partial class ForgeModal : WuxiaModalBase
         }
 
         var selName = GameDataCatalog.Shared.GetItemDisplayName(sel.ItemId, s.Faction);
-        _detailBox.AddChild(WuxiaTheme.MakeTitleLabel($"{selName} +{sel.EnhanceLevel}", 18));
+        var header = ModalUi.Row(14);
+        header.AddChild(ModalUi.Icon(sel.ItemId, s.Faction, 62));
+        header.AddChild(ModalUi.Text($"{selName} +{sel.EnhanceLevel}", 21, ModalUi.Pine, true));
+        _detailBox.AddChild(header);
+        _detailBox.AddChild(ModalUi.Line());
 
         if (_tab == 0)
         {
@@ -201,8 +201,8 @@ public sealed partial class ForgeModal : WuxiaModalBase
                 Text = $"属性预览：+{sel.EnhanceLevel * 6}% → +{nextLv * 6}% 基础属性{milestone}",
                 AutowrapMode = TextServer.AutowrapMode.Word,
             };
-            previewLbl.AddThemeFontSizeOverride("font_size", 11);
-            previewLbl.AddThemeColorOverride("font_color", WuxiaTheme.Azure);
+            previewLbl.AddThemeFontSizeOverride("font_size", 15);
+            previewLbl.AddThemeColorOverride("font_color", ModalUi.Jade);
             _detailBox.AddChild(previewLbl);
             AddCostRow(_detailBox, "碎银", s.Gold, step.SilverCost);
             AddCostRow(_detailBox, "淬锋石", stonesOwned, step.Stones);
@@ -211,7 +211,7 @@ public sealed partial class ForgeModal : WuxiaModalBase
 
             // 可视化金色祝福进度条
             float blessRatio = Math.Clamp(sel.Blessing / (float)GameConstants.MaxBlessing, 0f, 1f);
-            var barBg = new ColorRect { CustomMinimumSize = new Vector2(0, 20), Color = new Color(0.14f, 0.11f, 0.08f, 0.80f), ClipContents = true };
+            var barBg = new ColorRect { CustomMinimumSize = new Vector2(0, 29), Color = new Color(0.14f, 0.11f, 0.08f, 0.80f), ClipContents = true };
             var barFill = new ColorRect { Color = blessRatio >= 1f ? WuxiaTheme.GoldSoft : WuxiaTheme.Gold };
             barFill.SetAnchorsPreset(LayoutPreset.LeftWide);
             barFill.AnchorRight = blessRatio;
@@ -226,7 +226,7 @@ public sealed partial class ForgeModal : WuxiaModalBase
                 VerticalAlignment = VerticalAlignment.Center,
             };
             barLbl.SetAnchorsPreset(LayoutPreset.FullRect);
-            barLbl.AddThemeFontSizeOverride("font_size", 11);
+            barLbl.AddThemeFontSizeOverride("font_size", 14);
             barLbl.AddThemeColorOverride("font_color", Colors.White);
             barLbl.AddThemeColorOverride("font_outline_color", Colors.Black);
             barLbl.AddThemeConstantOverride("outline_size", 2);
@@ -236,28 +236,43 @@ public sealed partial class ForgeModal : WuxiaModalBase
             var enhBtn = new Button { Text = enough ? "开始淬锋" : "材料/碎银不足", CustomMinimumSize = new Vector2(0, 40), Disabled = !enough };
             WuxiaTheme.StyleGoldButton(enhBtn);
             enhBtn.Pressed += () => _session.Send(PacketType.EnhanceItem, new EnhanceItemPacket { ItemUid = sel.Uid });
+            _detailBox.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
             _detailBox.AddChild(enhBtn);
         }
         else if (_tab == 1)
         {
-            _detailBox.AddChild(new Label { Text = "选择同部位的目标装备（0 碎银 · 100% 无损继承强化与祝福值）：" });
+            _detailBox.AddChild(ModalUi.Text("选择接收淬锋等级和祝福值的同部位装备", 16, ModalUi.Pine, true));
             var candidates = allEquips.Where(x => x.Uid != sel.Uid && x.SlotType == sel.SlotType).ToList();
+            if (candidates.Count == 0 || sel.Locked || sel.EnhanceLevel == 0)
+            {
+                var hint = sel.Locked ? "请先在行囊解锁来源装备。" : sel.EnhanceLevel == 0
+                    ? "请从左侧选择已淬锋的装备作为来源。" : "没有其他同部位装备。";
+                _detailBox.AddChild(ModalUi.Text(hint, 15, ModalUi.Rust));
+                return;
+            }
+            ItemInstance? target = null;
             foreach (var c in candidates)
             {
-                var cn = GameDataCatalog.Shared.GetItemDisplayName(c.ItemId, s.Faction);
-                var cb = new Button { Text = $"{cn} +{c.EnhanceLevel}" };
-                if (c.Uid == _inheritTargetUid) WuxiaTheme.StylePrimaryButton(cb);
-                cb.Pressed += () => { _inheritTargetUid = c.Uid; Refresh(); };
+                var reason = c.Locked ? "已锁定" : c.EnhanceLevel >= sel.EnhanceLevel ? "淬锋等级不低于来源"
+                    : GameDataCatalog.Shared.Items.GetValueOrDefault(c.ItemId)?.Enhanceable != true ? "无法淬锋" : null;
+                var name = GameDataCatalog.Shared.GetItemDisplayName(c.ItemId, s.Faction);
+                var cb = ModalUi.Button($"{name} +{c.EnhanceLevel}" + (reason == null ? "" : $"   ·   {reason}"),
+                    () => { _inheritTargetUid = c.Uid; Refresh(); }, height: 42);
+                cb.Disabled = reason != null;
+                if (!cb.Disabled && c.Uid == _inheritTargetUid) target = c;
+                ModalUi.Tab(cb, c == target);
                 _detailBox.AddChild(cb);
             }
-            var goBtn = new Button { Text = "立即 0 碎银无损继承" };
+            _detailBox.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
+            var preview = target == null ? "选定目标后可查看继承结果。" :
+                $"{selName}  +{sel.EnhanceLevel} → +0\n{GameDataCatalog.Shared.GetItemDisplayName(target.ItemId, s.Faction)}  +{target.EnhanceLevel} → +{sel.EnhanceLevel}\n祝福值 {sel.Blessing} 一并转移，成功率 100%。";
+            _detailBox.AddChild(ModalUi.Text(preview, 16, ModalUi.Jade, wrap: true));
+            var goBtn = ModalUi.Button("无损继承   ·   0 碎银", height: 40);
             WuxiaTheme.StylePrimaryButton(goBtn);
-            goBtn.Disabled = _inheritTargetUid is null;
-            goBtn.Pressed += () =>
-            {
-                if (_inheritTargetUid is not null)
-                    _session.Send(PacketType.InheritEnhance, new InheritEnhancePacket { SourceItemUid = sel.Uid, TargetItemUid = _inheritTargetUid });
-            };
+            goBtn.Disabled = target == null;
+            if (target != null)
+                goBtn.Pressed += () => Confirm("确认无损继承", preview, "确认继承",
+                    () => _session.Send(PacketType.InheritEnhance, new InheritEnhancePacket { SourceItemUid = sel.Uid, TargetItemUid = target.Uid }));
             _detailBox.AddChild(goBtn);
         }
         else if (_tab == 2)
@@ -278,21 +293,31 @@ public sealed partial class ForgeModal : WuxiaModalBase
         }
     }
 
+    private void BatchButton(Button button, ItemRarity rarity, PlayerSelfSnapshot s)
+    {
+        var preview = ItemComparisonHelper.ComputeBatchSalvagePreview(s, rarity, false);
+        button.Disabled = preview.Count == 0;
+        button.Pressed += () => Confirm("批量拆解", $"将拆解 {preview.Count} 件装备，预计获得 {preview.YieldSummary}。", "确认拆解",
+            () => _session.Send(PacketType.BatchSalvage, new BatchSalvagePacket { MaxRarity = rarity }));
+    }
+
     private void RefreshTabHighlight()
     {
         for (int i = 0; i < _tabBtns.Length; i++)
         {
             if (_tabBtns[i] is null) continue;
-            if (i == _tab) WuxiaTheme.StylePrimaryButton(_tabBtns[i]);
-            else { _tabBtns[i].RemoveThemeStyleboxOverride("normal"); _tabBtns[i].RemoveThemeColorOverride("font_color"); }
+            ModalUi.Tab(_tabBtns[i], i == _tab);
         }
     }
 
     private static void AddCostRow(VBoxContainer parent, string label, long owned, long needed)
     {
         bool ok = owned >= needed;
-        var lbl = new Label { Text = $"  • {label}：{owned:N0} / {needed:N0}{(ok ? "" : "（不足）")}" };
-        lbl.AddThemeColorOverride("font_color", ok ? WuxiaTheme.CeladonDeep : WuxiaTheme.Vermilion);
-        parent.AddChild(lbl);
+        var row = ModalUi.Row();
+        var key = ModalUi.Text(label, 15, ModalUi.Muted);
+        key.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.AddChild(key);
+        row.AddChild(ModalUi.Text($"持有 {owned:N0}    /    需 {needed:N0}{(ok ? "" : "（不足）")}", 15, ok ? ModalUi.Jade : ModalUi.Rust));
+        parent.AddChild(row);
     }
 }

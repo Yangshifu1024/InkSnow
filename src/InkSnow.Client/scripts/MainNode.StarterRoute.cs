@@ -70,7 +70,7 @@ public sealed partial class MainNode
                 await Talk(accept ? def.GiverNpcId : def.TurnInFor(Quest(id), Self().Faction));
                 var action = accept ? "接取任务" : "交付领奖";
                 var button = hud.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b =>
-                    b.Text == action && b.GetParent().GetChildren().OfType<Label>().Any(l => l.Text.StartsWith($"[{id}]")));
+                    b.Text == action && b.GetMeta("quest_id", "").AsString() == id);
                 if (button == null) throw new Exception($"{id} 缺少 {action}");
                 button.EmitSignal(BaseButton.SignalName.Pressed);
                 await Until(() => accept ? Quest(id)?.Status is QuestStatus.Active or QuestStatus.Ready :
