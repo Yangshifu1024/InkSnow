@@ -1,0 +1,137 @@
+﻿{
+  "seed": 1001,
+  "meta": {
+    "name": "\u9752\u58A8\u9547 \u00B7 \u6620\u96EA\u539F",
+    "subtitle": "\u65B0\u624B\u4E3B\u57CE\u4E0E\u56DB\u5411\u9752\u91CE",
+    "theme": {
+      "skyHex": "#cceaff",
+      "groundHex": "#84b06b",
+      "accentHex": "#b9935a",
+      "foliageHex": "#4f8f4b",
+      "waterHex": "#5cb3c9"
+    },
+    "ambientLight": {
+      "tintHex": "#fff8eb",
+      "darknessAlpha": 0.02
+    }
+  },
+  "materials": {
+    "ground": "grass",
+    "path": "earth",
+    "stone": "stone",
+    "water": "creek_water"
+  },
+  "tintHex": "#ffffff",
+  "forestShadeHex": "#2f5d3a",
+  "legacyFeatures": [
+    "starter_village_wall"
+  ],
+  "maxAutoProps": 1500,
+  "scatter": {
+    "grass": {
+      "spacing": 12,
+      "chance": 0.28,
+      "assets": [
+        {
+          "key": "fern",
+          "weight": 1
+        }
+      ]
+    },
+    "sparseForest": {
+      "spacing": 9,
+      "chance": 0.65,
+      "assets": [
+        {
+          "key": "willow_tree",
+          "weight": 2
+        },
+        {
+          "key": "peach_tree",
+          "weight": 2
+        },
+        {
+          "key": "bamboo",
+          "weight": 1
+        },
+        {
+          "key": "fern",
+          "weight": 1
+        },
+        {
+          "key": "camellia_bush",
+          "weight": 1
+        }
+      ]
+    },
+    "denseForest": {
+      "edgeBand": 3,
+      "edgeSpacing": 6.5,
+      "interiorSpacing": 12,
+      "assets": [
+        {
+          "key": "willow_tree",
+          "weight": 1
+        },
+        {
+          "key": "peach_tree",
+          "weight": 1
+        },
+        {
+          "key": "bamboo",
+          "weight": 1
+        },
+        {
+          "key": "maple_tree_gold",
+          "weight": 1
+        },
+        {
+          "key": "maple_tree",
+          "weight": 1
+        },
+        {
+          "key": "oak_tree",
+          "weight": 1
+        },
+        {
+          "key": "pine_tree",
+          "weight": 1
+        }
+      ]
+    },
+    "shore": {
+      "spacing": 6,
+      "chance": 0.55,
+      "assets": [
+        {
+          "key": "reed",
+          "weight": 1
+        }
+      ]
+    },
+    "cliffEdge": {
+      "spacing": 7,
+      "chance": 0.6,
+      "assets": [
+        {
+          "key": "boulder",
+          "weight": 1
+        },
+        {
+          "key": "moss_rock",
+          "weight": 1
+        }
+      ]
+    },
+    "cliffInterior": {
+      "spacing": 32,
+      "chance": 0.9,
+      "assets": [
+        {
+          "key": "sv_cliff_mesa_nw",
+          "weight": 1
+        }
+      ]
+    }
+  }
+}
