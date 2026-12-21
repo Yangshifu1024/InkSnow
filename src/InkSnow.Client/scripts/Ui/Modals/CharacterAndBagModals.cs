@@ -20,6 +20,8 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
     private Label _detailLbl = null!;
     private HBoxContainer _detailActions = null!;
     private TextureRect _previewTex = null!;
+    private Button _cloakBtn = null!;
+    private readonly Dictionary<string, Button> _filterBtns = new(StringComparer.Ordinal);
     private string? _selectedItemUid;
     private string? _lastStatsText;
     private string? _lastGoldText;
@@ -102,13 +104,13 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
         previewRow.AddChild(_statsLbl);
         leftVb.AddChild(previewRow);
 
-        var cloakBtn = new Button { Text = "切换披风显隐" };
-        cloakBtn.Pressed += () =>
+        _cloakBtn = new Button { Text = "披风：已显示（点击隐藏）" };
+        _cloakBtn.Pressed += () =>
         {
             var s = _session.Self.Value;
             if (s is not null) _session.Send(PacketType.SetHideCloak, new BoolTogglePacket { Enabled = !s.HideCloak });
         };
-        leftVb.AddChild(cloakBtn);
+        leftVb.AddChild(_cloakBtn);
 
         leftVb.AddChild(WuxiaTheme.MakeTitleLabel("已穿戴（6 槽）", 14));
         _equipList = new VBoxContainer();
@@ -125,9 +127,11 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
         foreach (var (key, label) in new[] { ("all", "全部"), ("equip", "装备"), ("consumable", "丹药"), ("material", "材料") })
         {
             var b = new Button { Text = label };
-            b.Pressed += () => { _filter = key; Refresh(); };
+            b.Pressed += () => { _filter = key; RefreshFilterHighlight(); Refresh(); };
+            _filterBtns[key] = b;
             topBar.AddChild(b);
         }
+        RefreshFilterHighlight();
         var sellJunkBtn = new Button { Text = "一键卖白装" };
         WuxiaTheme.StyleGoldButton(sellJunkBtn);
         sellJunkBtn.Pressed += () => _session.SendEmpty(PacketType.BatchSellJunk);
@@ -178,6 +182,7 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
             _lastGoldText = goldText;
             _goldLbl.Text = goldText;
         }
+        _cloakBtn.Text = s.HideCloak ? "披风：已隐藏（点击显示）" : "披风：已显示（点击隐藏）";
 
         // 指纹节流：血/蓝/怒气/经验变动不会重建装备栏与 48 格背包
         int fp = ComputeBagFingerprint(s, _filter, _selectedItemUid);
@@ -275,7 +280,7 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
         var cat = GameDataCatalog.Shared;
         var tpl = cat.Items.GetValueOrDefault(it.ItemId);
         var name = cat.GetItemDisplayName(it.ItemId, s.Faction);
-        var affixStr = it.Affixes.Count > 0 ? " | 词条: " + string.Join("、", it.Affixes.Select(a => $"{a.Type}+{a.Value}")) : "";
+        var affixStr = it.Affixes.Count > 0 ? " | 词条: " + string.Join("、", it.Affixes.Select(FormatAffix)) : "";
         var rarityKey = it.Rarity.ToWireName();
         _detailLbl.Text = $"{name} {(it.EnhanceLevel > 0 ? $"+{it.EnhanceLevel}" : "")} [{cat.RarityLabels.GetValueOrDefault(rarityKey, rarityKey)}]{affixStr}\n{tpl?.Description ?? ""}";
         foreach (var c in _detailActions.GetChildren()) c.QueueFree();
@@ -304,4 +309,27 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
         lockBtn.Pressed += () => _session.Send(PacketType.ToggleLockItem, new StringIdPacket { Id = it.Uid });
         _detailActions.AddChild(lockBtn);
     }
+
+    private void RefreshFilterHighlight()
+    {
+        foreach (var (k, b) in _filterBtns)
+        {
+            if (k == _filter) WuxiaTheme.StylePrimaryButton(b);
+            else { b.RemoveThemeStyleboxOverride("normal"); b.RemoveThemeColorOverride("font_color"); }
+        }
+    }
+
+    internal static string FormatAffix(Affix a) => a.Type switch
+    {
+        AffixType.Atk => $"攻击 +{a.Value}",
+        AffixType.Def => $"防御 +{a.Value}",
+        AffixType.Hp => $"气血 +{a.Value}",
+        AffixType.Hit => $"命中 +{a.Value}",
+        AffixType.Dodge => $"闪避 +{a.Value}",
+        AffixType.CritRate => $"会心 +{a.Value}%",
+        AffixType.CritDmg => $"爆伤 +{a.Value}%",
+        AffixType.MoveSpeed => $"移速 +{a.Value}%",
+        AffixType.DropBonus => $"掉宝 +{a.Value}%",
+        _ => $"{a.Type} +{a.Value}",
+    };
 }

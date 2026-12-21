@@ -1,6 +1,7 @@
 using Godot;
 using InkSnow.Client.Net;
 using InkSnow.Shared.Data;
+using InkSnow.Shared.Domain;
 using InkSnow.Shared.Protocol;
 
 namespace InkSnow.Client.Ui.Modals;
@@ -71,6 +72,14 @@ public sealed partial class SocialModal : WuxiaModalBase
     private int _tab;
     private VBoxContainer _list = null!;
     private LineEdit _inputEdit = null!;
+    private readonly Button[] _tabBtns = new Button[3];
+
+    private static string RankToCn(GuildRank r) => r switch
+    {
+        GuildRank.Leader => "帮主",
+        GuildRank.Vice => "副帮主",
+        _ => "帮众",
+    };
 
     public SocialModal(GameClientSession session) : base("江湖社交 · 帮派总舵", "盟", new Vector2(680, 480)) => _session = session;
 
@@ -82,6 +91,7 @@ public sealed partial class SocialModal : WuxiaModalBase
         {
             var b = new Button { Text = l, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             b.Pressed += () => { _tab = i; _session.SendEmpty(i == 2 ? PacketType.RequestGuildList : PacketType.RequestSocialState); Refresh(); };
+            _tabBtns[i] = b;
             tabs.AddChild(b);
         }
         Body.AddChild(tabs);
@@ -116,10 +126,18 @@ public sealed partial class SocialModal : WuxiaModalBase
 
     public override void Refresh()
     {
+        for (int i = 0; i < _tabBtns.Length; i++)
+        {
+            if (i == _tab) WuxiaTheme.StylePrimaryButton(_tabBtns[i]);
+            else { _tabBtns[i].RemoveThemeStyleboxOverride("normal"); _tabBtns[i].RemoveThemeColorOverride("font_color"); }
+        }
         foreach (var c in _list.GetChildren()) c.QueueFree();
         if (_tab == 0)
         {
-            foreach (var f in _session.SocialState.Value?.Friends ?? [])
+            var friends = _session.SocialState.Value?.Friends ?? [];
+            if (friends.Count == 0)
+                _list.AddChild(new Label { Text = "江湖路远，暂未结交挚友。可在上方输入侠客名号添加。", HorizontalAlignment = HorizontalAlignment.Center });
+            foreach (var f in friends)
             {
                 var r = new HBoxContainer();
                 r.AddChild(new Label { Text = $"{f.Name}  Lv.{f.Level}  {(f.Online ? "[在线]" : "[离线]")}", SizeFlagsHorizontal = SizeFlags.ExpandFill });
@@ -131,7 +149,10 @@ public sealed partial class SocialModal : WuxiaModalBase
         }
         else if (_tab == 1)
         {
-            foreach (var b in _session.SocialState.Value?.Blacklist ?? [])
+            var blacks = _session.SocialState.Value?.Blacklist ?? [];
+            if (blacks.Count == 0)
+                _list.AddChild(new Label { Text = "当前黑名单为空，江湖一片清朗。", HorizontalAlignment = HorizontalAlignment.Center });
+            foreach (var b in blacks)
             {
                 var r = new HBoxContainer();
                 r.AddChild(new Label { Text = b.Name, SizeFlagsHorizontal = SizeFlags.ExpandFill });
@@ -159,11 +180,13 @@ public sealed partial class SocialModal : WuxiaModalBase
                 actions.AddChild(leave);
                 _list.AddChild(actions);
                 foreach (var m in g.Members)
-                    _list.AddChild(new Label { Text = $"[{m.Rank}] {m.Name} Lv.{m.Level} 贡献 {m.Contribution} {(m.Online ? "●" : "○")}" });
+                    _list.AddChild(new Label { Text = $"[{RankToCn(m.Rank)}] {m.Name} Lv.{m.Level} 贡献 {m.Contribution} {(m.Online ? "●" : "○")}" });
             }
             else
             {
                 _list.AddChild(new Label { Text = $"尚未加入帮派。可在上方输入帮派名花费 {GameConstants.GuildCreateGoldCost} 碎银创建，或加入下方帮派：" });
+                if (_session.GuildList.Value.Count == 0)
+                    _list.AddChild(new Label { Text = "（暂无可加入帮派，不如开山立派！）", HorizontalAlignment = HorizontalAlignment.Center });
                 foreach (var gs in _session.GuildList.Value)
                 {
                     var r = new HBoxContainer();
@@ -184,6 +207,7 @@ public sealed partial class EndgameModal : WuxiaModalBase
     private int _tab;
     private string _lbCat = "level";
     private VBoxContainer _list = null!;
+    private readonly Button[] _tabBtns = new Button[3];
 
     public EndgameModal(GameClientSession session) : base("江湖风云榜 · 称号 · 驿邮", "榜", new Vector2(720, 500)) => _session = session;
 
@@ -195,6 +219,7 @@ public sealed partial class EndgameModal : WuxiaModalBase
         {
             var b = new Button { Text = l, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             b.Pressed += () => { _tab = i; RequestData(); Refresh(); };
+            _tabBtns[i] = b;
             tabs.AddChild(b);
         }
         Body.AddChild(tabs);
@@ -218,18 +243,28 @@ public sealed partial class EndgameModal : WuxiaModalBase
 
     public override void Refresh()
     {
+        for (int i = 0; i < _tabBtns.Length; i++)
+        {
+            if (i == _tab) WuxiaTheme.StylePrimaryButton(_tabBtns[i]);
+            else { _tabBtns[i].RemoveThemeStyleboxOverride("normal"); _tabBtns[i].RemoveThemeColorOverride("font_color"); }
+        }
         foreach (var c in _list.GetChildren()) c.QueueFree();
         if (_tab == 0)
         {
             var catBar = new HBoxContainer();
+            catBar.AddThemeConstantOverride("separation", 6);
             foreach (var (k, l) in new[] { ("level", "等级榜"), ("enhance", "神兵榜"), ("faction", "盟主榜") })
             {
                 var b = new Button { Text = l };
+                if (k == _lbCat) WuxiaTheme.StyleGoldButton(b);
                 b.Pressed += () => { _lbCat = k; RequestData(); };
                 catBar.AddChild(b);
             }
             _list.AddChild(catBar);
-            foreach (var e in _session.Leaderboard.Value?.Entries ?? [])
+            var entries = _session.Leaderboard.Value?.Entries ?? [];
+            if (entries.Count == 0)
+                _list.AddChild(new Label { Text = "风云榜暂虚位以待，静候少侠登顶。", HorizontalAlignment = HorizontalAlignment.Center });
+            foreach (var e in entries)
                 _list.AddChild(new Label { Text = $"#{e.Rank}  {e.Name}  ({GameDataCatalog.Shared.SectLabels.GetValueOrDefault(e.Sect, e.Sect)})  —  {e.Detail}" });
         }
         else if (_tab == 1)
@@ -244,6 +279,7 @@ public sealed partial class EndgameModal : WuxiaModalBase
                 if (has)
                 {
                     var b = new Button { Text = tData?.ActiveTitle == def.Id ? "卸下" : "佩戴" };
+                    if (tData?.ActiveTitle == def.Id) WuxiaTheme.StylePrimaryButton(b);
                     b.Pressed += () => _session.Send(PacketType.EquipTitle, new StringIdPacket { Id = tData?.ActiveTitle == def.Id ? "" : def.Id });
                     r.AddChild(b);
                 }
@@ -252,7 +288,22 @@ public sealed partial class EndgameModal : WuxiaModalBase
         }
         else
         {
-            foreach (var m in _session.Mails.Value)
+            var mails = _session.Mails.Value;
+            var unclaimed = mails.Where(m => !m.Claimed).ToList();
+            if (unclaimed.Count > 0)
+            {
+                var claimAll = new Button { Text = $"一键领取全部未领驿邮（{unclaimed.Count} 封）" };
+                WuxiaTheme.StyleGoldButton(claimAll);
+                claimAll.Pressed += () =>
+                {
+                    foreach (var m in unclaimed)
+                        _session.Send(PacketType.ClaimMail, new StringIdPacket { Id = m.Id });
+                };
+                _list.AddChild(claimAll);
+            }
+            if (mails.Count == 0)
+                _list.AddChild(new Label { Text = "驿站风平浪静，暂无飞鸽来信。", HorizontalAlignment = HorizontalAlignment.Center });
+            foreach (var m in mails)
             {
                 var r = new HBoxContainer();
                 r.AddChild(new Label { Text = $"[{m.SenderName}] {m.Title} — 碎银 {m.Gold} {(m.Claimed ? "[已领]" : "")}", SizeFlagsHorizontal = SizeFlags.ExpandFill });
@@ -278,6 +329,8 @@ public sealed partial class StallModal : WuxiaModalBase
     private int _tab;
     private LineEdit _titleEdit = null!;
     private LineEdit _priceEdit = null!;
+    private HBoxContainer _stallInputRow = null!;
+    private readonly Button[] _tabBtns = new Button[2];
     private VBoxContainer _list = null!;
 
     public StallModal(GameClientSession session) : base("青墨集市 · 摆摊交易", "摊", new Vector2(680, 480)) => _session = session;
@@ -287,18 +340,20 @@ public sealed partial class StallModal : WuxiaModalBase
         var tabs = new HBoxContainer();
         var t0 = new Button { Text = "我的摊位", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var t1 = new Button { Text = "逛附近集市", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _tabBtns[0] = t0;
+        _tabBtns[1] = t1;
         t0.Pressed += () => { _tab = 0; Refresh(); };
         t1.Pressed += () => { _tab = 1; _session.SendEmpty(PacketType.RequestStallList); Refresh(); };
         tabs.AddChild(t0);
         tabs.AddChild(t1);
         Body.AddChild(tabs);
 
-        var row = new HBoxContainer();
+        _stallInputRow = new HBoxContainer();
         _titleEdit = new LineEdit { PlaceholderText = "摊位招牌（最多16字）", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _priceEdit = new LineEdit { PlaceholderText = "上架单价", CustomMinimumSize = new Vector2(100, 0), Text = "100" };
-        row.AddChild(_titleEdit);
-        row.AddChild(_priceEdit);
-        Body.AddChild(row);
+        _stallInputRow.AddChild(_titleEdit);
+        _stallInputRow.AddChild(_priceEdit);
+        Body.AddChild(_stallInputRow);
 
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         _list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -312,6 +367,12 @@ public sealed partial class StallModal : WuxiaModalBase
     {
         var s = _session.Self.Value;
         if (s is null) return;
+        for (int i = 0; i < _tabBtns.Length; i++)
+        {
+            if (i == _tab) WuxiaTheme.StylePrimaryButton(_tabBtns[i]);
+            else { _tabBtns[i].RemoveThemeStyleboxOverride("normal"); _tabBtns[i].RemoveThemeColorOverride("font_color"); }
+        }
+        _stallInputRow.Visible = _tab == 0;
         foreach (var c in _list.GetChildren()) c.QueueFree();
         if (_tab == 0)
         {
@@ -353,6 +414,8 @@ public sealed partial class StallModal : WuxiaModalBase
         }
         else
         {
+            if (_session.StallList.Value.Count == 0)
+                _list.AddChild(new Label { Text = "附近集市暂时冷清，尚未有侠客开摊。", HorizontalAlignment = HorizontalAlignment.Center });
             foreach (var st in _session.StallList.Value)
             {
                 var r = new HBoxContainer();

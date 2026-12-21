@@ -49,6 +49,7 @@ public sealed partial class ForgeModal : WuxiaModalBase
     private VBoxContainer _itemList = null!;
     private VBoxContainer _detailBox = null!;
     private Label _resultLbl = null!;
+    private readonly Button[] _tabBtns = new Button[4];
 
     public ForgeModal(GameClientSession session)
         : base("百炼淬锋 · 神兵工坊", "炼", new Vector2(760, 520))
@@ -63,9 +64,11 @@ public sealed partial class ForgeModal : WuxiaModalBase
         foreach (var (idx, label) in new[] { (0, "淬锋强化"), (1, "0碎银无损继承"), (2, "词条重铸"), (3, "拆解/合成") })
         {
             var b = new Button { Text = label, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            b.Pressed += () => { _tab = idx; Refresh(); };
+            b.Pressed += () => { _tab = idx; RefreshTabHighlight(); Refresh(); };
+            _tabBtns[idx] = b;
             tabs.AddChild(b);
         }
+        RefreshTabHighlight();
         Body.AddChild(tabs);
 
         var split = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -91,6 +94,7 @@ public sealed partial class ForgeModal : WuxiaModalBase
 
     public override void Refresh()
     {
+        RefreshTabHighlight();
         var s = _session.Self.Value;
         if (s is null) return;
         int fp = ComputeForgeFingerprint(s);
@@ -163,15 +167,46 @@ public sealed partial class ForgeModal : WuxiaModalBase
                 _detailBox.AddChild(new Label { Text = "已达 +15 巅峰淬锋！七阶神芒流光已激活。" });
                 return;
             }
+            int stonesOwned = s.Inventory.Where(i => i.ItemId == ItemIds.EnhanceStone).Sum(i => i.Quantity);
+            int ironOwned = s.Inventory.Where(i => i.ItemId == ItemIds.RefinedIron).Sum(i => i.Quantity);
+            int crystalOwned = s.Inventory.Where(i => i.ItemId == ItemIds.ColdCrystal).Sum(i => i.Quantity);
+            bool enough = s.Gold >= step.SilverCost && stonesOwned >= step.Stones && ironOwned >= step.RefinedIron && crystalOwned >= step.ColdCrystal;
+
             _detailBox.AddChild(new Label
             {
-                Text = $"目标: +{step.TargetLevel} ({step.Tier})\n基础成功率: {step.BaseChance * 100:F0}%\n消耗: 碎银 {step.SilverCost} / 淬锋石 {step.Stones}" +
-                       (step.RefinedIron > 0 ? $" / 玄铁 {step.RefinedIron}" : "") +
-                       (step.ColdCrystal > 0 ? $" / 寒玉 {step.ColdCrystal}" : "") +
-                       $"\n祝福保底: {sel.Blessing} / {GameConstants.MaxBlessing}（满 100 必成，永不碎装，+1~+5 不降级）",
+                Text = $"目标: +{step.TargetLevel} ({step.Tier})   基础成功率: {step.BaseChance * 100:F0}%",
                 AutowrapMode = TextServer.AutowrapMode.Word,
             });
-            var enhBtn = new Button { Text = "开始淬锋", CustomMinimumSize = new Vector2(0, 40) };
+            AddCostRow(_detailBox, "碎银", s.Gold, step.SilverCost);
+            AddCostRow(_detailBox, "淬锋石", stonesOwned, step.Stones);
+            if (step.RefinedIron > 0) AddCostRow(_detailBox, "精炼玄铁", ironOwned, step.RefinedIron);
+            if (step.ColdCrystal > 0) AddCostRow(_detailBox, "寒玉晶", crystalOwned, step.ColdCrystal);
+
+            // 可视化金色祝福进度条
+            float blessRatio = Math.Clamp(sel.Blessing / (float)GameConstants.MaxBlessing, 0f, 1f);
+            var barBg = new ColorRect { CustomMinimumSize = new Vector2(0, 20), Color = new Color(0.14f, 0.11f, 0.08f, 0.80f), ClipContents = true };
+            var barFill = new ColorRect { Color = blessRatio >= 1f ? WuxiaTheme.GoldSoft : WuxiaTheme.Gold };
+            barFill.SetAnchorsPreset(LayoutPreset.LeftWide);
+            barFill.AnchorRight = blessRatio;
+            barFill.OffsetLeft = barFill.OffsetRight = barFill.OffsetTop = barFill.OffsetBottom = 0;
+            barBg.AddChild(barFill);
+            var barLbl = new Label
+            {
+                Text = sel.Blessing >= GameConstants.MaxBlessing
+                    ? $"✦ 祝福圆满 ({sel.Blessing}/{GameConstants.MaxBlessing}) · 下次必成！"
+                    : $"祝福保底 {sel.Blessing} / {GameConstants.MaxBlessing}（永不碎装，+1~+5 不降级）",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            barLbl.SetAnchorsPreset(LayoutPreset.FullRect);
+            barLbl.AddThemeFontSizeOverride("font_size", 11);
+            barLbl.AddThemeColorOverride("font_color", Colors.White);
+            barLbl.AddThemeColorOverride("font_outline_color", Colors.Black);
+            barLbl.AddThemeConstantOverride("outline_size", 2);
+            barBg.AddChild(barLbl);
+            _detailBox.AddChild(barBg);
+
+            var enhBtn = new Button { Text = enough ? "开始淬锋" : "材料/碎银不足", CustomMinimumSize = new Vector2(0, 40), Disabled = !enough };
             WuxiaTheme.StyleGoldButton(enhBtn);
             enhBtn.Pressed += () => _session.Send(PacketType.EnhanceItem, new EnhanceItemPacket { ItemUid = sel.Uid });
             _detailBox.AddChild(enhBtn);
@@ -202,11 +237,29 @@ public sealed partial class ForgeModal : WuxiaModalBase
         {
             var tpl = GameDataCatalog.Shared.Items.GetValueOrDefault(sel.ItemId);
             var cost = GameFormulas.GetRerollCost(tpl?.LevelReq ?? 1, false);
-            _detailBox.AddChild(new Label { Text = $"当前词条 ({sel.Affixes.Count} 条)：\n" + string.Join("\n", sel.Affixes.Select((a, i) => $"  [{i + 1}] {a.Type} +{a.Value}")) + $"\n消耗：1 洗练石 + {cost} 碎银" });
+            _detailBox.AddChild(new Label { Text = $"当前词条 ({sel.Affixes.Count} 条)：\n" + string.Join("\n", sel.Affixes.Select((a, i) => $"  [{i + 1}] {CharacterAndBagModal.FormatAffix(a)}")) + $"\n消耗：1 洗练石 + {cost} 碎银" });
             var reBtn = new Button { Text = "重铸全部词条" };
             WuxiaTheme.StylePrimaryButton(reBtn);
             reBtn.Pressed += () => _session.Send(PacketType.RerollAffix, new RerollAffixPacket { ItemUid = sel.Uid });
             _detailBox.AddChild(reBtn);
         }
+    }
+
+    private void RefreshTabHighlight()
+    {
+        for (int i = 0; i < _tabBtns.Length; i++)
+        {
+            if (_tabBtns[i] is null) continue;
+            if (i == _tab) WuxiaTheme.StylePrimaryButton(_tabBtns[i]);
+            else { _tabBtns[i].RemoveThemeStyleboxOverride("normal"); _tabBtns[i].RemoveThemeColorOverride("font_color"); }
+        }
+    }
+
+    private static void AddCostRow(VBoxContainer parent, string label, long owned, long needed)
+    {
+        bool ok = owned >= needed;
+        var lbl = new Label { Text = $"  • {label}：{owned:N0} / {needed:N0}{(ok ? "" : "（不足）")}" };
+        lbl.AddThemeColorOverride("font_color", ok ? WuxiaTheme.CeladonDeep : WuxiaTheme.Vermilion);
+        parent.AddChild(lbl);
     }
 }

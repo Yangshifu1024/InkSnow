@@ -1,5 +1,6 @@
 using Godot;
 using InkSnow.Client.Net;
+using InkSnow.Client.World;
 using InkSnow.Shared.Data;
 using InkSnow.Shared.Domain;
 using InkSnow.Shared.Protocol;
@@ -13,6 +14,15 @@ public sealed partial class NpcModal : WuxiaModalBase
 {
     private readonly GameClientSession _session;
     private VBoxContainer _content = null!;
+
+    private static string StatusToCn(QuestStatus st) => st switch
+    {
+        QuestStatus.Available => "可接取",
+        QuestStatus.Active => "进行中",
+        QuestStatus.Ready => "可交付",
+        QuestStatus.Completed => "已完结",
+        _ => "进行中",
+    };
 
     public NpcModal(GameClientSession session) : base("江湖人物交谈", "谈", new Vector2(680, 480)) => _session = session;
 
@@ -44,7 +54,7 @@ public sealed partial class NpcModal : WuxiaModalBase
             {
                 if (!GameDataCatalog.Shared.Quests.TryGetValue(qp.QuestId, out var qd)) continue;
                 var row = new HBoxContainer();
-                row.AddChild(new Label { Text = $"[{qd.Code}] {qd.Title} ({qp.Status})", SizeFlagsHorizontal = SizeFlags.ExpandFill });
+                row.AddChild(new Label { Text = $"[{qd.Code}] {qd.Title} [{StatusToCn(qp.Status)}]", SizeFlagsHorizontal = SizeFlags.ExpandFill });
                 if (qp.Status == QuestStatus.Available)
                 {
                     var acc = new Button { Text = "接取任务" };
@@ -97,13 +107,23 @@ public sealed partial class NpcModal : WuxiaModalBase
             {
                 if (!GameDataCatalog.Shared.Items.TryGetValue(itemId, out var tpl)) continue;
                 var row = new HBoxContainer();
+                row.AddThemeConstantOverride("separation", 6);
+                var icon = new TextureRect
+                {
+                    Texture = IsoAssetRegistry.Shared.GetItemIcon(itemId, tpl.Category.ToWireName()),
+                    CustomMinimumSize = new Vector2(28, 28),
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                };
+                row.AddChild(icon);
                 row.AddChild(new Label { Text = $"{GameDataCatalog.Shared.GetItemDisplayName(itemId, s.Faction)} — {tpl.BuyPrice} 碎银", SizeFlagsHorizontal = SizeFlags.ExpandFill });
-                var buy1 = new Button { Text = "买1" };
-                buy1.Pressed += () => _session.Send(PacketType.BuyNpcItem, new BuyNpcItemPacket { NpcId = dlg.NpcId, ItemId = itemId, Quantity = 1 });
-                var buy5 = new Button { Text = "买5" };
-                buy5.Pressed += () => _session.Send(PacketType.BuyNpcItem, new BuyNpcItemPacket { NpcId = dlg.NpcId, ItemId = itemId, Quantity = 5 });
-                row.AddChild(buy1);
-                row.AddChild(buy5);
+                foreach (var qty in new[] { 1, 5, 10 })
+                {
+                    int capQty = qty;
+                    var buyBtn = new Button { Text = $"买{qty}", Disabled = s.Gold < tpl.BuyPrice * qty };
+                    buyBtn.Pressed += () => _session.Send(PacketType.BuyNpcItem, new BuyNpcItemPacket { NpcId = dlg.NpcId, ItemId = itemId, Quantity = capQty });
+                    row.AddChild(buyBtn);
+                }
                 _content.AddChild(row);
             }
         }
@@ -117,7 +137,17 @@ public sealed partial class NpcModal : WuxiaModalBase
             dyeGrid.AddThemeConstantOverride("v_separation", 6);
             foreach (var kv in GameDataCatalog.Shared.CloakDyes)
             {
-                var b = new Button { Text = kv.Value.Label };
+                bool active = kv.Key == s.CloakDye;
+                var b = new Button { Text = active ? $"      {kv.Value.Label} ✓" : $"      {kv.Value.Label}", CustomMinimumSize = new Vector2(120, 32), Alignment = HorizontalAlignment.Left };
+                if (active) WuxiaTheme.StyleGoldButton(b);
+                var swatch = new ColorRect
+                {
+                    Color = Color.FromHtml(kv.Value.Hex),
+                    Position = new Vector2(8, 9),
+                    Size = new Vector2(14, 14),
+                    MouseFilter = MouseFilterEnum.Ignore,
+                };
+                b.AddChild(swatch);
                 b.Pressed += () => _session.Send(PacketType.SetCloakDye, new StringIdPacket { Id = kv.Key });
                 dyeGrid.AddChild(b);
             }

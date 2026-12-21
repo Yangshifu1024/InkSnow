@@ -69,11 +69,24 @@ public sealed partial class PlayerInspectModal : WuxiaModalBase
         Refresh();
     }
 
+    private static string SlotToCn(string key) => key switch
+    {
+        "weapon" => "兵器",
+        "armor" => "衣甲",
+        "gloves" => "护腕",
+        "boots" => "战靴",
+        "accessory" => "护心玉",
+        "cloak" => "披风",
+        _ => key,
+    };
+
     public override void Refresh()
     {
         var p = _session.InspectedPlayer.Value;
         if (p is null) { _infoLbl.Text = "正在读取侠客资料..."; return; }
-        var eqText = string.Join("\n", p.Equipped.Select(kv => $"  [{kv.Key}] {GameDataCatalog.Shared.GetItemDisplayName(kv.Value.ItemId, p.Faction)} +{kv.Value.EnhanceLevel}"));
+        var eqText = p.Equipped.Count == 0
+            ? "  （暂未穿戴装备）"
+            : string.Join("\n", p.Equipped.Select(kv => $"  [{SlotToCn(kv.Key)}] {GameDataCatalog.Shared.GetItemDisplayName(kv.Value.ItemId, p.Faction)} +{kv.Value.EnhanceLevel}"));
         _infoLbl.Text = $"{p.Name}  Lv.{p.Level} ({p.JobTier}转 · {GameDataCatalog.Shared.SectLabels.GetValueOrDefault(p.Sect, p.Sect)})\n" +
                         $"阵营：{GameDataCatalog.Shared.FactionLabels.GetValueOrDefault(p.Faction, p.Faction)}  帮派：{p.GuildName ?? "无"}\n" +
                         $"气血：{p.Hp}/{p.MaxHp}  内力：{p.Mp}/{p.MaxMp}\n" +
@@ -113,6 +126,7 @@ public sealed partial class GmModal : WuxiaModalBase
         })
         {
             var b = new Button { Text = lbl, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            WuxiaTheme.StyleLacquerButton(b);
             b.Pressed += () => _session.Send(PacketType.GmCommand, new GmCommandPacket { Command = cmd });
             grid.AddChild(b);
         }
