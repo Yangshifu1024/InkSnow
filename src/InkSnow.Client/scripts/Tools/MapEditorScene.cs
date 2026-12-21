@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using Godot;
 using InkSnow.Client.World;
 using InkSnow.Shared.Data;
@@ -14,19 +15,23 @@ namespace InkSnow.Client.Tools;
 /// </summary>
 public sealed partial class MapEditorScene : Node2D
 {
+    private enum EditorMode { Props, Terrain, Entities }
     private enum AssetGroup { Building, Landmark, Prop }
     private sealed record AssetListItem(AssetGroup Group, string Key, float WorldUnitsWidth);
+    private sealed record UndoSnapshot(byte[] LayoutRgba, string ManualJson, string EntityJson);
 
     private sealed partial class OverlayDrawNode : Node2D
     {
         public IsoPropSpec? SelectedProp;
         public bool ShowReachability;
         public bool ShowEntities;
+        public bool ForceShowEntities;
         public string MapId = "";
         public int GridDim = 320;
         public double CellSize = 2.0;
         public double HalfExtent = 320.0;
         public List<(int Gx, int Gz)> Unreachable = [];
+        public string? SelectedEntityLabel;
 
         public override void _Draw()
         {
@@ -40,7 +45,7 @@ public sealed partial class MapEditorScene : Node2D
                 DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
             }
 
-            if (ShowEntities)
+            if (ShowEntities || ForceShowEntities)
             {
                 var cat = GameDataCatalog.Shared;
                 var font = ThemeDB.FallbackFont;
@@ -54,14 +59,38 @@ public sealed partial class MapEditorScene : Node2D
                         IsoMapRenderer.ToIso(sz.XMin, sz.ZMax),
                         IsoMapRenderer.ToIso(sz.XMin, sz.ZMin),
                     ];
-                    DrawPolyline(pts, new Color(0.98f, 0.80f, 0.08f, 0.9f), 3.0f, true);
+                    DrawPolyline(pts, new Color(0.98f, 0.80f, 0.08f, 0.92f), 3.5f, true);
+                    if (ForceShowEntities)
+                    {
+                        for (int i = 0; i < 4; i++)
+                            DrawCircle(pts[i], 10f, new Color(0.98f, 0.80f, 0.08f, 0.95f));
+                        var c = IsoMapRenderer.ToIso((sz.XMin + sz.XMax) * 0.5, (sz.ZMin + sz.ZMax) * 0.5);
+                        DrawRect(new Rect2(c - new Vector2(9, 9), new Vector2(18, 18)), new Color(0.98f, 0.80f, 0.08f, 0.95f));
+                    }
+                }
+
+                if (ForceShowEntities && cat.Maps.TryGetValue(MapId, out var mapCfg) && mapCfg.SafeZone.Radius > 0)
+                {
+                    var sPts = new Vector2[49];
+                    for (int i = 0; i < 49; i++)
+                    {
+                        double a = i * System.Math.PI * 2.0 / 48.0;
+                        sPts[i] = IsoMapRenderer.ToIso(
+                            mapCfg.SafeZone.X + System.Math.Cos(a) * mapCfg.SafeZone.Radius,
+                            mapCfg.SafeZone.Z + System.Math.Sin(a) * mapCfg.SafeZone.Radius);
+                    }
+                    DrawPolyline(sPts, new Color(0.35f, 0.95f, 0.72f, 0.92f), 3.5f, true);
+                    var sc = IsoMapRenderer.ToIso(mapCfg.SafeZone.X, mapCfg.SafeZone.Z);
+                    var sr = IsoMapRenderer.ToIso(mapCfg.SafeZone.X + mapCfg.SafeZone.Radius, mapCfg.SafeZone.Z);
+                    DrawCircle(sc, 12f, new Color(0.35f, 0.95f, 0.72f, 0.95f));
+                    DrawCircle(sr, 12f, new Color(0.20f, 0.80f, 1.0f, 0.95f));
                 }
 
                 foreach (var npc in cat.GetNpcsForMap(MapId))
                 {
                     var p = IsoMapRenderer.ToIso(npc.X, npc.Z);
-                    DrawCircle(p, 10f, new Color(0.95f, 0.25f, 0.25f, 0.95f));
-                    DrawArc(p, 11f, 0f, Mathf.Tau, 16, Colors.White, 2f, true);
+                    DrawCircle(p, 11f, new Color(0.95f, 0.25f, 0.25f, 0.95f));
+                    DrawArc(p, 12f, 0f, Mathf.Tau, 16, Colors.White, 2f, true);
                     DrawString(font, p + new Vector2(14f, 5f), npc.Name, HorizontalAlignment.Left, -1, 18, Colors.White);
                 }
             }
@@ -84,18 +113,35 @@ public sealed partial class MapEditorScene : Node2D
     private Camera2D _camera = null!;
     private Polygon2D _collisionPoly = null!;
     private ShaderMaterial _collisionMat = null!;
+    private Polygon2D _basemapPoly = null!;
+    private Polygon2D _brushPreviewPoly = null!;
+    private ShaderMaterial _brushPreviewMat = null!;
+    private Image? _brushPreviewImg;
+    private ImageTexture? _brushPreviewTex;
     private OverlayDrawNode _overlayNode = null!;
 
     // UI controls
     private CanvasLayer _uiLayer = null!;
+    private Button _btnModeProps = null!;
+    private Button _btnModeTerrain = null!;
+    private Button _btnModeEntities = null!;
+    private VBoxContainer _propsPanel = null!;
+    private VBoxContainer _terrainPanel = null!;
+    private VBoxContainer _entitiesPanel = null!;
     private LineEdit _searchEdit = null!;
     private ItemList _assetList = null!;
+    private Label _brushRadiusLabel = null!;
+    private HSlider _brushRadiusSlider = null!;
+    private Label _entityInfoLabel = null!;
     private Label _statusLabel = null!;
     private CheckBox _chkCollision = null!;
     private CheckBox _chkReach = null!;
     private CheckBox _chkEntities = null!;
+    private CheckBox _chkBasemap = null!;
+    private HSlider _basemapAlphaSlider = null!;
 
     // State
+    private EditorMode _mode = EditorMode.Props;
     private string _repoRoot = "";
     private string _mapId = "starter_village";
     private string _mapSrcDir = "";
@@ -108,13 +154,28 @@ public sealed partial class MapEditorScene : Node2D
     private BakeResult? _lastBake;
     private double _lastBakeMs;
     private bool _hasPaintedSources;
+    private bool _hasBasemap;
     private bool _dirty;
+    private bool _layoutDirty;
+    private bool _manualDirty;
+    private bool _entitiesDirty;
     private double _rebakeTimer;
     private double _pollTimer;
     private DateTime _lastLayoutMtime;
     private DateTime _lastBiomeMtime;
     private string _statusOverride = "";
     private bool _statusIsError;
+
+    // Undo / Redo (max 50 snapshots)
+    private const int MaxUndoSteps = 50;
+    private readonly List<UndoSnapshot> _undoStack = [];
+    private readonly List<UndoSnapshot> _redoStack = [];
+    private UndoSnapshot? _pendingStrokeBefore;
+
+    // Brush state
+    private byte _selectedTerrainId;
+    private int _brushRadius = 3;
+    private bool _paintingStroke;
 
     // Asset catalog
     private readonly List<AssetListItem> _allAssets = [];
@@ -131,17 +192,18 @@ public sealed partial class MapEditorScene : Node2D
     private int _framesWaited;
     private bool _selftest;
 
-    private static Shader? _collisionOverlayShader;
+    private static Shader? _maskOverlayShader;
 
-    private static Shader GetCollisionOverlayShader()
+    private static Shader GetMaskOverlayShader()
     {
-        if (_collisionOverlayShader is not null) return _collisionOverlayShader;
-        _collisionOverlayShader = new Shader
+        if (_maskOverlayShader is not null) return _maskOverlayShader;
+        _maskOverlayShader = new Shader
         {
             Code = """
                 shader_type canvas_item;
                 uniform sampler2D mask_tex : filter_nearest, repeat_disable;
                 uniform float ext = 320.0;
+                uniform float opacity = 1.0;
                 varying vec2 v_map_uv;
                 void vertex() {
                     float wx = (VERTEX.x / 28.0 + VERTEX.y / 14.0) * 0.5;
@@ -149,11 +211,12 @@ public sealed partial class MapEditorScene : Node2D
                     v_map_uv = (vec2(wx, wz) + vec2(ext)) / (2.0 * ext);
                 }
                 void fragment() {
-                    COLOR = texture(mask_tex, clamp(v_map_uv, vec2(0.0), vec2(1.0)));
+                    vec4 c = texture(mask_tex, clamp(v_map_uv, vec2(0.0), vec2(1.0)));
+                    COLOR = vec4(c.rgb, c.a * opacity);
                 }
                 """,
         };
-        return _collisionOverlayShader;
+        return _maskOverlayShader;
     }
 
     public override void _Ready()
@@ -176,15 +239,36 @@ public sealed partial class MapEditorScene : Node2D
         _renderer = new IsoMapRenderer { Name = "IsoMapRenderer" };
         AddChild(_renderer);
 
-        _collisionMat = new ShaderMaterial { Shader = GetCollisionOverlayShader() };
+        _collisionMat = new ShaderMaterial { Shader = GetMaskOverlayShader() };
         _collisionPoly = new Polygon2D
         {
             Name = "CollisionOverlay",
-            ZIndex = 70,
+            ZIndex = 64,
             Material = _collisionMat,
             Visible = false,
         };
         AddChild(_collisionPoly);
+
+        _basemapPoly = new Polygon2D
+        {
+            Name = "BasemapOverlay",
+            ZIndex = 65,
+            Visible = false,
+            Color = new Color(1f, 1f, 1f, 0.45f),
+            TextureFilter = TextureFilterEnum.Linear,
+        };
+        AddChild(_basemapPoly);
+
+        _brushPreviewMat = new ShaderMaterial { Shader = GetMaskOverlayShader() };
+        _brushPreviewMat.SetShaderParameter("opacity", 0.55f);
+        _brushPreviewPoly = new Polygon2D
+        {
+            Name = "BrushPreviewOverlay",
+            ZIndex = 66,
+            Material = _brushPreviewMat,
+            Visible = false,
+        };
+        AddChild(_brushPreviewPoly);
 
         _overlayNode = new OverlayDrawNode { Name = "EditorOverlay", ZIndex = 80, MapId = _mapId };
         AddChild(_overlayNode);
@@ -214,18 +298,22 @@ public sealed partial class MapEditorScene : Node2D
         BuildAssetCatalog();
         BuildUi();
 
+        _hasPaintedSources = TryLoadSourcesFromDisk();
+        _hasBasemap = TryLoadBasemapOverlay();
+        _chkBasemap.Disabled = !_hasBasemap;
+
         if (!string.IsNullOrEmpty(overlayArg))
         {
             var ov = overlayArg.ToLowerInvariant();
             if (ov.Contains("collision")) _chkCollision.ButtonPressed = true;
             if (ov.Contains("reach")) _chkReach.ButtonPressed = true;
             if (ov.Contains("npc") || ov.Contains("zone") || ov.Contains("entit")) _chkEntities.ButtonPressed = true;
+            if (ov.Contains("basemap") && _hasBasemap) _chkBasemap.ButtonPressed = true;
         }
 
-        // Load painted sources if present, otherwise fall back to compiled map JSON
-        _hasPaintedSources = TryLoadSourcesFromDisk();
         if (_hasPaintedSources)
         {
+            InitBrushPreviewTexture();
             RebakeInMemory(applyRender: true);
         }
         else
@@ -233,6 +321,7 @@ public sealed partial class MapEditorScene : Node2D
             _renderer.LoadMap(_mapId);
             _statusOverride = $"只读预览模式（未找到 assets/maps_src/{_mapId}/）";
         }
+        SetMode(EditorMode.Props);
         UpdateOverlayVisibility();
         UpdateStatusLabel();
 
@@ -263,11 +352,11 @@ public sealed partial class MapEditorScene : Node2D
         var panel = new PanelContainer
         {
             Position = new Vector2(10, 10),
-            Size = new Vector2(260, 620),
+            Size = new Vector2(276, 700),
         };
         var sb = new StyleBoxFlat
         {
-            BgColor = new Color(0.08f, 0.10f, 0.12f, 0.88f),
+            BgColor = new Color(0.08f, 0.10f, 0.12f, 0.90f),
             BorderColor = new Color(0.62f, 0.50f, 0.30f, 0.85f),
             BorderWidthBottom = 1,
             BorderWidthTop = 1,
@@ -294,11 +383,28 @@ public sealed partial class MapEditorScene : Node2D
         title.AddThemeColorOverride("font_color", new Color(0.96f, 0.86f, 0.62f));
         vbox.AddChild(title);
 
+        // Mode switcher buttons
+        var modeRow = new HBoxContainer();
+        modeRow.AddThemeConstantOverride("separation", 4);
+        _btnModeProps = new Button { Text = "摆件", ToggleMode = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _btnModeTerrain = new Button { Text = "地形", ToggleMode = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _btnModeEntities = new Button { Text = "实体", ToggleMode = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _btnModeProps.Pressed += () => SetMode(EditorMode.Props);
+        _btnModeTerrain.Pressed += () => SetMode(EditorMode.Terrain);
+        _btnModeEntities.Pressed += () => SetMode(EditorMode.Entities);
+        modeRow.AddChild(_btnModeProps);
+        modeRow.AddChild(_btnModeTerrain);
+        modeRow.AddChild(_btnModeEntities);
+        vbox.AddChild(modeRow);
+
+        // Props sub-panel
+        _propsPanel = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        _propsPanel.AddThemeConstantOverride("separation", 5);
         _searchEdit = new LineEdit { PlaceholderText = "搜索建筑 / 地标 / 道具..." };
         _searchEdit.TextChanged += _ => RefreshAssetList();
-        vbox.AddChild(_searchEdit);
+        _propsPanel.AddChild(_searchEdit);
 
-        _assetList = new ItemList { CustomMinimumSize = new Vector2(0, 320), SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+        _assetList = new ItemList { CustomMinimumSize = new Vector2(0, 260), SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         _assetList.ItemSelected += idx =>
         {
             int i = (int)idx;
@@ -308,7 +414,38 @@ public sealed partial class MapEditorScene : Node2D
             _overlayNode.QueueRedraw();
             UpdateStatusLabel();
         };
-        vbox.AddChild(_assetList);
+        _propsPanel.AddChild(_assetList);
+        vbox.AddChild(_propsPanel);
+
+        // Terrain brush sub-panel
+        _terrainPanel = BuildTerrainPanel();
+        vbox.AddChild(_terrainPanel);
+
+        // Entities sub-panel
+        _entitiesPanel = new VBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, Visible = false };
+        _entityInfoLabel = new Label
+        {
+            Text = "拖动红点移动 NPC\n拖动黄框中心/角柄调整刷怪区\n拖动青圆中心/边柄调整安全区",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        _entityInfoLabel.AddThemeFontSizeOverride("font_size", 12);
+        _entitiesPanel.AddChild(_entityInfoLabel);
+        vbox.AddChild(_entitiesPanel);
+
+        // Overlays
+        _chkBasemap = new CheckBox { Text = "底图叠加 (B)" };
+        _chkBasemap.Toggled += _ => UpdateOverlayVisibility();
+        vbox.AddChild(_chkBasemap);
+
+        var alphaRow = new HBoxContainer();
+        alphaRow.AddChild(new Label { Text = "底图透明" });
+        _basemapAlphaSlider = new HSlider { MinValue = 0.0, MaxValue = 1.0, Step = 0.02, Value = 0.45, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        _basemapAlphaSlider.ValueChanged += v =>
+        {
+            _basemapPoly.Color = new Color(1f, 1f, 1f, (float)v);
+        };
+        alphaRow.AddChild(_basemapAlphaSlider);
+        vbox.AddChild(alphaRow);
 
         _chkCollision = new CheckBox { Text = "碰撞叠加 (红=阻挡, 蓝=水)" };
         _chkCollision.Toggled += _ => UpdateOverlayVisibility();
@@ -325,14 +462,14 @@ public sealed partial class MapEditorScene : Node2D
         _statusLabel = new Label
         {
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            CustomMinimumSize = new Vector2(0, 72),
+            CustomMinimumSize = new Vector2(0, 76),
         };
         _statusLabel.AddThemeFontSizeOverride("font_size", 12);
         vbox.AddChild(_statusLabel);
 
         var hint = new Label
         {
-            Text = "左键放置/选中拖动 | 右键自动物加排除区\nDelete删 | F翻 | [/]缩放 | Ctrl+S保存 | Esc取消",
+            Text = "Tab切模式 | B底图 | [/]缩放或画笔\nCtrl+Z撤销 | Ctrl+S保存 | Esc取消",
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
         hint.AddThemeFontSizeOverride("font_size", 11);
@@ -340,6 +477,21 @@ public sealed partial class MapEditorScene : Node2D
         vbox.AddChild(hint);
 
         RefreshAssetList();
+    }
+
+    private void SetMode(EditorMode mode)
+    {
+        _mode = mode;
+        _btnModeProps.ButtonPressed = mode == EditorMode.Props;
+        _btnModeTerrain.ButtonPressed = mode == EditorMode.Terrain;
+        _btnModeEntities.ButtonPressed = mode == EditorMode.Entities;
+        _propsPanel.Visible = mode == EditorMode.Props;
+        _terrainPanel.Visible = mode == EditorMode.Terrain;
+        _entitiesPanel.Visible = mode == EditorMode.Entities;
+        _brushPreviewPoly.Visible = mode == EditorMode.Terrain && _hasPaintedSources;
+        _overlayNode.ForceShowEntities = mode == EditorMode.Entities;
+        _overlayNode.QueueRedraw();
+        UpdateStatusLabel();
     }
 
     private void RefreshAssetList()
@@ -359,6 +511,44 @@ public sealed partial class MapEditorScene : Node2D
             };
             _filteredAssets.Add(item);
             _assetList.AddItem($"{prefix}{item.Key}");
+        }
+    }
+
+    private bool TryLoadBasemapOverlay()
+    {
+        var pngPath = Path.Combine(_mapSrcDir, "basemap.png");
+        var jsonPath = Path.Combine(_mapSrcDir, "basemap.json");
+        if (!File.Exists(pngPath) || !File.Exists(jsonPath)) return false;
+        try
+        {
+            var meta = JsonSerializer.Deserialize<BasemapMeta>(File.ReadAllText(jsonPath, Encoding.UTF8), GameDataCatalog.JsonOpts);
+            if (meta is null || meta.Width <= 0 || meta.Height <= 0) return false;
+            var img = Image.LoadFromFile(pngPath);
+            if (img is null) return false;
+            var tex = ImageTexture.CreateFromImage(img);
+            float ext = (float)(GameDataCatalog.Shared.Maps.TryGetValue(_mapId, out var cfg) ? cfg.HalfExtent : 320.0);
+            _basemapPoly.Texture = tex;
+            _basemapPoly.Polygon =
+            [
+                IsoMapRenderer.ToIso(-ext, -ext),
+                IsoMapRenderer.ToIso(ext, -ext),
+                IsoMapRenderer.ToIso(ext, ext),
+                IsoMapRenderer.ToIso(-ext, ext),
+            ];
+            _basemapPoly.UV =
+            [
+                new Vector2(meta.Top[0], meta.Top[1]),
+                new Vector2(meta.Right[0], meta.Right[1]),
+                new Vector2(meta.Bottom[0], meta.Bottom[1]),
+                new Vector2(meta.Left[0], meta.Left[1]),
+            ];
+            _basemapPoly.Color = new Color(1f, 1f, 1f, (float)_basemapAlphaSlider.Value);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            GD.PrintErr($"[MapEditorScene] Failed to load basemap overlay: {ex.Message}");
+            return false;
         }
     }
 
@@ -391,21 +581,39 @@ public sealed partial class MapEditorScene : Node2D
 
         var lmt = File.GetLastWriteTimeUtc(layoutPath);
         var bmt = File.GetLastWriteTimeUtc(biomePath);
-        if (lmt == _lastLayoutMtime && bmt == _lastBiomeMtime) return false;
+        bool layoutChanged = lmt != _lastLayoutMtime;
+        bool biomeChanged = bmt != _lastBiomeMtime;
+        if (!layoutChanged && !biomeChanged) return false;
+
+        if (layoutChanged && _layoutDirty)
+        {
+            _statusOverride = "草图有未保存修改，外部更新已暂停";
+            _statusIsError = false;
+            UpdateStatusLabel();
+            layoutChanged = false;
+        }
+        if (!layoutChanged && !biomeChanged) return false;
 
         try
         {
-            var img = Image.LoadFromFile(layoutPath);
-            if (img is not null)
+            if (layoutChanged)
             {
-                img.Convert(Image.Format.Rgba8);
-                _layoutW = img.GetWidth();
-                _layoutH = img.GetHeight();
-                _layoutRgba = img.GetData();
+                var img = Image.LoadFromFile(layoutPath);
+                if (img is not null)
+                {
+                    img.Convert(Image.Format.Rgba8);
+                    _layoutW = img.GetWidth();
+                    _layoutH = img.GetHeight();
+                    _layoutRgba = img.GetData();
+                    SyncBrushPreviewFromLayout();
+                }
+                _lastLayoutMtime = lmt;
             }
-            _biome = MapBakeWriter.LoadBiome(biomePath);
-            _lastLayoutMtime = lmt;
-            _lastBiomeMtime = bmt;
+            if (biomeChanged)
+            {
+                _biome = MapBakeWriter.LoadBiome(biomePath);
+                _lastBiomeMtime = bmt;
+            }
             _statusOverride = "检测到草图/biome 更新，已热重载";
             _statusIsError = false;
             return true;
@@ -463,28 +671,32 @@ public sealed partial class MapEditorScene : Node2D
                 rgba[o] = 230;
                 rgba[o + 1] = 40;
                 rgba[o + 2] = 40;
-                rgba[o + 3] = 89; // ~0.35
+                rgba[o + 3] = 89;
             }
             else if ((f & IsoCellFlag.Water) != 0)
             {
                 rgba[o] = 40;
                 rgba[o + 1] = 140;
                 rgba[o + 2] = 240;
-                rgba[o + 3] = 64; // ~0.25
+                rgba[o + 3] = 64;
             }
         }
         var img = Image.CreateFromData(dim, dim, false, Image.Format.Rgba8, rgba);
         var tex = ImageTexture.CreateFromImage(img);
         float ext = (float)bake.MapData.HalfExtent;
-        _collisionPoly.Polygon =
+        Vector2[] diamond =
         [
             IsoMapRenderer.ToIso(-ext, -ext),
             IsoMapRenderer.ToIso(ext, -ext),
             IsoMapRenderer.ToIso(ext, ext),
             IsoMapRenderer.ToIso(-ext, ext),
         ];
+        _collisionPoly.Polygon = diamond;
         _collisionMat.SetShaderParameter("mask_tex", tex);
         _collisionMat.SetShaderParameter("ext", ext);
+
+        _brushPreviewPoly.Polygon = diamond;
+        _brushPreviewMat.SetShaderParameter("ext", ext);
 
         _overlayNode.GridDim = dim;
         _overlayNode.CellSize = bake.MapData.CellSize;
@@ -497,6 +709,7 @@ public sealed partial class MapEditorScene : Node2D
     private void UpdateOverlayVisibility()
     {
         _collisionPoly.Visible = _chkCollision.ButtonPressed;
+        _basemapPoly.Visible = _chkBasemap.ButtonPressed && _hasBasemap;
         _overlayNode.ShowReachability = _chkReach.ButtonPressed;
         _overlayNode.ShowEntities = _chkEntities.ButtonPressed;
         _overlayNode.QueueRedraw();
@@ -504,13 +717,29 @@ public sealed partial class MapEditorScene : Node2D
 
     private void UpdateStatusLabel()
     {
+        if (_statusLabel is null) return;
         int manCount = _lastBake?.Report.ManualProps ?? _manual.Props.Count;
         int autoCount = _lastBake?.Report.AutoProps ?? 0;
         int errCount = _lastBake?.Report.Errors.Count ?? 0;
+        string modeName = _mode switch { EditorMode.Terrain => "地形", EditorMode.Entities => "实体", _ => "摆件" };
         string dirtyStr = _dirty ? " [未保存*]" : "";
-        string modeStr = _placingAsset is not null ? $"\n放置模式: {_placingAsset.Key}" :
-            _selectedProp is not null ? $"\n选中: {_selectedProp.Id} (Scale={_selectedProp.Scale ?? 1.0:F2})" : "";
-        var txt = $"manual={manCount} auto={autoCount} err={errCount} ({_lastBakeMs:F0}ms){dirtyStr}{modeStr}";
+        string extra = "";
+        if (_mode == EditorMode.Props)
+        {
+            extra = _placingAsset is not null ? $"\n放置: {_placingAsset.Key}" :
+                _selectedProp is not null ? $"\n选中: {_selectedProp.Id} (Scale={_selectedProp.Scale ?? 1.0:F2})" : "";
+        }
+        else if (_mode == EditorMode.Terrain)
+        {
+            var entry = _palette.FirstOrDefault(e => e.Id == _selectedTerrainId);
+            extra = $"\n画笔: {entry?.Name ?? _selectedTerrainId.ToString()} (R={_brushRadius})";
+        }
+        else if (!string.IsNullOrEmpty(_overlayNode.SelectedEntityLabel))
+        {
+            extra = $"\n{_overlayNode.SelectedEntityLabel}";
+        }
+
+        var txt = $"[{modeName}] manual={manCount} auto={autoCount} err={errCount} ({_lastBakeMs:F0}ms){dirtyStr}{extra}";
         if (!string.IsNullOrEmpty(_statusOverride)) txt += $"\n{_statusOverride}";
         _statusLabel.Text = txt;
         _statusLabel.AddThemeColorOverride("font_color", _statusIsError ? new Color(1f, 0.45f, 0.45f) : new Color(0.86f, 0.94f, 0.86f));
@@ -523,26 +752,85 @@ public sealed partial class MapEditorScene : Node2D
         UpdateStatusLabel();
     }
 
+    private UndoSnapshot CaptureSnapshot() =>
+        new((byte[])_layoutRgba.Clone(), MapBakeWriter.SerializeManual(_manual), CaptureEntityJson());
+
+    private void PushUndo(UndoSnapshot snap)
+    {
+        _undoStack.Add(snap);
+        if (_undoStack.Count > MaxUndoSteps)
+            _undoStack.RemoveAt(0);
+        _redoStack.Clear();
+    }
+
+    private void ApplySnapshot(UndoSnapshot snap)
+    {
+        Buffer.BlockCopy(snap.LayoutRgba, 0, _layoutRgba, 0, System.Math.Min(_layoutRgba.Length, snap.LayoutRgba.Length));
+        SyncBrushPreviewFromLayout();
+        _manual = JsonSerializer.Deserialize<ManualSpec>(snap.ManualJson, GameDataCatalog.JsonOpts) ?? new ManualSpec();
+        ApplyEntityJson(snap.EntityJson);
+        _selectedProp = null;
+        _overlayNode.SelectedProp = null;
+        _dirty = true;
+        _layoutDirty = true;
+        _manualDirty = true;
+        RebakeInMemory(applyRender: true);
+    }
+
+    private void PerformUndo()
+    {
+        if (_undoStack.Count == 0) return;
+        _redoStack.Add(CaptureSnapshot());
+        var snap = _undoStack[^1];
+        _undoStack.RemoveAt(_undoStack.Count - 1);
+        ApplySnapshot(snap);
+        _statusOverride = "已撤销";
+        UpdateStatusLabel();
+    }
+
+    private void PerformRedo()
+    {
+        if (_redoStack.Count == 0) return;
+        _undoStack.Add(CaptureSnapshot());
+        var snap = _redoStack[^1];
+        _redoStack.RemoveAt(_redoStack.Count - 1);
+        ApplySnapshot(snap);
+        _statusOverride = "已重做";
+        UpdateStatusLabel();
+    }
+
     private void SaveAll()
     {
         if (!_hasPaintedSources) return;
-        // Always persist manual.json
-        var manualPath = Path.Combine(_mapSrcDir, "manual.json");
-        File.WriteAllText(manualPath, MapBakeWriter.SerializeManual(_manual), Encoding.UTF8);
-
-        // Ensure fresh bake
         RebakeInMemory(applyRender: true);
         if (_lastBake is null || !_lastBake.Report.Ok)
         {
-            _statusOverride = "manual.json 已保存，但存在烘焙错误，未写入地图 JSON";
+            _statusOverride = "存在烘焙错误，未写入任何文件";
             _statusIsError = true;
             UpdateStatusLabel();
             return;
         }
 
+        if (_entitiesDirty)
+            SaveEntitiesToWorldJson();
+
+        if (_layoutDirty)
+        {
+            var layoutPath = Path.Combine(_mapSrcDir, "layout.png");
+            var img = Image.CreateFromData(_layoutW, _layoutH, false, Image.Format.Rgba8, _layoutRgba);
+            img.SavePng(layoutPath);
+            _lastLayoutMtime = File.GetLastWriteTimeUtc(layoutPath);
+            _layoutDirty = false;
+        }
+
+        var manualPath = Path.Combine(_mapSrcDir, "manual.json");
+        File.WriteAllText(manualPath, MapBakeWriter.SerializeManual(_manual), Encoding.UTF8);
+        _manualDirty = false;
+
         MapBakeWriter.WriteOutputs(_repoRoot, _mapId, _lastBake.MapData);
         _dirty = false;
-        _statusOverride = "已保存 manual.json 并写入 3 份地图数据";
+        _entitiesDirty = false;
+        _statusOverride = "已保存全部改动并写入地图数据";
         _statusIsError = false;
         UpdateStatusLabel();
     }
@@ -575,6 +863,7 @@ public sealed partial class MapEditorScene : Node2D
             FlipX = false,
         };
         _manual.Props.Add(prop);
+        _manualDirty = true;
         return prop;
     }
 
@@ -648,9 +937,28 @@ public sealed partial class MapEditorScene : Node2D
     {
         if (@event is InputEventKey ke && ke.Pressed && !ke.Echo)
         {
-            if (ke.Keycode == Key.S && (ke.CtrlPressed || ke.MetaPressed))
+            bool mod = ke.CtrlPressed || ke.MetaPressed;
+            if (mod && ke.Keycode == Key.S) { SaveAll(); return; }
+            if (mod && ke.Keycode == Key.Z)
             {
-                SaveAll();
+                if (ke.ShiftPressed) PerformRedo();
+                else PerformUndo();
+                return;
+            }
+            if (ke.Keycode == Key.Tab)
+            {
+                var next = _mode switch
+                {
+                    EditorMode.Props => EditorMode.Terrain,
+                    EditorMode.Terrain => EditorMode.Entities,
+                    _ => EditorMode.Props,
+                };
+                SetMode(next);
+                return;
+            }
+            if (ke.Keycode == Key.B && _hasBasemap)
+            {
+                _chkBasemap.ButtonPressed = !_chkBasemap.ButtonPressed;
                 return;
             }
             if (ke.Keycode == Key.Escape)
@@ -663,28 +971,41 @@ public sealed partial class MapEditorScene : Node2D
                 UpdateStatusLabel();
                 return;
             }
-            if (_selectedProp is not null && _hasPaintedSources)
+            if (_mode == EditorMode.Terrain)
+            {
+                if (ke.Keycode == Key.Bracketleft) { SetBrushRadius(_brushRadius - 1); return; }
+                if (ke.Keycode == Key.Bracketright) { SetBrushRadius(_brushRadius + 1); return; }
+            }
+            if (_mode == EditorMode.Props && _selectedProp is not null && _hasPaintedSources)
             {
                 if (ke.Keycode == Key.Delete || ke.Keycode == Key.Backspace)
                 {
+                    PushUndo(CaptureSnapshot());
                     _manual.Props.Remove(_selectedProp);
                     _selectedProp = null;
                     _overlayNode.SelectedProp = null;
+                    _manualDirty = true;
                     ScheduleRebake();
                 }
                 else if (ke.Keycode == Key.F)
                 {
+                    PushUndo(CaptureSnapshot());
                     _selectedProp.FlipX = !(_selectedProp.FlipX ?? false);
+                    _manualDirty = true;
                     ScheduleRebake();
                 }
                 else if (ke.Keycode == Key.Bracketleft)
                 {
+                    PushUndo(CaptureSnapshot());
                     _selectedProp.Scale = System.Math.Round(System.Math.Clamp((_selectedProp.Scale ?? 1.0) - 0.05, 0.3, 3.0), 2);
+                    _manualDirty = true;
                     ScheduleRebake();
                 }
                 else if (ke.Keycode == Key.Bracketright)
                 {
+                    PushUndo(CaptureSnapshot());
                     _selectedProp.Scale = System.Math.Round(System.Math.Clamp((_selectedProp.Scale ?? 1.0) + 0.05, 0.3, 3.0), 2);
+                    _manualDirty = true;
                     ScheduleRebake();
                 }
             }
@@ -697,18 +1018,33 @@ public sealed partial class MapEditorScene : Node2D
             {
                 _panning = mb.Pressed;
                 _lastMousePos = mb.Position;
+                return;
             }
-            else if (mb.Pressed && mb.ButtonIndex == MouseButton.WheelUp)
+            if (mb.Pressed && mb.ButtonIndex == MouseButton.WheelUp)
             {
                 _zoom = System.Math.Clamp(_zoom * 1.15f, 0.03f, 3.0f);
                 _camera.Zoom = new Vector2(_zoom, _zoom);
+                return;
             }
-            else if (mb.Pressed && mb.ButtonIndex == MouseButton.WheelDown)
+            if (mb.Pressed && mb.ButtonIndex == MouseButton.WheelDown)
             {
                 _zoom = System.Math.Clamp(_zoom / 1.15f, 0.03f, 3.0f);
                 _camera.Zoom = new Vector2(_zoom, _zoom);
+                return;
             }
-            else if (mb.ButtonIndex == MouseButton.Left && _hasPaintedSources)
+
+            if (_mode == EditorMode.Terrain && _hasPaintedSources)
+            {
+                HandleTerrainMouseButton(mb);
+                return;
+            }
+            if (_mode == EditorMode.Entities && _hasPaintedSources)
+            {
+                HandleEntityMouseButton(mb);
+                return;
+            }
+
+            if (mb.ButtonIndex == MouseButton.Left && _hasPaintedSources)
             {
                 var mouseIso = GetGlobalMousePosition();
                 if (mb.Pressed)
@@ -716,6 +1052,7 @@ public sealed partial class MapEditorScene : Node2D
                     var hit = FindClosestProp(mouseIso, autoOnly: false);
                     if (hit is not null && _placingAsset is null)
                     {
+                        _pendingStrokeBefore = CaptureSnapshot();
                         _selectedProp = hit;
                         _draggingProp = true;
                         _overlayNode.SelectedProp = hit;
@@ -724,6 +1061,7 @@ public sealed partial class MapEditorScene : Node2D
                     }
                     else if (_placingAsset is not null)
                     {
+                        PushUndo(CaptureSnapshot());
                         var w = IsoProjection.IsoScreenToWorld(mouseIso.X, mouseIso.Y);
                         var created = AddManualProp(_placingAsset, w.X, w.Z);
                         _selectedProp = created;
@@ -740,6 +1078,11 @@ public sealed partial class MapEditorScene : Node2D
                 }
                 else
                 {
+                    if (_draggingProp && _pendingStrokeBefore is not null)
+                    {
+                        PushUndo(_pendingStrokeBefore);
+                        _pendingStrokeBefore = null;
+                    }
                     _draggingProp = false;
                 }
             }
@@ -749,12 +1092,14 @@ public sealed partial class MapEditorScene : Node2D
                 var autoHit = FindClosestProp(mouseIso, autoOnly: true);
                 if (autoHit is not null)
                 {
+                    PushUndo(CaptureSnapshot());
                     _manual.Exclusions.Add(new ExclusionCircle
                     {
                         X = System.Math.Round(autoHit.X, 2),
                         Z = System.Math.Round(autoHit.Z, 2),
                         R = 3.0,
                     });
+                    _manualDirty = true;
                     _statusOverride = $"已添加排除区 ({autoHit.X:F1}, {autoHit.Z:F1}, r=3)";
                     ScheduleRebake();
                 }
@@ -768,18 +1113,28 @@ public sealed partial class MapEditorScene : Node2D
                 _lastMousePos = mm.Position;
                 _camera.Position -= delta / System.Math.Max(0.03f, _camera.Zoom.X);
             }
+            else if (_mode == EditorMode.Terrain && _paintingStroke)
+            {
+                PaintAtIsoPos(GetGlobalMousePosition());
+            }
+            else if (_mode == EditorMode.Entities)
+            {
+                HandleEntityMouseMotion(GetGlobalMousePosition());
+            }
             else if (_draggingProp && _selectedProp is not null)
             {
                 var mouseIso = GetGlobalMousePosition();
                 var w = IsoProjection.IsoScreenToWorld(mouseIso.X, mouseIso.Y);
                 _selectedProp.X = System.Math.Round(w.X, 2);
                 _selectedProp.Z = System.Math.Round(w.Z, 2);
+                _manualDirty = true;
                 _overlayNode.QueueRedraw();
                 ScheduleRebake();
             }
         }
     }
 
+    // Stub hooks implemented in MapEditorScene.Entities.cs (Step 4)
     private int RunSelftest()
     {
         if (!_hasPaintedSources || _lastBake is null)
@@ -788,6 +1143,7 @@ public sealed partial class MapEditorScene : Node2D
             return 1;
         }
         int origManual = _manual.Props.Count;
+        var origEntities = CaptureEntityJson();
         var treeItem = _allAssets.FirstOrDefault(a => a.Group == AssetGroup.Prop && a.Key == "peach_tree");
         var pavItem = _allAssets.FirstOrDefault(a => a.Group == AssetGroup.Building && a.Key == "sv_gaze_pavilion");
         if (treeItem is null || pavItem is null)
@@ -796,6 +1152,7 @@ public sealed partial class MapEditorScene : Node2D
             return 1;
         }
 
+        // 1. Props placement & footprint blocking
         var tree = AddManualProp(treeItem, -200, 180);
         var pav = AddManualProp(pavItem, -200, 180);
         RebakeInMemory(applyRender: false);
@@ -804,34 +1161,53 @@ public sealed partial class MapEditorScene : Node2D
             GD.PrintErr($"[SELFTEST FAIL] Expected manualProps={origManual + 2}, got {_lastBake?.Report.ManualProps}");
             return 1;
         }
-        var nav = new IsoNavGrid(_lastBake.MapData);
-        if (nav.IsWalkable(-200, 180))
+        if (new IsoNavGrid(_lastBake.MapData).IsWalkable(-200, 180))
         {
             GD.PrintErr("[SELFTEST FAIL] Pavilion footprint cell (-200, 180) should be blocked.");
             return 1;
         }
-
-        // Remove pavilion and test exclusion on an existing auto prop
         _manual.Props.Remove(pav);
         _manual.Props.Remove(tree);
+
+        // 2. Exclusion circle
         var sampleAuto = _lastBake.MapData.Props.FirstOrDefault(p => p.Id.StartsWith("auto_", StringComparison.Ordinal));
-        if (sampleAuto is null)
-        {
-            GD.PrintErr("[SELFTEST FAIL] No auto prop found.");
-            return 1;
-        }
-        double ex = sampleAuto.X;
-        double ez = sampleAuto.Z;
+        if (sampleAuto is null) { GD.PrintErr("[SELFTEST FAIL] No auto prop found."); return 1; }
+        double ex = sampleAuto.X, ez = sampleAuto.Z;
         _manual.Exclusions.Add(new ExclusionCircle { X = ex, Z = ez, R = 3.0 });
         RebakeInMemory(applyRender: false);
-        bool anyNear = _lastBake!.MapData.Props.Any(p =>
-            p.Id.StartsWith("auto_", StringComparison.Ordinal) &&
-            IsoProjection.Distance2D(p.X, p.Z, ex, ez) < 2.5);
-        if (anyNear)
+        if (_lastBake!.MapData.Props.Any(p => p.Id.StartsWith("auto_", StringComparison.Ordinal) && IsoProjection.Distance2D(p.X, p.Z, ex, ez) < 2.5))
         {
             GD.PrintErr($"[SELFTEST FAIL] Auto prop remained near exclusion ({ex}, {ez}).");
             return 1;
         }
+
+        // 3. Terrain brush + undo
+        RebakeInMemory(applyRender: false);
+        var snapBeforeBrush = CaptureSnapshot();
+        _selectedTerrainId = (byte)PaintTerrainId.DeepWater;
+        _brushRadius = 3;
+        PaintAtIsoPos(IsoMapRenderer.ToIso(-200, 180));
+        PushUndo(snapBeforeBrush);
+        RebakeInMemory(applyRender: false);
+        if (new IsoNavGrid(_lastBake!.MapData).IsWalkable(-200, 180))
+        {
+            GD.PrintErr("[SELFTEST FAIL] DeepWater brush stroke at (-200, 180) should block cell.");
+            return 1;
+        }
+        PerformUndo();
+        if (!new IsoNavGrid(_lastBake!.MapData).IsWalkable(-200, 180))
+        {
+            GD.PrintErr("[SELFTEST FAIL] Undo after DeepWater brush should restore walkability at (-200, 180).");
+            return 1;
+        }
+
+        // 4. Entity editing + reachability warning + restore
+        if (!RunEntitySelftest())
+        {
+            ApplyEntityJson(origEntities);
+            return 1;
+        }
+        ApplyEntityJson(origEntities);
 
         GD.Print($"SELFTEST OK (rebakeMs={_lastBakeMs:F0}, origManual={origManual}, exclusionChecked=({ex:F1},{ez:F1}))");
         return 0;

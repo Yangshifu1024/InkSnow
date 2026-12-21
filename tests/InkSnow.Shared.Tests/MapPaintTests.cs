@@ -349,4 +349,15 @@ public sealed class MapPaintTests
         Assert.Equal(entry.Image, parsed["starter_village"].Image);
         Assert.Equal(entry.Top[1], parsed["starter_village"].Top[1], 5);
     }
+
+    [Fact]
+    public void WorldDataWriter_RoundTripMatchesCompiledMapsJson()
+    {
+        var root = FindRepoRoot();
+        var path = Path.Combine(root, "data/compiled/maps.json");
+        var original = File.ReadAllText(path);
+        var writer = WorldDataWriter.Load(path);
+        var roundTrip = writer.Serialize();
+        Assert.Equal(original, roundTrip);
+    }
 }
