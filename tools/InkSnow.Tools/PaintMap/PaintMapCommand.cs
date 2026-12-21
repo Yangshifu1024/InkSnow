@@ -12,6 +12,7 @@ internal static class PaintMapCommand
         bool checkOnly = args.Contains("--check");
         bool force = args.Contains("--force");
         bool initFromLegacy = args.Contains("--init-from-legacy");
+        bool draftFromRef = args.Contains("--draft-from-ref");
         bool probe = args.Contains("--probe");
         string? refPath = GetArgValue(args, "--ref");
         string? diamondArg = GetArgValue(args, "--diamond");
@@ -22,7 +23,7 @@ internal static class PaintMapCommand
         var mapId = args.Skip(1).FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
         if (string.IsNullOrEmpty(mapId))
         {
-            Console.Error.WriteLine("Usage: paint-map <mapId> [--init-from-legacy [--force]] [--ref <image> [--diamond ...] [--probe]] [--force] | paint-map --check");
+            Console.Error.WriteLine("Usage: paint-map <mapId> [--init-from-legacy [--force]] [--ref <image> [--diamond ...] [--probe]] [--draft-from-ref] [--force] | paint-map --check");
             return 1;
         }
 
@@ -32,6 +33,9 @@ internal static class PaintMapCommand
 
         if (initFromLegacy)
             return RunInitFromLegacy(root, mapId, mapSrcDir, palette, force);
+
+        if (draftFromRef)
+            return RunDraftFromRef(mapId, mapSrcDir, palette);
 
         if (!string.IsNullOrEmpty(refPath))
             return RunDeprojectRef(root, mapId, mapSrcDir, refPath, diamondArg, probe);
@@ -58,6 +62,44 @@ internal static class PaintMapCommand
         File.WriteAllText(manualPath, MapBakeWriter.SerializeManual(manual), Encoding.UTF8);
 
         Console.WriteLine($"[paint-map --init-from-legacy] {mapId}: layout={dim}x{dim}, manualProps={manual.Props.Count}, zones={manual.Zones.Count}, gameObjects={manual.GameObjects.Count}");
+        return 0;
+    }
+
+    private static int RunDraftFromRef(string mapId, string mapSrcDir, IReadOnlyList<PaintPaletteEntry> palette)
+    {
+        var refTopdownPath = Path.Combine(mapSrcDir, "ref_topdown.png");
+        if (!File.Exists(refTopdownPath))
+        {
+            Console.Error.WriteLine($"Missing {refTopdownPath}. Run 'paint-map {mapId} --ref <image>' first.");
+            return 1;
+        }
+
+        var cat = GameDataCatalog.Shared;
+        int expectedDim = cat.IsoMaps.TryGetValue(mapId, out var seed) ? seed.GridDim : 320;
+        var (w, h, rgba) = PaintMapImageIo.LoadRgba(refTopdownPath);
+        if (w != expectedDim || h != expectedDim)
+        {
+            Console.Error.WriteLine($"ref_topdown.png size {w}x{h} does not match expected GridDim {expectedDim}x{expectedDim}.");
+            return 1;
+        }
+
+        byte[]? existing = null;
+        var layoutPath = Path.Combine(mapSrcDir, "layout.png");
+        if (File.Exists(layoutPath))
+        {
+            var (lw, lh, lrgba) = PaintMapImageIo.LoadRgba(layoutPath);
+            if (lw == expectedDim && lh == expectedDim)
+            {
+                var dec = PaintTerrain.DecodeRgba(lrgba, lw, lh, palette);
+                if (dec.Ok) existing = dec.Terrain;
+            }
+        }
+
+        var draft = RefDraftClassifier.ClassifyRgba(rgba, w, h, existing);
+        var outPath = Path.Combine(mapSrcDir, "layout_draft.png");
+        PaintMapImageIo.SaveRgbaPng(outPath, w, h, PaintTerrain.EncodeTerrainToRgba(draft, palette));
+        RefDraftClassifier.PrintStats(draft, palette);
+        Console.WriteLine($"[paint-map --draft-from-ref] Wrote {outPath} (layout.png untouched).");
         return 0;
     }
 

@@ -29,6 +29,12 @@
 | 7 | `Cliff` | `#303030` | 山崖 | `0x60` 阻挡+挡视线 | B=1, shade=0.3 | 边缘撒巨石，内部摆崖体地标 |
 | 8 | `Wall` | `#7b2cbf` | 城墙 | `0x60` 阻挡+挡视线 | B=1 | 阻挡区域（不自动撒点） |
 | 9 | `Exit` | `#ff00ff` | 出入口 | `0x00` 可走 | G=1 | 强制可走并纳入可达性校验 |
+| 10 | `GrassB` | `#f0dc64` | 草地区域 B | `0x00` 可走 | `groundB`=1 | 撒点用 `grassB`（未配则回退 `grass`） |
+| 11 | `GrassC` | `#ffbee6` | 草地区域 C | `0x00` 可走 | `groundC`=1 | 撒点用 `grassC`（未配则回退 `grass`） |
+| 12 | `SparseForestB` | `#f08c1e` | 疏林区域 B | `0x00` 可走 | `groundB`=1, shade=0.45 | 撒点用 `sparseForestB`（未配则回退 `sparseForest`） |
+| 13 | `SparseForestC` | `#e664a0` | 疏林区域 C | `0x00` 可走 | `groundC`=1, shade=0.45 | 撒点用 `sparseForestC`（未配则回退 `sparseForest`） |
+| 14 | `DenseForestB` | `#821414` | 密林区域 B | `0x20` 阻挡 | `groundB`=1, shade=1.0 | 撒点用 `denseForestB`（未配则回退 `denseForest`） |
+| 15 | `DenseForestC` | `#5a1e6e` | 密林区域 C | `0x20` 阻挡 | `groundC`=1, shade=1.0 | 撒点用 `denseForestC`（未配则回退 `denseForest`） |
 
 > 透明像素（alpha `< 128`）按草地处理并报警告；接近调色板色值（欧氏距离 `≤ 40`）会就近匹配并报警告；超出容差会直接报错并列出前 10 个坐标。
 
@@ -105,11 +111,13 @@ godot-mono --headless --path src/InkSnow.Client --quit
     "theme": { "skyHex": "...", "groundHex": "...", "accentHex": "...", "foliageHex": "...", "waterHex": "..." },
     "ambientLight": { "tintHex": "#fff8eb", "darknessAlpha": 0.02 }
   },
-  "materials": {                    // 4 个 splat 通道对应的 tiles_manifest.json key（雪地请用 snow_field）
+  "materials": {                    // 4 个主通道 + 2 个区域变体通道（雪地请用 snow_field）
     "ground": "grass",
     "path": "earth",
     "stone": "stone",
-    "water": "creek_water"
+    "water": "creek_water",
+    "groundB": "autumn_leaf",       // 可选；B 族地表贴图，留空则沿用 ground
+    "groundC": "grass"              // 可选；C 族地表贴图，留空则沿用 ground
   },
   "tintHex": "#ffffff",             // 地表整体色调
   "forestShadeHex": "#2f5d3a",      // 密林/疏林地面阴影色
@@ -153,14 +161,46 @@ godot-mono --headless --path src/InkSnow.Client --quit
 
 ---
 
-## 六、青墨镇（`starter_village`）限制
+## 六、区域色变体（B / C 族）
+
+为避免整张图只能用同一种植被，调色板为 `Grass`、`SparseForest`、`DenseForest` 各提供了 **B**、**C** 两种区域色变体（ID `10~15`）：
+
+- 变体的**碰撞属性、林荫强度**与原类型完全相同。
+- **地表材质**：B 族使用 `materials.groundB`，C 族使用 `materials.groundC`；字段为空或找不到对应 key 时沿用 `materials.ground`。
+- **撒点规则**：分别读取 `scatter.grassB/C`、`sparseForestB/C`、`denseForestB/C`；未配置时自动回退到原类型规则。
+- **密林边缘判定按族合并**：`DenseForest` 与 `DenseForestB/C` 相邻处不算林缘，避免分界线上多出一圈树墙。
+- **青墨镇约定**：B = **红枫**（`autumn_leaf` 地表 + 枫树/金枫），C = **桃花**（`grass` 地表 + 桃树/花丛/山茶）。其他地图可在各自的 `biome.json` 中自由赋予不同含义。
+
+---
+
+## 七、AI 草图初稿（`--draft-from-ref`）
+
+如果有 2:1 设定图，可以先自动生成一版粗糙草图作为起点：
+
+```bash
+# 1. 先反投影生成 ref_topdown.png
+dotnet run --project tools/InkSnow.Tools -c Release -- paint-map starter_village \
+  --ref assets/raw/scenes/starter_village/handpainted/starter_village_map_2to1.png \
+  --diamond 1024,115,1870,508,1020,936,178,508
+
+# 2. 基于 ref_topdown.png 的 HSV 颜色分类 + 5x5 众数去噪生成初稿
+dotnet run --project tools/InkSnow.Tools -c Release -- paint-map starter_village --draft-from-ref
+```
+
+- 会输出 `assets/maps_src/<id>/layout_draft.png`（已加入 `.gitignore`，**绝不会覆盖 `layout.png`**）。
+- 若 `layout.png` 已存在，其中的 `Wall` 和 `Exit` 像素会原样保留并盖在初稿上。
+- 在画图软件中打开 `layout_draft.png`，对照 `ref_topdown_4x.png` 人工修整建筑区、水岸与路径，满意后另存为 `layout.png` 并重新烘焙。
+
+---
+
+## 八、青墨镇（`starter_village`）限制
 
 - 八角城墙目前仍由 `legacyFeatures: ["starter_village_wall"]` 控制程序化渲染。
 - 修改 `assets/maps_src/starter_village/layout.png` 时，**不要挪动紫色的 `Wall` 色环及四向城门缺口位置**，否则视觉城墙会与碰撞格脱节。
 
 ---
 
-## 七、常见报错处理
+## 九、常见报错处理
 
 - **Invalid palette color at (x, z)**：画图时开了抗锯齿或羽化，或误用了调色板外的颜色。改用铅笔工具、关闭抗锯齿后用调色板纯色重涂报错坐标附近。
 - **layout.png size WxH does not match expected GridDim**：图片尺寸必须严格等于地图 `GridDim × GridDim`（目前全图均为 `320×320`）。

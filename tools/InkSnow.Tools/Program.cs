@@ -37,7 +37,7 @@ internal static class Program
         Console.WriteLine("  check-assets           Validate runtime assets naming, forbidden formats, and manifests.");
         Console.WriteLine("  compile-maps [--check] Validate/compile Tiled .tmj maps and check compiled JSON parity.");
         Console.WriteLine("  gen-tables             Generate strongly-typed C# table registry from data/luban/ schema.");
-        Console.WriteLine("  paint-map <id> [opts]  Bake semantic layout.png -> splat/collision/props (--init-from-legacy, --ref, --probe, --force, --check).");
+        Console.WriteLine("  paint-map <id> [opts]  Bake semantic layout.png -> splat/collision/props (--init-from-legacy, --ref, --probe, --draft-from-ref, --force, --check).");
         return 0;
     }
 

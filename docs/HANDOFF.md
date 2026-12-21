@@ -173,6 +173,7 @@ InkSnow/
   - **青墨镇（`starter_village`）已迁移**至 `assets/maps_src/starter_village/` + splat 混合地表 + 统一网格碰撞（`reachable=95544/95544`，`manualProps=83`，`autoProps=1499`，`blockedCells=6856`），并通过 `compile-maps --check`（内置 `paint-map --check`）。
   - **其余 10 张地图仍走旧管线**（`IsoMapData.Painted == null`），渲染与碰撞行为完全不变。
   - 使用说明见 `docs/map-painting-guide.md`。
+  - **区域色变体与草图初稿**：已新增 `GrassB/C`、`SparseForestB/C`、`DenseForestB/C`（ID `10~15`）及双 splat 地表材质通道（`groundB`/`groundC`，青墨镇约定 B=红枫、C=桃花），并新增 `paint-map <id> --draft-from-ref` 从 `ref_topdown.png` 生成 `layout_draft.png` 初稿。
 - **下一步建议**：
   1. 在 Godot 地图编辑器中精修青墨镇（城内广场徽纹、桃花林密度与排除区）；
   2. 逐张用 `paint-map <id> --init-from-legacy` 迁移其余 10 张地图，结合 `layout.png` 与 `biome.json` 对齐设定；
