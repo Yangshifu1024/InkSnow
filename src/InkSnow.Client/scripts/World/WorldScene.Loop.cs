@@ -150,7 +150,7 @@ public sealed partial class WorldScene
         var viewRect = new Rect2(camIso - vpSize * 0.5f, vpSize);
 
         var localIso = IsoMapRenderer.ToIso(_localX, _localZ);
-        EntityLayer.Update(dt, _nowSec, viewRect, MapRenderer.Bridges);
+        EntityLayer.Update(dt, _nowSec, viewRect, MapRenderer.Bridges, self?.Level ?? 1);
         VfxLayer.Update(dt);
         MapRenderer.StepAnimations(dt, (float)_nowSec, localIso);
         MapRenderer.UpdateNavPath(Waypoints.Count > 0 ? localIso : null, Waypoints, (float)_nowSec);

@@ -45,15 +45,18 @@ public sealed class MonsterVisual
     public double X, Z, TargetX, TargetZ;
     public Vector2 ScreenPos;
     public float Yaw, Scale = 1f;
-    public int Hp, MaxHp;
+    public int Hp, MaxHp, Level;
+    public int LastThreatSelfLv = -1;
     public float HpRatio = 1f;
+    public string BaseName = "";
     public string DisplayName = "";
     public Color HpColor = Colors.Yellow;
     public Color NameColor = Colors.White;
     public bool InView = true;
     public bool IsBoss, IsAggressive;
     public string State = "idle";
-    public double AnimTime, HitFlashUntilSec;
+    public string LastAnimState = "idle";
+    public double AnimTime, HitFlashUntilSec, StateChangedAtSec;
     public float LastDeadAlpha = -1f;
     public Texture2D? LastTex;
     public Vector2 LastScale, LastOffset;
@@ -136,7 +139,17 @@ public sealed partial class IsoEntityLayer
             foreach (var p in Layer.Players.Values)
                 if (p.InView) DrawEllipseShadow(p.ScreenPos, 20f);
             foreach (var m in Layer.Monsters.Values)
-                if (m.InView) DrawEllipseShadow(m.ScreenPos, m.IsBoss ? 34f : 20f);
+            {
+                if (!m.InView) continue;
+                DrawEllipseShadow(m.ScreenPos, m.IsBoss ? 34f : 20f);
+                if (m.IsBoss && m.State != "dead")
+                {
+                    for (int i = 0; i < 16; i++)
+                        _polyBuf[i] = new Vector2(m.ScreenPos.X + UnitShadow16[i].X * 42f, m.ScreenPos.Y + UnitShadow16[i].Y * 42f);
+                    DrawPolyline(_polyBuf, new Color(ColBossHp.R, ColBossHp.G, ColBossHp.B, 0.85f), 2.5f, true);
+                    DrawLine(_polyBuf[15], _polyBuf[0], new Color(ColBossHp.R, ColBossHp.G, ColBossHp.B, 0.85f), 2.5f, true);
+                }
+            }
             foreach (var n in Layer.Npcs.Values)
                 if (n.InView) DrawEllipseShadow(n.ScreenPos, 22f);
         }
@@ -546,11 +559,12 @@ public sealed partial class IsoEntityLayer
             Sprite = sp,
             X = dto.X, Z = dto.Z, TargetX = dto.X, TargetZ = dto.Z, Yaw = dto.Yaw,
             ScreenPos = scr,
-            Scale = dto.Scale, Hp = dto.Hp, MaxHp = dto.MaxHp,
+            Scale = dto.Scale, Hp = dto.Hp, MaxHp = dto.MaxHp, Level = dto.Level,
             HpRatio = Math.Clamp(dto.Hp / (float)Math.Max(1, dto.MaxHp), 0f, 1f),
             HpColor = dto.IsBoss ? ColBossHp : dto.IsAggressive ? ColAggroHp : ColPassiveHp,
             NameColor = dto.IsBoss ? WuxiaTheme.GoldSoft : Colors.White,
-            DisplayName = $"Lv.{dto.Level} {dto.Name}",
+            BaseName = dto.Name,
+            DisplayName = dto.IsBoss ? $"★ Lv.{dto.Level} {dto.Name}" : $"Lv.{dto.Level} {dto.Name}",
             IsBoss = dto.IsBoss, IsAggressive = dto.IsAggressive, State = dto.State.ToWireName(),
         };
     }
@@ -606,7 +620,7 @@ public sealed partial class IsoEntityLayer
         return 0f;
     }
 
-    public void Update(float dt, double nowSec, Rect2 viewRect, IReadOnlyList<(double X, double Z, double W, double D)>? bridges = null)
+    public void Update(float dt, double nowSec, Rect2 viewRect, IReadOnlyList<(double X, double Z, double W, double D)>? bridges = null, int selfLevel = 1)
     {
         var paddedView = viewRect.Grow(220f);
         foreach (var vis in Players.Values)
@@ -812,6 +826,60 @@ public sealed partial class IsoEntityLayer
             {
                 m.LastHitFlash = hitFlash;
                 m.Sprite.Modulate = hitFlash ? ColHitFlash : Colors.White;
+            }
+            if (m.LastThreatSelfLv != selfLevel)
+            {
+                m.LastThreatSelfLv = selfLevel;
+                if (m.IsBoss)
+                {
+                    m.DisplayName = $"★ Lv.{m.Level} {m.BaseName}";
+                    m.NameColor = WuxiaTheme.GoldSoft;
+                }
+                else if (m.Level - selfLevel > GameConstants.ZeroRewardLevelDelta)
+                {
+                    m.DisplayName = $"[险] Lv.{m.Level} {m.BaseName}";
+                    m.NameColor = Color.FromHtml("#ff6b6b");
+                }
+                else if (m.Level - selfLevel >= GameConstants.UnderlevelSuppressionStartDelta)
+                {
+                    m.DisplayName = $"Lv.{m.Level} {m.BaseName}";
+                    m.NameColor = Color.FromHtml("#fb923c");
+                }
+                else if (selfLevel - m.Level > GameConstants.ZeroRewardLevelDelta)
+                {
+                    m.DisplayName = $"Lv.{m.Level} {m.BaseName}";
+                    m.NameColor = Color.FromHtml("#9ca3af");
+                }
+                else
+                {
+                    m.DisplayName = $"Lv.{m.Level} {m.BaseName}";
+                    m.NameColor = Colors.White;
+                }
+            }
+            if (m.State != m.LastAnimState)
+            {
+                m.StateChangedAtSec = nowSec;
+                m.LastAnimState = m.State;
+            }
+            float desiredAlpha;
+            if (m.State == "dead")
+            {
+                double elapsed = nowSec - m.StateChangedAtSec;
+                desiredAlpha = elapsed < 0.9 ? 0.85f : Math.Clamp(0.85f - (float)((elapsed - 0.9) / 0.6) * 0.75f, 0.10f, 0.85f);
+            }
+            else if (nowSec - m.StateChangedAtSec < 0.45)
+            {
+                desiredAlpha = Math.Clamp((float)((nowSec - m.StateChangedAtSec) / 0.45), 0.15f, 1f);
+            }
+            else
+            {
+                desiredAlpha = 1f;
+            }
+            if (MathF.Abs(desiredAlpha - m.LastDeadAlpha) > 0.01f)
+            {
+                m.LastDeadAlpha = desiredAlpha;
+                var cur = m.Sprite.Modulate;
+                m.Sprite.Modulate = new Color(cur.R, cur.G, cur.B, desiredAlpha);
             }
             float deadAlpha = m.State == "dead" ? 0.35f : 1f;
             if (MathF.Abs(deadAlpha - m.LastDeadAlpha) > 0.01f)

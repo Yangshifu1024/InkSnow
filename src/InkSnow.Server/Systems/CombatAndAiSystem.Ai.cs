@@ -93,10 +93,37 @@ public static partial class CombatAndAiSystem
                     var dz = (m.SpawnZ - m.Z) / d;
                     m.X += dx * step; m.Z += dz * step;
                     m.Yaw = (float)System.Math.Atan2(dx, dz);
+                    if (m.Hp < m.MaxHp)
+                        m.Hp = System.Math.Min(m.MaxHp, m.Hp + (int)System.Math.Max(1, System.Math.Ceiling(m.MaxHp * 0.25 * dt)));
                     m.MovedOrChangedThisTick = true;
                     monsterGrid.Update(m.Id, m, m.X, m.Z);
                 }
                 continue;
+            }
+
+            if (m.State == "idle" && m.IsAggressive && target is null && players.Count > 0)
+            {
+                if ((tickCount + m.AiPhase * 17) % 80 == 0)
+                {
+                    var rng = Random.Shared;
+                    var wx = m.SpawnX + (rng.NextDouble() * 2.0 - 1.0) * 4.0;
+                    var wz = m.SpawnZ + (rng.NextDouble() * 2.0 - 1.0) * 4.0;
+                    var safe = MapCollision.ResolveMapMovement(mapId, m.X, m.Z, wx, wz);
+                    m.WanderX = safe.X;
+                    m.WanderZ = safe.Z;
+                }
+                var wd = IsoProjection.Distance2D(m.X, m.Z, m.WanderX, m.WanderZ);
+                if (wd > 0.5)
+                {
+                    var step = System.Math.Min(wd, m.Template.MoveSpeed * 0.45 * dt);
+                    var dx = (m.WanderX - m.X) / wd;
+                    var dz = (m.WanderZ - m.Z) / wd;
+                    m.X += dx * step;
+                    m.Z += dz * step;
+                    m.Yaw = (float)System.Math.Atan2(dx, dz);
+                    m.MovedOrChangedThisTick = true;
+                    monsterGrid.Update(m.Id, m, m.X, m.Z);
+                }
             }
 
             if (m.State == "chase" && target is not null)
