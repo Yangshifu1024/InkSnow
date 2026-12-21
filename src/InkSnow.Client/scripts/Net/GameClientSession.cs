@@ -202,11 +202,19 @@ public sealed class GameClientSession : IDisposable
     {
         if (_net.IsRunning) _net.PollEvents();
         int processed = 0;
+        PacketEnvelope? latestSnap = null;
         while (processed < 64 && _inbox.TryDequeue(out var env))
         {
             processed++;
+            if (env.Type == PacketType.ZoneSnapshot)
+            {
+                // 单帧积压多条全量快照时仅应用最新一条，丢弃过期包
+                latestSnap = env;
+                continue;
+            }
             Dispatch(env);
         }
+        if (latestSnap is not null) Dispatch(latestSnap);
     }
 
     private void Dispatch(PacketEnvelope env)

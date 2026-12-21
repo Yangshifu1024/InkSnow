@@ -160,6 +160,22 @@ public sealed partial class IsoMapRenderer : Node2D
         CurrentMapData = mapData;
         NavGrid = new IsoNavGrid(mapData);
 
+        // 切图前多线程并发预解码本图所需贴图 PNG，大幅缩短切图主线程卡顿
+        var preloadPaths = new List<string>(128);
+        var reg = IsoAssetRegistry.Shared;
+        foreach (var tdv in reg.TileDefs.Values) preloadPaths.Add(tdv.ImagePath);
+        for (int i = 0; i < mapData.Props.Count; i++)
+        {
+            var ak = mapData.Props[i].AssetKey;
+            if (string.IsNullOrEmpty(ak)) continue;
+            if (reg.Buildings.TryGetValue(ak, out var b)) preloadPaths.Add(b.ImagePath);
+            else if (reg.Landmarks.TryGetValue(ak, out var l)) preloadPaths.Add(l.ImagePath);
+            else if (reg.Props.TryGetValue(ak, out var pr)) preloadPaths.Add(pr.ImagePath);
+        }
+        foreach (var npc in cat.GetNpcsForMap(mapId))
+            if (reg.Npcs.TryGetValue(npc.Id, out var np)) preloadPaths.Add(np.ImagePath);
+        reg.PreloadTexturesParallel(preloadPaths);
+
         var ext = (float)mapData.HalfExtent;
         Vector2[] corners =
         [

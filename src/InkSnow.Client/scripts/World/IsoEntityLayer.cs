@@ -15,17 +15,19 @@ public sealed class PlayerVisual
     public required Sprite2D BodySprite { get; init; }
     public required Sprite2D WeaponSprite { get; init; }
     public required Sprite2D CloakSprite { get; init; }
-    public required Label NameLabel { get; init; }
-    public required ColorRect HpFill { get; init; }
     public double X, Z, TargetX, TargetZ;
+    public Vector2 ScreenPos;
     public float Yaw;
+    public float HpRatio = 1f;
+    public string DisplayName = "";
+    public Color NameColor = WuxiaTheme.TextLight;
+    public bool InView = true;
     public string Sect = "blade", Gender = "male", Faction = "none", CloakDye = "default";
     public int JobTier, WeaponEnhance;
     public string? WeaponItemId, CloakId, StallTitle;
     public bool HideCloak, IsDead, IsQinggong, IsMeditating, IsRage, LocalMoving;
     public double AnimTime, SlashUntilSec;
-    public string? LastTitle, LastFaction;
-    public float LastHpWidth = -1f;
+    public string? LastFaction;
     public Texture2D? LastBodyTex, LastWeaponTex, LastCloakTex;
     public Vector2 LastBodyScale, LastBodyOffset;
     public CanvasItem.TextureFilterEnum LastBodyFilter = CanvasItem.TextureFilterEnum.Max;
@@ -40,15 +42,19 @@ public sealed class MonsterVisual
     public required string TemplateId { get; init; }
     public required Node2D Root { get; init; }
     public required Sprite2D Sprite { get; init; }
-    public required Label NameLabel { get; init; }
-    public required ColorRect HpFill { get; init; }
     public double X, Z, TargetX, TargetZ;
+    public Vector2 ScreenPos;
     public float Yaw, Scale = 1f;
     public int Hp, MaxHp;
+    public float HpRatio = 1f;
+    public string DisplayName = "";
+    public Color HpColor = Colors.Yellow;
+    public Color NameColor = Colors.White;
+    public bool InView = true;
     public bool IsBoss, IsAggressive;
     public string State = "idle";
     public double AnimTime, HitFlashUntilSec;
-    public float LastHpWidth = -1f, LastDeadAlpha = -1f;
+    public float LastDeadAlpha = -1f;
     public Texture2D? LastTex;
     public Vector2 LastScale, LastOffset;
     public bool LastHitFlash;
@@ -60,33 +66,180 @@ public sealed class NpcVisual
     public required Node2D Root { get; init; }
     public required Sprite2D Sprite { get; init; }
     public required Sprite2D QuestIcon { get; init; }
-    public required Label QuestMark { get; init; }
+    public Vector2 ScreenPos;
+    public string DisplayName = "";
+    public string QuestMarkText = "";
+    public Color QuestMarkColor = Colors.Yellow;
+    public bool InView = true;
     public int LastQuestState = -1;
 }
 
+/// <summary>纯数据掉落物条目（0 Godot 节点，全部由 OverlayBatchNode 批处理绘制）。</summary>
 public sealed class LootVisual
 {
     public required string Id { get; init; }
-    public required Node2D Root { get; init; }
-    public required Node2D IconNode { get; init; }
     public double X, Z;
+    public Vector2 ScreenPos;
     public string Rarity = "common", Label = "";
+    public Color Color = Colors.White;
+    public bool InView = true;
 }
 
 /// <summary>
 /// 2.5D 等距实体渲染层：
-/// 玩家 80px 身高对齐、8 向身体+兵器+披风前后深度动态排序、过桥平滑拱起、NPC 贴图任务标、8 向四态怪物、掉落光柱。
+/// 玩家/怪物/NPC 精灵保留在 YSort 层进行前后遮挡排序；
+/// 阴影、血条、名牌、任务标与掉落物光柱/菱形统一由两个单节点 _Draw() 批处理层绘制，大幅压低 DrawCall 与场景树节点数。
 /// </summary>
-public sealed class IsoEntityLayer
+public sealed partial class IsoEntityLayer
 {
     public const float TargetPlayerHeightPx = 80f;
 
+    private static readonly Color ColShadow = new(0.06f, 0.09f, 0.06f, 0.28f);
+    private static readonly Color ColHpBg = new(0f, 0f, 0f, 0.65f);
+    private static readonly Color ColRighteousName = Color.FromHtml("#7dd3fc");
+    private static readonly Color ColEvilName = Color.FromHtml("#fca5a5");
+    private static readonly Color ColBossHp = Color.FromHtml("#fbbf24");
+    private static readonly Color ColAggroHp = Color.FromHtml("#ef4444");
+    private static readonly Color ColPassiveHp = Color.FromHtml("#facc15");
+    private static readonly Color ColLocalHp = Color.FromHtml("#4ade80");
+    private static readonly Color ColOtherPlayerHp = Color.FromHtml("#38bdf8");
+    private static readonly Color ColHitFlash = Color.FromHtml("#ffaaaa");
+    private static readonly Color ColQuestReady = Color.FromHtml("#facc15");
+    private static readonly Color ColQuestAvail = Color.FromHtml("#4ade80");
+    private static readonly Vector2[] UnitShadow16 = BuildUnitShadow();
+
+    private static Vector2[] BuildUnitShadow()
+    {
+        var pts = new Vector2[16];
+        for (int i = 0; i < 16; i++)
+        {
+            float a = i * Mathf.Tau / 16f;
+            pts[i] = new Vector2(MathF.Cos(a), MathF.Sin(a) * 0.45f);
+        }
+        return pts;
+    }
+
+    private sealed partial class EntityShadowBatchNode : Node2D
+    {
+        public IsoEntityLayer Layer = null!;
+        private readonly Vector2[] _polyBuf = new Vector2[16];
+
+        private void DrawEllipseShadow(Vector2 pos, float rx)
+        {
+            for (int i = 0; i < 16; i++)
+                _polyBuf[i] = new Vector2(pos.X + UnitShadow16[i].X * rx, pos.Y + UnitShadow16[i].Y * rx);
+            DrawColoredPolygon(_polyBuf, ColShadow);
+        }
+
+        public override void _Draw()
+        {
+            foreach (var p in Layer.Players.Values)
+                if (p.InView) DrawEllipseShadow(p.ScreenPos, 20f);
+            foreach (var m in Layer.Monsters.Values)
+                if (m.InView) DrawEllipseShadow(m.ScreenPos, m.IsBoss ? 34f : 20f);
+            foreach (var n in Layer.Npcs.Values)
+                if (n.InView) DrawEllipseShadow(n.ScreenPos, 22f);
+        }
+    }
+
+    private sealed partial class EntityOverlayBatchNode : Node2D
+    {
+        public IsoEntityLayer Layer = null!;
+        public double NowSec;
+        private Font? _font;
+        private readonly Vector2[] _beamBuf = new Vector2[4];
+        private readonly Vector2[] _diamondBuf = new Vector2[4];
+
+        public override void _Draw()
+        {
+            _font ??= WuxiaTheme.CreateChineseFont(true);
+
+            // 1. 掉落物光柱、菱形与名称（0 Godot 节点）
+            foreach (var l in Layer.Loots.Values)
+            {
+                if (!l.InView) continue;
+                var sp = l.ScreenPos;
+                _beamBuf[0] = new Vector2(sp.X - 4f, sp.Y);
+                _beamBuf[1] = new Vector2(sp.X + 4f, sp.Y);
+                _beamBuf[2] = new Vector2(sp.X + 10f, sp.Y - 48f);
+                _beamBuf[3] = new Vector2(sp.X - 10f, sp.Y - 48f);
+                DrawColoredPolygon(_beamBuf, new Color(l.Color.R, l.Color.G, l.Color.B, 0.28f));
+
+                float bobY = sp.Y - 14f + MathF.Sin((float)NowSec * 3.8f + (float)l.X) * 3f;
+                _diamondBuf[0] = new Vector2(sp.X, bobY - 8f);
+                _diamondBuf[1] = new Vector2(sp.X + 8f, bobY);
+                _diamondBuf[2] = new Vector2(sp.X, bobY + 8f);
+                _diamondBuf[3] = new Vector2(sp.X - 8f, bobY);
+                DrawColoredPolygon(_diamondBuf, l.Color);
+
+                DrawCenteredLabel(sp + new Vector2(0f, -26f), l.Label, l.Color, 11, 140f);
+            }
+
+            // 2. NPC 名牌与无贴图任务标
+            foreach (var n in Layer.Npcs.Values)
+            {
+                if (!n.InView) continue;
+                DrawCenteredLabel(n.ScreenPos + new Vector2(0f, -96f), n.DisplayName, WuxiaTheme.GoldSoft, 11, 160f);
+                if (!string.IsNullOrEmpty(n.QuestMarkText))
+                    DrawCenteredLabel(n.ScreenPos + new Vector2(0f, -124f), n.QuestMarkText, n.QuestMarkColor, 20, 48f);
+            }
+
+            // 3. 怪物血条与名牌
+            foreach (var m in Layer.Monsters.Values)
+            {
+                if (!m.InView) continue;
+                float barY = m.IsBoss ? -116f : -78f;
+                float nameY = m.IsBoss ? -124f : -86f;
+                var sp = m.ScreenPos;
+                DrawRect(new Rect2(sp.X - 21f, sp.Y + barY, 42f, 4f), ColHpBg, true);
+                if (m.HpRatio > 0.001f)
+                    DrawRect(new Rect2(sp.X - 21f, sp.Y + barY, 42f * m.HpRatio, 4f), m.HpColor, true);
+                DrawCenteredLabel(sp + new Vector2(0f, nameY), m.DisplayName, m.NameColor, 11, 180f);
+            }
+
+            // 4. 玩家血条与名牌
+            foreach (var p in Layer.Players.Values)
+            {
+                if (!p.InView) continue;
+                var sp = p.ScreenPos;
+                DrawRect(new Rect2(sp.X - 22f, sp.Y - 92f, 44f, 4f), ColHpBg, true);
+                if (p.HpRatio > 0.001f)
+                    DrawRect(new Rect2(sp.X - 22f, sp.Y - 92f, 44f * p.HpRatio, 4f), p.IsLocal ? ColLocalHp : ColOtherPlayerHp, true);
+                DrawCenteredLabel(sp + new Vector2(0f, -100f), p.DisplayName, p.NameColor, 11, 180f);
+            }
+        }
+
+        private void DrawCenteredLabel(Vector2 centerBottom, string text, Color color, int fontSize, float width)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            var pos = new Vector2(centerBottom.X - width * 0.5f, centerBottom.Y);
+            if (text.IndexOf('\n') < 0)
+            {
+                DrawStringOutline(_font!, pos, text, HorizontalAlignment.Center, width, fontSize, 3, Colors.Black);
+                DrawString(_font!, pos, text, HorizontalAlignment.Center, width, fontSize, color);
+                return;
+            }
+            var lines = text.Split('\n');
+            float lineH = fontSize + 3f;
+            float startY = pos.Y - (lines.Length - 1) * lineH;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                var lp = new Vector2(pos.X, startY + i * lineH);
+                DrawStringOutline(_font!, lp, lines[i], HorizontalAlignment.Center, width, fontSize, 3, Colors.Black);
+                DrawString(_font!, lp, lines[i], HorizontalAlignment.Center, width, fontSize, color);
+            }
+        }
+    }
+
     private readonly Node2D _sortableLayer;
+    private readonly EntityShadowBatchNode _shadowBatch;
+    private readonly EntityOverlayBatchNode _overlayBatch;
     private readonly HashSet<string> _seenIds = new(StringComparer.Ordinal);
     private readonly List<string> _removeIds = new(32);
     private readonly HashSet<string> _questIds = new(StringComparer.Ordinal);
     private Texture2D? _questDoneTex, _questAvailTex;
     private bool _questTexLoaded;
+
     public Dictionary<string, PlayerVisual> Players { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, MonsterVisual> Monsters { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, NpcVisual> Npcs { get; } = new(StringComparer.Ordinal);
@@ -94,9 +247,13 @@ public sealed class IsoEntityLayer
     private readonly Dictionary<uint, PlayerVisual> _playersByNetId = new();
     private readonly Dictionary<uint, MonsterVisual> _monstersByNetId = new();
 
-    public IsoEntityLayer(Node2D sortableLayer)
+    public IsoEntityLayer(Node2D mapRendererRoot, Node2D sortableLayer)
     {
         _sortableLayer = sortableLayer;
+        _shadowBatch = new EntityShadowBatchNode { Name = "EntityShadowBatchNode", Layer = this, ZIndex = 15 };
+        _overlayBatch = new EntityOverlayBatchNode { Name = "EntityOverlayBatchNode", Layer = this, ZIndex = 35 };
+        mapRendererRoot.AddChild(_shadowBatch);
+        mapRendererRoot.AddChild(_overlayBatch);
     }
 
     public void ClearAll()
@@ -104,13 +261,14 @@ public sealed class IsoEntityLayer
         foreach (var p in Players.Values) p.Root.QueueFree();
         foreach (var m in Monsters.Values) m.Root.QueueFree();
         foreach (var n in Npcs.Values) n.Root.QueueFree();
-        foreach (var l in Loots.Values) l.Root.QueueFree();
         Players.Clear();
         Monsters.Clear();
         Npcs.Clear();
         Loots.Clear();
         _playersByNetId.Clear();
         _monstersByNetId.Clear();
+        _shadowBatch.QueueRedraw();
+        _overlayBatch.QueueRedraw();
     }
 
     public void BuildNpcs(string mapId)
@@ -120,8 +278,8 @@ public sealed class IsoEntityLayer
 
         foreach (var npc in GameDataCatalog.Shared.GetNpcsForMap(mapId))
         {
-            var root = new Node2D { Name = $"npc_{npc.Id}", Position = IsoMapRenderer.ToIso(npc.X, npc.Z) };
-            root.AddChild(MakeShadow(22));
+            var scr = IsoMapRenderer.ToIso(npc.X, npc.Z);
+            var root = new Node2D { Name = $"npc_{npc.Id}", Position = scr };
             var tex = IsoAssetRegistry.Shared.GetNpcTexture(npc.Id);
             var sp = new Sprite2D { Centered = false };
             if (tex is not null)
@@ -133,18 +291,19 @@ public sealed class IsoEntityLayer
             }
             root.AddChild(sp);
 
-            var lbl = MakeWorldLabel($"{npc.Name}\n[{npc.Title}]", WuxiaTheme.GoldSoft, new Vector2(-70, -112), 140);
-            root.AddChild(lbl);
-
             var qIcon = new Sprite2D { Position = new Vector2(0, -132), Visible = false, Scale = Vector2.One * 0.65f };
             root.AddChild(qIcon);
 
-            var qMark = MakeWorldLabel("", Color.FromHtml("#fde047"), new Vector2(-20, -142), 40);
-            qMark.AddThemeFontSizeOverride("font_size", 22);
-            root.AddChild(qMark);
-
             _sortableLayer.AddChild(root);
-            Npcs[npc.Id] = new NpcVisual { Def = npc, Root = root, Sprite = sp, QuestIcon = qIcon, QuestMark = qMark };
+            Npcs[npc.Id] = new NpcVisual
+            {
+                Def = npc,
+                Root = root,
+                Sprite = sp,
+                QuestIcon = qIcon,
+                ScreenPos = scr,
+                DisplayName = $"{npc.Name}\n[{npc.Title}]",
+            };
         }
     }
 
@@ -192,19 +351,19 @@ public sealed class IsoEntityLayer
             {
                 nv.QuestIcon.Texture = _questDoneTex;
                 nv.QuestIcon.Visible = true;
-                nv.QuestMark.Text = "";
+                nv.QuestMarkText = "";
             }
             else if (hasAvail && _questAvailTex is not null)
             {
                 nv.QuestIcon.Texture = _questAvailTex;
                 nv.QuestIcon.Visible = true;
-                nv.QuestMark.Text = "";
+                nv.QuestMarkText = "";
             }
             else
             {
                 nv.QuestIcon.Visible = false;
-                nv.QuestMark.Text = hasReady ? "?" : hasAvail ? "!" : "";
-                nv.QuestMark.AddThemeColorOverride("font_color", hasReady ? Color.FromHtml("#facc15") : Color.FromHtml("#4ade80"));
+                nv.QuestMarkText = hasReady ? "?" : hasAvail ? "!" : "";
+                nv.QuestMarkColor = hasReady ? ColQuestReady : ColQuestAvail;
             }
         }
     }
@@ -240,28 +399,17 @@ public sealed class IsoEntityLayer
             vis.CloakId = dto.CloakId; vis.WeaponItemId = dto.WeaponItemId; vis.WeaponEnhance = dto.WeaponEnhance;
             vis.StallTitle = dto.StallTitle;
             vis.IsDead = dto.IsDead; vis.IsQinggong = dto.IsQinggong; vis.IsMeditating = dto.IsMeditating; vis.IsRage = dto.IsRage;
-            var title = !string.IsNullOrEmpty(dto.StallTitle) ? $"[摊] {dto.StallTitle}\n{dto.Name}"
+            vis.DisplayName = !string.IsNullOrEmpty(dto.StallTitle) ? $"[摊] {dto.StallTitle}\n{dto.Name}"
                 : !string.IsNullOrEmpty(dto.GuildName) ? $"<{dto.GuildName}> {dto.Name}"
                 : dto.Name;
-            if (title != vis.LastTitle)
-            {
-                vis.LastTitle = title;
-                vis.NameLabel.Text = title;
-            }
             if (dto.Faction != vis.LastFaction)
             {
                 vis.LastFaction = dto.Faction;
-                vis.NameLabel.AddThemeColorOverride("font_color",
-                    dto.Faction == "righteous" ? Color.FromHtml("#7dd3fc")
-                    : dto.Faction == "evil" ? Color.FromHtml("#fca5a5")
-                    : WuxiaTheme.TextLight);
+                vis.NameColor = dto.Faction == "righteous" ? ColRighteousName
+                    : dto.Faction == "evil" ? ColEvilName
+                    : WuxiaTheme.TextLight;
             }
-            float hpW = 44f * Math.Clamp(dto.Hp / (float)Math.Max(1, dto.MaxHp), 0f, 1f);
-            if (MathF.Abs(hpW - vis.LastHpWidth) > 0.25f)
-            {
-                vis.LastHpWidth = hpW;
-                vis.HpFill.Size = new Vector2(hpW, 4f);
-            }
+            vis.HpRatio = Math.Clamp(dto.Hp / (float)Math.Max(1, dto.MaxHp), 0f, 1f);
         }
         _removeIds.Clear();
         foreach (var id in Players.Keys)
@@ -294,12 +442,7 @@ public sealed class IsoEntityLayer
             vis.TargetX = dto.X; vis.TargetZ = dto.Z;
             vis.Yaw = dto.Yaw; vis.Hp = dto.Hp; vis.MaxHp = dto.MaxHp;
             vis.State = dto.State.ToWireName();
-            float hpW = 42f * Math.Clamp(dto.Hp / (float)Math.Max(1, dto.MaxHp), 0f, 1f);
-            if (MathF.Abs(hpW - vis.LastHpWidth) > 0.25f)
-            {
-                vis.LastHpWidth = hpW;
-                vis.HpFill.Size = new Vector2(hpW, 4f);
-            }
+            vis.HpRatio = Math.Clamp(dto.Hp / (float)Math.Max(1, dto.MaxHp), 0f, 1f);
         }
         _removeIds.Clear();
         foreach (var id in Monsters.Keys)
@@ -318,34 +461,37 @@ public sealed class IsoEntityLayer
         {
             _seenIds.Add(dto.Id);
             if (!Loots.ContainsKey(dto.Id))
-                Loots[dto.Id] = CreateLootVisual(dto);
+            {
+                var rKey = dto.Rarity.ToWireName();
+                Loots[dto.Id] = new LootVisual
+                {
+                    Id = dto.Id,
+                    X = dto.X,
+                    Z = dto.Z,
+                    ScreenPos = IsoMapRenderer.ToIso(dto.X, dto.Z),
+                    Rarity = rKey,
+                    Label = dto.Label,
+                    Color = WuxiaTheme.RarityLightColor(rKey),
+                };
+            }
         }
         _removeIds.Clear();
         foreach (var id in Loots.Keys)
             if (!_seenIds.Contains(id)) _removeIds.Add(id);
         for (int i = 0; i < _removeIds.Count; i++)
-        {
-            var id = _removeIds[i];
-            Loots[id].Root.QueueFree();
-            Loots.Remove(id);
-        }
+            Loots.Remove(_removeIds[i]);
     }
 
     private PlayerVisual CreatePlayerVisual(ZonePlayerEntityDto dto, bool isLocal)
     {
-        var root = new Node2D { Name = $"p_{dto.CharId}", Position = IsoMapRenderer.ToIso(dto.X, dto.Z) };
-        root.AddChild(MakeShadow(20));
+        var scr = IsoMapRenderer.ToIso(dto.X, dto.Z);
+        var root = new Node2D { Name = $"p_{dto.CharId}", Position = scr };
         var cloakSp = new Sprite2D { Centered = true, Visible = false, ZIndex = -1 };
         var bodySp = new Sprite2D { Centered = true, ZIndex = 0 };
         var weaponSp = new Sprite2D { Centered = true, Visible = false, ZIndex = 2 };
         root.AddChild(cloakSp);
         root.AddChild(bodySp);
         root.AddChild(weaponSp);
-
-        var (hpBg, hpFill) = MakeHpBar(44f, isLocal ? Color.FromHtml("#4ade80") : Color.FromHtml("#38bdf8"), -92);
-        root.AddChild(hpBg);
-        var nameLbl = MakeWorldLabel(dto.Name, WuxiaTheme.TextLight, new Vector2(-80, -114), 160);
-        root.AddChild(nameLbl);
 
         _sortableLayer.AddChild(root);
         return new PlayerVisual
@@ -357,25 +503,19 @@ public sealed class IsoEntityLayer
             BodySprite = bodySp,
             WeaponSprite = weaponSp,
             CloakSprite = cloakSp,
-            NameLabel = nameLbl,
-            HpFill = hpFill,
             X = dto.X, Z = dto.Z, TargetX = dto.X, TargetZ = dto.Z, Yaw = dto.Yaw,
+            ScreenPos = scr,
+            DisplayName = dto.Name,
             StallTitle = dto.StallTitle,
         };
     }
 
     private MonsterVisual CreateMonsterVisual(ZoneMonsterEntityDto dto)
     {
-        var root = new Node2D { Name = dto.Id, Position = IsoMapRenderer.ToIso(dto.X, dto.Z) };
-        root.AddChild(MakeShadow(dto.IsBoss ? 34 : 20));
+        var scr = IsoMapRenderer.ToIso(dto.X, dto.Z);
+        var root = new Node2D { Name = dto.Id, Position = scr };
         var sp = new Sprite2D { Centered = true };
         root.AddChild(sp);
-
-        var color = dto.IsBoss ? Color.FromHtml("#fbbf24") : dto.IsAggressive ? Color.FromHtml("#ef4444") : Color.FromHtml("#facc15");
-        var (hpBg, hpFill) = MakeHpBar(42f, color, dto.IsBoss ? -116 : -78);
-        root.AddChild(hpBg);
-        var nameLbl = MakeWorldLabel($"Lv.{dto.Level} {dto.Name}", dto.IsBoss ? WuxiaTheme.GoldSoft : Colors.White, new Vector2(-80, dto.IsBoss ? -138 : -98), 160);
-        root.AddChild(nameLbl);
 
         _sortableLayer.AddChild(root);
         return new MonsterVisual
@@ -385,34 +525,15 @@ public sealed class IsoEntityLayer
             TemplateId = dto.TemplateId,
             Root = root,
             Sprite = sp,
-            NameLabel = nameLbl,
-            HpFill = hpFill,
             X = dto.X, Z = dto.Z, TargetX = dto.X, TargetZ = dto.Z, Yaw = dto.Yaw,
+            ScreenPos = scr,
             Scale = dto.Scale, Hp = dto.Hp, MaxHp = dto.MaxHp,
+            HpRatio = Math.Clamp(dto.Hp / (float)Math.Max(1, dto.MaxHp), 0f, 1f),
+            HpColor = dto.IsBoss ? ColBossHp : dto.IsAggressive ? ColAggroHp : ColPassiveHp,
+            NameColor = dto.IsBoss ? WuxiaTheme.GoldSoft : Colors.White,
+            DisplayName = $"Lv.{dto.Level} {dto.Name}",
             IsBoss = dto.IsBoss, IsAggressive = dto.IsAggressive, State = dto.State.ToWireName(),
         };
-    }
-
-    private LootVisual CreateLootVisual(ZoneLootEntityDto dto)
-    {
-        var root = new Node2D { Name = dto.Id, Position = IsoMapRenderer.ToIso(dto.X, dto.Z) };
-        var rColor = WuxiaTheme.RarityLightColor(dto.Rarity.ToWireName());
-        var beam = new Polygon2D
-        {
-            Polygon = [new Vector2(-4, 0), new Vector2(4, 0), new Vector2(10, -48), new Vector2(-10, -48)],
-            Color = new Color(rColor, 0.28f),
-        };
-        var iconNode = new Node2D { Position = new Vector2(0, -14) };
-        iconNode.AddChild(new Polygon2D
-        {
-            Polygon = [new Vector2(0, -8), new Vector2(8, 0), new Vector2(0, 8), new Vector2(-8, 0)],
-            Color = rColor,
-        });
-        root.AddChild(beam);
-        root.AddChild(iconNode);
-        root.AddChild(MakeWorldLabel(dto.Label, rColor, new Vector2(-60, -36), 120));
-        _sortableLayer.AddChild(root);
-        return new LootVisual { Id = dto.Id, Root = root, IconNode = iconNode, X = dto.X, Z = dto.Z, Rarity = dto.Rarity.ToWireName(), Label = dto.Label };
     }
 
     public void ApplyDelta(InkSnow.Shared.Protocol.ZoneDeltaPacket delta, string localCharId, out double? serverMeX, out double? serverMeZ)
@@ -446,12 +567,7 @@ public sealed class IsoEntityLayer
             vis.Hp = d.Hp;
             var st = (MonsterState)((d.Flags >> 4) & 0x03);
             vis.State = st.ToWireName();
-            float hpW = 42f * Math.Clamp(vis.Hp / (float)Math.Max(1, vis.MaxHp), 0f, 1f);
-            if (MathF.Abs(hpW - vis.LastHpWidth) > 0.25f)
-            {
-                vis.LastHpWidth = hpW;
-                vis.HpFill.Size = new Vector2(hpW, 4f);
-            }
+            vis.HpRatio = Math.Clamp(vis.Hp / (float)Math.Max(1, vis.MaxHp), 0f, 1f);
         }
     }
 
@@ -496,13 +612,19 @@ public sealed class IsoEntityLayer
                 }
             }
             var scr = IsoMapRenderer.ToIso(vis.X, vis.Z);
+            vis.ScreenPos = scr;
             vis.Root.Position = scr;
 
             if (!vis.IsLocal)
             {
                 bool inView = paddedView.HasPoint(scr);
+                vis.InView = inView;
                 if (vis.Root.Visible != inView) vis.Root.Visible = inView;
                 if (!inView) continue;
+            }
+            else
+            {
+                vis.InView = true;
             }
 
             float bridgeLift = ComputeBridgeArchLiftPx(vis.X, vis.Z, bridges);
@@ -563,7 +685,6 @@ public sealed class IsoEntityLayer
 
                 if (!string.IsNullOrEmpty(vis.CloakId) && !vis.HideCloak && !vis.IsDead)
                 {
-                    // Dynamic cloak front/back draw order matching legacy IsoEntityLayer.ts line 2527
                     int cloakZ = dir is 3 or 4 or 5 ? 1 : -1;
                     if (cloakZ != vis.LastCloakZ)
                     {
@@ -615,8 +736,10 @@ public sealed class IsoEntityLayer
             else { m.X = m.TargetX; m.Z = m.TargetZ; }
 
             var scr = IsoMapRenderer.ToIso(m.X, m.Z);
+            m.ScreenPos = scr;
             m.Root.Position = scr;
             bool inView = paddedView.HasPoint(scr);
+            m.InView = inView;
             if (m.Root.Visible != inView) m.Root.Visible = inView;
             if (!inView) continue;
 
@@ -669,7 +792,7 @@ public sealed class IsoEntityLayer
             if (hitFlash != m.LastHitFlash)
             {
                 m.LastHitFlash = hitFlash;
-                m.Sprite.Modulate = hitFlash ? Color.FromHtml("#ffaaaa") : Colors.White;
+                m.Sprite.Modulate = hitFlash ? ColHitFlash : Colors.White;
             }
             float deadAlpha = m.State == "dead" ? 0.35f : 1f;
             if (MathF.Abs(deadAlpha - m.LastDeadAlpha) > 0.01f)
@@ -681,28 +804,35 @@ public sealed class IsoEntityLayer
 
         foreach (var npc in Npcs.Values)
         {
+            bool inView = paddedView.HasPoint(npc.ScreenPos);
+            npc.InView = inView;
+            if (npc.Root.Visible != inView) npc.Root.Visible = inView;
+            if (!inView) continue;
             npc.Sprite.Scale = new Vector2(npc.Sprite.Scale.X, Math.Abs(npc.Sprite.Scale.X) * (1f + MathF.Sin((float)nowSec * 2.4f + (float)npc.Def.X * 0.2f) * 0.015f));
-            npc.QuestIcon.Position = new Vector2(0, -132f + MathF.Sin((float)nowSec * 3.5f) * 3f);
+            if (npc.QuestIcon.Visible)
+                npc.QuestIcon.Position = new Vector2(0, -132f + MathF.Sin((float)nowSec * 3.5f) * 3f);
         }
 
         foreach (var l in Loots.Values)
-        {
-            l.IconNode.Position = new Vector2(0, -14f + MathF.Sin((float)nowSec * 3.8f + (float)l.X) * 3f);
-        }
+            l.InView = paddedView.HasPoint(l.ScreenPos);
+
+        _overlayBatch.NowSec = nowSec;
+        _shadowBatch.QueueRedraw();
+        _overlayBatch.QueueRedraw();
     }
 
     public (string Kind, string Id)? PickAt(Vector2 worldIsoPos, IReadOnlyList<IsoGameObjectSpec>? waypoints = null)
     {
         foreach (var l in Loots.Values)
-            if (l.Root.Position.DistanceTo(worldIsoPos) <= 28f) return ("loot", l.Id);
+            if (l.InView && l.ScreenPos.DistanceTo(worldIsoPos) <= 28f) return ("loot", l.Id);
         foreach (var n in Npcs.Values)
-            if ((n.Root.Position + new Vector2(0, -40)).DistanceTo(worldIsoPos) <= 44f) return ("npc", n.Def.Id);
+            if (n.InView && (n.ScreenPos + new Vector2(0, -40)).DistanceTo(worldIsoPos) <= 44f) return ("npc", n.Def.Id);
         foreach (var m in Monsters.Values)
-            if (m.State != "dead" && m.Hp > 0 && (m.Root.Position + new Vector2(0, -34)).DistanceTo(worldIsoPos) <= (m.IsBoss ? 64f : 42f))
+            if (m.InView && m.State != "dead" && m.Hp > 0 && (m.ScreenPos + new Vector2(0, -34)).DistanceTo(worldIsoPos) <= (m.IsBoss ? 64f : 42f))
                 return ("monster", m.Id);
         foreach (var p in Players.Values)
         {
-            if (!p.IsLocal && (p.Root.Position + new Vector2(0, -42)).DistanceTo(worldIsoPos) <= 38f)
+            if (!p.IsLocal && p.InView && (p.ScreenPos + new Vector2(0, -42)).DistanceTo(worldIsoPos) <= 38f)
                 return (!string.IsNullOrEmpty(p.StallTitle) ? "stall" : "player", p.CharId);
         }
         if (waypoints is not null)
@@ -716,40 +846,5 @@ public sealed class IsoEntityLayer
             }
         }
         return null;
-    }
-
-    private static Polygon2D MakeShadow(float rx)
-    {
-        var pts = new Vector2[16];
-        for (int i = 0; i < 16; i++)
-        {
-            float a = i * Mathf.Tau / 16f;
-            pts[i] = new Vector2(MathF.Cos(a) * rx, MathF.Sin(a) * rx * 0.45f);
-        }
-        return new Polygon2D { Polygon = pts, Color = new Color(0.06f, 0.09f, 0.06f, 0.28f) };
-    }
-
-    private static (Control Bg, ColorRect Fill) MakeHpBar(float w, Color fillColor, float y)
-    {
-        var bg = new ColorRect { Position = new Vector2(-w * 0.5f, y), Size = new Vector2(w, 4f), Color = new Color(0, 0, 0, 0.65f) };
-        var fill = new ColorRect { Position = Vector2.Zero, Size = new Vector2(w, 4f), Color = fillColor };
-        bg.AddChild(fill);
-        return (bg, fill);
-    }
-
-    private static Label MakeWorldLabel(string text, Color color, Vector2 pos, float w)
-    {
-        var lbl = new Label
-        {
-            Text = text,
-            Position = pos,
-            CustomMinimumSize = new Vector2(w, 18),
-            HorizontalAlignment = HorizontalAlignment.Center,
-        };
-        lbl.AddThemeFontSizeOverride("font_size", 11);
-        lbl.AddThemeColorOverride("font_color", color);
-        lbl.AddThemeColorOverride("font_outline_color", Colors.Black);
-        lbl.AddThemeConstantOverride("outline_size", 3);
-        return lbl;
     }
 }

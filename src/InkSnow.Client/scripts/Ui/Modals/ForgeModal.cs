@@ -15,6 +15,36 @@ public sealed partial class ForgeModal : WuxiaModalBase
     private readonly GameClientSession _session;
     private int _tab;
     private string? _selectedUid;
+    private int _lastForgeFingerprint = int.MinValue;
+    private bool _hasForgeSnapshot;
+
+    private int ComputeForgeFingerprint(PlayerSelfSnapshot s)
+    {
+        var h = new HashCode();
+        h.Add(_tab);
+        h.Add(_selectedUid, StringComparer.Ordinal);
+        h.Add(s.Gold);
+        h.Add(s.Faction, StringComparer.Ordinal);
+        h.Add(_session.LastEnhanceResult.Value?.Message, StringComparer.Ordinal);
+        h.Add(s.Equipped.Count);
+        foreach (var kv in s.Equipped)
+        {
+            h.Add(kv.Value.Uid, StringComparer.Ordinal);
+            h.Add(kv.Value.EnhanceLevel);
+            h.Add(kv.Value.Blessing);
+        }
+        h.Add(s.Inventory.Count);
+        for (int i = 0; i < s.Inventory.Count; i++)
+        {
+            var it = s.Inventory[i];
+            h.Add(it.Uid, StringComparer.Ordinal);
+            h.Add(it.Quantity);
+            h.Add(it.EnhanceLevel);
+            h.Add(it.Blessing);
+            h.Add(it.Locked);
+        }
+        return h.ToHashCode();
+    }
     private string? _inheritTargetUid;
     private VBoxContainer _itemList = null!;
     private VBoxContainer _detailBox = null!;
@@ -63,6 +93,10 @@ public sealed partial class ForgeModal : WuxiaModalBase
     {
         var s = _session.Self.Value;
         if (s is null) return;
+        int fp = ComputeForgeFingerprint(s);
+        if (_hasForgeSnapshot && fp == _lastForgeFingerprint) return;
+        _hasForgeSnapshot = true;
+        _lastForgeFingerprint = fp;
         foreach (var c in _itemList.GetChildren()) c.QueueFree();
         foreach (var c in _detailBox.GetChildren()) c.QueueFree();
 

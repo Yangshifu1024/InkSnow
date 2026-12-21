@@ -461,7 +461,7 @@ public sealed partial class GameHud
         {
             _targetOuter.Visible = true;
             _targetSealLbl.Text = m.IsBoss ? "首领" : m.IsAggressive ? "主动" : "被动";
-            _targetNameLbl.Text = m.NameLabel.Text;
+            _targetNameLbl.Text = m.DisplayName;
             var tpl = GameDataCatalog.Shared.Monsters.GetValueOrDefault(m.TemplateId);
             int mLv = tpl?.Level ?? 1;
             _targetLvLbl.Text = $"Lv.{mLv}";
@@ -482,11 +482,11 @@ public sealed partial class GameHud
         {
             _targetOuter.Visible = true;
             _targetSealLbl.Text = "侠客";
-            _targetNameLbl.Text = p.NameLabel.Text;
+            _targetNameLbl.Text = p.DisplayName;
             _targetLvLbl.Text = "";
             SetBar(_targetHpFill, _targetHpLbl, 1, 1, "气血");
             _targetPlayerCharId = p.CharId;
-            _targetPlayerName = p.NameLabel.Text;
+            _targetPlayerName = p.DisplayName;
             _targetActions.Visible = true;
         }
         else _targetOuter.Visible = false;

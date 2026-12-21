@@ -7,6 +7,8 @@ namespace InkSnow.Client.World;
 
 public sealed partial class WorldScene
 {
+    private DisplayServer.CursorShape _lastCursorShape = DisplayServer.CursorShape.Arrow;
+
     public void CycleTabTarget(double maxDist = 45.0)
     {
         var candidates = EntityLayer.Monsters.Values
@@ -214,7 +216,11 @@ public sealed partial class WorldScene
                     "npc" or "loot" or "waypoint" or "stall" => DisplayServer.CursorShape.PointingHand,
                     _ => DisplayServer.CursorShape.Arrow,
                 };
-                DisplayServer.CursorSetShape(shape);
+                if (shape != _lastCursorShape)
+                {
+                    _lastCursorShape = shape;
+                    DisplayServer.CursorSetShape(shape);
+                }
             }
         }
     }

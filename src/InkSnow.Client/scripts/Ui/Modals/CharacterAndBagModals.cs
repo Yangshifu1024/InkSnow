@@ -21,6 +21,60 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
     private HBoxContainer _detailActions = null!;
     private TextureRect _previewTex = null!;
     private string? _selectedItemUid;
+    private string? _lastStatsText;
+    private string? _lastGoldText;
+    private int _lastBagFingerprint = int.MinValue;
+    private bool _hasBagSnapshot;
+    private readonly List<BagSlotView> _bagSlots = new(48);
+    private static readonly Dictionary<(Color Border, int Width), StyleBoxFlat> SlotStyleCache = new();
+
+    private sealed class BagSlotView
+    {
+        public required Button Btn { get; init; }
+        public string? BoundUid;
+        public string? BoundItemId;
+        public string? BoundText;
+        public Color BoundBorder;
+        public int BoundBorderW;
+    }
+
+    private static int ComputeBagFingerprint(PlayerSelfSnapshot s, string filter, string? selectedUid)
+    {
+        var h = new HashCode();
+        h.Add(filter, StringComparer.Ordinal);
+        h.Add(selectedUid, StringComparer.Ordinal);
+        h.Add(s.Faction, StringComparer.Ordinal);
+        h.Add(s.Equipped.Count);
+        foreach (var kv in s.Equipped)
+        {
+            h.Add(kv.Key, StringComparer.Ordinal);
+            h.Add(kv.Value.Uid, StringComparer.Ordinal);
+            h.Add(kv.Value.EnhanceLevel);
+            h.Add(kv.Value.Locked);
+        }
+        h.Add(s.Inventory.Count);
+        for (int i = 0; i < s.Inventory.Count; i++)
+        {
+            var it = s.Inventory[i];
+            h.Add(it.Uid, StringComparer.Ordinal);
+            h.Add(it.Quantity);
+            h.Add(it.EnhanceLevel);
+            h.Add(it.Locked);
+            h.Add(it.Rarity);
+        }
+        return h.ToHashCode();
+    }
+
+    private static StyleBoxFlat GetSlotStyle(Color border, int borderW)
+    {
+        var key = (border, borderW);
+        if (!SlotStyleCache.TryGetValue(key, out var sb))
+        {
+            sb = WuxiaTheme.MakePaperButtonStyle(WuxiaTheme.PaperBg, border, borderW, 6);
+            SlotStyleCache[key] = sb;
+        }
+        return sb;
+    }
     private string _filter = "all";
 
     public CharacterAndBagModal(GameClientSession session)
@@ -112,8 +166,24 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
         _previewTex.Texture = sheet?.GetStateFrame(0, "idle", 0);
 
         var st = s.Stats;
-        _statsLbl.Text = $"{s.Name}  Lv.{s.Level} ({s.JobTier}转)\n气血: {s.Hp}/{st.MaxHp}\n内力: {s.Mp}/{st.MaxMp}\n攻击: {st.AtkMin}~{st.AtkMax}\n防御: {st.Def:F0}  命中: {st.Hit}\n闪避: {st.Dodge}  会心: {st.CritRate:F1}%\n爆伤: {st.CritDamage * 100:F0}%  移速: {st.MoveSpeed:F1}";
-        _goldLbl.Text = $"碎银: {s.Gold}  ({s.Inventory.Count}/{GameConstants.MaxInventorySlots})";
+        var statsText = $"{s.Name}  Lv.{s.Level} ({s.JobTier}转)\n气血: {s.Hp}/{st.MaxHp}\n内力: {s.Mp}/{st.MaxMp}\n攻击: {st.AtkMin}~{st.AtkMax}\n防御: {st.Def:F0}  命中: {st.Hit}\n闪避: {st.Dodge}  会心: {st.CritRate:F1}%\n爆伤: {st.CritDamage * 100:F0}%  移速: {st.MoveSpeed:F1}";
+        if (statsText != _lastStatsText)
+        {
+            _lastStatsText = statsText;
+            _statsLbl.Text = statsText;
+        }
+        var goldText = $"碎银: {s.Gold}  ({s.Inventory.Count}/{GameConstants.MaxInventorySlots})";
+        if (goldText != _lastGoldText)
+        {
+            _lastGoldText = goldText;
+            _goldLbl.Text = goldText;
+        }
+
+        // 指纹节流：血/蓝/怒气/经验变动不会重建装备栏与 48 格背包
+        int fp = ComputeBagFingerprint(s, _filter, _selectedItemUid);
+        if (_hasBagSnapshot && fp == _lastBagFingerprint) return;
+        _hasBagSnapshot = true;
+        _lastBagFingerprint = fp;
 
         foreach (var c in _equipList.GetChildren()) c.QueueFree();
         foreach (var (slot, slotName) in new[] { ("weapon", "兵器"), ("armor", "衣甲"), ("gloves", "护腕"), ("boots", "战靴"), ("accessory", "护心玉"), ("cloak", "披风") })
@@ -144,30 +214,58 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
             _equipList.AddChild(row);
         }
 
-        foreach (var c in _bagGrid.GetChildren()) c.QueueFree();
-        var filtered = s.Inventory.Where(it =>
+        int shown = 0;
+        for (int i = 0; i < s.Inventory.Count; i++)
         {
-            if (_filter == "all") return true;
-            if (_filter == "equip") return it.SlotType.IsEquipment();
-            return it.SlotType.ToWireName() == _filter;
-        }).ToList();
+            var it = s.Inventory[i];
+            if (_filter == "equip") { if (!it.SlotType.IsEquipment()) continue; }
+            else if (_filter != "all" && it.SlotType.ToWireName() != _filter) continue;
 
-        foreach (var it in filtered)
-        {
-            var name = GameDataCatalog.Shared.GetItemDisplayName(it.ItemId, s.Faction);
-            var cell = new Button
+            if (shown >= _bagSlots.Count)
             {
-                CustomMinimumSize = new Vector2(88, 60),
-                Text = $"{(it.Locked ? "🔒" : "")}{(it.EnhanceLevel > 0 ? $"+{it.EnhanceLevel} " : "")}×{it.Quantity}",
-                Icon = IsoAssetRegistry.Shared.GetItemIcon(it.ItemId, it.SlotType.ToWireName()),
-                ExpandIcon = true,
-                TooltipText = $"{name} ×{it.Quantity}",
-            };
-            cell.AddThemeFontSizeOverride("font_size", 11);
-            cell.AddThemeStyleboxOverride("normal", WuxiaTheme.MakePaperButtonStyle(WuxiaTheme.PaperBg, WuxiaTheme.RarityColor(it.Rarity.ToWireName()), it.Uid == _selectedItemUid ? 2 : 1, 6));
-            cell.Pressed += () => { _selectedItemUid = it.Uid; RefreshDetail(s, it); };
-            _bagGrid.AddChild(cell);
+                var btn = new Button { CustomMinimumSize = new Vector2(88, 60), ExpandIcon = true };
+                btn.AddThemeFontSizeOverride("font_size", 11);
+                var sv = new BagSlotView { Btn = btn };
+                btn.Pressed += () =>
+                {
+                    var curSelf = _session.Self.Value;
+                    if (curSelf is null || string.IsNullOrEmpty(sv.BoundUid)) return;
+                    _selectedItemUid = sv.BoundUid;
+                    var hit = curSelf.Inventory.FirstOrDefault(x => x.Uid == sv.BoundUid);
+                    if (hit is not null) RefreshDetail(curSelf, hit);
+                };
+                _bagSlots.Add(sv);
+                _bagGrid.AddChild(btn);
+            }
+
+            var slotView = _bagSlots[shown++];
+            slotView.BoundUid = it.Uid;
+            var txt = $"{(it.Locked ? "🔒" : "")}{(it.EnhanceLevel > 0 ? $"+{it.EnhanceLevel} " : "")}×{it.Quantity}";
+            if (txt != slotView.BoundText)
+            {
+                slotView.BoundText = txt;
+                slotView.Btn.Text = txt;
+            }
+            if (it.ItemId != slotView.BoundItemId)
+            {
+                slotView.BoundItemId = it.ItemId;
+                slotView.Btn.Icon = IsoAssetRegistry.Shared.GetItemIcon(it.ItemId, it.SlotType.ToWireName());
+                var name = GameDataCatalog.Shared.GetItemDisplayName(it.ItemId, s.Faction);
+                slotView.Btn.TooltipText = $"{name} ×{it.Quantity}";
+            }
+            var border = WuxiaTheme.RarityColor(it.Rarity.ToWireName());
+            int bw = it.Uid == _selectedItemUid ? 2 : 1;
+            if (border != slotView.BoundBorder || bw != slotView.BoundBorderW)
+            {
+                slotView.BoundBorder = border;
+                slotView.BoundBorderW = bw;
+                slotView.Btn.AddThemeStyleboxOverride("normal", GetSlotStyle(border, bw));
+            }
+            if (!slotView.Btn.Visible) slotView.Btn.Visible = true;
         }
+        for (int i = shown; i < _bagSlots.Count; i++)
+            if (_bagSlots[i].Btn.Visible) _bagSlots[i].Btn.Visible = false;
+
         var sel = s.Inventory.FirstOrDefault(i => i.Uid == _selectedItemUid) ?? s.Equipped.Values.FirstOrDefault(i => i.Uid == _selectedItemUid);
         if (sel is not null) RefreshDetail(s, sel);
     }

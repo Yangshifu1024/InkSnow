@@ -57,6 +57,7 @@ public sealed partial class IsoMapRenderer
     }
 
     private static Shader? _waterShader;
+    private static readonly Dictionary<(Color Color, float Alpha), ShaderMaterial> WaterMatCache = new();
 
     private static Shader GetWaterShader()
     {
@@ -116,10 +117,15 @@ public sealed partial class IsoMapRenderer
         }
         if (isWater)
         {
-            var mat = new ShaderMaterial { Shader = GetWaterShader() };
-            mat.SetShaderParameter("tint", new Color(color, alpha));
+            var key = (color, alpha);
+            if (!WaterMatCache.TryGetValue(key, out var mat))
+            {
+                mat = new ShaderMaterial { Shader = GetWaterShader() };
+                mat.SetShaderParameter("tint", new Color(color, alpha));
+                WaterMatCache[key] = mat;
+                _waterShaders.Add(mat);
+            }
             poly.Material = mat;
-            _waterShaders.Add(mat);
         }
         return poly;
     }

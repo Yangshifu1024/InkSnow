@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Godot;
 
@@ -94,6 +95,7 @@ public sealed class IsoAssetRegistry
     public Dictionary<string, string> CloakManifest { get; } = new(StringComparer.Ordinal);
 
     private readonly Dictionary<string, Texture2D?> _texCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _iconPathIndex = new(StringComparer.Ordinal);
     private readonly Dictionary<string, LoadedSpriteSheet?> _sheetCache = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Sect, string Gender, int JobTier, string Faction), LoadedSpriteSheet?> _charLookupCache = new();
     private readonly Dictionary<(string WeaponItemId, string Sect, string Faction), LoadedSpriteSheet?> _weaponLookupCache = new();
@@ -113,6 +115,58 @@ public sealed class IsoAssetRegistry
         LoadStringManifest("res://assets/iso/characters/characters_manifest.json", CharacterManifest);
         LoadStringManifest("res://assets/iso/weapons/weapons_manifest.json", WeaponManifest);
         LoadStringManifest("res://assets/iso/cloaks/cloaks_manifest.json", CloakManifest);
+        BuildIconIndex();
+    }
+
+    private void BuildIconIndex()
+    {
+        string[] subdirs = ["equipment", "armors", "cloaks", "potions", "materials"];
+        foreach (var d in subdirs)
+        {
+            var absDir = ProjectSettings.GlobalizePath($"res://assets/iso/icons/{d}");
+            if (!Directory.Exists(absDir)) continue;
+            foreach (var file in Directory.EnumerateFiles(absDir, "*.png"))
+            {
+                var id = Path.GetFileNameWithoutExtension(file);
+                if (!string.IsNullOrEmpty(id) && !_iconPathIndex.ContainsKey(id))
+                    _iconPathIndex[id] = $"res://assets/iso/icons/{d}/{id}.png";
+            }
+        }
+    }
+
+    public void PreloadTexturesParallel(IEnumerable<string> resOrWebPaths)
+    {
+        var pending = new List<(string Key, string AbsPath)>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var p in resOrWebPaths)
+        {
+            if (string.IsNullOrEmpty(p) || !seen.Add(p) || _texCache.ContainsKey(p)) continue;
+            var abs = ResolveAssetPath(p);
+            if (!File.Exists(abs))
+            {
+                _texCache[p] = null;
+                continue;
+            }
+            pending.Add((p, abs));
+        }
+        if (pending.Count == 0) return;
+
+        var decoded = new ConcurrentDictionary<string, Image?>(StringComparer.Ordinal);
+        Parallel.ForEach(pending, item =>
+        {
+            try
+            {
+                var img = Image.LoadFromFile(item.AbsPath);
+                decoded[item.Key] = img is not null && !img.IsEmpty() ? img : null;
+            }
+            catch
+            {
+                decoded[item.Key] = null;
+            }
+        });
+
+        foreach (var kv in decoded)
+            _texCache[kv.Key] = kv.Value is not null ? ImageTexture.CreateFromImage(kv.Value) : null;
     }
 
     public static string ResolveAssetPath(string webRelPath)
@@ -308,20 +362,9 @@ public sealed class IsoAssetRegistry
 
     public Texture2D? GetItemIcon(string itemId, string category)
     {
-        string[] subdirs = category switch
-        {
-            "weapon" => ["equipment", "armors"],
-            "armor" or "gloves" or "boots" or "accessory" => ["armors", "equipment"],
-            "cloak" => ["cloaks"],
-            "consumable" => ["potions", "materials"],
-            "material" => ["materials", "potions"],
-            _ => ["equipment", "materials", "potions", "armors", "cloaks"],
-        };
-        foreach (var d in subdirs)
-        {
-            var tex = GetTexture($"res://assets/iso/icons/{d}/{itemId}.png");
-            if (tex is not null) return tex;
-        }
+        EnsureInitialized();
+        if (_iconPathIndex.TryGetValue(itemId, out var resPath))
+            return GetTexture(resPath);
         return null;
     }
 

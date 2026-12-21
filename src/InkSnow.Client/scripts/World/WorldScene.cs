@@ -62,7 +62,7 @@ public sealed partial class WorldScene : Node2D
         Engine.MaxFps = FpsCapMode;
         MapRenderer = new IsoMapRenderer { Name = "MapRenderer" };
         AddChild(MapRenderer);
-        EntityLayer = new IsoEntityLayer(MapRenderer.WorldSortableLayer);
+        EntityLayer = new IsoEntityLayer(MapRenderer, MapRenderer.WorldSortableLayer);
         VfxLayer = new IsoVfxLayer(MapRenderer.VfxLayer);
 
         Camera = new Camera2D { PositionSmoothingEnabled = false, Zoom = Vector2.One * (float)_zoom };
