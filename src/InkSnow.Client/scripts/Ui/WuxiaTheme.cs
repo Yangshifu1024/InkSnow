@@ -49,8 +49,13 @@ public static class WuxiaTheme
         _ => Color.FromHtml("#e0e0e0"),
     };
 
+    private static Font? _cachedRegularFont;
+    private static Font? _cachedBoldFont;
+
     public static Font CreateChineseFont(bool bold = false)
     {
+        if (bold && _cachedBoldFont is not null) return _cachedBoldFont;
+        if (!bold && _cachedRegularFont is not null) return _cachedRegularFont;
         var font = new SystemFont
         {
             FontNames = ["Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "PingFang SC", "Hiragino Sans GB", "Heiti SC", "sans-serif"],
@@ -58,6 +63,8 @@ public static class WuxiaTheme
             Antialiasing = TextServer.FontAntialiasing.Gray,
             SubpixelPositioning = TextServer.SubpixelPositioning.Auto,
         };
+        if (bold) _cachedBoldFont = font;
+        else _cachedRegularFont = font;
         return font;
     }
 

@@ -23,6 +23,13 @@ public sealed class PlayerVisual
     public string? WeaponItemId, CloakId, StallTitle;
     public bool HideCloak, IsDead, IsQinggong, IsMeditating, IsRage, LocalMoving;
     public double AnimTime, SlashUntilSec;
+    public string? LastTitle, LastFaction;
+    public float LastHpWidth = -1f;
+    public Texture2D? LastBodyTex, LastWeaponTex, LastCloakTex;
+    public Vector2 LastBodyScale, LastBodyOffset;
+    public CanvasItem.TextureFilterEnum LastBodyFilter = CanvasItem.TextureFilterEnum.Max;
+    public int LastCloakZ = int.MinValue;
+    public Color LastCloakModulate = new(-1f, -1f, -1f, -1f);
 }
 
 public sealed class MonsterVisual
@@ -39,6 +46,10 @@ public sealed class MonsterVisual
     public bool IsBoss, IsAggressive;
     public string State = "idle";
     public double AnimTime, HitFlashUntilSec;
+    public float LastHpWidth = -1f, LastDeadAlpha = -1f;
+    public Texture2D? LastTex;
+    public Vector2 LastScale, LastOffset;
+    public bool LastHitFlash;
 }
 
 public sealed class NpcVisual
@@ -48,6 +59,7 @@ public sealed class NpcVisual
     public required Sprite2D Sprite { get; init; }
     public required Sprite2D QuestIcon { get; init; }
     public required Label QuestMark { get; init; }
+    public int LastQuestState = -1;
 }
 
 public sealed class LootVisual
@@ -68,6 +80,11 @@ public sealed class IsoEntityLayer
     public const float TargetPlayerHeightPx = 80f;
 
     private readonly Node2D _sortableLayer;
+    private readonly HashSet<string> _seenIds = new(StringComparer.Ordinal);
+    private readonly List<string> _removeIds = new(32);
+    private readonly HashSet<string> _questIds = new(StringComparer.Ordinal);
+    private Texture2D? _questDoneTex, _questAvailTex;
+    private bool _questTexLoaded;
     public Dictionary<string, PlayerVisual> Players { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, MonsterVisual> Monsters { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, NpcVisual> Npcs { get; } = new(StringComparer.Ordinal);
@@ -128,36 +145,52 @@ public sealed class IsoEntityLayer
     public void UpdateNpcQuestMarks(IReadOnlyList<QuestProgressDto> quests)
     {
         var cat = GameDataCatalog.Shared;
-        var doneTex = IsoAssetRegistry.Shared.GetTexture("res://assets/iso/effects/quest_done_icon.png");
-        var availTex = IsoAssetRegistry.Shared.GetTexture("res://assets/iso/effects/quest_available_icon.png")
-            ?? IsoAssetRegistry.Shared.GetTexture("res://assets/iso/effects/quest_ready_icon.png");
+        if (!_questTexLoaded)
+        {
+            _questTexLoaded = true;
+            _questDoneTex = IsoAssetRegistry.Shared.GetTexture("res://assets/iso/effects/quest_done_icon.png");
+            _questAvailTex = IsoAssetRegistry.Shared.GetTexture("res://assets/iso/effects/quest_available_icon.png")
+                ?? IsoAssetRegistry.Shared.GetTexture("res://assets/iso/effects/quest_ready_icon.png");
+        }
+
+        _questIds.Clear();
+        for (int i = 0; i < quests.Count; i++)
+            _questIds.Add(quests[i].QuestId);
 
         foreach (var nv in Npcs.Values)
         {
             bool hasReady = false, hasAvail = false;
-            foreach (var q in quests)
+            for (int i = 0; i < quests.Count; i++)
             {
+                var q = quests[i];
                 if (q.Status == QuestStatus.Ready && cat.Quests.TryGetValue(q.QuestId, out var qd) && qd.TurnInNpcId == nv.Def.Id)
+                {
                     hasReady = true;
+                    break;
+                }
             }
             if (!hasReady)
             {
                 foreach (var qd in cat.Quests.Values)
                 {
                     if (qd.GiverNpcId != nv.Def.Id) continue;
-                    if (!quests.Any(x => x.QuestId == qd.Id)) { hasAvail = true; break; }
+                    if (!_questIds.Contains(qd.Id)) { hasAvail = true; break; }
                 }
             }
 
-            if (hasReady && doneTex is not null)
+            int state = hasReady ? 2 : hasAvail ? 1 : 0;
+            if (state == nv.LastQuestState) continue;
+            nv.LastQuestState = state;
+
+            if (hasReady && _questDoneTex is not null)
             {
-                nv.QuestIcon.Texture = doneTex;
+                nv.QuestIcon.Texture = _questDoneTex;
                 nv.QuestIcon.Visible = true;
                 nv.QuestMark.Text = "";
             }
-            else if (hasAvail && availTex is not null)
+            else if (hasAvail && _questAvailTex is not null)
             {
-                nv.QuestIcon.Texture = availTex;
+                nv.QuestIcon.Texture = _questAvailTex;
                 nv.QuestIcon.Visible = true;
                 nv.QuestMark.Text = "";
             }
@@ -176,10 +209,10 @@ public sealed class IsoEntityLayer
         List<ZoneMonsterEntityDto> monsters,
         List<ZoneLootEntityDto> loots)
     {
-        var seenP = new HashSet<string>(StringComparer.Ordinal);
+        _seenIds.Clear();
         foreach (var dto in players)
         {
-            seenP.Add(dto.CharId);
+            _seenIds.Add(dto.CharId);
             bool isLocal = dto.CharId == localCharId;
             if (!Players.TryGetValue(dto.CharId, out var vis))
             {
@@ -197,23 +230,40 @@ public sealed class IsoEntityLayer
             var title = !string.IsNullOrEmpty(dto.StallTitle) ? $"[摊] {dto.StallTitle}\n{dto.Name}"
                 : !string.IsNullOrEmpty(dto.GuildName) ? $"<{dto.GuildName}> {dto.Name}"
                 : dto.Name;
-            vis.NameLabel.Text = title;
-            vis.NameLabel.AddThemeColorOverride("font_color",
-                dto.Faction == "righteous" ? Color.FromHtml("#7dd3fc")
-                : dto.Faction == "evil" ? Color.FromHtml("#fca5a5")
-                : WuxiaTheme.TextLight);
-            vis.HpFill.Size = new Vector2(44f * Math.Clamp(dto.Hp / (float)Math.Max(1, dto.MaxHp), 0f, 1f), 4f);
+            if (title != vis.LastTitle)
+            {
+                vis.LastTitle = title;
+                vis.NameLabel.Text = title;
+            }
+            if (dto.Faction != vis.LastFaction)
+            {
+                vis.LastFaction = dto.Faction;
+                vis.NameLabel.AddThemeColorOverride("font_color",
+                    dto.Faction == "righteous" ? Color.FromHtml("#7dd3fc")
+                    : dto.Faction == "evil" ? Color.FromHtml("#fca5a5")
+                    : WuxiaTheme.TextLight);
+            }
+            float hpW = 44f * Math.Clamp(dto.Hp / (float)Math.Max(1, dto.MaxHp), 0f, 1f);
+            if (MathF.Abs(hpW - vis.LastHpWidth) > 0.25f)
+            {
+                vis.LastHpWidth = hpW;
+                vis.HpFill.Size = new Vector2(hpW, 4f);
+            }
         }
-        foreach (var id in Players.Keys.Where(k => !seenP.Contains(k)).ToList())
+        _removeIds.Clear();
+        foreach (var id in Players.Keys)
+            if (!_seenIds.Contains(id)) _removeIds.Add(id);
+        for (int i = 0; i < _removeIds.Count; i++)
         {
+            var id = _removeIds[i];
             Players[id].Root.QueueFree();
             Players.Remove(id);
         }
 
-        var seenM = new HashSet<string>(StringComparer.Ordinal);
+        _seenIds.Clear();
         foreach (var dto in monsters)
         {
-            seenM.Add(dto.Id);
+            _seenIds.Add(dto.Id);
             if (!Monsters.TryGetValue(dto.Id, out var vis))
             {
                 vis = CreateMonsterVisual(dto);
@@ -222,23 +272,36 @@ public sealed class IsoEntityLayer
             vis.TargetX = dto.X; vis.TargetZ = dto.Z;
             vis.Yaw = dto.Yaw; vis.Hp = dto.Hp; vis.MaxHp = dto.MaxHp;
             vis.State = dto.State.ToWireName();
-            vis.HpFill.Size = new Vector2(42f * Math.Clamp(dto.Hp / (float)Math.Max(1, dto.MaxHp), 0f, 1f), 4f);
+            float hpW = 42f * Math.Clamp(dto.Hp / (float)Math.Max(1, dto.MaxHp), 0f, 1f);
+            if (MathF.Abs(hpW - vis.LastHpWidth) > 0.25f)
+            {
+                vis.LastHpWidth = hpW;
+                vis.HpFill.Size = new Vector2(hpW, 4f);
+            }
         }
-        foreach (var id in Monsters.Keys.Where(k => !seenM.Contains(k)).ToList())
+        _removeIds.Clear();
+        foreach (var id in Monsters.Keys)
+            if (!_seenIds.Contains(id)) _removeIds.Add(id);
+        for (int i = 0; i < _removeIds.Count; i++)
         {
+            var id = _removeIds[i];
             Monsters[id].Root.QueueFree();
             Monsters.Remove(id);
         }
 
-        var seenL = new HashSet<string>(StringComparer.Ordinal);
+        _seenIds.Clear();
         foreach (var dto in loots)
         {
-            seenL.Add(dto.Id);
+            _seenIds.Add(dto.Id);
             if (!Loots.ContainsKey(dto.Id))
                 Loots[dto.Id] = CreateLootVisual(dto);
         }
-        foreach (var id in Loots.Keys.Where(k => !seenL.Contains(k)).ToList())
+        _removeIds.Clear();
+        foreach (var id in Loots.Keys)
+            if (!_seenIds.Contains(id)) _removeIds.Add(id);
+        for (int i = 0; i < _removeIds.Count; i++)
         {
+            var id = _removeIds[i];
             Loots[id].Root.QueueFree();
             Loots.Remove(id);
         }
@@ -344,6 +407,7 @@ public sealed class IsoEntityLayer
 
     public void Update(float dt, double nowSec, Rect2 viewRect, IReadOnlyList<(double X, double Z, double W, double D)>? bridges = null)
     {
+        var paddedView = viewRect.Grow(220f);
         foreach (var vis in Players.Values)
         {
             bool moving = vis.LocalMoving;
@@ -368,6 +432,13 @@ public sealed class IsoEntityLayer
             var scr = IsoMapRenderer.ToIso(vis.X, vis.Z);
             vis.Root.Position = scr;
 
+            if (!vis.IsLocal)
+            {
+                bool inView = paddedView.HasPoint(scr);
+                if (vis.Root.Visible != inView) vis.Root.Visible = inView;
+                if (!inView) continue;
+            }
+
             float bridgeLift = ComputeBridgeArchLiftPx(vis.X, vis.Z, bridges);
             string state = vis.IsDead ? "fall" : nowSec < vis.SlashUntilSec ? "slash" : moving ? "run" : vis.IsMeditating ? "sit" : "idle";
             int dir = IsoProjection.WorldYawToIsoDir(vis.Yaw);
@@ -377,55 +448,91 @@ public sealed class IsoEntityLayer
                 float fps = bodySheet.States.TryGetValue(state, out var st) ? st.Fps : 5f;
                 vis.AnimTime += dt * fps * (vis.IsQinggong && state == "run" ? 1.25 : 1.0);
                 var tex = bodySheet.GetStateFrame(dir, state, vis.AnimTime);
-                vis.BodySprite.Texture = tex;
+                if (!ReferenceEquals(tex, vis.LastBodyTex))
+                {
+                    vis.LastBodyTex = tex;
+                    vis.BodySprite.Texture = tex;
+                }
                 float standingPx = bodySheet.StandingHeightPx > 0 ? bodySheet.StandingHeightPx : bodySheet.FrameHeight * 0.48f;
-                float scale = TargetPlayerHeightPx / Math.Max(1f, standingPx);
-                vis.BodySprite.Scale = Vector2.One * scale;
-                vis.BodySprite.Offset = new Vector2(0, (0.5f - bodySheet.AnchorY) * bodySheet.FrameHeight);
+                var scaleVec = Vector2.One * (TargetPlayerHeightPx / Math.Max(1f, standingPx));
+                if (scaleVec != vis.LastBodyScale)
+                {
+                    vis.LastBodyScale = scaleVec;
+                    vis.BodySprite.Scale = scaleVec;
+                }
+                var offsetVec = new Vector2(0, (0.5f - bodySheet.AnchorY) * bodySheet.FrameHeight);
+                if (offsetVec != vis.LastBodyOffset)
+                {
+                    vis.LastBodyOffset = offsetVec;
+                    vis.BodySprite.Offset = offsetVec;
+                }
                 float qgLift = vis.IsQinggong ? -6f - MathF.Sin((float)nowSec * 10f) * 2.5f : 0f;
                 vis.BodySprite.Position = new Vector2(0, qgLift - bridgeLift);
-                vis.BodySprite.TextureFilter = bodySheet.PixelArt ? CanvasItem.TextureFilterEnum.Nearest : CanvasItem.TextureFilterEnum.Linear;
+                var filter = bodySheet.PixelArt ? CanvasItem.TextureFilterEnum.Nearest : CanvasItem.TextureFilterEnum.Linear;
+                if (filter != vis.LastBodyFilter)
+                {
+                    vis.LastBodyFilter = filter;
+                    vis.BodySprite.TextureFilter = filter;
+                }
 
                 if (bodySheet.SplitWeapon)
                 {
                     var wpSheet = IsoAssetRegistry.Shared.GetWeaponSheet(vis.WeaponItemId, vis.Sect, vis.Faction);
                     var wpTex = wpSheet?.GetStateFrame(dir, state, vis.AnimTime);
-                    vis.WeaponSprite.Visible = wpTex is not null;
+                    bool wpVis = wpTex is not null;
+                    if (vis.WeaponSprite.Visible != wpVis) vis.WeaponSprite.Visible = wpVis;
                     if (wpTex is not null && wpSheet is not null)
                     {
-                        vis.WeaponSprite.Texture = wpTex;
+                        if (!ReferenceEquals(wpTex, vis.LastWeaponTex))
+                        {
+                            vis.LastWeaponTex = wpTex;
+                            vis.WeaponSprite.Texture = wpTex;
+                        }
                         vis.WeaponSprite.Scale = vis.BodySprite.Scale * (bodySheet.FrameHeight / Math.Max(1f, wpSheet.FrameHeight));
                         vis.WeaponSprite.Offset = new Vector2(0, (0.5f - wpSheet.AnchorY) * wpSheet.FrameHeight);
                         vis.WeaponSprite.Position = vis.BodySprite.Position;
                     }
                 }
-                else vis.WeaponSprite.Visible = false;
+                else if (vis.WeaponSprite.Visible) vis.WeaponSprite.Visible = false;
 
                 if (!string.IsNullOrEmpty(vis.CloakId) && !vis.HideCloak && !vis.IsDead)
                 {
                     // Dynamic cloak front/back draw order matching legacy IsoEntityLayer.ts line 2527
-                    bool cloakInFront = dir is 3 or 4 or 5;
-                    vis.CloakSprite.ZIndex = cloakInFront ? 1 : -1;
+                    int cloakZ = dir is 3 or 4 or 5 ? 1 : -1;
+                    if (cloakZ != vis.LastCloakZ)
+                    {
+                        vis.LastCloakZ = cloakZ;
+                        vis.CloakSprite.ZIndex = cloakZ;
+                    }
 
                     var clkSheet = IsoAssetRegistry.Shared.GetCloakSheet(vis.CloakId, vis.Faction);
                     var clkTex = clkSheet?.GetStateFrame(dir, state, vis.AnimTime);
-                    vis.CloakSprite.Visible = clkTex is not null;
+                    bool clkVis = clkTex is not null;
+                    if (vis.CloakSprite.Visible != clkVis) vis.CloakSprite.Visible = clkVis;
                     if (clkTex is not null && clkSheet is not null)
                     {
-                        vis.CloakSprite.Texture = clkTex;
+                        if (!ReferenceEquals(clkTex, vis.LastCloakTex))
+                        {
+                            vis.LastCloakTex = clkTex;
+                            vis.CloakSprite.Texture = clkTex;
+                        }
                         vis.CloakSprite.Scale = vis.BodySprite.Scale * (bodySheet.FrameHeight / Math.Max(1f, clkSheet.FrameHeight));
                         vis.CloakSprite.Offset = new Vector2(0, (0.5f - clkSheet.AnchorY) * clkSheet.FrameHeight);
                         vis.CloakSprite.Position = vis.BodySprite.Position;
-                        vis.CloakSprite.Modulate = GameDataCatalog.Shared.CloakDyes.TryGetValue(vis.CloakDye, out var cd) && vis.CloakDye != "default"
+                        var mod = GameDataCatalog.Shared.CloakDyes.TryGetValue(vis.CloakDye, out var cd) && vis.CloakDye != "default"
                             ? Colors.White.Lerp(Color.FromHtml(cd.Hex), 0.55f)
                             : Colors.White;
+                        if (mod != vis.LastCloakModulate)
+                        {
+                            vis.LastCloakModulate = mod;
+                            vis.CloakSprite.Modulate = mod;
+                        }
                     }
                 }
-                else vis.CloakSprite.Visible = false;
+                else if (vis.CloakSprite.Visible) vis.CloakSprite.Visible = false;
             }
         }
 
-        var paddedView = viewRect.Grow(220f);
         foreach (var m in Monsters.Values)
         {
             double dx = m.TargetX - m.X, dz = m.TargetZ - m.Z;
@@ -444,7 +551,7 @@ public sealed class IsoEntityLayer
             var scr = IsoMapRenderer.ToIso(m.X, m.Z);
             m.Root.Position = scr;
             bool inView = paddedView.HasPoint(scr);
-            m.Root.Visible = inView;
+            if (m.Root.Visible != inView) m.Root.Visible = inView;
             if (!inView) continue;
 
             float bridgeLift = ComputeBridgeArchLiftPx(m.X, m.Z, bridges);
@@ -455,21 +562,55 @@ public sealed class IsoEntityLayer
                 float fps = sheet.States.TryGetValue(stKey, out var sp) ? sp.Fps : 5f;
                 m.AnimTime += dt * fps;
                 int dir = IsoProjection.WorldYawToIsoDir(m.Yaw);
-                m.Sprite.Texture = sheet.GetStateFrame(dir, stKey, m.AnimTime);
+                var tex = sheet.GetStateFrame(dir, stKey, m.AnimTime);
+                if (!ReferenceEquals(tex, m.LastTex))
+                {
+                    m.LastTex = tex;
+                    m.Sprite.Texture = tex;
+                }
                 float sc = (m.IsBoss ? 1.35f : 0.9f) * m.Scale * (120f / Math.Max(1f, sheet.StandingHeightPx));
-                m.Sprite.Scale = Vector2.One * sc;
-                m.Sprite.Offset = new Vector2(0, (0.5f - sheet.AnchorY) * sheet.FrameHeight);
+                var scaleVec = Vector2.One * sc;
+                if (scaleVec != m.LastScale)
+                {
+                    m.LastScale = scaleVec;
+                    m.Sprite.Scale = scaleVec;
+                }
+                var offsetVec = new Vector2(0, (0.5f - sheet.AnchorY) * sheet.FrameHeight);
+                if (offsetVec != m.LastOffset)
+                {
+                    m.LastOffset = offsetVec;
+                    m.Sprite.Offset = offsetVec;
+                }
                 m.Sprite.Position = new Vector2(0, -bridgeLift);
             }
             else if (IsoAssetRegistry.Shared.MonsterDefs.TryGetValue(m.TemplateId, out var md))
             {
                 var tex = IsoAssetRegistry.Shared.GetTexture(md.ImagePath);
-                m.Sprite.Texture = tex;
-                m.Sprite.Scale = Vector2.One * (m.IsBoss ? 1.35f : 0.95f) * m.Scale;
+                if (!ReferenceEquals(tex, m.LastTex))
+                {
+                    m.LastTex = tex;
+                    m.Sprite.Texture = tex;
+                }
+                var scaleVec = Vector2.One * (m.IsBoss ? 1.35f : 0.95f) * m.Scale;
+                if (scaleVec != m.LastScale)
+                {
+                    m.LastScale = scaleVec;
+                    m.Sprite.Scale = scaleVec;
+                }
                 m.Sprite.Position = new Vector2(0, -bridgeLift);
             }
-            m.Sprite.Modulate = nowSec < m.HitFlashUntilSec ? Color.FromHtml("#ffaaaa") : Colors.White;
-            m.Root.Modulate = new Color(1, 1, 1, m.State == "dead" ? 0.35f : 1f);
+            bool hitFlash = nowSec < m.HitFlashUntilSec;
+            if (hitFlash != m.LastHitFlash)
+            {
+                m.LastHitFlash = hitFlash;
+                m.Sprite.Modulate = hitFlash ? Color.FromHtml("#ffaaaa") : Colors.White;
+            }
+            float deadAlpha = m.State == "dead" ? 0.35f : 1f;
+            if (MathF.Abs(deadAlpha - m.LastDeadAlpha) > 0.01f)
+            {
+                m.LastDeadAlpha = deadAlpha;
+                m.Root.Modulate = new Color(1, 1, 1, deadAlpha);
+            }
         }
 
         foreach (var npc in Npcs.Values)

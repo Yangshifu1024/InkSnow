@@ -45,21 +45,33 @@ public sealed partial class WorldScene
         if (self is not null && snap is not null)
         {
             if (snap.MapId != MapRenderer.CurrentMapId) LoadMap(snap.MapId);
-            EntityLayer.SyncSnapshot(self.Id, snap.Players, snap.Monsters, snap.Loots);
-            EntityLayer.UpdateNpcQuestMarks(self.Quests);
-
-            var serverMe = snap.Players.FirstOrDefault(p => p.CharId == self.Id);
-            if (serverMe is not null)
+            if (!ReferenceEquals(snap, _lastSyncedSnapshot))
             {
-                _serverX = serverMe.X;
-                _serverZ = serverMe.Z;
-                // 偏差超过阈值（传送/拉回/卡顿恢复）时直接瞬移对齐，否则交给停步对账平滑纠偏
-                if (!_hasInitPos || IsoProjection.Distance2D(_localX, _localZ, _serverX, _serverZ) > GameConstants.ClientSnapThresholdMeters)
+                _lastSyncedSnapshot = snap;
+                EntityLayer.SyncSnapshot(self.Id, snap.Players, snap.Monsters, snap.Loots);
+
+                ZonePlayerEntityDto? serverMe = null;
+                for (int i = 0; i < snap.Players.Count; i++)
                 {
-                    _hasInitPos = true;
-                    _localX = _camX = _serverX;
-                    _localZ = _camZ = _serverZ;
+                    if (snap.Players[i].CharId == self.Id) { serverMe = snap.Players[i]; break; }
                 }
+                if (serverMe is not null)
+                {
+                    _serverX = serverMe.X;
+                    _serverZ = serverMe.Z;
+                    // 偏差超过阈值（传送/拉回/卡顿恢复）时直接瞬移对齐，否则交给停步对账平滑纠偏
+                    if (!_hasInitPos || IsoProjection.Distance2D(_localX, _localZ, _serverX, _serverZ) > GameConstants.ClientSnapThresholdMeters)
+                    {
+                        _hasInitPos = true;
+                        _localX = _camX = _serverX;
+                        _localZ = _camZ = _serverZ;
+                    }
+                }
+            }
+            if (!ReferenceEquals(self, _lastSyncedSelfForQuests))
+            {
+                _lastSyncedSelfForQuests = self;
+                EntityLayer.UpdateNpcQuestMarks(self.Quests);
             }
         }
 

@@ -1,9 +1,95 @@
+using System.Collections.Concurrent;
 using InkSnow.Shared.Data;
 
 namespace InkSnow.Shared.Math;
 
 public static class MapCollision
 {
+    private const double ColliderCellSize = 16.0;
+    private static readonly ConcurrentDictionary<string, StaticColliderGrid> ColliderGrids = new(StringComparer.Ordinal);
+
+    private sealed class StaticColliderGrid
+    {
+        public readonly StaticCollider[] All;
+        private readonly double _origin;
+        private readonly int _dim;
+        private readonly int[]?[] _cells;
+
+        public StaticColliderGrid(List<StaticCollider> colliders, double halfExtent)
+        {
+            All = colliders.ToArray();
+            var ext = System.Math.Max(ColliderCellSize, halfExtent + ColliderCellSize);
+            _origin = -ext;
+            _dim = System.Math.Max(1, (int)System.Math.Ceiling((ext * 2.0) / ColliderCellSize));
+            var buckets = new List<int>[_dim * _dim];
+
+            for (int i = 0; i < All.Length; i++)
+            {
+                var col = All[i];
+                double minX, maxX, minZ, maxZ;
+                if (col.Kind == "box")
+                {
+                    minX = col.MinX;
+                    maxX = col.MaxX;
+                    minZ = col.MinZ;
+                    maxZ = col.MaxZ;
+                }
+                else
+                {
+                    minX = col.X - col.Radius;
+                    maxX = col.X + col.Radius;
+                    minZ = col.Z - col.Radius;
+                    maxZ = col.Z + col.Radius;
+                }
+
+                int cx0 = ToCell(minX);
+                int cx1 = ToCell(maxX);
+                int cz0 = ToCell(minZ);
+                int cz1 = ToCell(maxZ);
+                for (int cz = cz0; cz <= cz1; cz++)
+                {
+                    int rowOffset = cz * _dim;
+                    for (int cx = cx0; cx <= cx1; cx++)
+                    {
+                        int idx = rowOffset + cx;
+                        var b = buckets[idx];
+                        if (b is null)
+                        {
+                            b = new List<int>(4);
+                            buckets[idx] = b;
+                        }
+                        b.Add(i);
+                    }
+                }
+            }
+
+            _cells = new int[_dim * _dim][];
+            for (int i = 0; i < buckets.Length; i++)
+            {
+                if (buckets[i] is { Count: > 0 } list)
+                    _cells[i] = list.ToArray();
+            }
+        }
+
+        public int ToCell(double v)
+        {
+            int c = (int)System.Math.Floor((v - _origin) / ColliderCellSize);
+            return System.Math.Clamp(c, 0, _dim - 1);
+        }
+
+        public int[]? GetCell(int cx, int cz) => _cells[cz * _dim + cx];
+    }
+
+    private static StaticColliderGrid GetColliderGrid(string mapId)
+    {
+        return ColliderGrids.GetOrAdd(mapId, static id =>
+        {
+            var cat = GameDataCatalog.Shared;
+            var colliders = cat.GetMapStaticColliders(id);
+            var ext = cat.Maps.TryGetValue(id, out var cfg) ? cfg.HalfExtent : 320.0;
+            return new StaticColliderGrid(colliders, ext);
+        });
+    }
     public static IsoWorldPoint ClampToMap(string mapId, double x, double z, double margin = 2.0)
     {
         var ext = GameDataCatalog.Shared.Maps.TryGetValue(mapId, out var cfg) ? cfg.HalfExtent : 320.0;
@@ -99,18 +185,40 @@ public static class MapCollision
 
     public static bool IsPointInsideStaticCollider(string mapId, double x, double z, double padding = 0)
     {
-        var colliders = GameDataCatalog.Shared.GetMapStaticColliders(mapId);
-        foreach (var col in colliders)
+        var grid = GetColliderGrid(mapId);
+        if (grid.All.Length == 0) return false;
+
+        int minCx = grid.ToCell(x - padding);
+        int maxCx = grid.ToCell(x + padding);
+        int minCz = grid.ToCell(z - padding);
+        int maxCz = grid.ToCell(z + padding);
+        double padSq = padding * padding;
+
+        for (int cz = minCz; cz <= maxCz; cz++)
         {
-            if (col.Kind == "box")
+            for (int cx = minCx; cx <= maxCx; cx++)
             {
-                var cx = System.Math.Clamp(x, col.MinX, col.MaxX);
-                var cz = System.Math.Clamp(z, col.MinZ, col.MaxZ);
-                if (IsoProjection.Distance2D(x, z, cx, cz) < padding) return true;
-            }
-            else
-            {
-                if (IsoProjection.Distance2D(x, z, col.X, col.Z) < col.Radius + padding) return true;
+                var cell = grid.GetCell(cx, cz);
+                if (cell is null) continue;
+                for (int k = 0; k < cell.Length; k++)
+                {
+                    var col = grid.All[cell[k]];
+                    if (col.Kind == "box")
+                    {
+                        var clampedX = System.Math.Clamp(x, col.MinX, col.MaxX);
+                        var clampedZ = System.Math.Clamp(z, col.MinZ, col.MaxZ);
+                        var dx = x - clampedX;
+                        var dz = z - clampedZ;
+                        if (dx * dx + dz * dz < padSq) return true;
+                    }
+                    else
+                    {
+                        var dx = x - col.X;
+                        var dz = z - col.Z;
+                        var minD = col.Radius + padding;
+                        if (dx * dx + dz * dz < minD * minD) return true;
+                    }
+                }
             }
         }
         return false;
@@ -129,79 +237,115 @@ public static class MapCollision
         var x = clampedStart.X;
         var z = clampedStart.Z;
 
-        var colliders = cat.GetMapStaticColliders(mapId);
-        if (colliders.Count > 0)
+        var grid = GetColliderGrid(mapId);
+        if (grid.All.Length > 0)
         {
+            double radiusSq = entityRadius * entityRadius;
+            Span<int> seen = stackalloc int[64];
             for (int iter = 0; iter < 3; iter++)
             {
-                for (int cIdx = 0; cIdx < colliders.Count; cIdx++)
-                {
-                    var col = colliders[cIdx];
-                    if (col.Kind == "box")
-                    {
-                        var cx = System.Math.Clamp(x, col.MinX, col.MaxX);
-                        var cz = System.Math.Clamp(z, col.MinZ, col.MaxZ);
-                        var dx = x - cx;
-                        var dz = z - cz;
-                        var dist = System.Math.Sqrt(dx * dx + dz * dz);
-                        if (dist >= entityRadius) continue;
+                bool pushed = false;
+                int minCx = grid.ToCell(x - entityRadius);
+                int maxCx = grid.ToCell(x + entityRadius);
+                int minCz = grid.ToCell(z - entityRadius);
+                int maxCz = grid.ToCell(z + entityRadius);
+                bool singleCell = minCx == maxCx && minCz == maxCz;
+                int seenCount = 0;
 
-                        if (dist > 1e-5)
-                        {
-                            var push = entityRadius - dist;
-                            x += (dx / dist) * push;
-                            z += (dz / dist) * push;
-                        }
-                        else
-                        {
-                            if (prevZ > col.MaxZ) z = col.MaxZ + entityRadius;
-                            else if (prevZ < col.MinZ) z = col.MinZ - entityRadius;
-                            else if (prevX < col.MinX) x = col.minXSafe(entityRadius);
-                            else if (prevX > col.MaxX) x = col.MaxX + entityRadius;
-                            else
-                            {
-                                var dLeft = x - col.MinX;
-                                var dRight = col.MaxX - x;
-                                var dTop = z - col.MinZ;
-                                var dBottom = col.MaxZ - z;
-                                var minD = System.Math.Min(System.Math.Min(dLeft, dRight), System.Math.Min(dTop, dBottom));
-                                if (minD == dLeft) x = col.MinX - entityRadius;
-                                else if (minD == dRight) x = col.MaxX + entityRadius;
-                                else if (minD == dTop) z = col.MinZ - entityRadius;
-                                else z = col.MaxZ + entityRadius;
-                            }
-                        }
-                    }
-                    else
+                for (int cz = minCz; cz <= maxCz; cz++)
+                {
+                    for (int cx = minCx; cx <= maxCx; cx++)
                     {
-                        var dx = x - col.X;
-                        var dz = z - col.Z;
-                        var dist = System.Math.Sqrt(dx * dx + dz * dz);
-                        var minDist = col.Radius + entityRadius;
-                        if (dist >= minDist) continue;
-                        if (dist > 1e-5)
+                        var cell = grid.GetCell(cx, cz);
+                        if (cell is null) continue;
+                        for (int k = 0; k < cell.Length; k++)
                         {
-                            var push = minDist - dist;
-                            x += (dx / dist) * push;
-                            z += (dz / dist) * push;
-                        }
-                        else
-                        {
-                            var pdx = prevX - col.X;
-                            var pdz = prevZ - col.Z;
-                            var pDist = System.Math.Sqrt(pdx * pdx + pdz * pdz);
-                            if (pDist > 1e-5)
+                            int cIdx = cell[k];
+                            if (!singleCell)
                             {
-                                x = col.X + (pdx / pDist) * minDist;
-                                z = col.Z + (pdz / pDist) * minDist;
+                                bool dup = false;
+                                for (int s = 0; s < seenCount; s++)
+                                {
+                                    if (seen[s] == cIdx) { dup = true; break; }
+                                }
+                                if (dup) continue;
+                                if (seenCount < seen.Length) seen[seenCount++] = cIdx;
+                            }
+
+                            var col = grid.All[cIdx];
+                            if (col.Kind == "box")
+                            {
+                                var cxp = System.Math.Clamp(x, col.MinX, col.MaxX);
+                                var czp = System.Math.Clamp(z, col.MinZ, col.MaxZ);
+                                var dx = x - cxp;
+                                var dz = z - czp;
+                                var distSq = dx * dx + dz * dz;
+                                if (distSq >= radiusSq) continue;
+
+                                pushed = true;
+                                var dist = System.Math.Sqrt(distSq);
+                                if (dist > 1e-5)
+                                {
+                                    var push = entityRadius - dist;
+                                    x += (dx / dist) * push;
+                                    z += (dz / dist) * push;
+                                }
+                                else
+                                {
+                                    if (prevZ > col.MaxZ) z = col.MaxZ + entityRadius;
+                                    else if (prevZ < col.MinZ) z = col.MinZ - entityRadius;
+                                    else if (prevX < col.MinX) x = col.minXSafe(entityRadius);
+                                    else if (prevX > col.MaxX) x = col.MaxX + entityRadius;
+                                    else
+                                    {
+                                        var dLeft = x - col.MinX;
+                                        var dRight = col.MaxX - x;
+                                        var dTop = z - col.MinZ;
+                                        var dBottom = col.MaxZ - z;
+                                        var minD = System.Math.Min(System.Math.Min(dLeft, dRight), System.Math.Min(dTop, dBottom));
+                                        if (minD == dLeft) x = col.MinX - entityRadius;
+                                        else if (minD == dRight) x = col.MaxX + entityRadius;
+                                        else if (minD == dTop) z = col.MinZ - entityRadius;
+                                        else z = col.MaxZ + entityRadius;
+                                    }
+                                }
                             }
                             else
                             {
-                                z = col.Z + minDist;
+                                var dx = x - col.X;
+                                var dz = z - col.Z;
+                                var minDist = col.Radius + entityRadius;
+                                var distSq = dx * dx + dz * dz;
+                                if (distSq >= minDist * minDist) continue;
+
+                                pushed = true;
+                                var dist = System.Math.Sqrt(distSq);
+                                if (dist > 1e-5)
+                                {
+                                    var push = minDist - dist;
+                                    x += (dx / dist) * push;
+                                    z += (dz / dist) * push;
+                                }
+                                else
+                                {
+                                    var pdx = prevX - col.X;
+                                    var pdz = prevZ - col.Z;
+                                    var pDist = System.Math.Sqrt(pdx * pdx + pdz * pdz);
+                                    if (pDist > 1e-5)
+                                    {
+                                        x = col.X + (pdx / pDist) * minDist;
+                                        z = col.Z + (pdz / pDist) * minDist;
+                                    }
+                                    else
+                                    {
+                                        z = col.Z + minDist;
+                                    }
+                                }
                             }
                         }
                     }
                 }
+                if (!pushed) break;
             }
         }
 

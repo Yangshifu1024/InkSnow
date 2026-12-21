@@ -17,6 +17,13 @@ public sealed class IsoNavGrid
     public double HalfExtent { get; }
     public int GridDim { get; }
     private readonly byte[] _cells;
+    private readonly object _searchLock = new();
+    private readonly double[] _gScore;
+    private readonly int[] _cameFrom;
+    private readonly int[] _seenStamp;
+    private readonly int[] _closedStamp;
+    private int _stamp;
+    private readonly PriorityQueue<int, double> _heap = new();
 
     private static readonly (int Dx, int Dz, double Cost)[] Neighbors =
     [
@@ -30,7 +37,12 @@ public sealed class IsoNavGrid
         CellSize = data.CellSize;
         HalfExtent = data.HalfExtent;
         GridDim = data.GridDim;
-        _cells = new byte[GridDim * GridDim];
+        int total = GridDim * GridDim;
+        _cells = new byte[total];
+        _gScore = new double[total];
+        _cameFrom = new int[total];
+        _seenStamp = new int[total];
+        _closedStamp = new int[total];
         foreach (var entry in data.BlockedCells)
         {
             if (entry.Length >= 3)
@@ -107,6 +119,28 @@ public sealed class IsoNavGrid
         return null;
     }
 
+    private bool HasWalkableLineOfSight(int x1, int z1, int x2, int z2)
+    {
+        int x = x1, z = z1;
+        int dx = System.Math.Abs(x2 - x1);
+        int dz = System.Math.Abs(z2 - z1);
+        int sx = x1 < x2 ? 1 : -1;
+        int sz = z1 < z2 ? 1 : -1;
+        int err = dx - dz;
+        while (true)
+        {
+            if (!IsCellWalkable(x, z)) return false;
+            if (x == x2 && z == z2) break;
+            int prevX = x, prevZ = z;
+            int e2 = 2 * err;
+            if (e2 > -dz) { err -= dz; x += sx; }
+            if (e2 < dx) { err += dx; z += sz; }
+            if (x != prevX && z != prevZ && (!IsCellWalkable(x, prevZ) || !IsCellWalkable(prevX, z)))
+                return false;
+        }
+        return true;
+    }
+
     public List<IsoWorldPoint> FindPath(double startX, double startZ, double goalX, double goalZ, int maxExpanded = 25000)
     {
         var sc = WorldToCell(startX, startZ);
@@ -115,76 +149,95 @@ public sealed class IsoNavGrid
         var gWalk = FindNearestWalkableCell(gc.Gx, gc.Gz, 10);
         if (sWalk is null || gWalk is null) return [];
 
-        int startIdx = sWalk.Value.Gz * GridDim + sWalk.Value.Gx;
-        int goalIdx = gWalk.Value.Gz * GridDim + gWalk.Value.Gx;
-        if (startIdx == goalIdx) return [new IsoWorldPoint(goalX, goalZ)];
+        int sGx = sWalk.Value.Gx, sGz = sWalk.Value.Gz;
+        int gGx = gWalk.Value.Gx, gGz = gWalk.Value.Gz;
+        int startIdx = sGz * GridDim + sGx;
+        int goalIdx = gGz * GridDim + gGx;
+        if (startIdx == goalIdx)
+            return [new IsoWorldPoint(goalX, goalZ)];
+        if (HasWalkableLineOfSight(sGx, sGz, gGx, gGz))
+            return [CellToWorld(sGx, sGz), new IsoWorldPoint(goalX, goalZ)];
 
-        int total = GridDim * GridDim;
-        var gScore = new double[total];
-        Array.Fill(gScore, double.PositiveInfinity);
-        var cameFrom = new int[total];
-        Array.Fill(cameFrom, -1);
-        var closed = new bool[total];
-        var heap = new PriorityQueue<int, double>();
-
-        gScore[startIdx] = 0;
-        heap.Enqueue(startIdx, Heuristic(sWalk.Value.Gx, sWalk.Value.Gz, gWalk.Value.Gx, gWalk.Value.Gz));
-
-        int expanded = 0;
-        int bestIdx = startIdx;
-        double bestH = Heuristic(sWalk.Value.Gx, sWalk.Value.Gz, gWalk.Value.Gx, gWalk.Value.Gz);
-
-        while (heap.Count > 0 && expanded < maxExpanded)
+        List<IsoWorldPoint> rawPath;
+        lock (_searchLock)
         {
-            var cur = heap.Dequeue();
-            if (closed[cur]) continue;
-            closed[cur] = true;
-            expanded++;
-
-            if (cur == goalIdx)
+            if (_stamp == int.MaxValue)
             {
-                bestIdx = cur;
-                break;
+                Array.Clear(_seenStamp);
+                Array.Clear(_closedStamp);
+                _stamp = 1;
             }
-
-            int cx = cur % GridDim;
-            int cz = cur / GridDim;
-            double ch = Heuristic(cx, cz, gWalk.Value.Gx, gWalk.Value.Gz);
-            if (ch < bestH)
+            else
             {
-                bestH = ch;
-                bestIdx = cur;
+                _stamp++;
             }
+            int stamp = _stamp;
+            _heap.Clear();
 
-            foreach (var (dx, dz, cost) in Neighbors)
+            _seenStamp[startIdx] = stamp;
+            _cameFrom[startIdx] = -1;
+            _gScore[startIdx] = 0;
+            double startH = Heuristic(sGx, sGz, gGx, gGz);
+            _heap.Enqueue(startIdx, startH);
+
+            int expanded = 0;
+            int bestIdx = startIdx;
+            double bestH = startH;
+
+            while (_heap.Count > 0 && expanded < maxExpanded)
             {
-                int nx = cx + dx;
-                int nz = cz + dz;
-                if (!IsCellWalkable(nx, nz)) continue;
-                // Prevent cutting corners diagonally between blocked walls
-                if (dx != 0 && dz != 0 && (!IsCellWalkable(cx + dx, cz) || !IsCellWalkable(cx, cz + dz)))
-                    continue;
-                int nIdx = nz * GridDim + nx;
-                if (closed[nIdx]) continue;
-                double tentativeG = gScore[cur] + cost;
-                if (tentativeG < gScore[nIdx])
+                var cur = _heap.Dequeue();
+                if (_closedStamp[cur] == stamp) continue;
+                _closedStamp[cur] = stamp;
+                expanded++;
+
+                if (cur == goalIdx)
                 {
-                    cameFrom[nIdx] = cur;
-                    gScore[nIdx] = tentativeG;
-                    double f = tentativeG + Heuristic(nx, nz, gWalk.Value.Gx, gWalk.Value.Gz);
-                    heap.Enqueue(nIdx, f);
+                    bestIdx = cur;
+                    break;
+                }
+
+                int cx = cur % GridDim;
+                int cz = cur / GridDim;
+                double ch = Heuristic(cx, cz, gGx, gGz);
+                if (ch < bestH)
+                {
+                    bestH = ch;
+                    bestIdx = cur;
+                }
+
+                double curG = _gScore[cur];
+                foreach (var (dx, dz, cost) in Neighbors)
+                {
+                    int nx = cx + dx;
+                    int nz = cz + dz;
+                    if (!IsCellWalkable(nx, nz)) continue;
+                    // Prevent cutting corners diagonally between blocked walls
+                    if (dx != 0 && dz != 0 && (!IsCellWalkable(cx + dx, cz) || !IsCellWalkable(cx, cz + dz)))
+                        continue;
+                    int nIdx = nz * GridDim + nx;
+                    if (_closedStamp[nIdx] == stamp) continue;
+                    double tentativeG = curG + cost;
+                    if (_seenStamp[nIdx] != stamp || tentativeG < _gScore[nIdx])
+                    {
+                        _seenStamp[nIdx] = stamp;
+                        _cameFrom[nIdx] = cur;
+                        _gScore[nIdx] = tentativeG;
+                        double f = tentativeG + Heuristic(nx, nz, gGx, gGz);
+                        _heap.Enqueue(nIdx, f);
+                    }
                 }
             }
-        }
 
-        if (bestIdx == startIdx) return [];
+            if (bestIdx == startIdx) return [];
 
-        var rawPath = new List<IsoWorldPoint>();
-        int p = bestIdx;
-        while (p != -1 && p != startIdx)
-        {
-            rawPath.Add(CellToWorld(p % GridDim, p / GridDim));
-            p = cameFrom[p];
+            rawPath = new List<IsoWorldPoint>();
+            int p = bestIdx;
+            while (p != -1 && p != startIdx)
+            {
+                rawPath.Add(CellToWorld(p % GridDim, p / GridDim));
+                p = _cameFrom[p];
+            }
         }
         rawPath.Reverse();
 

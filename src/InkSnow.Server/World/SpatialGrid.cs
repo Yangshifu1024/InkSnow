@@ -45,9 +45,9 @@ public sealed class SpatialGrid<T> where T : class
         }
     }
 
-    public List<T> QueryRadius(double x, double z, double radius)
+    public void QueryRadius(double x, double z, double radius, List<T> result)
     {
-        var result = new List<T>();
+        result.Clear();
         var minCx = (int)System.Math.Floor((x - radius) / _cellSize);
         var maxCx = (int)System.Math.Floor((x + radius) / _cellSize);
         var minCz = (int)System.Math.Floor((z - radius) / _cellSize);
@@ -58,10 +58,16 @@ public sealed class SpatialGrid<T> where T : class
             {
                 if (_cells.TryGetValue((cx, cz), out var list))
                 {
-                    result.AddRange(list);
+                    for (int i = 0; i < list.Count; i++) result.Add(list[i]);
                 }
             }
         }
+    }
+
+    public List<T> QueryRadius(double x, double z, double radius)
+    {
+        var result = new List<T>();
+        QueryRadius(x, z, radius, result);
         return result;
     }
 

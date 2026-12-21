@@ -48,6 +48,8 @@ public sealed partial class WorldScene : Node2D
     private string? _autoAttackTarget;
     private double _lastAutoSwingSec;
     private readonly Dictionary<string, double> _pendingSkillCdUntil = new(StringComparer.Ordinal);
+    private ZoneSnapshotPacket? _lastSyncedSnapshot;
+    private PlayerSelfSnapshot? _lastSyncedSelfForQuests;
     private double _nowSec;
 
     public WorldScene(GameClientSession session)
@@ -90,6 +92,8 @@ public sealed partial class WorldScene : Node2D
         _autoAttackTarget = null;
         _isRightGroundHeld = false;
         _pendingSkillCdUntil.Clear();
+        _lastSyncedSnapshot = null;
+        _lastSyncedSelfForQuests = null;
         EntityLayer.ClearAll();
         MapRenderer.LoadMap(mapId);
         EntityLayer.BuildNpcs(mapId);

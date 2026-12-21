@@ -11,6 +11,33 @@ namespace InkSnow.Server.Systems;
 /// </summary>
 public static partial class CombatAndAiSystem
 {
+    private static long _eventSeq;
+    private static string NextEventId() => Interlocked.Increment(ref _eventSeq).ToString("x");
+
+    [ThreadStatic] private static List<PlayerRuntime>? t_playerQueryBuf;
+    [ThreadStatic] private static List<MonsterRuntime>? t_monsterQueryBuf;
+    [ThreadStatic] private static List<LootRuntime>? t_lootQueryBuf;
+
+    private static List<PlayerRuntime> GetPlayerQueryBuf()
+    {
+        var buf = t_playerQueryBuf ??= new List<PlayerRuntime>(32);
+        buf.Clear();
+        return buf;
+    }
+
+    private static List<MonsterRuntime> GetMonsterQueryBuf()
+    {
+        var buf = t_monsterQueryBuf ??= new List<MonsterRuntime>(32);
+        buf.Clear();
+        return buf;
+    }
+
+    private static List<LootRuntime> GetLootQueryBuf()
+    {
+        var buf = t_lootQueryBuf ??= new List<LootRuntime>(32);
+        buf.Clear();
+        return buf;
+    }
     public static void SpawnMonstersForMap(
         string mapId,
         int paragonTier,
@@ -108,7 +135,7 @@ public static partial class CombatAndAiSystem
             {
                 var heal = (int)System.Math.Round(attacker.Stats.MaxHp * skill.HealSelfPct.Value / 100.0);
                 attacker.Record.Row.Hp = System.Math.Min(attacker.Stats.MaxHp, attacker.Record.Row.Hp + heal);
-                events.Add(new CombatEventDto { Id = Guid.NewGuid().ToString("N")[..8], MapId = attacker.MapId, Kind = CombatEventKind.Heal, SourceId = attacker.CharId, TargetId = attacker.CharId, SkillId = skillId, X = (float)attacker.X, Z = (float)attacker.Z, Amount = heal });
+                events.Add(new CombatEventDto { Id = NextEventId(), MapId = attacker.MapId, Kind = CombatEventKind.Heal, SourceId = attacker.CharId, TargetId = attacker.CharId, SkillId = skillId, X = (float)attacker.X, Z = (float)attacker.Z, Amount = heal });
             }
             if (skill.ShieldMaxHpPct is > 0)
             {
@@ -124,7 +151,7 @@ public static partial class CombatAndAiSystem
         // Emit skill visual event
         events.Add(new CombatEventDto
         {
-            Id = Guid.NewGuid().ToString("N")[..8], MapId = attacker.MapId, Kind = CombatEventKind.Skill,
+            Id = NextEventId(), MapId = attacker.MapId, Kind = CombatEventKind.Skill,
             SourceId = attacker.CharId, TargetId = targetId, SkillId = skillId,
             Sect = attacker.Record.Row.Sect, Faction = attacker.Record.Row.Faction,
             X = (float)attacker.X, Z = (float)attacker.Z,
@@ -151,7 +178,7 @@ public static partial class CombatAndAiSystem
             ApplyDamageToPlayer(victim, dmg.Damage, nowMs);
             events.Add(new CombatEventDto
             {
-                Id = Guid.NewGuid().ToString("N")[..8], MapId = attacker.MapId, Kind = CombatEventKind.Damage,
+                Id = NextEventId(), MapId = attacker.MapId, Kind = CombatEventKind.Damage,
                 SourceId = attacker.CharId, TargetId = victim.CharId, SkillId = skillId,
                 X = (float)victim.X, Z = (float)victim.Z, Amount = dmg.Damage, IsCrit = dmg.IsCrit, IsMiss = dmg.IsMiss,
             });
@@ -167,10 +194,17 @@ public static partial class CombatAndAiSystem
             {
                 cx = primary.X; cz = primary.Z;
             }
-            foreach (var m in monsterGrid.QueryRadius(cx, cz, System.Math.Max(aoeR, 3.0) + 1.5))
+            var queryMonsters = GetMonsterQueryBuf();
+            var radius = System.Math.Max(aoeR, 3.0) + 1.5;
+            var hitRadius = System.Math.Max(aoeR, 2.5) + 1.2;
+            var hitRadiusSq = hitRadius * hitRadius;
+            monsterGrid.QueryRadius(cx, cz, radius, queryMonsters);
+            foreach (var m in queryMonsters)
             {
                 if (m.State == "dead" || m.Hp <= 0) continue;
-                if (IsoProjection.Distance2D(cx, cz, m.X, m.Z) <= System.Math.Max(aoeR, 2.5) + 1.2)
+                var dx = cx - m.X;
+                var dz = cz - m.Z;
+                if (dx * dx + dz * dz <= hitRadiusSq)
                     targets.Add(m);
             }
         }
@@ -210,7 +244,7 @@ public static partial class CombatAndAiSystem
                 }
                 events.Add(new CombatEventDto
                 {
-                    Id = Guid.NewGuid().ToString("N")[..8], MapId = attacker.MapId, Kind = CombatEventKind.Damage,
+                    Id = NextEventId(), MapId = attacker.MapId, Kind = CombatEventKind.Damage,
                     SourceId = attacker.CharId, TargetId = m.Id, SkillId = skillId,
                     X = (float)m.X, Z = (float)m.Z, Amount = dmg.Damage, IsCrit = dmg.IsCrit, IsMiss = dmg.IsMiss,
                 });
@@ -238,7 +272,7 @@ public static partial class CombatAndAiSystem
         m.RespawnAtMs = nowMs + (long)(System.Math.Max(4, m.Template.RespawnSec) * 1000);
         events.Add(new CombatEventDto
         {
-            Id = Guid.NewGuid().ToString("N")[..8], MapId = m.MapId, Kind = CombatEventKind.Death,
+            Id = NextEventId(), MapId = m.MapId, Kind = CombatEventKind.Death,
             SourceId = killer.CharId, TargetId = m.Id, X = (float)m.X, Z = (float)m.Z, Label = m.Template.Name,
         });
 

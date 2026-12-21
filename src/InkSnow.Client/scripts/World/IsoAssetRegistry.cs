@@ -95,6 +95,9 @@ public sealed class IsoAssetRegistry
 
     private readonly Dictionary<string, Texture2D?> _texCache = new(StringComparer.Ordinal);
     private readonly Dictionary<string, LoadedSpriteSheet?> _sheetCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Sect, string Gender, int JobTier, string Faction), LoadedSpriteSheet?> _charLookupCache = new();
+    private readonly Dictionary<(string WeaponItemId, string Sect, string Faction), LoadedSpriteSheet?> _weaponLookupCache = new();
+    private readonly Dictionary<(string CloakId, string Faction), LoadedSpriteSheet?> _cloakLookupCache = new();
     private bool _initialized;
 
     public void EnsureInitialized()
@@ -169,6 +172,8 @@ public sealed class IsoAssetRegistry
     {
         EnsureInitialized();
         var g = gender == "female" ? "female" : "male";
+        var cacheKey = (sect, g, jobTier, faction);
+        if (_charLookupCache.TryGetValue(cacheKey, out var cached)) return cached;
         string[] candidates =
         [
             jobTier >= 1 && faction is "righteous" or "evil" ? $"{sect}_{g}_t{jobTier}_{faction}" : "",
@@ -177,19 +182,26 @@ public sealed class IsoAssetRegistry
             $"blade_{g}_t0",
             "blade_male_t0",
         ];
+        LoadedSpriteSheet? found = null;
         foreach (var k in candidates)
         {
             if (string.IsNullOrEmpty(k)) continue;
             if (CharacterManifest.TryGetValue(k, out var metaPath))
-                return LoadSheetFromMetaJson(k, metaPath);
+            {
+                found = LoadSheetFromMetaJson(k, metaPath);
+                break;
+            }
         }
-        return null;
+        _charLookupCache[cacheKey] = found;
+        return found;
     }
 
     public LoadedSpriteSheet? GetWeaponSheet(string? weaponItemId, string sect, string faction)
     {
         EnsureInitialized();
         var fac = faction is "righteous" or "evil" ? faction : "righteous";
+        var cacheKey = (weaponItemId ?? string.Empty, sect, fac);
+        if (_weaponLookupCache.TryGetValue(cacheKey, out var cached)) return cached;
         string[] candidates =
         [
             !string.IsNullOrEmpty(weaponItemId) ? $"{weaponItemId}_{fac}" : "",
@@ -197,13 +209,18 @@ public sealed class IsoAssetRegistry
             $"{sect}_wp_t0",
             "blade_wp_lv1",
         ];
+        LoadedSpriteSheet? found = null;
         foreach (var k in candidates)
         {
             if (string.IsNullOrEmpty(k)) continue;
             if (WeaponManifest.TryGetValue(k, out var metaPath))
-                return LoadSheetFromMetaJson("wp_" + k, metaPath);
+            {
+                found = LoadSheetFromMetaJson("wp_" + k, metaPath);
+                break;
+            }
         }
-        return null;
+        _weaponLookupCache[cacheKey] = found;
+        return found;
     }
 
     public LoadedSpriteSheet? GetCloakSheet(string? cloakId, string faction)
@@ -211,13 +228,20 @@ public sealed class IsoAssetRegistry
         if (string.IsNullOrEmpty(cloakId)) return null;
         EnsureInitialized();
         var fac = faction is "righteous" or "evil" ? faction : "righteous";
+        var cacheKey = (cloakId, fac);
+        if (_cloakLookupCache.TryGetValue(cacheKey, out var cached)) return cached;
         string[] candidates = [$"{cloakId}_{fac}", cloakId];
+        LoadedSpriteSheet? found = null;
         foreach (var k in candidates)
         {
             if (CloakManifest.TryGetValue(k, out var metaPath))
-                return LoadSheetFromMetaJson("clk_" + k, metaPath);
+            {
+                found = LoadSheetFromMetaJson("clk_" + k, metaPath);
+                break;
+            }
         }
-        return null;
+        _cloakLookupCache[cacheKey] = found;
+        return found;
     }
 
     public LoadedSpriteSheet? GetMonsterSheet(string templateId)

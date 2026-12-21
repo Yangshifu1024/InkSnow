@@ -18,8 +18,10 @@ public static partial class CombatAndAiSystem
         Dictionary<string, MonsterRuntime> monsters,
         Dictionary<string, PlayerRuntime> players,
         SpatialGrid<MonsterRuntime> monsterGrid,
+        SpatialGrid<PlayerRuntime> playerGrid,
         List<CombatEventDto> events)
     {
+        var nearbyPlayers = GetPlayerQueryBuf();
         foreach (var m in monsters.Values)
         {
             if (m.State == "dead")
@@ -40,7 +42,7 @@ public static partial class CombatAndAiSystem
             PlayerRuntime? target = null;
             if (!string.IsNullOrEmpty(m.TargetCharId))
             {
-                target = players.Values.FirstOrDefault(p => p.CharId == m.TargetCharId && !p.IsDead);
+                target = players.TryGetValue(m.TargetCharId, out var cand) && !cand.IsDead ? cand : null;
                 if (target is null || MapCollision.IsInsideSafeZone(mapId, target.X, target.Z) ||
                     IsoProjection.Distance2D(m.SpawnX, m.SpawnZ, target.X, target.Z) > m.Template.LeashRange)
                 {
@@ -49,14 +51,18 @@ public static partial class CombatAndAiSystem
                     target = null;
                 }
             }
-            else if (m.IsAggressive)
+            else if (m.IsAggressive && players.Count > 0)
             {
-                double bestD = m.Template.AggroRange;
-                foreach (var p in players.Values)
+                double bestDSq = m.Template.AggroRange * m.Template.AggroRange;
+                playerGrid.QueryRadius(m.X, m.Z, m.Template.AggroRange, nearbyPlayers);
+                for (int i = 0; i < nearbyPlayers.Count; i++)
                 {
+                    var p = nearbyPlayers[i];
                     if (p.IsDead || MapCollision.IsInsideSafeZone(mapId, p.X, p.Z)) continue;
-                    var d = IsoProjection.Distance2D(m.X, m.Z, p.X, p.Z);
-                    if (d < bestD) { bestD = d; target = p; }
+                    var dx = m.X - p.X;
+                    var dz = m.Z - p.Z;
+                    var dSq = dx * dx + dz * dz;
+                    if (dSq < bestDSq) { bestDSq = dSq; target = p; }
                 }
                 if (target is not null) { m.TargetCharId = target.CharId; m.State = "chase"; }
             }
@@ -98,7 +104,7 @@ public static partial class CombatAndAiSystem
                         ApplyDamageToPlayer(target, dmg, nowMs);
                         events.Add(new CombatEventDto
                         {
-                            Id = Guid.NewGuid().ToString("N")[..8], MapId = mapId, Kind = CombatEventKind.Damage,
+                            Id = NextEventId(), MapId = mapId, Kind = CombatEventKind.Damage,
                             SourceId = m.Id, TargetId = target.CharId,
                             X = (float)target.X, Z = (float)target.Z, Amount = dmg,
                         });
@@ -152,8 +158,11 @@ public static partial class CombatAndAiSystem
         // Auto pickup
         if (cfg.AutoPickup)
         {
-            foreach (var loot in lootGrid.QueryRadius(p.X, p.Z, 8.0))
+            var nearbyLoots = GetLootQueryBuf();
+            lootGrid.QueryRadius(p.X, p.Z, 8.0, nearbyLoots);
+            for (int i = 0; i < nearbyLoots.Count; i++)
             {
+                var loot = nearbyLoots[i];
                 if (loot.OwnerCharId is not null && loot.OwnerCharId != p.CharId && nowMs < loot.ProtectedUntilMs) continue;
                 if (PickupLoot(p, loot, loots, lootGrid, nowMs)) break;
             }
@@ -167,12 +176,17 @@ public static partial class CombatAndAiSystem
         }
         else
         {
-            double best = cfg.Radius;
-            foreach (var m in monsterGrid.QueryRadius(p.X, p.Z, cfg.Radius))
+            double bestSq = cfg.Radius * cfg.Radius;
+            var nearbyMonsters = GetMonsterQueryBuf();
+            monsterGrid.QueryRadius(p.X, p.Z, cfg.Radius, nearbyMonsters);
+            for (int i = 0; i < nearbyMonsters.Count; i++)
             {
+                var m = nearbyMonsters[i];
                 if (m.State == "dead" || m.Hp <= 0) continue;
-                var d = IsoProjection.Distance2D(p.X, p.Z, m.X, m.Z);
-                if (d < best) { best = d; target = m; }
+                var dx = p.X - m.X;
+                var dz = p.Z - m.Z;
+                var dSq = dx * dx + dz * dz;
+                if (dSq < bestSq) { bestSq = dSq; target = m; }
             }
             p.AutoTargetMonsterId = target?.Id;
         }

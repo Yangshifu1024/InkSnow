@@ -41,6 +41,9 @@ public sealed partial class ZoneInstance : IAsyncDisposable
     private readonly List<PlayerRuntime> _playersBuffer = new();
     private readonly List<LootRuntime> _expiredLootsBuffer = new();
     private readonly List<CombatEventDto> _eventsBuffer = new();
+    private readonly List<PlayerRuntime> _queryPlayersBuf = new(64);
+    private readonly List<MonsterRuntime> _queryMonstersBuf = new(64);
+    private readonly List<LootRuntime> _queryLootsBuf = new(32);
     private readonly Dictionary<string, ZonePlayerEntityDto> _playerDtoCache = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ZoneMonsterEntityDto> _monsterDtoCache = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ZoneLootEntityDto> _lootDtoCache = new(StringComparer.Ordinal);
@@ -219,7 +222,7 @@ public sealed partial class ZoneInstance : IAsyncDisposable
         }
 
         // 2. Monsters AI tick
-        CombatAndAiSystem.TickMonsters(dt, nowMs, MapId, _monsters, _players, _monsterGrid, events);
+        CombatAndAiSystem.TickMonsters(dt, nowMs, MapId, _monsters, _players, _monsterGrid, _playerGrid, events);
 
         // 3. Expire old loot
         _expiredLootsBuffer.Clear();
@@ -261,9 +264,9 @@ public sealed partial class ZoneInstance : IAsyncDisposable
                 var cellKey = ((int)System.Math.Floor(p.X / GameConstants.AoiGridCellSize), (int)System.Math.Floor(p.Z / GameConstants.AoiGridCellSize));
                 if (!_cellSnapshots.TryGetValue(cellKey, out var bytes))
                 {
-                    var pHits = _playerGrid.QueryRadius(p.X, p.Z, r);
-                    var pList = new List<ZonePlayerEntityDto>(pHits.Count);
-                    foreach (var x in pHits)
+                    _playerGrid.QueryRadius(p.X, p.Z, r, _queryPlayersBuf);
+                    var pList = new List<ZonePlayerEntityDto>(_queryPlayersBuf.Count);
+                    foreach (var x in _queryPlayersBuf)
                     {
                         if (!_playerDtoCache.TryGetValue(x.CharId, out var dto))
                         {
@@ -273,9 +276,9 @@ public sealed partial class ZoneInstance : IAsyncDisposable
                         pList.Add(dto);
                     }
 
-                    var mHits = _monsterGrid.QueryRadius(p.X, p.Z, r);
-                    var mList = new List<ZoneMonsterEntityDto>(mHits.Count);
-                    foreach (var x in mHits)
+                    _monsterGrid.QueryRadius(p.X, p.Z, r, _queryMonstersBuf);
+                    var mList = new List<ZoneMonsterEntityDto>(_queryMonstersBuf.Count);
+                    foreach (var x in _queryMonstersBuf)
                     {
                         if (!_monsterDtoCache.TryGetValue(x.Id, out var dto))
                         {
@@ -285,9 +288,9 @@ public sealed partial class ZoneInstance : IAsyncDisposable
                         mList.Add(dto);
                     }
 
-                    var lHits = _lootGrid.QueryRadius(p.X, p.Z, r);
-                    var lList = new List<ZoneLootEntityDto>(lHits.Count);
-                    foreach (var x in lHits)
+                    _lootGrid.QueryRadius(p.X, p.Z, r, _queryLootsBuf);
+                    var lList = new List<ZoneLootEntityDto>(_queryLootsBuf.Count);
+                    foreach (var x in _queryLootsBuf)
                     {
                         if (!_lootDtoCache.TryGetValue(x.Id, out var dto))
                         {
@@ -324,13 +327,22 @@ public sealed partial class ZoneInstance : IAsyncDisposable
     private void SendSnapshotToPlayer(PlayerRuntime p, long nowMs)
     {
         var r = GameConstants.AoiRadius;
+        _playerGrid.QueryRadius(p.X, p.Z, r, _queryPlayersBuf);
+        _monsterGrid.QueryRadius(p.X, p.Z, r, _queryMonstersBuf);
+        _lootGrid.QueryRadius(p.X, p.Z, r, _queryLootsBuf);
+        var pList = new List<ZonePlayerEntityDto>(_queryPlayersBuf.Count);
+        foreach (var x in _queryPlayersBuf) pList.Add(x.ToZoneEntity());
+        var mList = new List<ZoneMonsterEntityDto>(_queryMonstersBuf.Count);
+        foreach (var x in _queryMonstersBuf) mList.Add(x.ToDto());
+        var lList = new List<ZoneLootEntityDto>(_queryLootsBuf.Count);
+        foreach (var x in _queryLootsBuf) lList.Add(x.ToDto());
         var snap = new ZoneSnapshotPacket
         {
             MapId = MapId,
             ServerTimeMs = nowMs,
-            Players = _playerGrid.QueryRadius(p.X, p.Z, r).Select(x => x.ToZoneEntity()).ToList(),
-            Monsters = _monsterGrid.QueryRadius(p.X, p.Z, r).Select(x => x.ToDto()).ToList(),
-            Loots = _lootGrid.QueryRadius(p.X, p.Z, r).Select(x => x.ToDto()).ToList(),
+            Players = pList,
+            Monsters = mList,
+            Loots = lList,
         };
         p.Send(PacketType.ZoneSnapshot, snap);
     }
