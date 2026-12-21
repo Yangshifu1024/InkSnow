@@ -53,7 +53,13 @@ public sealed partial class ZoneInstance
             case PacketType.ToggleQinggong:
             {
                 var b = env.DecodePayload<BoolTogglePacket>();
-                p.IsQinggongActive = b?.Enabled ?? !p.IsQinggongActive;
+                var want = b?.Enabled ?? !p.IsQinggongActive;
+                if (want && p.Record.Row.JobTier < 2)
+                {
+                    p.SendNotice("error", "需完成二转方可运起门派轻功");
+                    return true;
+                }
+                p.IsQinggongActive = want;
                 p.RecomputeStats(nowMs);
                 p.SelfDirty = true;
                 return true;

@@ -38,6 +38,7 @@ public sealed class PlayerRuntime
     public long GuaranteedCritEndsAtMs { get; set; }
     public long DodgeCounterEndsAtMs { get; set; }
     public long CombatEndsAtMs { get; set; }
+    public long PvpCombatEndsAtMs { get; set; }
     public long RecallEndsAtMs { get; set; }
     public long RecallStartedAtMs { get; set; }
     public long RecallCooldownEndsAtMs { get; set; }

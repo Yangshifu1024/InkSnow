@@ -227,6 +227,24 @@ public sealed partial class ZoneInstance : IAsyncDisposable
                         p.SelfDirty = true;
                     }
                 }
+                if (p.IsQinggongActive)
+                {
+                    var qgId = GameDataCatalog.Shared.GetQinggongSkillForSect(p.Record.Row.Sect);
+                    int drain = 6;
+                    if (!string.IsNullOrEmpty(qgId) && GameDataCatalog.Shared.Skills.TryGetValue(qgId, out var qgDef))
+                        drain = System.Math.Max(1, (int)System.Math.Round(p.Record.Row.JobTier >= 4 && qgDef.MpCostTier4.HasValue ? qgDef.MpCostTier4.Value : qgDef.MpCost));
+                    if (p.Record.Row.Mp < drain)
+                    {
+                        p.IsQinggongActive = false;
+                        p.RecomputeStats(nowMs);
+                        p.SendNotice("info", "内力耗尽，轻功已收起");
+                    }
+                    else
+                    {
+                        p.Record.Row.Mp -= drain;
+                    }
+                    p.SelfDirty = true;
+                }
             }
 
             CombatAndAiSystem.TickAutoHunt(p, dt, nowMs, _players, _monsters, _loots, _monsterGrid, _lootGrid, events);
@@ -234,7 +252,7 @@ public sealed partial class ZoneInstance : IAsyncDisposable
         }
 
         // 2. Monsters AI tick (空图休眠 + 被动空闲怪跳过 + 主动怪 5Hz 分帧索敌)
-        CombatAndAiSystem.TickMonsters(dt, nowMs, MapId, _monsters, _players, _monsterGrid, _playerGrid, events, _tickCount);
+        CombatAndAiSystem.TickMonsters(dt, nowMs, MapId, _monsters, _players, _monsterGrid, _playerGrid, events, _tickCount, _loots, _lootGrid);
 
         // 3. Expire old loot
         _expiredLootsBuffer.Clear();

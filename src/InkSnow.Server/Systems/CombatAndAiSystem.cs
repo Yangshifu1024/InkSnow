@@ -130,24 +130,72 @@ public static partial class CombatAndAiSystem
         attacker.SelfDirty = true;
 
         // Support / Shield / Self buffs
+        bool isPvpContext = targetType == "player" || nowMs < attacker.PvpCombatEndsAtMs;
         if (skill.HealSelfPct is > 0 || skill.HealAllyPct is > 0 || skill.ShieldMaxHpPct is > 0)
         {
             if (skill.HealSelfPct is > 0)
             {
-                var heal = (int)System.Math.Round(attacker.Stats.MaxHp * skill.HealSelfPct.Value / 100.0);
+                var rawHeal = attacker.Stats.MaxHp * skill.HealSelfPct.Value / 100.0;
+                var heal = (int)System.Math.Round(GameFormulas.ScalePvpHealOrShield(rawHeal, isPvpContext));
                 attacker.Record.Row.Hp = System.Math.Min(attacker.Stats.MaxHp, attacker.Record.Row.Hp + heal);
                 events.Add(new CombatEventDto { Id = NextEventId(), MapId = attacker.MapId, Kind = CombatEventKind.Heal, SourceId = attacker.CharId, TargetId = attacker.CharId, SkillId = skillId, X = (float)attacker.X, Z = (float)attacker.Z, Amount = heal });
             }
+            if (skill.HealAllyPct is > 0 && !string.IsNullOrEmpty(attacker.PartyId))
+            {
+                foreach (var ally in players.Values)
+                {
+                    if (ally.CharId == attacker.CharId || ally.PartyId != attacker.PartyId || ally.IsDead) continue;
+                    if (IsoProjection.Distance2D(attacker.X, attacker.Z, ally.X, ally.Z) > 20.0) continue;
+                    var rawAllyHeal = ally.Stats.MaxHp * skill.HealAllyPct.Value / 100.0;
+                    var allyHeal = (int)System.Math.Round(GameFormulas.ScalePvpHealOrShield(rawAllyHeal, isPvpContext || nowMs < ally.PvpCombatEndsAtMs));
+                    ally.Record.Row.Hp = System.Math.Min(ally.Stats.MaxHp, ally.Record.Row.Hp + allyHeal);
+                    ally.SelfDirty = true;
+                    events.Add(new CombatEventDto { Id = NextEventId(), MapId = attacker.MapId, Kind = CombatEventKind.Heal, SourceId = attacker.CharId, TargetId = ally.CharId, SkillId = skillId, X = (float)ally.X, Z = (float)ally.Z, Amount = allyHeal });
+                }
+            }
             if (skill.ShieldMaxHpPct is > 0)
             {
-                var shield = (int)System.Math.Round(attacker.Stats.MaxHp * skill.ShieldMaxHpPct.Value / 100.0);
+                var rawShield = attacker.Stats.MaxHp * skill.ShieldMaxHpPct.Value / 100.0;
+                var shield = (int)System.Math.Round(GameFormulas.ScalePvpHealOrShield(rawShield, isPvpContext));
                 attacker.ShieldHp = System.Math.Max(attacker.ShieldHp, shield);
                 attacker.ShieldEndsAtMs = nowMs + GameConstants.ShieldDurationMs;
             }
-            if (skillId == SkillIds.BladeBattleShout) attacker.BattleShoutEndsAtMs = nowMs + GameConstants.BattleShoutDurationMs;
+            if (skillId == SkillIds.BladeBattleShout)
+            {
+                attacker.BattleShoutEndsAtMs = nowMs + GameConstants.BattleShoutDurationMs;
+                attacker.RecomputeStats(nowMs);
+            }
         }
         if (skill.GuaranteedCritSec is > 0) attacker.GuaranteedCritEndsAtMs = nowMs + (long)(skill.GuaranteedCritSec.Value * 1000);
         if (skill.DodgeCounterSec is > 0) attacker.DodgeCounterEndsAtMs = nowMs + (long)(skill.DodgeCounterSec.Value * 1000);
+
+        // 门派位移：弓手后撤与长距单体突进贴脸
+        if (skill.BackstepMeters is > 0)
+        {
+            var bx = attacker.X - System.Math.Sin(attacker.Yaw) * skill.BackstepMeters.Value;
+            var bz = attacker.Z - System.Math.Cos(attacker.Yaw) * skill.BackstepMeters.Value;
+            var moved = MapCollision.ResolveMapMovement(attacker.MapId, attacker.X, attacker.Z, bx, bz);
+            attacker.X = moved.X;
+            attacker.Z = moved.Z;
+            attacker.MovedOrChangedThisTick = true;
+        }
+        else if (targetType == "monster" && skill.Range >= 6.5 && skill.AoeRadius <= 0 && !skill.IsToggle
+            && monsters.TryGetValue(targetId, out var dashTarget) && dashTarget.State != "dead")
+        {
+            var d = IsoProjection.Distance2D(attacker.X, attacker.Z, dashTarget.X, dashTarget.Z);
+            if (d > 3.0 && d <= skill.Range + 2.0)
+            {
+                var dx = (dashTarget.X - attacker.X) / d;
+                var dz = (dashTarget.Z - attacker.Z) / d;
+                var nx = dashTarget.X - dx * 1.8;
+                var nz = dashTarget.Z - dz * 1.8;
+                var moved = MapCollision.ResolveMapMovement(attacker.MapId, attacker.X, attacker.Z, nx, nz);
+                attacker.X = moved.X;
+                attacker.Z = moved.Z;
+                attacker.Yaw = (float)System.Math.Atan2(dx, dz);
+                attacker.MovedOrChangedThisTick = true;
+            }
+        }
 
         // Emit skill visual event
         events.Add(new CombatEventDto
@@ -175,14 +223,61 @@ public static partial class CombatAndAiSystem
             if (!allowed) { attacker.SendNotice("error", reason ?? "当前不可攻击该玩家"); return; }
             if (IsoProjection.Distance2D(attacker.X, attacker.Z, victim.X, victim.Z) > skill.Range + 2.5) return;
 
-            var dmg = GameFormulas.CalculateDamage(attacker.Stats, victim.Stats.Def, victim.Stats.Dodge, victim.Stats.DamageReduction, skill, isPvp: true, forceCrit: nowMs < attacker.GuaranteedCritEndsAtMs);
-            ApplyDamageToPlayer(victim, dmg.Damage, nowMs);
-            events.Add(new CombatEventDto
+            attacker.PvpCombatEndsAtMs = nowMs + GameConstants.OutOfCombatDelayMs;
+            victim.PvpCombatEndsAtMs = nowMs + GameConstants.OutOfCombatDelayMs;
+
+            int pvpHits = skill.Hotkey == "A" && attacker.Stats.ComboChance > 0 && Random.Shared.NextDouble() < attacker.Stats.ComboChance ? 2 : 1;
+            for (int h = 0; h < pvpHits; h++)
             {
-                Id = NextEventId(), MapId = attacker.MapId, Kind = CombatEventKind.Damage,
-                SourceId = attacker.CharId, TargetId = victim.CharId, SkillId = skillId,
-                X = (float)victim.X, Z = (float)victim.Z, Amount = dmg.Damage, IsCrit = dmg.IsCrit, IsMiss = dmg.IsMiss,
-            });
+                if (victim.IsDead) break;
+                var dmg = GameFormulas.CalculateDamage(attacker.Stats, victim.Stats.Def, victim.Stats.Dodge, victim.Stats.DamageReduction, skill, isPvp: true, forceCrit: nowMs < attacker.GuaranteedCritEndsAtMs);
+                if (!dmg.IsMiss && dmg.Damage > 0)
+                {
+                    ApplyDamageToPlayer(victim, dmg.Damage, nowMs);
+                    if (attacker.Stats.LifestealPct > 0)
+                    {
+                        var ls = (int)System.Math.Round(GameFormulas.ScalePvpHealOrShield(dmg.Damage * attacker.Stats.LifestealPct, true));
+                        if (ls > 0) attacker.Record.Row.Hp = System.Math.Min(attacker.Stats.MaxHp, attacker.Record.Row.Hp + ls);
+                    }
+                    events.Add(new CombatEventDto
+                    {
+                        Id = NextEventId(), MapId = attacker.MapId, Kind = CombatEventKind.Damage,
+                        SourceId = attacker.CharId, TargetId = victim.CharId, SkillId = skillId,
+                        X = (float)victim.X, Z = (float)victim.Z, Amount = dmg.Damage, IsCrit = dmg.IsCrit, IsMiss = false,
+                    });
+                    if (!victim.IsDead && victim.Stats.ReflectChance > 0 && Random.Shared.NextDouble() < victim.Stats.ReflectChance)
+                    {
+                        var refl = (int)System.Math.Max(1, System.Math.Round(dmg.Damage * 0.35));
+                        ApplyDamageToPlayer(attacker, refl, nowMs);
+                        events.Add(new CombatEventDto
+                        {
+                            Id = NextEventId(), MapId = attacker.MapId, Kind = CombatEventKind.Damage,
+                            SourceId = victim.CharId, TargetId = attacker.CharId,
+                            X = (float)attacker.X, Z = (float)attacker.Z, Amount = refl,
+                        });
+                    }
+                }
+                else
+                {
+                    events.Add(new CombatEventDto
+                    {
+                        Id = NextEventId(), MapId = attacker.MapId, Kind = CombatEventKind.Damage,
+                        SourceId = attacker.CharId, TargetId = victim.CharId, SkillId = skillId,
+                        X = (float)victim.X, Z = (float)victim.Z, Amount = 0, IsMiss = true,
+                    });
+                    if (nowMs < victim.DodgeCounterEndsAtMs)
+                    {
+                        var counterDmg = (int)System.Math.Max(1, System.Math.Round((victim.Stats.AtkMin + victim.Stats.AtkMax) * 0.5 * GameConstants.PvpDamageMult));
+                        ApplyDamageToPlayer(attacker, counterDmg, nowMs);
+                        events.Add(new CombatEventDto
+                        {
+                            Id = NextEventId(), MapId = attacker.MapId, Kind = CombatEventKind.Damage,
+                            SourceId = victim.CharId, TargetId = attacker.CharId,
+                            X = (float)attacker.X, Z = (float)attacker.Z, Amount = counterDmg,
+                        });
+                    }
+                }
+            }
             return;
         }
 
@@ -220,6 +315,8 @@ public static partial class CombatAndAiSystem
             attacker.Yaw = (float)System.Math.Atan2(m.X - attacker.X, m.Z - attacker.Z);
             var supp = GameFormulas.ComputeUnderlevelSuppression(attacker.Record.Row.Level, m.Template.Level);
             var hits = System.Math.Max(1, skill.Hits);
+            if (skill.Hotkey == "A" && attacker.Stats.ComboChance > 0 && Random.Shared.NextDouble() < attacker.Stats.ComboChance)
+                hits += 1;
             for (int h = 0; h < hits; h++)
             {
                 if (m.State == "dead" || m.Hp <= 0) break;

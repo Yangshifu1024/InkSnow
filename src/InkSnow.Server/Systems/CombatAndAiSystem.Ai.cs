@@ -20,7 +20,9 @@ public static partial class CombatAndAiSystem
         SpatialGrid<MonsterRuntime> monsterGrid,
         SpatialGrid<PlayerRuntime> playerGrid,
         List<CombatEventDto> events,
-        long tickCount = 0)
+        long tickCount = 0,
+        Dictionary<string, LootRuntime>? loots = null,
+        SpatialGrid<LootRuntime>? lootGrid = null)
     {
         // 空图休眠：无玩家时仅 1Hz 维护复活，其余 19 帧零 AI 开销
         if (players.Count == 0 && tickCount % 20 != 0) return;
@@ -110,15 +112,56 @@ public static partial class CombatAndAiSystem
                     {
                         m.LastAttackAtMs = nowMs;
                         var supp = GameFormulas.ComputeUnderlevelSuppression(target.Record.Row.Level, m.Template.Level);
-                        var raw = System.Math.Max(1.0, m.Template.Atk * supp.MonsterDamageMult - target.Stats.Def * 0.45);
-                        var dmg = (int)System.Math.Max(1, System.Math.Round(raw * (1.0 - target.Stats.DamageReduction)));
-                        ApplyDamageToPlayer(target, dmg, nowMs);
-                        events.Add(new CombatEventDto
+                        double hitChance = System.Math.Clamp(0.88 + supp.MonsterHitBonus - target.Stats.Dodge * 0.0025, 0.20, 0.95);
+                        if (Random.Shared.NextDouble() > hitChance)
                         {
-                            Id = NextEventId(), MapId = mapId, Kind = CombatEventKind.Damage,
-                            SourceId = m.Id, TargetId = target.CharId,
-                            X = (float)target.X, Z = (float)target.Z, Amount = dmg,
-                        });
+                            events.Add(new CombatEventDto
+                            {
+                                Id = NextEventId(), MapId = mapId, Kind = CombatEventKind.Damage,
+                                SourceId = m.Id, TargetId = target.CharId,
+                                X = (float)target.X, Z = (float)target.Z, Amount = 0, IsMiss = true,
+                            });
+                            if (nowMs < target.DodgeCounterEndsAtMs && m.State != "dead" && m.Hp > 0)
+                            {
+                                var counterDmg = (int)System.Math.Max(1, System.Math.Round((target.Stats.AtkMin + target.Stats.AtkMax) * 0.62 - m.Template.Def * 0.35));
+                                m.Hp = System.Math.Max(0, m.Hp - counterDmg);
+                                m.DamageByChar[target.CharId] = m.DamageByChar.GetValueOrDefault(target.CharId) + counterDmg;
+                                events.Add(new CombatEventDto
+                                {
+                                    Id = NextEventId(), MapId = mapId, Kind = CombatEventKind.Damage,
+                                    SourceId = target.CharId, TargetId = m.Id,
+                                    X = (float)m.X, Z = (float)m.Z, Amount = counterDmg,
+                                });
+                                if (m.Hp <= 0 && loots is not null && lootGrid is not null)
+                                    HandleMonsterKilled(m, target, players, loots, lootGrid, nowMs, events);
+                            }
+                        }
+                        else
+                        {
+                            var raw = System.Math.Max(1.0, m.Template.Atk * supp.MonsterDamageMult - target.Stats.Def * 0.45);
+                            var dmg = (int)System.Math.Max(1, System.Math.Round(raw * (1.0 - target.Stats.DamageReduction)));
+                            ApplyDamageToPlayer(target, dmg, nowMs);
+                            events.Add(new CombatEventDto
+                            {
+                                Id = NextEventId(), MapId = mapId, Kind = CombatEventKind.Damage,
+                                SourceId = m.Id, TargetId = target.CharId,
+                                X = (float)target.X, Z = (float)target.Z, Amount = dmg,
+                            });
+                            if (!target.IsDead && target.Stats.ReflectChance > 0 && Random.Shared.NextDouble() < target.Stats.ReflectChance && m.Hp > 0)
+                            {
+                                var reflDmg = (int)System.Math.Max(1, System.Math.Round(dmg * 0.35));
+                                m.Hp = System.Math.Max(0, m.Hp - reflDmg);
+                                m.DamageByChar[target.CharId] = m.DamageByChar.GetValueOrDefault(target.CharId) + reflDmg;
+                                events.Add(new CombatEventDto
+                                {
+                                    Id = NextEventId(), MapId = mapId, Kind = CombatEventKind.Damage,
+                                    SourceId = target.CharId, TargetId = m.Id,
+                                    X = (float)m.X, Z = (float)m.Z, Amount = reflDmg,
+                                });
+                                if (m.Hp <= 0 && loots is not null && lootGrid is not null)
+                                    HandleMonsterKilled(m, target, players, loots, lootGrid, nowMs, events);
+                            }
+                        }
                     }
                 }
                 else
@@ -150,14 +193,17 @@ public static partial class CombatAndAiSystem
         List<CombatEventDto> events)
     {
         if (!p.Record.AutoSettings.Enabled || p.IsDead || p.Stall is not null) return;
+        if (MapCollision.IsInsideSafeZone(p.MapId, p.X, p.Z)) return;
         var cfg = p.Record.AutoSettings;
 
-        // Auto potions
+        // Auto potions + low HP fallback
+        bool hasHpPot = false;
         if (nowMs - p.LastPotionAtMs >= GameConstants.AutoPotionCooldownMs)
         {
+            var hpId = GameDataCatalog.Shared.HpPotionIds.FirstOrDefault(id => InventoryHelper.CountItem(p.Record.Items, id) > 0);
+            hasHpPot = hpId is not null;
             if (p.Record.Row.Hp * 100.0 / System.Math.Max(1, p.Stats.MaxHp) <= cfg.HpPotionPct)
             {
-                var hpId = GameDataCatalog.Shared.HpPotionIds.FirstOrDefault(id => InventoryHelper.CountItem(p.Record.Items, id) > 0);
                 if (hpId is not null && UseConsumable(p, hpId, nowMs)) p.LastPotionAtMs = nowMs;
             }
             else if (p.Record.Row.Mp * 100.0 / System.Math.Max(1, p.Stats.MaxMp) <= cfg.MpPotionPct)
@@ -166,8 +212,36 @@ public static partial class CombatAndAiSystem
                 if (mpId is not null && UseConsumable(p, mpId, nowMs)) p.LastPotionAtMs = nowMs;
             }
         }
+        else
+        {
+            hasHpPot = GameDataCatalog.Shared.HpPotionIds.Any(id => InventoryHelper.CountItem(p.Record.Items, id) > 0);
+        }
 
-        // Auto pickup
+        if (cfg.ReturnWhenLowHp && !hasHpPot && p.Record.Row.Hp * 100.0 / System.Math.Max(1, p.Stats.MaxHp) <= cfg.ReturnHpPct)
+        {
+            cfg.Enabled = false;
+            p.AutoTargetMonsterId = null;
+            if (nowMs >= p.CombatEndsAtMs && nowMs >= p.RecallCooldownEndsAtMs && p.RecallEndsAtMs == 0)
+            {
+                p.RecallStartedAtMs = nowMs;
+                p.RecallEndsAtMs = nowMs + GameConstants.RecallSkillCastMs;
+            }
+            p.SelfDirty = true;
+            p.SendNotice("info", "气血危急且丹药耗尽，已停止自动挂机");
+            return;
+        }
+
+        // Auto rage burst
+        if (cfg.UseBurst && !p.IsRageActive && p.Record.Row.Rage >= GameConstants.MaxRage)
+        {
+            p.Record.Row.Rage = 0;
+            p.IsRageActive = true;
+            p.RageEndsAtMs = nowMs + (long)((GameConstants.RageBaseDurationSec + p.Stats.RageDurationBonusSec) * 1000);
+            p.RecomputeStats(nowMs);
+            p.SelfDirty = true;
+        }
+
+        // Auto pickup with category/rarity filter + post-pickup auto sell/salvage
         if (cfg.AutoPickup)
         {
             var nearbyLoots = GetLootQueryBuf();
@@ -176,11 +250,16 @@ public static partial class CombatAndAiSystem
             {
                 var loot = nearbyLoots[i];
                 if (loot.OwnerCharId is not null && loot.OwnerCharId != p.CharId && nowMs < loot.ProtectedUntilMs) continue;
-                if (PickupLoot(p, loot, loots, lootGrid, nowMs)) break;
+                if (!ShouldAutoPickup(cfg, loot)) continue;
+                if (PickupLoot(p, loot, loots, lootGrid, nowMs))
+                {
+                    if (loot.Kind == LootKind.Item) TryAutoProcessBag(p, cfg);
+                    break;
+                }
             }
         }
 
-        // Pick or pursue target monster
+        // Pick or pursue target monster (skip over-leveled dangerous monsters)
         MonsterRuntime? target = null;
         if (!string.IsNullOrEmpty(p.AutoTargetMonsterId) && monsters.TryGetValue(p.AutoTargetMonsterId, out var cur) && cur.State != "dead")
         {
@@ -195,6 +274,7 @@ public static partial class CombatAndAiSystem
             {
                 var m = nearbyMonsters[i];
                 if (m.State == "dead" || m.Hp <= 0) continue;
+                if (m.Template.Level - p.Record.Row.Level > GameConstants.ZeroRewardLevelDelta) continue;
                 var dx = p.X - m.X;
                 var dz = p.Z - m.Z;
                 var dSq = dx * dx + dz * dz;
@@ -276,5 +356,63 @@ public static partial class CombatAndAiSystem
         p.SelfDirty = true;
         p.SendNotice("info", $"拾取：{loot.Label}");
         return true;
+    }
+
+    private static bool ShouldAutoPickup(AutoSettings cfg, LootRuntime loot)
+    {
+        if (loot.Kind == LootKind.Gold || string.IsNullOrEmpty(loot.ItemId)) return true;
+        if (!GameDataCatalog.Shared.Items.TryGetValue(loot.ItemId, out var tpl)) return true;
+        if (tpl.Category == ItemCategory.Material) return cfg.PickupMaterials;
+        if (tpl.Category == ItemCategory.Consumable) return cfg.PickupPotions;
+        if (tpl.Category.IsEquipment())
+        {
+            return loot.Rarity switch
+            {
+                ItemRarity.Common => cfg.PickupCommon,
+                ItemRarity.Uncommon => cfg.PickupUncommon,
+                ItemRarity.Rare => cfg.PickupRare,
+                ItemRarity.Epic => cfg.PickupEpic,
+                ItemRarity.Legendary => cfg.PickupLegendary,
+                _ => true,
+            };
+        }
+        return true;
+    }
+
+    private static void TryAutoProcessBag(PlayerRuntime p, AutoSettings cfg)
+    {
+        if (!cfg.AutoSellCommon && !cfg.AutoSalvageCommon && !cfg.AutoSalvageUncommon) return;
+        var cat = GameDataCatalog.Shared;
+        var items = p.Record.Items;
+        for (int i = items.Count - 1; i >= 0; i--)
+        {
+            var it = items[i];
+            if (it.EquippedSlot is not null || !it.SlotType.IsEquipment() || it.Locked || it.EnhanceLevel > 0) continue;
+            if (cfg.AutoSellCommon && it.Rarity == ItemRarity.Common)
+            {
+                p.Record.Row.Gold += GameFormulas.ComputeItemUnitSellPrice(it) * it.Quantity;
+                items.RemoveAt(i);
+                p.SelfDirty = true;
+                continue;
+            }
+            bool shouldSalvage = (cfg.AutoSalvageCommon && it.Rarity == ItemRarity.Common)
+                || (cfg.AutoSalvageUncommon && it.Rarity <= ItemRarity.Uncommon);
+            if (!shouldSalvage) continue;
+            if (cfg.AutoSalvageOtherSect && cat.Items.TryGetValue(it.ItemId, out var tpl))
+            {
+                bool isOtherSect = !string.IsNullOrEmpty(tpl.SectReq) && !string.Equals(tpl.SectReq, p.Record.Row.Sect, StringComparison.Ordinal);
+                bool isOtherArmor = !string.IsNullOrEmpty(tpl.ArmorClassReq) && cat.Sects.TryGetValue(p.Record.Row.Sect, out var sc)
+                    && !string.Equals(sc.ArmorClass, tpl.ArmorClassReq, StringComparison.Ordinal);
+                if (!isOtherSect && !isOtherArmor) continue;
+            }
+            var y = GameFormulas.ComputeSalvageYield(it);
+            items.RemoveAt(i);
+            if (y.Fragments > 0) InventoryHelper.AddItem(items, ItemIds.EnhanceFragment, y.Fragments);
+            if (y.RerollStones > 0) InventoryHelper.AddItem(items, ItemIds.RerollStone, y.RerollStones);
+            if (y.RefinedIron > 0) InventoryHelper.AddItem(items, ItemIds.RefinedIron, y.RefinedIron);
+            if (y.ColdCrystal > 0) InventoryHelper.AddItem(items, ItemIds.ColdCrystal, y.ColdCrystal);
+            p.Record.Row.Gold += y.Silver;
+            p.SelfDirty = true;
+        }
     }
 }
