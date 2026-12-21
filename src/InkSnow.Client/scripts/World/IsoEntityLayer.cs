@@ -236,8 +236,8 @@ public sealed partial class IsoEntityLayer
     private readonly EntityOverlayBatchNode _overlayBatch;
     private readonly HashSet<string> _seenIds = new(StringComparer.Ordinal);
     private readonly List<string> _removeIds = new(32);
-    private readonly HashSet<string> _questIds = new(StringComparer.Ordinal);
-    private Texture2D? _questDoneTex, _questAvailTex;
+    private readonly Dictionary<string, QuestStatus> _questStatusMap = new(StringComparer.Ordinal);
+    private Texture2D? _questDoneTex, _questAvailTex, _questBountyTex;
     private bool _questTexLoaded;
 
     public Dictionary<string, PlayerVisual> Players { get; } = new(StringComparer.Ordinal);
@@ -307,24 +307,26 @@ public sealed partial class IsoEntityLayer
         }
     }
 
-    public void UpdateNpcQuestMarks(IReadOnlyList<QuestProgressDto> quests)
+    public void UpdateNpcQuestMarks(PlayerSelfSnapshot self)
     {
         var cat = GameDataCatalog.Shared;
         if (!_questTexLoaded)
         {
             _questTexLoaded = true;
             _questDoneTex = IsoAssetRegistry.Shared.GetTexture("res://assets/iso/effects/quest_done_icon.png");
-            _questAvailTex = IsoAssetRegistry.Shared.GetTexture("res://assets/iso/effects/quest_available_icon.png")
-                ?? IsoAssetRegistry.Shared.GetTexture("res://assets/iso/effects/quest_ready_icon.png");
+            _questAvailTex = IsoAssetRegistry.Shared.GetTexture("res://assets/iso/effects/quest_ready_icon.png");
+            _questBountyTex = IsoAssetRegistry.Shared.GetTexture("res://assets/iso/effects/green_quest_ready_icon.png")
+                ?? _questAvailTex;
         }
 
-        _questIds.Clear();
+        var quests = self.Quests;
+        _questStatusMap.Clear();
         for (int i = 0; i < quests.Count; i++)
-            _questIds.Add(quests[i].QuestId);
+            _questStatusMap[quests[i].QuestId] = quests[i].Status;
 
         foreach (var nv in Npcs.Values)
         {
-            bool hasReady = false, hasAvail = false;
+            bool hasReady = false, hasMainAvail = false, hasBounty = false;
             for (int i = 0; i < quests.Count; i++)
             {
                 var q = quests[i];
@@ -339,11 +341,22 @@ public sealed partial class IsoEntityLayer
                 foreach (var qd in cat.Quests.Values)
                 {
                     if (qd.GiverNpcId != nv.Def.Id) continue;
-                    if (!_questIds.Contains(qd.Id)) { hasAvail = true; break; }
+                    if (_questStatusMap.TryGetValue(qd.Id, out var existing))
+                    {
+                        if (existing is QuestStatus.Active or QuestStatus.Ready) continue;
+                        if (existing == QuestStatus.Completed && !qd.Repeatable) continue;
+                    }
+                    if (self.Level < qd.MinLevel || self.JobTier < qd.RequiredJobTier) continue;
+                    if (!string.IsNullOrEmpty(qd.PrereqQuestId)
+                        && (!_questStatusMap.TryGetValue(qd.PrereqQuestId, out var preSt) || preSt != QuestStatus.Completed))
+                        continue;
+
+                    if (qd.Category == "bounty") hasBounty = true;
+                    else { hasMainAvail = true; break; }
                 }
             }
 
-            int state = hasReady ? 2 : hasAvail ? 1 : 0;
+            int state = hasReady ? 3 : hasMainAvail ? 2 : hasBounty ? 1 : 0;
             if (state == nv.LastQuestState) continue;
             nv.LastQuestState = state;
 
@@ -353,17 +366,23 @@ public sealed partial class IsoEntityLayer
                 nv.QuestIcon.Visible = true;
                 nv.QuestMarkText = "";
             }
-            else if (hasAvail && _questAvailTex is not null)
+            else if (hasMainAvail && _questAvailTex is not null)
             {
                 nv.QuestIcon.Texture = _questAvailTex;
+                nv.QuestIcon.Visible = true;
+                nv.QuestMarkText = "";
+            }
+            else if (hasBounty && _questBountyTex is not null)
+            {
+                nv.QuestIcon.Texture = _questBountyTex;
                 nv.QuestIcon.Visible = true;
                 nv.QuestMarkText = "";
             }
             else
             {
                 nv.QuestIcon.Visible = false;
-                nv.QuestMarkText = hasReady ? "?" : hasAvail ? "!" : "";
-                nv.QuestMarkColor = hasReady ? ColQuestReady : ColQuestAvail;
+                nv.QuestMarkText = hasReady ? "?" : (hasMainAvail || hasBounty) ? "!" : "";
+                nv.QuestMarkColor = hasReady ? ColQuestReady : hasBounty ? Color.FromHtml("#4ade80") : ColQuestAvail;
             }
         }
     }

@@ -70,6 +70,7 @@ public enum PacketType : ushort
     RequestTransferFaction = 66,
     RequestMapTransfer = 67,
     MapTransfer = 68,
+    HealAtNpc = 69,
 
     // Stall
     OpenStall = 70,

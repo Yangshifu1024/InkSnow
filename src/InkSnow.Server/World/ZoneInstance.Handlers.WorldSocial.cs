@@ -83,6 +83,17 @@ public sealed partial class ZoneInstance
                 _manager.TransferPlayer(p, dest.Id, tx, tz, req.ParagonTier);
                 break;
             }
+            case PacketType.HealAtNpc:
+            {
+                var npcId = env.DecodePayload<StringIdPacket>()?.Id;
+                if (p.IsDead || npcId is null || !GameDataCatalog.Shared.NpcsById.TryGetValue(npcId, out var npc)) return;
+                if (!npc.Services.Contains("heal")) return;
+                p.Record.Row.Hp = p.Stats.MaxHp;
+                p.Record.Row.Mp = p.Stats.MaxMp;
+                p.SelfDirty = true;
+                p.SendNotice("info", "饮罢清茶，气血与内力已尽数恢复！");
+                break;
+            }
             case PacketType.OpenStall:
             {
                 var req = env.DecodePayload<StallOpenPacket>();

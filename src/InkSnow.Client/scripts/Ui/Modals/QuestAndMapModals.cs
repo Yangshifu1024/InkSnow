@@ -12,6 +12,8 @@ public sealed partial class QuestModal : WuxiaModalBase
     private readonly GameClientSession _session;
     private readonly Action<string> _onNavigateNpc;
     private VBoxContainer _list = null!;
+    private readonly Dictionary<string, Button> _tabBtns = new(StringComparer.Ordinal);
+    private string _tab = "current";
     private string? _confirmAbandonId;
 
     private static string StatusToCn(QuestStatus st) => st switch
@@ -24,7 +26,7 @@ public sealed partial class QuestModal : WuxiaModalBase
     };
 
     public QuestModal(GameClientSession session, Action<string> onNavigateNpc)
-        : base("江湖任务卷宗", "任", new Vector2(680, 480))
+        : base("江湖任务卷宗", "任", new Vector2(740, 520))
     {
         _session = session;
         _onNavigateNpc = onNavigateNpc;
@@ -32,6 +34,19 @@ public sealed partial class QuestModal : WuxiaModalBase
 
     public override void _Ready()
     {
+        var tabRow = new HBoxContainer();
+        tabRow.AddThemeConstantOverride("separation", 6);
+        foreach (var (key, label) in new[] { ("current", "当前地图"), ("all", "全部"), ("main", "主线"), ("transfer", "转职"), ("bounty", "悬赏") })
+        {
+            var b = new Button { Text = label };
+            b.AddThemeFontSizeOverride("font_size", 11);
+            b.Pressed += () => { _tab = key; _confirmAbandonId = null; RefreshTabHighlight(); Refresh(); };
+            _tabBtns[key] = b;
+            tabRow.AddChild(b);
+        }
+        RefreshTabHighlight();
+        Body.AddChild(tabRow);
+
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         _list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _list.AddThemeConstantOverride("separation", 6);
@@ -40,41 +55,102 @@ public sealed partial class QuestModal : WuxiaModalBase
         Refresh();
     }
 
+    private void RefreshTabHighlight()
+    {
+        foreach (var (k, b) in _tabBtns)
+        {
+            if (k == _tab) WuxiaTheme.StylePrimaryButton(b);
+            else { b.RemoveThemeStyleboxOverride("normal"); b.RemoveThemeColorOverride("font_color"); }
+        }
+    }
+
     public override void Refresh()
     {
         var s = _session.Self.Value;
         if (s is null) return;
         foreach (var c in _list.GetChildren()) c.QueueFree();
         var cat = GameDataCatalog.Shared;
-        if (s.Quests.Count == 0)
+        var progressMap = s.Quests.ToDictionary(q => q.QuestId, q => q, StringComparer.Ordinal);
+
+        var entries = new List<(QuestDef Def, QuestProgressDto? Prog, int SortRank, string? LockReason)>();
+        foreach (var def in cat.Quests.Values)
         {
-            _list.AddChild(new Label { Text = "当前暂无已接任务，请前往青墨镇寻访头顶「!」的 NPC。" });
+            bool matchTab = _tab switch
+            {
+                "current" => (cat.NpcsById.TryGetValue(def.GiverNpcId, out var gNpc) && gNpc.MapId == s.MapId)
+                             || (cat.NpcsById.TryGetValue(def.TurnInNpcId, out var tNpc) && tNpc.MapId == s.MapId),
+                "all" => true,
+                _ => string.Equals(def.Category, _tab, StringComparison.Ordinal),
+            };
+            if (!matchTab) continue;
+
+            progressMap.TryGetValue(def.Id, out var qp);
+            string? lockReason = null;
+            int rank;
+            if (qp is { Status: QuestStatus.Ready }) rank = 0;
+            else if (qp is { Status: QuestStatus.Active }) rank = 1;
+            else if (qp is { Status: QuestStatus.Completed } && !def.Repeatable) rank = 4;
+            else
+            {
+                var missing = new List<string>();
+                if (s.Level < def.MinLevel) missing.Add($"需 Lv.{def.MinLevel}");
+                if (s.JobTier < def.RequiredJobTier) missing.Add($"需 {def.RequiredJobTier} 转");
+                if (!string.IsNullOrEmpty(def.PrereqQuestId)
+                    && (!progressMap.TryGetValue(def.PrereqQuestId, out var pre) || pre.Status != QuestStatus.Completed))
+                {
+                    var preName = cat.Quests.TryGetValue(def.PrereqQuestId, out var preDef)
+                        ? $"[{preDef.Code}] {preDef.Title}" : def.PrereqQuestId;
+                    missing.Add($"需完成前置 {preName}");
+                }
+                if (missing.Count > 0) { rank = 3; lockReason = string.Join(" · ", missing); }
+                else rank = 2;
+            }
+            entries.Add((def, qp, rank, lockReason));
+        }
+
+        if (entries.Count == 0)
+        {
+            _list.AddChild(new Label { Text = "当前分类下暂无相关任务。" });
             return;
         }
-        foreach (var qp in s.Quests.OrderByDescending(q => q.Status == QuestStatus.Ready).ThenBy(q => q.Status == QuestStatus.Completed))
+
+        foreach (var (def, qp, rank, lockReason) in entries.OrderBy(e => e.SortRank).ThenBy(e => e.Def.MinLevel).ThenBy(e => e.Def.Code, StringComparer.Ordinal))
         {
-            if (!cat.Quests.TryGetValue(qp.QuestId, out var def)) continue;
             var card = new PanelContainer();
-            card.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperButtonStyle(WuxiaTheme.PaperBg, qp.Status == QuestStatus.Ready ? WuxiaTheme.Gold : WuxiaTheme.Bamboo, 1, 8));
+            var border = rank switch
+            {
+                0 => WuxiaTheme.Gold,
+                1 => WuxiaTheme.Celadon,
+                2 => WuxiaTheme.Azure,
+                3 => new Color(WuxiaTheme.Bamboo, 0.35f),
+                _ => new Color(WuxiaTheme.Bamboo, 0.25f),
+            };
+            card.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperButtonStyle(WuxiaTheme.PaperBg, border, rank == 0 ? 2 : 1, 8));
             var vb = new VBoxContainer();
+            vb.AddThemeConstantOverride("separation", 3);
+
             var h = new HBoxContainer();
             h.AddThemeConstantOverride("separation", 6);
-            h.AddChild(WuxiaTheme.MakeTitleLabel($"[{def.Code}] {def.Title} [{StatusToCn(qp.Status)}]", 15));
-            if (qp.Status is QuestStatus.Active or QuestStatus.Ready)
+            var stLabel = qp is not null ? StatusToCn(qp.Status) : (lockReason is not null ? "未解锁" : "可接取");
+            var title = WuxiaTheme.MakeTitleLabel($"[{def.Code}] {def.Title} [{stLabel}]", 14);
+            title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            h.AddChild(title);
+
+            if (rank is 0 or 1)
             {
-                var navNpc = qp.Status == QuestStatus.Ready ? def.TurnInNpcId : def.GiverNpcId;
-                var navBtn = new Button { Text = qp.Status == QuestStatus.Ready ? "前往交付" : "寻路NPC" };
+                var navNpc = rank == 0 ? def.TurnInNpcId : def.GiverNpcId;
+                var navBtn = new Button { Text = rank == 0 ? "前往交付" : "寻路NPC" };
                 WuxiaTheme.StylePrimaryButton(navBtn);
                 navBtn.Pressed += () => { _onNavigateNpc(navNpc); CloseModal(); };
                 h.AddChild(navBtn);
-                bool confirming = _confirmAbandonId == qp.QuestId;
+                bool confirming = _confirmAbandonId == def.Id;
                 var abBtn = new Button { Text = confirming ? "确认放弃" : "放弃" };
                 if (confirming) WuxiaTheme.StyleDangerButton(abBtn);
                 abBtn.Pressed += () =>
                 {
-                    if (!confirming) { _confirmAbandonId = qp.QuestId; Refresh(); return; }
+                    if (!confirming) { _confirmAbandonId = def.Id; Refresh(); return; }
                     _confirmAbandonId = null;
-                    _session.Send(PacketType.AbandonQuest, new StringIdPacket { Id = qp.QuestId });
+                    _session.Send(PacketType.AbandonQuest, new StringIdPacket { Id = def.Id });
                 };
                 h.AddChild(abBtn);
                 if (confirming)
@@ -84,9 +160,40 @@ public sealed partial class QuestModal : WuxiaModalBase
                     h.AddChild(cancelBtn);
                 }
             }
+            else if (rank == 2)
+            {
+                var navBtn = new Button { Text = "寻路接取" };
+                WuxiaTheme.StyleGoldButton(navBtn);
+                navBtn.Pressed += () => { _onNavigateNpc(def.GiverNpcId); CloseModal(); };
+                h.AddChild(navBtn);
+            }
             vb.AddChild(h);
-            var objText = string.Join("；", def.Objectives.Select((o, idx) => $"{o.Label} ({qp.Progress.GetValueOrDefault(idx.ToString())}/{o.Required})"));
-            vb.AddChild(new Label { Text = $"{def.Description}\n目标: {objText}\n奖励: 经验 {def.RewardExp} / 碎银 {def.RewardGold}", AutowrapMode = TextServer.AutowrapMode.Word });
+
+            if (lockReason is not null)
+            {
+                var lk = new Label { Text = $"解锁条件：{lockReason}" };
+                lk.AddThemeFontSizeOverride("font_size", 11);
+                lk.AddThemeColorOverride("font_color", WuxiaTheme.Vermilion);
+                vb.AddChild(lk);
+            }
+
+            var objText = string.Join("；", def.Objectives.Select((o, idx) =>
+                qp is not null ? $"{o.Label} ({qp.Progress.GetValueOrDefault(idx.ToString())}/{o.Required})" : $"{o.Label} (0/{o.Required})"));
+            var rewardParts = new List<string>();
+            if (def.RewardExp > 0) rewardParts.Add($"经验 {def.RewardExp:N0}");
+            if (def.RewardGold > 0) rewardParts.Add($"碎银 {def.RewardGold:N0}");
+            if (def.QigongPoints is > 0) rewardParts.Add($"气功点 +{def.QigongPoints}");
+            if (def.UnlockJobTier is > 0) rewardParts.Add($"解锁 {def.UnlockJobTier} 转");
+            foreach (var ri in def.RewardItems)
+                rewardParts.Add($"{cat.GetItemDisplayName(ri.ItemId, s.Faction)}×{ri.Count}");
+
+            var bodyLbl = new Label
+            {
+                Text = $"{def.Description}\n目标：{objText}\n奖励：{string.Join(" · ", rewardParts)}",
+                AutowrapMode = TextServer.AutowrapMode.Word,
+            };
+            bodyLbl.AddThemeFontSizeOverride("font_size", 11);
+            vb.AddChild(bodyLbl);
             card.AddChild(vb);
             _list.AddChild(card);
         }

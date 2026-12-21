@@ -196,6 +196,11 @@ public sealed partial class WorldScene
             // 右键长按按节流间隔重算 A* 路径，既保持丝滑跟手又避免每帧重算寻路造成抖动
             if (_isRightGroundHeld)
             {
+                if (_lastCursorShape != DisplayServer.CursorShape.Arrow)
+                {
+                    _lastCursorShape = DisplayServer.CursorShape.Arrow;
+                    DisplayServer.CursorSetShape(DisplayServer.CursorShape.Arrow);
+                }
                 if (_nowSec - _lastHoldPickSec >= GameConstants.RightHoldRepathIntervalSec)
                 {
                     _lastHoldPickSec = _nowSec;
@@ -213,7 +218,10 @@ public sealed partial class WorldScene
                 {
                     "monster" => DisplayServer.CursorShape.Cross,
                     "player" when picked.HasValue && CheckCanAttackPlayer(picked.Value.Id).Allowed => DisplayServer.CursorShape.Cross,
-                    "npc" or "loot" or "waypoint" or "stall" => DisplayServer.CursorShape.PointingHand,
+                    "npc" => DisplayServer.CursorShape.Help,
+                    "loot" => DisplayServer.CursorShape.Drag,
+                    "waypoint" => DisplayServer.CursorShape.Move,
+                    "stall" => DisplayServer.CursorShape.CanDrop,
                     _ => DisplayServer.CursorShape.Arrow,
                 };
                 if (shape != _lastCursorShape)

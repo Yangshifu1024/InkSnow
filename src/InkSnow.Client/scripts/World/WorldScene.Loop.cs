@@ -76,16 +76,27 @@ public sealed partial class WorldScene
             if (!ReferenceEquals(self, _lastSyncedSelfForQuests))
             {
                 _lastSyncedSelfForQuests = self;
-                EntityLayer.UpdateNpcQuestMarks(self.Quests);
+                EntityLayer.UpdateNpcQuestMarks(self);
+            }
+            if (self.AutoSettings.Enabled && !string.IsNullOrEmpty(self.AutoTargetMonsterId)
+                && EntityLayer.Monsters.ContainsKey(self.AutoTargetMonsterId)
+                && SelectedTarget != ("monster", self.AutoTargetMonsterId))
+            {
+                SelectedTarget = ("monster", self.AutoTargetMonsterId);
+                OnTargetChanged?.Invoke("monster", self.AutoTargetMonsterId);
             }
         }
 
         double moveSpeed = self?.Stats.MoveSpeed ?? GameConstants.BaseMoveSpeed;
         float inputSx = 0, inputSy = 0;
-        if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left)) inputSx -= 1;
-        if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) inputSx += 1;
-        if (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up)) inputSy -= 1;
-        if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down)) inputSy += 1;
+        bool hasModifier = Input.IsKeyPressed(Key.Ctrl) || Input.IsKeyPressed(Key.Meta) || Input.IsKeyPressed(Key.Alt);
+        if (!hasModifier)
+        {
+            if (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left)) inputSx -= 1;
+            if (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right)) inputSx += 1;
+            if (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up)) inputSy -= 1;
+            if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down)) inputSy += 1;
+        }
 
         double mdx = 0, mdz = 0;
         double customStep = -1;

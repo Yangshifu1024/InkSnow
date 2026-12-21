@@ -310,6 +310,10 @@ public static class WuxiaTheme
             (Input.CursorShape.Cross, "cursor_attack.svg", new Vector2(5, 4)),
             (Input.CursorShape.Ibeam, "cursor_text.svg", new Vector2(16, 16)),
             (Input.CursorShape.Forbidden, "cursor_disabled.svg", new Vector2(16, 16)),
+            (Input.CursorShape.Help, "cursor_talk.svg", new Vector2(4, 2)),
+            (Input.CursorShape.Drag, "cursor_loot.svg", new Vector2(8, 8)),
+            (Input.CursorShape.Move, "cursor_portal.svg", new Vector2(8, 8)),
+            (Input.CursorShape.CanDrop, "cursor_shop.svg", new Vector2(8, 8)),
         };
         foreach (var (shape, file, hot) in map)
         {

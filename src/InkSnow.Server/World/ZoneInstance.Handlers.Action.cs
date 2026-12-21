@@ -32,6 +32,13 @@ public sealed partial class ZoneInstance
                     p.IsMeditating = false;
                     p.IsDancing = false;
                     p.RecallEndsAtMs = 0;
+                    if (p.Record.AutoSettings.Enabled)
+                    {
+                        p.Record.AutoSettings.Enabled = false;
+                        p.AutoTargetMonsterId = null;
+                        p.SelfDirty = true;
+                        p.SendNotice("info", "手动移动已停止自动挂机");
+                    }
                 }
                 return true;
             }

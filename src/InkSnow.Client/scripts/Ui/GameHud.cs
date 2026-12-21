@@ -209,7 +209,7 @@ public sealed partial class GameHud : Control
         _world.OnClientNotice += PushToast;
 
         _session.Self.Subscribe(s => { RefreshSelf(s); _activeModal?.Refresh(); }).AddTo(_subs);
-        _session.NpcDialogue.Subscribe(d => { if (d is not null) OpenModal(new NpcModal(_session)); }).AddTo(_subs);
+        _session.NpcDialogue.Subscribe(d => { if (d is not null) OpenModal(new NpcModal(_session, () => OpenModal(new ForgeModal(_session)), OpenWorldMapModal)); }).AddTo(_subs);
         _session.LastEnhanceResult.Subscribe(res =>
         {
             if (res is not null) AudioManager.Instance?.PlaySfx(res.Success ? "enhance_ok.ogg" : "enhance_fail.ogg");
@@ -353,6 +353,17 @@ public sealed partial class GameHud : Control
         _activeModal = modal;
         modal.OnClosed += () => { if (_activeModal == modal) _activeModal = null; };
         _modalHost.AddChild(modal);
+    }
+
+    private void ToggleModal<T>(Func<T> factory) where T : WuxiaModalBase
+    {
+        if (_activeModal is T)
+        {
+            _activeModal.QueueFree();
+            _activeModal = null;
+            return;
+        }
+        OpenModal(factory());
     }
 
     private static (Control Fill, Control Trail, Label Lbl) AddAnchoredBarWithTrail(Control parent, Color color, int h)

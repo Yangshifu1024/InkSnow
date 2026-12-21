@@ -32,7 +32,7 @@ public sealed partial class WorldScene : Node2D
 
     private const double AutoAttackSwingIntervalSec = 0.65;
 
-    private double _camX, _camZ, _zoom = 0.72, _targetZoom = 0.72;
+    private double _camX, _camZ, _zoom = 0.95, _targetZoom = 0.95;
     private double _localX, _localZ, _serverX, _serverZ;
     private bool _hasInitPos, _wasMoving, _lastSentMoving, _activeStopReconcile;
     private bool _isRightGroundHeld;

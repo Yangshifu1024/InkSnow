@@ -695,6 +695,7 @@ public sealed partial class GameHud
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         if (@event is not InputEventKey ek || !ek.Pressed || ek.Echo) return;
+        if (ek.CtrlPressed || ek.MetaPressed || ek.AltPressed) return;
         if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit) return;
         var s = _session.Self.Value;
         switch (ek.Keycode)
@@ -704,14 +705,14 @@ public sealed partial class GameHud
                 if (_activeModal is not null) { _activeModal.QueueFree(); _activeModal = null; }
                 else _world.ClearTargetAndActions();
                 break;
-            case Key.B: OpenModal(new CharacterAndBagModal(_session)); break;
-            case Key.J: OpenModal(new SkillsModal(_session)); break;
-            case Key.K: OpenModal(new QigongModal(_session)); break;
-            case Key.P: OpenModal(new ParagonModal(_session)); break;
-            case Key.L: OpenModal(new QuestModal(_session, _world.NavigateToNpc)); break;
-            case Key.M: OpenWorldMapModal(); break;
-            case Key.T: OpenModal(new PartyModal(_session)); break;
-            case Key.F12: OpenModal(new GmModal(_session)); break;
+            case Key.B: ToggleModal(() => new CharacterAndBagModal(_session)); break;
+            case Key.J: ToggleModal(() => new SkillsModal(_session)); break;
+            case Key.K: ToggleModal(() => new QigongModal(_session)); break;
+            case Key.P: ToggleModal(() => new ParagonModal(_session)); break;
+            case Key.L: ToggleModal(() => new QuestModal(_session, _world.NavigateToNpc)); break;
+            case Key.M: ToggleModal(() => new WorldMapModal(_session, (wx, wz) => _world.MoveToWorld(wx, wz))); break;
+            case Key.T: ToggleModal(() => new PartyModal(_session)); break;
+            case Key.F12: ToggleModal(() => new GmModal(_session)); break;
             case Key.Key1 or Key.Key2 or Key.Key3 or Key.Key4 or Key.Key5:
                 int slot = (int)(ek.Keycode - Key.Key1);
                 var skId = s?.Hotbar.Slots.ElementAtOrDefault(slot);
