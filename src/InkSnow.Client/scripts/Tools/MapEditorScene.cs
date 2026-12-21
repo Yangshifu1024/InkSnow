@@ -27,7 +27,7 @@ public sealed partial class MapEditorScene : Node2D
         _snapshotPath = GetArg(userArgs, "--snapshot");
 
         if (!string.IsNullOrEmpty(zoomArg) && float.TryParse(zoomArg, NumberStyles.Float, CultureInfo.InvariantCulture, out var z))
-            _zoom = Math.Clamp(z, 0.05f, 3.0f);
+            _zoom = Math.Clamp(z, 0.03f, 3.0f);
 
         _renderer = new IsoMapRenderer { Name = "IsoMapRenderer" };
         AddChild(_renderer);
@@ -94,12 +94,12 @@ public sealed partial class MapEditorScene : Node2D
             }
             else if (mb.Pressed && mb.ButtonIndex == MouseButton.WheelUp)
             {
-                _zoom = Math.Clamp(_zoom * 1.15f, 0.05f, 3.0f);
+                _zoom = Math.Clamp(_zoom * 1.15f, 0.03f, 3.0f);
                 _camera.Zoom = new Vector2(_zoom, _zoom);
             }
             else if (mb.Pressed && mb.ButtonIndex == MouseButton.WheelDown)
             {
-                _zoom = Math.Clamp(_zoom / 1.15f, 0.05f, 3.0f);
+                _zoom = Math.Clamp(_zoom / 1.15f, 0.03f, 3.0f);
                 _camera.Zoom = new Vector2(_zoom, _zoom);
             }
         }

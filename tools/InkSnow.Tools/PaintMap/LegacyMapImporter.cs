@@ -33,7 +33,7 @@ internal static class LegacyMapImporter
 
     private static string ResolveBaseTileKey(string mapId) => mapId switch
     {
-        "snow_summit" or "snowlisten_pass" or "paragon_realm" => "snow",
+        "snow_summit" or "snowlisten_pass" or "paragon_realm" => "snow_field",
         "crimson_forge" => "barren_rock",
         "bamboo_mist" => "bamboo_moss",
         "redmaple_valley" => "autumn_leaf",
@@ -115,8 +115,8 @@ internal static class LegacyMapImporter
 
         // Precompute decals by kind
         var ponds = legacy.Decals.Where(d => d.Kind == "pond").ToList();
-        var stones = legacy.Decals.Where(d => d.Kind is "plaza" or "courtyard" or "camp_pad").ToList();
-        var dirts = legacy.Decals.Where(d => d.Kind is "road" or "dirt_path").ToList();
+        var stones = legacy.Decals.Where(d => d.Kind is "plaza" or "courtyard" or "camp_pad" or "road").ToList();
+        var dirts = legacy.Decals.Where(d => d.Kind == "dirt_path").ToList();
         var sparseDecals = legacy.Decals.Where(d => d.Kind is "bamboo_grove" or "biome_autumn" or "biome_barren" or "wetland").ToList();
 
         // Precompute vegetation count per cell for density hints
@@ -155,19 +155,29 @@ internal static class LegacyMapImporter
                     }
                 }
 
-                // Stone: starter_village octagonal interior, plaza, courtyard
+                // Stone: starter_village octagonal interior, plaza, courtyard, camp_pad, road
                 if (mapId == "starter_village" && MapCollision.GetStarterVillageWallSignedDist(wx, wz) < 0)
                     t = (byte)PaintTerrainId.Stone;
                 foreach (var d in stones)
                 {
-                    if (Math.Abs(wx - d.X) <= d.W * 0.5 && Math.Abs(wz - d.Z) <= d.D * 0.5)
+                    if (d.Points is { Count: >= 2 })
+                    {
+                        double halfW = Math.Max(2.0, d.W * 0.5);
+                        var near = MapCollision.GetPolylineNearest(d.Points, wx, wz);
+                        if (near.Dist <= halfW)
+                        {
+                            t = (byte)PaintTerrainId.Stone;
+                            break;
+                        }
+                    }
+                    else if (Math.Abs(wx - d.X) <= d.W * 0.5 && Math.Abs(wz - d.Z) <= d.D * 0.5)
                     {
                         t = (byte)PaintTerrainId.Stone;
                         break;
                     }
                 }
 
-                // Dirt: roads & dirt paths (rect or polyline)
+                // Dirt: dirt paths (rect or polyline)
                 foreach (var d in dirts)
                 {
                     if (d.Points is { Count: >= 2 })
