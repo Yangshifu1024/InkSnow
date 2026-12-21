@@ -232,6 +232,13 @@ public sealed partial class IsoMapRenderer : Node2D
         AddTileIfExists("blue_brick");
         AddTileIfExists("earth");
         AddTileIfExists("creek_water");
+        if (mapData.Painted is { } paintedPreload)
+        {
+            AddTileIfExists(paintedPreload.Materials.Ground);
+            AddTileIfExists(paintedPreload.Materials.Path);
+            AddTileIfExists(paintedPreload.Materials.Stone);
+            AddTileIfExists(paintedPreload.Materials.Water);
+        }
         if (mapId == "crimson_forge") AddTileIfExists("lava_stream");
         for (int i = 0; i < mapData.Decals.Count; i++)
         {
@@ -252,135 +259,143 @@ public sealed partial class IsoMapRenderer : Node2D
             if (reg.Npcs.TryGetValue(npc.Id, out var np)) preloadPaths.Add(np.ImagePath);
         reg.PreloadTexturesParallel(preloadPaths);
 
-        var ext = (float)mapData.HalfExtent;
-        Vector2[] corners =
-        [
-            ToIso(-ext, -ext),
-            ToIso(ext, -ext),
-            ToIso(ext, ext),
-            ToIso(-ext, ext),
-        ];
-
-        // 1. Base terrain seamless tile
-        var baseTex = IsoAssetRegistry.Shared.GetTileTexture(baseTileKey) ?? IsoAssetRegistry.Shared.GetTileTexture("grass");
-        float baseTileScale = IsoAssetRegistry.Shared.TileDefs.TryGetValue(baseTileKey, out var td) ? td.TileScale : 0.56f;
-        AddTexturedPoly(GroundLayer, corners, baseTex, Color.FromHtml(mapData.Theme.GroundHex), baseTileScale, 1.0f, 1.0f);
-
-        // 1b. Macro sunlit/dappled-shade ground variation to reduce wallpaper repetition
-        SpawnMacroPatches(mapId);
-
-        var stoneTex = IsoAssetRegistry.Shared.GetTileTexture("stone");
-        var blueBrickTex = IsoAssetRegistry.Shared.GetTileTexture("blue_brick") ?? stoneTex;
-        var earthTex = IsoAssetRegistry.Shared.GetTileTexture("earth");
-        var waterTex = IsoAssetRegistry.Shared.GetTileTexture("creek_water");
-        var lavaTex = IsoAssetRegistry.Shared.GetTileTexture("lava_stream") ?? waterTex;
-        bool isForgeMap = mapId == "crimson_forge";
-        bool isSnowMap = mapId is "snowlisten_pass" or "snow_summit" or "paragon_realm";
-
-        // 2. Starter village octagonal interior warm stone base
-        if (mapId == "starter_village" && stoneTex is not null)
+        cat.Maps.TryGetValue(mapId, out var mapCfg);
+        if (mapData.Painted is not null)
         {
-            const double H = 174.0;
-            const double E = 99.0;
-            Vector2[] octPts =
+            LoadPaintedGround(mapData);
+        }
+        else
+        {
+            var ext = (float)mapData.HalfExtent;
+            Vector2[] corners =
             [
-                ToIso(-E, -H), ToIso(E, -H),
-                ToIso(H, -E), ToIso(H, E),
-                ToIso(E, H), ToIso(-E, H),
-                ToIso(-H, E), ToIso(-H, -E),
+                ToIso(-ext, -ext),
+                ToIso(ext, -ext),
+                ToIso(ext, ext),
+                ToIso(-ext, ext),
             ];
-            AddTexturedPoly(GroundLayer, octPts, stoneTex, Colors.White, 0.42f, 0.74f, 0.96f);
-        }
 
-        // 3. Decals from compiled map data
-        var roadCurbs = new List<Node2D>();
-        var plazaOverlays = new List<Node2D>();
-        foreach (var d in mapData.Decals)
-        {
-            if (d.Kind == "bridge")
+            // 1. Base terrain seamless tile
+            var baseTex = IsoAssetRegistry.Shared.GetTileTexture(baseTileKey) ?? IsoAssetRegistry.Shared.GetTileTexture("grass");
+            float baseTileScale = IsoAssetRegistry.Shared.TileDefs.TryGetValue(baseTileKey, out var td) ? td.TileScale : 0.56f;
+            AddTexturedPoly(GroundLayer, corners, baseTex, Color.FromHtml(mapData.Theme.GroundHex), baseTileScale, 1.0f, 1.0f);
+
+            // 1b. Macro sunlit/dappled-shade ground variation to reduce wallpaper repetition
+            SpawnMacroPatches(mapId);
+
+            var stoneTex = IsoAssetRegistry.Shared.GetTileTexture("stone");
+            var blueBrickTex = IsoAssetRegistry.Shared.GetTileTexture("blue_brick") ?? stoneTex;
+            var earthTex = IsoAssetRegistry.Shared.GetTileTexture("earth");
+            var waterTex = IsoAssetRegistry.Shared.GetTileTexture("creek_water");
+            var lavaTex = IsoAssetRegistry.Shared.GetTileTexture("lava_stream") ?? waterTex;
+            bool isForgeMap = mapId == "crimson_forge";
+            bool isSnowMap = mapId is "snowlisten_pass" or "snow_summit" or "paragon_realm";
+
+            // 2. Starter village octagonal interior warm stone base
+            if (mapId == "starter_village" && stoneTex is not null)
             {
-                Bridges.Add((d.X, d.Z, d.W, d.D));
-            }
-            else if (d.Kind == "creek")
-            {
-                RenderCreekDecal(d, isForgeMap && d.ColorHex.Contains("e0", StringComparison.OrdinalIgnoreCase) ? lavaTex : waterTex, mapId, isForgeMap, isSnowMap);
-            }
-            else if (d.Kind == "pond")
-            {
-                var pts = BuildEllipsePoly(d.X, d.Z, d.W * 0.5, d.D * 0.5, 24);
-                AddTexturedPoly(GroundLayer, pts, waterTex, Color.FromHtml("#6fc3d0"), 0.65f, 1.0f, 0.92f, isWater: true);
-            }
-            else if (mapId == "starter_village" && d.Kind == "plaza")
-            {
-                RenderStarterVillagePlaza(d, stoneTex, plazaOverlays);
-            }
-            else if (mapId == "starter_village" && d.Kind == "courtyard")
-            {
-                double hw = d.W * 0.5, hd = d.D * 0.5;
-                Vector2[] pts =
+                const double H = 174.0;
+                const double E = 99.0;
+                Vector2[] octPts =
                 [
-                    ToIso(d.X - hw, d.Z - hd),
-                    ToIso(d.X + hw, d.Z - hd),
-                    ToIso(d.X + hw, d.Z + hd),
-                    ToIso(d.X - hw, d.Z + hd),
+                    ToIso(-E, -H), ToIso(E, -H),
+                    ToIso(H, -E), ToIso(H, E),
+                    ToIso(E, H), ToIso(-E, H),
+                    ToIso(-H, E), ToIso(-H, -E),
                 ];
-                if (stoneTex is null)
-                    GroundLayer.AddChild(new Polygon2D { Polygon = pts, Color = new Color(Color.FromHtml(d.ColorHex), (float)(d.Alpha ?? 0.9)) });
-                roadCurbs.Add(new Line2D
+                AddTexturedPoly(GroundLayer, octPts, stoneTex, Colors.White, 0.42f, 0.74f, 0.96f);
+            }
+
+            // 3. Decals from compiled map data
+            var roadCurbs = new List<Node2D>();
+            var plazaOverlays = new List<Node2D>();
+            foreach (var d in mapData.Decals)
+            {
+                if (d.Kind == "bridge")
                 {
-                    Points = [.. pts, pts[0]],
-                    Width = 4.5f,
-                    DefaultColor = new Color(Color.FromHtml("#8d826e"), 0.58f),
-                });
-            }
-            else if (mapId == "starter_village" && d.Kind == "road")
-            {
-                RenderStarterVillageRoad(d, blueBrickTex ?? stoneTex, roadCurbs);
-            }
-            else if (d.Kind is "plaza" or "camp_pad")
-            {
-                AddWorldRectDecal(GroundLayer, d.X, d.Z, d.W, d.D, stoneTex, Color.FromHtml(d.ColorHex), 0.42f, 0.74f, (float)(d.Alpha ?? 0.96), true);
-            }
-            else if (d.Kind is "dirt_path" or "road")
-            {
-                if (d.Points is { Count: >= 2 })
+                    Bridges.Add((d.X, d.Z, d.W, d.D));
+                }
+                else if (d.Kind == "creek")
                 {
-                    var line = new Line2D
+                    RenderCreekDecal(d, isForgeMap && d.ColorHex.Contains("e0", StringComparison.OrdinalIgnoreCase) ? lavaTex : waterTex, mapId, isForgeMap, isSnowMap);
+                }
+                else if (d.Kind == "pond")
+                {
+                    var pts = BuildEllipsePoly(d.X, d.Z, d.W * 0.5, d.D * 0.5, 24);
+                    AddTexturedPoly(GroundLayer, pts, waterTex, Color.FromHtml("#6fc3d0"), 0.65f, 1.0f, 0.92f, isWater: true);
+                }
+                else if (mapId == "starter_village" && d.Kind == "plaza")
+                {
+                    RenderStarterVillagePlaza(d, stoneTex, plazaOverlays);
+                }
+                else if (mapId == "starter_village" && d.Kind == "courtyard")
+                {
+                    double hw = d.W * 0.5, hd = d.D * 0.5;
+                    Vector2[] pts =
+                    [
+                        ToIso(d.X - hw, d.Z - hd),
+                        ToIso(d.X + hw, d.Z - hd),
+                        ToIso(d.X + hw, d.Z + hd),
+                        ToIso(d.X - hw, d.Z + hd),
+                    ];
+                    if (stoneTex is null)
+                        GroundLayer.AddChild(new Polygon2D { Polygon = pts, Color = new Color(Color.FromHtml(d.ColorHex), (float)(d.Alpha ?? 0.9)) });
+                    roadCurbs.Add(new Line2D
                     {
-                        Points = d.Points.Select(p => ToIso(p.X, p.Z)).ToArray(),
-                        Width = (float)Math.Max(16, d.W * 22),
-                        DefaultColor = new Color(Color.FromHtml("#cbb386"), (float)(d.Alpha ?? 0.82)),
-                        BeginCapMode = Line2D.LineCapMode.Round,
-                        EndCapMode = Line2D.LineCapMode.Round,
-                        JointMode = Line2D.LineJointMode.Round,
+                        Points = [.. pts, pts[0]],
+                        Width = 4.5f,
+                        DefaultColor = new Color(Color.FromHtml("#8d826e"), 0.58f),
+                    });
+                }
+                else if (mapId == "starter_village" && d.Kind == "road")
+                {
+                    RenderStarterVillageRoad(d, blueBrickTex ?? stoneTex, roadCurbs);
+                }
+                else if (d.Kind is "plaza" or "camp_pad")
+                {
+                    AddWorldRectDecal(GroundLayer, d.X, d.Z, d.W, d.D, stoneTex, Color.FromHtml(d.ColorHex), 0.42f, 0.74f, (float)(d.Alpha ?? 0.96), true);
+                }
+                else if (d.Kind is "dirt_path" or "road")
+                {
+                    if (d.Points is { Count: >= 2 })
+                    {
+                        var line = new Line2D
+                        {
+                            Points = d.Points.Select(p => ToIso(p.X, p.Z)).ToArray(),
+                            Width = (float)Math.Max(16, d.W * 22),
+                            DefaultColor = new Color(Color.FromHtml("#cbb386"), (float)(d.Alpha ?? 0.82)),
+                            BeginCapMode = Line2D.LineCapMode.Round,
+                            EndCapMode = Line2D.LineCapMode.Round,
+                            JointMode = Line2D.LineJointMode.Round,
+                        };
+                        GroundLayer.AddChild(line);
+                    }
+                    else
+                    {
+                        var tex = d.Kind == "road" ? blueBrickTex : earthTex;
+                        AddWorldRectDecal(GroundLayer, d.X, d.Z, d.W, d.D, tex, Color.FromHtml(d.ColorHex), 0.46f, 0.74f, (float)(d.Alpha ?? 0.92), false);
+                    }
+                }
+                else if (d.Kind is "biome_autumn" or "biome_barren" or "bamboo_grove" or "wetland")
+                {
+                    var key = d.Kind switch
+                    {
+                        "biome_autumn" => "autumn_leaf",
+                        "biome_barren" => "barren_rock",
+                        "bamboo_grove" => "bamboo_moss",
+                        _ => "grass",
                     };
-                    GroundLayer.AddChild(line);
-                }
-                else
-                {
-                    var tex = d.Kind == "road" ? blueBrickTex : earthTex;
-                    AddWorldRectDecal(GroundLayer, d.X, d.Z, d.W, d.D, tex, Color.FromHtml(d.ColorHex), 0.46f, 0.74f, (float)(d.Alpha ?? 0.92), false);
+                    var pts = BuildEllipsePoly(d.X, d.Z, d.W * 0.52, d.D * 0.52, 22);
+                    var tex = IsoAssetRegistry.Shared.GetTileTexture(key);
+                    AddTexturedPoly(GroundLayer, pts, tex, new Color(Color.FromHtml(d.ColorHex), (float)(d.Alpha ?? 0.55)), 0.52f, 1.0f, (float)(d.Alpha ?? 0.55));
                 }
             }
-            else if (d.Kind is "biome_autumn" or "biome_barren" or "bamboo_grove" or "wetland")
-            {
-                var key = d.Kind switch
-                {
-                    "biome_autumn" => "autumn_leaf",
-                    "biome_barren" => "barren_rock",
-                    "bamboo_grove" => "bamboo_moss",
-                    _ => "grass",
-                };
-                var pts = BuildEllipsePoly(d.X, d.Z, d.W * 0.52, d.D * 0.52, 22);
-                var tex = IsoAssetRegistry.Shared.GetTileTexture(key);
-                AddTexturedPoly(GroundLayer, pts, tex, new Color(Color.FromHtml(d.ColorHex), (float)(d.Alpha ?? 0.55)), 0.52f, 1.0f, (float)(d.Alpha ?? 0.55));
-            }
+            foreach (var rc in roadCurbs) GroundLayer.AddChild(rc);
+            foreach (var po in plazaOverlays) GroundLayer.AddChild(po);
         }
-        foreach (var rc in roadCurbs) GroundLayer.AddChild(rc);
-        foreach (var po in plazaOverlays) GroundLayer.AddChild(po);
 
         // Safe zone golden dashed aura ring
-        if (cat.Maps.TryGetValue(mapId, out var mapCfg) && mapCfg.SafeZone.Radius > 0)
+        if (mapCfg is not null && mapCfg.SafeZone.Radius > 0)
         {
             var ringPts = BuildEllipsePoly(mapCfg.SafeZone.X, mapCfg.SafeZone.Z, mapCfg.SafeZone.Radius, mapCfg.SafeZone.Radius, 64);
             var safeLine = new Line2D
@@ -397,7 +412,12 @@ public sealed partial class IsoMapRenderer : Node2D
         {
             SpawnProp(prop);
         }
-        if (mapId == "starter_village") BuildStarterVillageWall();
+        if (mapData.Painted is not null)
+        {
+            if (mapData.Painted.LegacyFeatures.Contains("starter_village_wall"))
+                BuildStarterVillageWall();
+        }
+        else if (mapId == "starter_village") BuildStarterVillageWall();
         else if (mapId == "taoxi_road") BuildTaoxiStrongholdWalls();
 
         foreach (var go in mapData.GameObjects)
