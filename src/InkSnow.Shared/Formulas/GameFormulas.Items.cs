@@ -1,0 +1,138 @@
+using InkSnow.Shared.Data;
+using InkSnow.Shared.Domain;
+
+namespace InkSnow.Shared.Formulas;
+
+public static partial class GameFormulas
+{
+    public static EnhanceVfxTierSpec GetEnhanceVfxSpec(int enhanceLevel, string faction = "none")
+    {
+        var tiers = GameDataCatalog.Shared.EnhanceVfxTiers;
+        EnhanceVfxTierSpec best = new() { Tier = 0, MinLevel = 0, Label = "凡铁", PrimaryHex = "#ffffff", SecondaryHex = "#ffffff", AuraRing = "none" };
+        foreach (var t in tiers)
+        {
+            if (enhanceLevel >= t.MinLevel && t.Tier >= best.Tier) best = t;
+        }
+        return best;
+    }
+
+    public static long GetRerollCost(int levelReq, bool hasLock)
+    {
+        var baseCost = 100 + System.Math.Max(1, levelReq) * 18;
+        return hasLock ? baseCost * 2 : baseCost;
+    }
+
+    public static long ComputeItemUnitSellPrice(ItemInstance item)
+    {
+        if (!GameDataCatalog.Shared.Items.TryGetValue(item.ItemId, out var tpl)) return 1;
+        return System.Math.Max(1, tpl.SellPrice + item.EnhanceLevel * 20);
+    }
+
+    public static Affix RollSingleAffix(string slot, int levelReq, ISet<string>? excludeTypes = null, Random? rng = null)
+    {
+        rng ??= Random.Shared;
+        var cat = GameDataCatalog.Shared;
+        var candidates = cat.AffixPool
+            .Where(p => p.Slots.Contains(slot) && (excludeTypes is null || !excludeTypes.Contains(p.Type)))
+            .ToList();
+        if (candidates.Count == 0)
+            candidates = cat.AffixPool.Where(p => p.Slots.Contains(slot)).ToList();
+        if (candidates.Count == 0)
+            candidates = cat.AffixPool.ToList();
+
+        var totalWeight = candidates.Sum(c => c.Weight);
+        var roll = rng.NextDouble() * totalWeight;
+        var chosen = candidates[0];
+        foreach (var c in candidates)
+        {
+            roll -= c.Weight;
+            if (roll <= 0) { chosen = c; break; }
+        }
+        var scale = 0.25 + 0.75 * (System.Math.Clamp(levelReq, 1, 100) / 100.0);
+        var frac = 0.55 + rng.NextDouble() * 0.45;
+        var val = chosen.Type == "crit_rate"
+            ? System.Math.Round(System.Math.Max(0.2, chosen.Lv100Max * scale * frac), 1)
+            : System.Math.Max(1, System.Math.Round(chosen.Lv100Max * scale * frac));
+        return new Affix { Type = chosen.Type, Value = val };
+    }
+
+    public static List<Affix> RollItemAffixes(string slot, string rarity, int levelReq, Random? rng = null)
+    {
+        var count = GameDataCatalog.Shared.RarityAffixCount.TryGetValue(rarity, out var c) ? c : 0;
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        var list = new List<Affix>(count);
+        for (int i = 0; i < count; i++)
+        {
+            var a = RollSingleAffix(slot, levelReq, used, rng);
+            used.Add(a.Type);
+            list.Add(a);
+        }
+        return list;
+    }
+
+    public static SalvageYieldResult ComputeSalvageYield(ItemInstance item)
+    {
+        var cat = GameDataCatalog.Shared;
+        var tpl = cat.Items.GetValueOrDefault(item.ItemId);
+        var levelReq = tpl?.LevelReq ?? 1;
+        var tier = System.Math.Max(1, (int)System.Math.Ceiling(levelReq / 10.0));
+        var spec = cat.SalvageYields.GetValueOrDefault(item.Rarity)
+                   ?? cat.SalvageYields.GetValueOrDefault("common")
+                   ?? new SalvageYieldSpec { Fragments = 1, SilverPerTier = 10 };
+        var extraFragments = item.EnhanceLevel > 0 ? item.EnhanceLevel * 2 : 0;
+        return new SalvageYieldResult(
+            spec.Fragments + extraFragments,
+            spec.RerollStones,
+            levelReq >= 40 || item.Rarity == "legendary" ? spec.RefinedIron : 0,
+            spec.ColdCrystal,
+            spec.FlatSilver > 0 ? spec.FlatSilver : spec.SilverPerTier * tier);
+    }
+
+    public static HotbarConfig CreateDefaultHotbar(string sect, int level, int jobTier)
+    {
+        var slots = new List<string?>(new string?[6]);
+        var active = GameDataCatalog.Shared.GetActiveMartialSkillsForSect(sect);
+        int i = 0;
+        foreach (var skillId in active)
+        {
+            if (i >= 6) break;
+            var sk = GameDataCatalog.Shared.Skills[skillId];
+            if (IsSkillUnlocked(sk, level, jobTier)) slots[i++] = skillId;
+        }
+        return new HotbarConfig
+        {
+            Slots = slots,
+            HpPotionItemId = GameDataCatalog.Shared.HpPotionIds.FirstOrDefault(),
+            MpPotionItemId = GameDataCatalog.Shared.MpPotionIds.FirstOrDefault(),
+        };
+    }
+
+    public static MonsterTemplate ScaleMonsterForParagonTier(MonsterTemplate tpl, int paragonTier)
+    {
+        if (paragonTier <= 0) return tpl;
+        var mult = 1.0 + paragonTier * 0.35;
+        return new MonsterTemplate
+        {
+            Id = tpl.Id,
+            Name = $"{tpl.Name}·T{paragonTier}",
+            Level = tpl.Level,
+            MaxHp = (int)System.Math.Round(tpl.MaxHp * mult),
+            Atk = (int)System.Math.Round(tpl.Atk * (1.0 + paragonTier * 0.22)),
+            Def = (int)System.Math.Round(tpl.Def * (1.0 + paragonTier * 0.15)),
+            AggroRange = tpl.AggroRange,
+            AttackRange = tpl.AttackRange,
+            LeashRange = tpl.LeashRange,
+            MoveSpeed = tpl.MoveSpeed,
+            AttackCooldownSec = tpl.AttackCooldownSec,
+            RespawnSec = tpl.RespawnSec,
+            Exp = (long)System.Math.Round(tpl.Exp * (1.0 + paragonTier * 0.25)),
+            GoldMin = (int)System.Math.Round(tpl.GoldMin * (1.0 + paragonTier * 0.2)),
+            GoldMax = (int)System.Math.Round(tpl.GoldMax * (1.0 + paragonTier * 0.2)),
+            IsBoss = tpl.IsBoss,
+            Scale = tpl.Scale,
+            PrimaryColor = tpl.PrimaryColor,
+            AccentColor = tpl.AccentColor,
+            Drops = tpl.Drops,
+        };
+    }
+}
