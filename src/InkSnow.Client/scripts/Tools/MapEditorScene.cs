@@ -412,6 +412,7 @@ public sealed partial class MapEditorScene : Node2D
             if (_placingAsset is not null) _selectedProp = null;
             _overlayNode.SelectedProp = _selectedProp;
             _overlayNode.QueueRedraw();
+            _assetList.ReleaseFocus();
             UpdateStatusLabel();
         };
         _propsPanel.AddChild(_assetList);
@@ -447,15 +448,22 @@ public sealed partial class MapEditorScene : Node2D
         alphaRow.AddChild(_basemapAlphaSlider);
         vbox.AddChild(alphaRow);
 
+        var overlayLabelColor = Color.FromHtml("#e8e2d0");
         _chkCollision = new CheckBox { Text = "碰撞叠加 (红=阻挡, 蓝=水)" };
+        _chkCollision.AddThemeColorOverride("font_color", overlayLabelColor);
+        _chkCollision.AddThemeColorOverride("font_hover_color", Colors.White);
         _chkCollision.Toggled += _ => UpdateOverlayVisibility();
         vbox.AddChild(_chkCollision);
 
         _chkReach = new CheckBox { Text = "可达性错误标记" };
+        _chkReach.AddThemeColorOverride("font_color", overlayLabelColor);
+        _chkReach.AddThemeColorOverride("font_hover_color", Colors.White);
         _chkReach.Toggled += _ => UpdateOverlayVisibility();
         vbox.AddChild(_chkReach);
 
         _chkEntities = new CheckBox { Text = "NPC / 刷怪区叠加" };
+        _chkEntities.AddThemeColorOverride("font_color", overlayLabelColor);
+        _chkEntities.AddThemeColorOverride("font_hover_color", Colors.White);
         _chkEntities.Toggled += _ => UpdateOverlayVisibility();
         vbox.AddChild(_chkEntities);
 
@@ -469,14 +477,23 @@ public sealed partial class MapEditorScene : Node2D
 
         var hint = new Label
         {
-            Text = "Tab切模式 | B底图 | [/]缩放或画笔\nCtrl+Z撤销 | Ctrl+S保存 | Esc取消",
+            Text = "双指滑动/中键/空格+拖动 平移 | 捏合/滚轮 缩放\nTab 切模式 | B 底图 | Ctrl+Z 撤销 | Ctrl+S 保存",
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
         };
         hint.AddThemeFontSizeOverride("font_size", 11);
         hint.AddThemeColorOverride("font_color", new Color(0.75f, 0.78f, 0.80f));
         vbox.AddChild(hint);
 
+        DisableFocusRecursively(vbox);
         RefreshAssetList();
+    }
+
+    private static void DisableFocusRecursively(Node node)
+    {
+        if (node is BaseButton or HSlider)
+            ((Control)node).FocusMode = Control.FocusModeEnum.None;
+        foreach (var child in node.GetChildren())
+            DisableFocusRecursively(child);
     }
 
     private void SetMode(EditorMode mode)
@@ -922,8 +939,12 @@ public sealed partial class MapEditorScene : Node2D
             }
         }
 
+        // Skip WASD / arrow camera movement while typing inside the search LineEdit
+        if (GetViewport().GuiGetFocusOwner() is LineEdit)
+            return;
+
         float dt = (float)delta;
-        float speed = 900f / System.Math.Max(0.05f, _camera.Zoom.X);
+        float speed = 900f / System.Math.Max(0.03f, _camera.Zoom.X);
         var move = Vector2.Zero;
         if (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up)) move.Y -= 1f;
         if (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down)) move.Y += 1f;
@@ -933,8 +954,76 @@ public sealed partial class MapEditorScene : Node2D
             _camera.Position += move.Normalized() * speed * dt;
     }
 
+    private void ApplyZoomAtMouse(float targetZoom)
+    {
+        float oldZoom = _zoom;
+        float nextZoom = System.Math.Clamp(targetZoom, 0.03f, 3.0f);
+        if (MathF.Abs(nextZoom - oldZoom) < 1e-6f) return;
+
+        var vp = GetViewport();
+        var viewCenter = vp.GetVisibleRect().Size * 0.5f;
+        var mouseScreen = vp.GetMousePosition();
+        var beforeIso = _camera.Position + (mouseScreen - viewCenter) / oldZoom;
+
+        _zoom = nextZoom;
+        _camera.Zoom = new Vector2(_zoom, _zoom);
+        _camera.Position = beforeIso - (mouseScreen - viewCenter) / _zoom;
+    }
+
+    private bool HandleCameraInput(InputEvent e)
+    {
+        if (e is InputEventPanGesture pg)
+        {
+            // Two-finger scroll on macOS trackpad: positive delta scrolls content up/left.
+            _camera.Position += pg.Delta * 24f / System.Math.Max(0.03f, _zoom);
+            return true;
+        }
+        if (e is InputEventMagnifyGesture mg)
+        {
+            ApplyZoomAtMouse(_zoom * mg.Factor);
+            return true;
+        }
+        if (e is InputEventMouseButton mb)
+        {
+            if (mb.ButtonIndex == MouseButton.Middle)
+            {
+                _panning = mb.Pressed;
+                _lastMousePos = mb.Position;
+                return true;
+            }
+            if (mb.ButtonIndex == MouseButton.Left &&
+                ((mb.Pressed && (Input.IsKeyPressed(Key.Space) || mb.AltPressed)) || (!mb.Pressed && _panning)))
+            {
+                _panning = mb.Pressed;
+                _lastMousePos = mb.Position;
+                return true;
+            }
+            if (mb.Pressed && mb.ButtonIndex == MouseButton.WheelUp)
+            {
+                ApplyZoomAtMouse(_zoom * 1.15f);
+                return true;
+            }
+            if (mb.Pressed && mb.ButtonIndex == MouseButton.WheelDown)
+            {
+                ApplyZoomAtMouse(_zoom / 1.15f);
+                return true;
+            }
+        }
+        if (e is InputEventMouseMotion mm && _panning)
+        {
+            var delta = mm.Position - _lastMousePos;
+            _lastMousePos = mm.Position;
+            _camera.Position -= delta / System.Math.Max(0.03f, _camera.Zoom.X);
+            return true;
+        }
+        return false;
+    }
+
     public override void _UnhandledInput(InputEvent @event)
     {
+        if (HandleCameraInput(@event))
+            return;
+
         if (@event is InputEventKey ke && ke.Pressed && !ke.Echo)
         {
             bool mod = ke.CtrlPressed || ke.MetaPressed;
@@ -1014,24 +1103,8 @@ public sealed partial class MapEditorScene : Node2D
 
         if (@event is InputEventMouseButton mb)
         {
-            if (mb.ButtonIndex == MouseButton.Middle)
-            {
-                _panning = mb.Pressed;
-                _lastMousePos = mb.Position;
-                return;
-            }
-            if (mb.Pressed && mb.ButtonIndex == MouseButton.WheelUp)
-            {
-                _zoom = System.Math.Clamp(_zoom * 1.15f, 0.03f, 3.0f);
-                _camera.Zoom = new Vector2(_zoom, _zoom);
-                return;
-            }
-            if (mb.Pressed && mb.ButtonIndex == MouseButton.WheelDown)
-            {
-                _zoom = System.Math.Clamp(_zoom / 1.15f, 0.03f, 3.0f);
-                _camera.Zoom = new Vector2(_zoom, _zoom);
-                return;
-            }
+            if (mb.Pressed)
+                GetViewport().GuiReleaseFocus();
 
             if (_mode == EditorMode.Terrain && _hasPaintedSources)
             {
@@ -1107,13 +1180,7 @@ public sealed partial class MapEditorScene : Node2D
         }
         else if (@event is InputEventMouseMotion mm)
         {
-            if (_panning)
-            {
-                var delta = mm.Position - _lastMousePos;
-                _lastMousePos = mm.Position;
-                _camera.Position -= delta / System.Math.Max(0.03f, _camera.Zoom.X);
-            }
-            else if (_mode == EditorMode.Terrain && _paintingStroke)
+            if (_mode == EditorMode.Terrain && _paintingStroke)
             {
                 PaintAtIsoPos(GetGlobalMousePosition());
             }
@@ -1208,6 +1275,25 @@ public sealed partial class MapEditorScene : Node2D
             return 1;
         }
         ApplyEntityJson(origEntities);
+
+        // 5. Camera pan/magnify gesture test
+        var origCamPos = _camera.Position;
+        var origZoom = _zoom;
+        bool panHandled = HandleCameraInput(new InputEventPanGesture { Delta = new Vector2(10, 0) });
+        if (!panHandled || _camera.Position == origCamPos)
+        {
+            GD.PrintErr($"[SELFTEST FAIL] Pan gesture did not move camera (handled={panHandled}, pos={_camera.Position}).");
+            return 1;
+        }
+        bool magHandled = HandleCameraInput(new InputEventMagnifyGesture { Factor = 1.5f });
+        if (!magHandled || _zoom <= origZoom)
+        {
+            GD.PrintErr($"[SELFTEST FAIL] Magnify gesture did not increase zoom (handled={magHandled}, zoom={_zoom} <= {origZoom}).");
+            return 1;
+        }
+        _camera.Position = origCamPos;
+        _zoom = origZoom;
+        _camera.Zoom = new Vector2(_zoom, _zoom);
 
         GD.Print($"SELFTEST OK (rebakeMs={_lastBakeMs:F0}, origManual={origManual}, exclusionChecked=({ex:F1},{ez:F1}))");
         return 0;
