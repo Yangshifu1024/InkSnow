@@ -168,11 +168,19 @@ public sealed partial class IsoMapRenderer
                 bool isLarge = prop.Kind == "building" || prop.Kind.Contains("tree") || prop.Kind is "bamboo";
                 if (isLarge && targetW > 75f)
                 {
-                    _occludables.Add((container, scr.X, scr.Y, entry.Height * entry.AnchorY * scale * 0.92f, entry.Width * scale * 0.44f));
+                    _occludables.Add(new OccludableEntry
+                    {
+                        Node = container,
+                        Sx = scr.X,
+                        Sy = scr.Y,
+                        HeightPx = entry.Height * entry.AnchorY * scale * 0.92f,
+                        HalfW = entry.Width * scale * 0.44f,
+                        LastAlpha = 1f,
+                    });
                 }
                 if (entry.Sway || prop.Kind.Contains("tree") || prop.Kind is "bamboo" or "reed")
                 {
-                    _swayingTrees.Add((sp, (float)(prop.X * 0.13 + prop.Z * 0.17)));
+                    sp.Material = GetTreeSwayMaterial();
                 }
                 if (prop.Kind == "lantern")
                 {
@@ -270,7 +278,15 @@ public sealed partial class IsoMapRenderer
             seg.AddChild(sp);
             WorldSortableLayer.AddChild(seg);
             if (!isMoonGate)
-                _occludables.Add((seg, scr.X, scr.Y, occH, occHalfW));
+                _occludables.Add(new OccludableEntry
+                {
+                    Node = seg,
+                    Sx = scr.X,
+                    Sy = scr.Y,
+                    HeightPx = occH,
+                    HalfW = occHalfW,
+                    LastAlpha = 1f,
+                });
         }
     }
 
@@ -294,9 +310,18 @@ public sealed partial class IsoMapRenderer
                 "ember" => Color.FromHtml("#ffb347"),
                 _ => Color.FromHtml(i % 2 == 0 ? "#f7a8be" : "#fde2e8"),
             };
-            var p = new Polygon2D { Polygon = BuildCircle(kind == "snow" ? 2.6f : 3.6f), Color = col, Position = sc };
-            AmbientLayer.AddChild(p);
-            _particles.Add((p, sc.X, sc.Y - 120f, 18f + (float)rng.NextDouble() * 14f, kind == "ember" ? -28f : 26f + (float)rng.NextDouble() * 12f, (float)rng.NextDouble() * 6.28f, (float)rng.NextDouble() * 6f, 6f + (float)rng.NextDouble() * 3f, kind));
+            _ambientDrawNode.Particles.Add(new AmbientParticle
+            {
+                BaseX = sc.X,
+                BaseY = sc.Y - 120f,
+                Vx = 18f + (float)rng.NextDouble() * 14f,
+                Vy = kind == "ember" ? -28f : 26f + (float)rng.NextDouble() * 12f,
+                Phase = (float)rng.NextDouble() * 6.28f,
+                Life = (float)rng.NextDouble() * 6f,
+                MaxLife = 6f + (float)rng.NextDouble() * 3f,
+                Radius = kind == "snow" ? 2.6f : 3.6f,
+                Color = col,
+            });
         }
     }
 

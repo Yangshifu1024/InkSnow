@@ -64,6 +64,9 @@ public sealed partial class GameHud : Control
     private PanelContainer _inviteBanner = null!;
     private Label _inviteLbl = null!;
     private double _cdRefreshAccum;
+    private bool _chatDirty;
+    private static StyleBoxFlat? _toastErrorStyle;
+    private static StyleBoxFlat? _toastInfoStyle;
 
     private readonly CompositeDisposable _subs = new();
 
@@ -155,13 +158,13 @@ public sealed partial class GameHud : Control
                 var skName = !string.IsNullOrEmpty(ev.SkillId) && GameDataCatalog.Shared.Skills.TryGetValue(ev.SkillId, out var skDef) ? skDef.Name : "";
                 _combatLogs.Add($"[{(ev.IsCrit ? "暴" : "攻")}] 造成 {ev.Amount} 点伤害{(string.IsNullOrEmpty(skName) ? "" : $"（{skName}）")}");
                 if (_combatLogs.Count > 200) _combatLogs.RemoveAt(0);
-                if (_chatTab == "combat") RefreshChat();
+                if (_chatTab == "combat") _chatDirty = true;
             }
             else if (ev.Kind == CombatEventKind.Heal)
             {
                 AudioManager.Instance?.PlaySfx("heal.ogg");
                 _combatLogs.Add($"[疗] 恢复 {ev.Amount} 点气血");
-                if (_chatTab == "combat") RefreshChat();
+                if (_chatTab == "combat") _chatDirty = true;
             }
             else if (ev.Kind == CombatEventKind.Levelup) AudioManager.Instance?.PlaySfx("levelup.ogg");
         };
@@ -174,6 +177,11 @@ public sealed partial class GameHud : Control
         if (_cdRefreshAccum >= 0.1)
         {
             _cdRefreshAccum = 0;
+            if (_chatDirty)
+            {
+                _chatDirty = false;
+                RefreshChat();
+            }
             long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var self = _session.Self.Value;
             if (self is not null)
@@ -206,10 +214,14 @@ public sealed partial class GameHud : Control
 
     private void PushToast(string level, string message)
     {
+        var isErr = level == "error";
+        var style = isErr
+            ? (_toastErrorStyle ??= WuxiaTheme.MakePaperButtonStyle(Color.FromHtml("#fbe4e0"), WuxiaTheme.Vermilion, 1, 8))
+            : (_toastInfoStyle ??= WuxiaTheme.MakePaperButtonStyle(Color.FromHtml("#faf3e2"), WuxiaTheme.Bamboo, 1, 8));
         var p = new PanelContainer();
-        p.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperButtonStyle(level == "error" ? Color.FromHtml("#fbe4e0") : Color.FromHtml("#faf3e2"), level == "error" ? WuxiaTheme.Vermilion : WuxiaTheme.Bamboo, 1, 8));
+        p.AddThemeStyleboxOverride("panel", style);
         var l = new Label { Text = message };
-        l.AddThemeColorOverride("font_color", level == "error" ? Color.FromHtml("#8f2217") : Color.FromHtml("#2d2217"));
+        l.AddThemeColorOverride("font_color", isErr ? Color.FromHtml("#8f2217") : Color.FromHtml("#2d2217"));
         l.AddThemeFontSizeOverride("font_size", 12);
         p.AddChild(l);
         _toastBox.AddChild(p);

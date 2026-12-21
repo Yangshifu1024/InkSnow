@@ -24,14 +24,73 @@ public sealed partial class IsoMapRenderer : Node2D
     public IsoNavGrid? NavGrid { get; private set; }
     public List<(double X, double Z, double W, double D)> Bridges { get; } = [];
 
-    private readonly List<(Node2D Node, float Sx, float Sy, float HeightPx, float HalfW)> _occludables = [];
-    private readonly List<(Node2D Node, float Phase)> _swayingTrees = [];
-    private readonly List<(Node2D Node, float BaseX, float BaseY, float Vx, float Vy, float Phase, float Life, float MaxLife, string Kind)> _particles = [];
+    private struct OccludableEntry
+    {
+        public Node2D Node;
+        public float Sx;
+        public float Sy;
+        public float HeightPx;
+        public float HalfW;
+        public float LastAlpha;
+    }
+
+    private struct AmbientParticle
+    {
+        public float BaseX;
+        public float BaseY;
+        public float Vx;
+        public float Vy;
+        public float Phase;
+        public float Life;
+        public float MaxLife;
+        public float Radius;
+        public Color Color;
+    }
+
+    private sealed partial class AmbientParticleDrawNode : Node2D
+    {
+        public readonly List<AmbientParticle> Particles = new(40);
+
+        public override void _Draw()
+        {
+            for (int i = 0; i < Particles.Count; i++)
+            {
+                var p = Particles[i];
+                float t = p.Life / p.MaxLife;
+                float a = MathF.Sin(t * MathF.PI) * 0.85f;
+                if (a <= 0.01f) continue;
+                float sway = MathF.Sin((p.Life + p.Phase) * 2f) * 20f;
+                var pos = new Vector2(p.BaseX + p.Vx * p.Life + sway, p.BaseY + p.Vy * p.Life);
+                DrawCircle(pos, p.Radius, new Color(p.Color.R, p.Color.G, p.Color.B, a));
+            }
+        }
+    }
+
+    private static ShaderMaterial? _treeSwayMaterial;
+    private static ShaderMaterial GetTreeSwayMaterial()
+    {
+        if (_treeSwayMaterial is not null) return _treeSwayMaterial;
+        var shader = new Shader
+        {
+            Code = """
+                shader_type canvas_item;
+                void vertex() {
+                    float worldSeed = MODEL_MATRIX[3].x * 0.013 + MODEL_MATRIX[3].y * 0.017;
+                    VERTEX.x += sin(TIME * 1.3 + worldSeed) * (1.0 - UV.y) * 4.5;
+                }
+                """,
+        };
+        _treeSwayMaterial = new ShaderMaterial { Shader = shader };
+        return _treeSwayMaterial;
+    }
+
+    private readonly List<OccludableEntry> _occludables = [];
     private readonly List<(Node2D Node, float Life, float MaxLife)> _ripples = [];
     private readonly List<ShaderMaterial> _waterShaders = [];
 
     private NavPathDrawNode _navPathNode = null!;
     private TargetRingNode _targetRingNode = null!;
+    private AmbientParticleDrawNode _ambientDrawNode = null!;
 
     public override void _Ready()
     {
@@ -49,8 +108,10 @@ public sealed partial class IsoMapRenderer : Node2D
 
         _navPathNode = new NavPathDrawNode { Visible = false };
         _targetRingNode = new TargetRingNode { Visible = false };
+        _ambientDrawNode = new AmbientParticleDrawNode { Name = "AmbientParticleDrawNode" };
         DecalLayer.AddChild(_targetRingNode);
         DecalLayer.AddChild(_navPathNode);
+        AmbientLayer.AddChild(_ambientDrawNode);
     }
 
     private static IsoMapData LoadIsoMapData(string mapId)
@@ -82,16 +143,16 @@ public sealed partial class IsoMapRenderer : Node2D
         ClearLayer(VfxLayer);
         ClearLayer(AmbientLayer);
         _occludables.Clear();
-        _swayingTrees.Clear();
-        _particles.Clear();
         _ripples.Clear();
         _waterShaders.Clear();
         Bridges.Clear();
 
         _navPathNode = new NavPathDrawNode { Visible = false };
         _targetRingNode = new TargetRingNode { Visible = false };
+        _ambientDrawNode = new AmbientParticleDrawNode { Name = "AmbientParticleDrawNode" };
         DecalLayer.AddChild(_targetRingNode);
         DecalLayer.AddChild(_navPathNode);
+        AmbientLayer.AddChild(_ambientDrawNode);
 
         CurrentMapId = mapId;
         var cat = GameDataCatalog.Shared;
@@ -300,41 +361,37 @@ public sealed partial class IsoMapRenderer : Node2D
 
     public void StepAnimations(float dt, float nowSec, Vector2? playerIso)
     {
-        for (int i = 0; i < _swayingTrees.Count; i++)
-        {
-            var (node, phase) = _swayingTrees[i];
-            node.Skew = MathF.Sin(nowSec * 1.3f + phase) * 0.022f;
-        }
-
         float fadeLerp = Math.Min(1f, dt * 12f);
         for (int i = 0; i < _occludables.Count; i++)
         {
-            var (node, sx, sy, hPx, hw) = _occludables[i];
+            var entry = _occludables[i];
             bool behind = playerIso.HasValue &&
-                          playerIso.Value.Y < sy - 8f &&
-                          playerIso.Value.Y > sy - hPx &&
-                          Math.Abs(playerIso.Value.X - sx) < hw;
+                          Math.Abs(playerIso.Value.X - entry.Sx) < entry.HalfW &&
+                          playerIso.Value.Y < entry.Sy - 8f &&
+                          playerIso.Value.Y > entry.Sy - entry.HeightPx;
             float targetA = behind ? 0.45f : 1f;
-            if (Math.Abs(node.Modulate.A - targetA) > 0.01f)
+            if (Math.Abs(entry.LastAlpha - targetA) > 0.01f)
             {
-                var m = node.Modulate;
-                m.A += (targetA - m.A) * fadeLerp;
-                node.Modulate = m;
+                float nextA = entry.LastAlpha + (targetA - entry.LastAlpha) * fadeLerp;
+                entry.LastAlpha = nextA;
+                var m = entry.Node.Modulate;
+                m.A = nextA;
+                entry.Node.Modulate = m;
+                _occludables[i] = entry;
             }
         }
 
-        for (int i = 0; i < _particles.Count; i++)
+        if (_ambientDrawNode.Particles.Count > 0)
         {
-            var p = _particles[i];
-            float life = p.Life + dt;
-            if (life >= p.MaxLife) life -= p.MaxLife;
-            float t = life / p.MaxLife;
-            float sway = MathF.Sin(nowSec * 2f + p.Phase) * 20f;
-            p.Node.Position = new Vector2(p.BaseX + p.Vx * life + sway, p.BaseY + p.Vy * life);
-            var mod = p.Node.Modulate;
-            mod.A = MathF.Sin(t * MathF.PI) * 0.85f;
-            p.Node.Modulate = mod;
-            _particles[i] = p with { Life = life };
+            var particles = _ambientDrawNode.Particles;
+            for (int i = 0; i < particles.Count; i++)
+            {
+                var p = particles[i];
+                p.Life += dt;
+                if (p.Life >= p.MaxLife) p.Life -= p.MaxLife;
+                particles[i] = p;
+            }
+            _ambientDrawNode.QueueRedraw();
         }
 
         for (int i = _ripples.Count - 1; i >= 0; i--)

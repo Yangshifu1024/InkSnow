@@ -1,6 +1,7 @@
 using System.Data;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.Channels;
 using Dapper;
 using Microsoft.Data.Sqlite;
 using Npgsql;
@@ -13,6 +14,9 @@ public sealed partial class GameRepository : IDisposable
     private readonly string _connectionString;
     private readonly SqliteConnection? _sharedMemorySqlite;
     private readonly object _writeLock = new();
+    private readonly Channel<CharacterSaveSnapshot> _saveQueue = Channel.CreateUnbounded<CharacterSaveSnapshot>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Task _saveWorkerTask;
+    private bool _disposed;
 
     public static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -45,6 +49,7 @@ public sealed partial class GameRepository : IDisposable
         }
         DefaultTypeMap.MatchNamesWithUnderscores = true;
         InitSchema();
+        _saveWorkerTask = Task.Run(RunSaveWorkerAsync);
     }
 
     public IDbConnection OpenConnection()
@@ -234,8 +239,47 @@ public sealed partial class GameRepository : IDisposable
         catch { return fallback; }
     }
 
+    private async Task RunSaveWorkerAsync()
+    {
+        var deduped = new Dictionary<string, CharacterSaveSnapshot>(64, StringComparer.Ordinal);
+        try
+        {
+            while (await _saveQueue.Reader.WaitToReadAsync().ConfigureAwait(false))
+            {
+                deduped.Clear();
+                int count = 0;
+                while (count < 64 && _saveQueue.Reader.TryRead(out var snap))
+                {
+                    deduped[snap.Row.Id] = snap;
+                    count++;
+                }
+                if (deduped.Count > 0)
+                {
+                    try
+                    {
+                        SaveCharacterBatch(deduped.Values);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.Error.WriteLine($"[GameRepository] async batch save failed: {ex.Message}");
+                    }
+                }
+            }
+        }
+        catch { }
+    }
+
+    public void FlushPendingSaves()
+    {
+        _saveQueue.Writer.TryComplete();
+        try { _saveWorkerTask.Wait(TimeSpan.FromSeconds(5)); } catch { }
+    }
+
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
+        FlushPendingSaves();
         _sharedMemorySqlite?.Dispose();
     }
 }

@@ -229,48 +229,176 @@ public sealed partial class GameRepository
         };
     }
 
-    public void SaveCharacterFull(FullCharacterRecord rec)
+    private const string UpdateCharacterSql = """
+        UPDATE characters SET
+            sect=@Sect, faction=@Faction, job_tier=@JobTier, level=@Level, exp=@Exp,
+            paragon_level=@ParagonLevel, paragon_exp=@ParagonExp, paragon_points=@ParagonPoints, paragon_json=@ParagonJson,
+            qigong_points=@QigongPoints, qigong_json=@QigongJson, gold=@Gold, map_id=@MapId, x=@X, z=@Z,
+            hp=@Hp, mp=@Mp, rage=@Rage, pk_mode=@PkMode, pk_enabled_at=@PkEnabledAt, cloak_dye=@CloakDye,
+            hide_cloak=@HideCloak, cosmetic_overrides_json=@CosmeticOverridesJson, hotbar_json=@HotbarJson,
+            auto_settings_json=@AutoSettingsJson, active_title=@ActiveTitle, updated_at=@UpdatedAt
+        WHERE id=@Id
+        """;
+
+    private const string InsertItemSql = """
+        INSERT INTO character_items (uid, character_id, item_id, slot_type, equipped_slot, quantity, rarity,
+            enhance_level, blessing, affixes_json, legendary_affix_id, locked_reroll_index, locked, pool_remaining, created_at)
+        VALUES (@Uid, @CharId, @ItemId, @SlotType, @EquippedSlot, @Quantity, @Rarity,
+            @EnhanceLevel, @Blessing, @AffixesJson, @LegendaryAffixId, @LockedRerollIndex, @Locked, @PoolRemaining, @CreatedAt)
+        """;
+
+    private const string InsertQuestSql = """
+        INSERT INTO character_quests (character_id, quest_id, status, progress_json, completed_count, updated_at)
+        VALUES (@Cid, @Qid, @Status, @Pjson, @Cnt, @Now)
+        """;
+
+    private sealed record ItemInsertParam(
+        string Uid,
+        string CharId,
+        string ItemId,
+        string SlotType,
+        string? EquippedSlot,
+        int Quantity,
+        string Rarity,
+        int EnhanceLevel,
+        int Blessing,
+        string AffixesJson,
+        string? LegendaryAffixId,
+        int? LockedRerollIndex,
+        int Locked,
+        int? PoolRemaining,
+        long CreatedAt);
+
+    private sealed record QuestInsertParam(string Cid, string Qid, string Status, string Pjson, int Cnt, long Now);
+
+    private sealed record CharacterSaveSnapshot(CharacterRow Row, ItemInsertParam[] Items, QuestInsertParam[] Quests);
+
+    private static CharacterSaveSnapshot BuildSaveSnapshot(FullCharacterRecord rec)
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        rec.Row.UpdatedAt = now;
-        rec.Row.ParagonJson = JsonSerializer.Serialize(rec.Paragon, JsonOpts);
-        rec.Row.QigongJson = JsonSerializer.Serialize(rec.Qigong, JsonOpts);
-        rec.Row.HotbarJson = JsonSerializer.Serialize(rec.Hotbar, JsonOpts);
-        rec.Row.AutoSettingsJson = JsonSerializer.Serialize(rec.AutoSettings, JsonOpts);
-        rec.Row.CosmeticOverridesJson = JsonSerializer.Serialize(rec.CosmeticOverrides, JsonOpts);
+        var src = rec.Row;
+        src.UpdatedAt = now;
+        var paragonJson = JsonSerializer.Serialize(rec.Paragon, JsonOpts);
+        var qigongJson = JsonSerializer.Serialize(rec.Qigong, JsonOpts);
+        var hotbarJson = JsonSerializer.Serialize(rec.Hotbar, JsonOpts);
+        var autoJson = JsonSerializer.Serialize(rec.AutoSettings, JsonOpts);
+        var cosmeticJson = JsonSerializer.Serialize(rec.CosmeticOverrides, JsonOpts);
 
+        src.ParagonJson = paragonJson;
+        src.QigongJson = qigongJson;
+        src.HotbarJson = hotbarJson;
+        src.AutoSettingsJson = autoJson;
+        src.CosmeticOverridesJson = cosmeticJson;
+
+        var rowCopy = new CharacterRow
+        {
+            Id = src.Id,
+            AccountId = src.AccountId,
+            Name = src.Name,
+            Sect = src.Sect,
+            Faction = src.Faction,
+            JobTier = src.JobTier,
+            Level = src.Level,
+            Exp = src.Exp,
+            ParagonLevel = src.ParagonLevel,
+            ParagonExp = src.ParagonExp,
+            ParagonPoints = src.ParagonPoints,
+            ParagonJson = paragonJson,
+            QigongPoints = src.QigongPoints,
+            QigongJson = qigongJson,
+            Gold = src.Gold,
+            MapId = src.MapId,
+            X = src.X,
+            Z = src.Z,
+            Hp = src.Hp,
+            Mp = src.Mp,
+            Rage = src.Rage,
+            PkMode = src.PkMode,
+            PkEnabledAt = src.PkEnabledAt,
+            CloakDye = src.CloakDye,
+            HideCloak = src.HideCloak,
+            CosmeticOverridesJson = cosmeticJson,
+            HotbarJson = hotbarJson,
+            AutoSettingsJson = autoJson,
+            Gender = src.Gender,
+            ActiveTitle = src.ActiveTitle,
+            UpdatedAt = now,
+        };
+
+        var items = new ItemInsertParam[rec.Items.Count];
+        for (int i = 0; i < rec.Items.Count; i++)
+        {
+            var it = rec.Items[i];
+            items[i] = new ItemInsertParam(
+                it.Uid,
+                src.Id,
+                it.ItemId,
+                it.SlotType.ToWireName(),
+                it.EquippedSlot?.ToWireName(),
+                it.Quantity,
+                it.Rarity.ToWireName(),
+                it.EnhanceLevel,
+                it.Blessing,
+                JsonSerializer.Serialize(it.Affixes, JsonOpts),
+                it.LegendaryAffixId,
+                it.LockedRerollIndex,
+                it.Locked ? 1 : 0,
+                it.PoolRemaining,
+                now);
+        }
+
+        var quests = new QuestInsertParam[rec.Quests.Count];
+        for (int i = 0; i < rec.Quests.Count; i++)
+        {
+            var q = rec.Quests[i];
+            quests[i] = new QuestInsertParam(
+                src.Id,
+                q.QuestId,
+                q.Status.ToWireName(),
+                JsonSerializer.Serialize(q.Progress, JsonOpts),
+                q.CompletedCount,
+                now);
+        }
+
+        return new CharacterSaveSnapshot(rowCopy, items, quests);
+    }
+
+    public void EnqueueSaveCharacter(FullCharacterRecord rec)
+    {
+        if (_disposed)
+        {
+            SaveCharacterFull(rec);
+            return;
+        }
+        var snap = BuildSaveSnapshot(rec);
+        _saveQueue.Writer.TryWrite(snap);
+    }
+
+    private void SaveCharacterBatch(IEnumerable<CharacterSaveSnapshot> batch)
+    {
         RunInTransaction((conn, tx) =>
         {
-            conn.Execute("""
-                UPDATE characters SET
-                    sect=@Sect, faction=@Faction, job_tier=@JobTier, level=@Level, exp=@Exp,
-                    paragon_level=@ParagonLevel, paragon_exp=@ParagonExp, paragon_points=@ParagonPoints, paragon_json=@ParagonJson,
-                    qigong_points=@QigongPoints, qigong_json=@QigongJson, gold=@Gold, map_id=@MapId, x=@X, z=@Z,
-                    hp=@Hp, mp=@Mp, rage=@Rage, pk_mode=@PkMode, pk_enabled_at=@PkEnabledAt, cloak_dye=@CloakDye,
-                    hide_cloak=@HideCloak, cosmetic_overrides_json=@CosmeticOverridesJson, hotbar_json=@HotbarJson,
-                    auto_settings_json=@AutoSettingsJson, active_title=@ActiveTitle, updated_at=@UpdatedAt
-                WHERE id=@Id
-                """, rec.Row, tx);
-
-            conn.Execute("DELETE FROM character_items WHERE character_id = @id", new { id = rec.Row.Id }, tx);
-            foreach (var it in rec.Items) InsertItem(conn, tx, rec.Row.Id, it, now);
-
-            conn.Execute("DELETE FROM character_quests WHERE character_id = @id", new { id = rec.Row.Id }, tx);
-            foreach (var q in rec.Quests)
+            foreach (var snap in batch)
             {
-                conn.Execute("""
-                    INSERT INTO character_quests (character_id, quest_id, status, progress_json, completed_count, updated_at)
-                    VALUES (@cid, @qid, @status, @pjson, @cnt, @now)
-                    """, new
-                {
-                    cid = rec.Row.Id,
-                    qid = q.QuestId,
-                    status = q.Status.ToWireName(),
-                    pjson = JsonSerializer.Serialize(q.Progress, JsonOpts),
-                    cnt = q.CompletedCount,
-                    now,
-                }, tx);
+                conn.Execute(UpdateCharacterSql, snap.Row, tx);
+                conn.Execute("DELETE FROM character_items WHERE character_id = @id", new { id = snap.Row.Id }, tx);
+                if (snap.Items.Length > 0) conn.Execute(InsertItemSql, snap.Items, tx);
+                conn.Execute("DELETE FROM character_quests WHERE character_id = @id", new { id = snap.Row.Id }, tx);
+                if (snap.Quests.Length > 0) conn.Execute(InsertQuestSql, snap.Quests, tx);
             }
+        });
+    }
+
+    public void SaveCharacterFull(FullCharacterRecord rec)
+    {
+        var snap = BuildSaveSnapshot(rec);
+        RunInTransaction((conn, tx) =>
+        {
+            conn.Execute(UpdateCharacterSql, snap.Row, tx);
+            conn.Execute("DELETE FROM character_items WHERE character_id = @id", new { id = snap.Row.Id }, tx);
+            if (snap.Items.Length > 0) conn.Execute(InsertItemSql, snap.Items, tx);
+            conn.Execute("DELETE FROM character_quests WHERE character_id = @id", new { id = snap.Row.Id }, tx);
+            if (snap.Quests.Length > 0) conn.Execute(InsertQuestSql, snap.Quests, tx);
         });
     }
 

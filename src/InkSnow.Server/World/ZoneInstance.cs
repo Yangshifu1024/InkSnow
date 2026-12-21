@@ -244,7 +244,7 @@ public sealed partial class ZoneInstance : IAsyncDisposable
                 if (nowMs - p.LastSaveAtMs >= GameConstants.AutoSaveIntervalMs)
                 {
                     p.LastSaveAtMs = nowMs;
-                    _repo.SaveCharacterFull(p.Record);
+                    _repo.EnqueueSaveCharacter(p.Record);
                     break;
                 }
             }

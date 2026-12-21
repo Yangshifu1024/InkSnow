@@ -5,16 +5,77 @@ using InkSnow.Shared.Domain;
 namespace InkSnow.Client.World;
 
 /// <summary>
-/// 2.5D 战斗特效层：双盟色系（青云晴雪蓝 vs 赤霄墨焰红）刀光弧线、AOE 震波、治疗光环、暴击/普通/闪避/升级飘字。
+/// 2.5D 战斗特效层：单节点 _Draw 批处理渲染所有飘字与扩散光环（0 Node2D/Label/Line2D 分配与销毁）。
 /// </summary>
-public sealed class IsoVfxLayer
+public sealed partial class IsoVfxLayer
 {
-    private readonly Node2D _vfxRoot;
-    private readonly List<(Node2D Node, float Life, float MaxLife, Vector2 Vel)> _items = [];
+    private struct VfxItem
+    {
+        public bool IsText;
+        public Vector2 Pos;
+        public Vector2 Vel;
+        public float Life;
+        public float MaxLife;
+        public float MaxRadius;
+        public int FontSize;
+        public Color Color;
+        public string Text;
+    }
+
+    private sealed partial class VfxBatchDrawNode : Node2D
+    {
+        public readonly List<VfxItem> Items = new(64);
+        private static readonly Vector2[] UnitRing = BuildUnitRing();
+        private readonly Vector2[] _ringBuf = new Vector2[25];
+        private Font? _font;
+
+        private static Vector2[] BuildUnitRing()
+        {
+            var pts = new Vector2[25];
+            for (int i = 0; i <= 24; i++)
+            {
+                float a = i / 24f * Mathf.Tau;
+                pts[i] = new Vector2(MathF.Cos(a), MathF.Sin(a) * 0.5f);
+            }
+            return pts;
+        }
+
+        public override void _Draw()
+        {
+            if (Items.Count == 0) return;
+            _font ??= WuxiaTheme.CreateChineseFont(true);
+            for (int i = 0; i < Items.Count; i++)
+            {
+                var it = Items[i];
+                float t = Math.Clamp(it.Life / it.MaxLife, 0f, 1f);
+                float alpha = 1f - t * t;
+                if (alpha <= 0.01f) continue;
+
+                if (it.IsText)
+                {
+                    var col = new Color(it.Color.R, it.Color.G, it.Color.B, alpha);
+                    var outline = new Color(0f, 0f, 0f, alpha);
+                    var drawPos = it.Pos + new Vector2(-60f, 0f);
+                    DrawStringOutline(_font, drawPos, it.Text, HorizontalAlignment.Center, 120f, it.FontSize, 4, outline);
+                    DrawString(_font, drawPos, it.Text, HorizontalAlignment.Center, 120f, it.FontSize, col);
+                }
+                else
+                {
+                    float r = it.MaxRadius * (0.35f + t * 0.75f);
+                    for (int k = 0; k < UnitRing.Length; k++)
+                        _ringBuf[k] = it.Pos + UnitRing[k] * r;
+                    DrawPolyline(_ringBuf, new Color(it.Color.R, it.Color.G, it.Color.B, alpha), 3.2f);
+                }
+            }
+        }
+    }
+
+    private readonly VfxBatchDrawNode _drawNode;
 
     public IsoVfxLayer(Node2D vfxRoot)
     {
-        _vfxRoot = vfxRoot;
+        _drawNode = new VfxBatchDrawNode { Name = "VfxBatchDrawNode" };
+        vfxRoot.AddChild(_drawNode);
     }
 
     public void SpawnCombatEvent(CombatEventDto ev)
@@ -44,53 +105,57 @@ public sealed class IsoVfxLayer
 
     private void SpawnFloatingText(Vector2 pos, string text, Color color, int fontSize)
     {
-        var node = new Node2D { Position = pos };
-        var lbl = new Label { Text = text, Position = new Vector2(-50, -14), CustomMinimumSize = new Vector2(100, 24), HorizontalAlignment = HorizontalAlignment.Center };
-        lbl.AddThemeFontOverride("font", WuxiaTheme.CreateChineseFont(true));
-        lbl.AddThemeFontSizeOverride("font_size", fontSize);
-        lbl.AddThemeColorOverride("font_color", color);
-        lbl.AddThemeColorOverride("font_outline_color", Colors.Black);
-        lbl.AddThemeConstantOverride("outline_size", 4);
-        node.AddChild(lbl);
-        _vfxRoot.AddChild(node);
-        _items.Add((node, 0f, 0.9f, new Vector2(0, -48f)));
+        _drawNode.Items.Add(new VfxItem
+        {
+            IsText = true,
+            Pos = pos,
+            Vel = new Vector2(0, -48f),
+            Life = 0f,
+            MaxLife = 0.9f,
+            FontSize = fontSize,
+            Color = color,
+            Text = text,
+        });
+        _drawNode.QueueRedraw();
     }
 
     private void SpawnRingBurst(Vector2 pos, float maxRadius, Color color)
     {
-        var node = new Node2D { Position = pos };
-        var pts = new Vector2[25];
-        for (int i = 0; i <= 24; i++)
+        _drawNode.Items.Add(new VfxItem
         {
-            float a = i / 24f * Mathf.Tau;
-            pts[i] = new Vector2(MathF.Cos(a) * maxRadius, MathF.Sin(a) * maxRadius * 0.5f);
-        }
-        node.AddChild(new Line2D { Points = pts, Width = 3.2f, DefaultColor = color });
-        _vfxRoot.AddChild(node);
-        _items.Add((node, 0f, 0.36f, Vector2.Zero));
+            IsText = false,
+            Pos = pos,
+            Vel = Vector2.Zero,
+            Life = 0f,
+            MaxLife = 0.36f,
+            MaxRadius = maxRadius,
+            Color = color,
+            Text = string.Empty,
+        });
+        _drawNode.QueueRedraw();
     }
 
     public void Update(float dt)
     {
-        for (int i = _items.Count - 1; i >= 0; i--)
+        var items = _drawNode.Items;
+        if (items.Count == 0) return;
+
+        for (int i = items.Count - 1; i >= 0; i--)
         {
-            var item = _items[i];
-            float life = item.Life + dt;
-            float t = life / item.MaxLife;
-            if (t >= 1f)
+            var it = items[i];
+            it.Life += dt;
+            if (it.Life >= it.MaxLife)
             {
-                item.Node.QueueFree();
-                _items.RemoveAt(i);
+                int last = items.Count - 1;
+                items[i] = items[last];
+                items.RemoveAt(last);
             }
             else
             {
-                item.Node.Position += item.Vel * dt;
-                if (item.Vel == Vector2.Zero) item.Node.Scale = Vector2.One * (0.35f + t * 0.75f);
-                var m = item.Node.Modulate;
-                m.A = 1f - t * t;
-                item.Node.Modulate = m;
-                _items[i] = item with { Life = life };
+                it.Pos += it.Vel * dt;
+                items[i] = it;
             }
         }
+        _drawNode.QueueRedraw();
     }
 }

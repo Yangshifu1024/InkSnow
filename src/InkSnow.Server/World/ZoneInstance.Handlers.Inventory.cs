@@ -65,7 +65,7 @@ public sealed partial class ZoneInstance
             {
                 var uid = env.DecodePayload<StringIdPacket>()?.Id;
                 var it = p.Record.Items.FirstOrDefault(i => i.Uid == uid);
-                if (it is not null) { it.Locked = !it.Locked; p.SelfDirty = true; _repo.SaveCharacterFull(p.Record); }
+                if (it is not null) { it.Locked = !it.Locked; p.SelfDirty = true; _repo.EnqueueSaveCharacter(p.Record); }
                 return true;
             }
             case PacketType.SetCloakDye:
@@ -89,7 +89,7 @@ public sealed partial class ZoneInstance
                 else if (co.Slot == CosmeticKeys.SlotCloak) p.Record.CosmeticOverrides.CloakVisualId = co.VisualId;
                 else if (co.Slot == CosmeticKeys.SlotCharacter) p.Record.CosmeticOverrides.CharacterModelKey = co.VisualId;
                 p.SelfDirty = true;
-                _repo.SaveCharacterFull(p.Record);
+                _repo.EnqueueSaveCharacter(p.Record);
                 return true;
             }
             case PacketType.EnhanceItem:
@@ -186,7 +186,7 @@ public sealed partial class ZoneInstance
                 if (hb is null) return true;
                 p.Record.Hotbar = hb;
                 p.SelfDirty = true;
-                _repo.SaveCharacterFull(p.Record);
+                _repo.EnqueueSaveCharacter(p.Record);
                 return true;
             }
             case PacketType.UpdateAutoSettings:
@@ -195,7 +195,7 @@ public sealed partial class ZoneInstance
                 if (ac is null) return true;
                 p.Record.AutoSettings = ac;
                 p.SelfDirty = true;
-                _repo.SaveCharacterFull(p.Record);
+                _repo.EnqueueSaveCharacter(p.Record);
                 return true;
             }
             case PacketType.ToggleAutoHunt:

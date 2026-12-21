@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using InkSnow.Shared.Data;
 using InkSnow.Shared.Math;
+using InkSnow.Shared.Protocol;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -62,5 +63,34 @@ public sealed class PerformanceBenchmarksTests
         double avgKb = allocBytes / 100.0 / 1024.0;
         _output.WriteLine($"IsoNavGrid 100 FindPath ops: {sw.Elapsed.TotalMilliseconds:F2} ms | alloc={allocBytes:N0} B ({avgKb:F2} KB/op) | pts={totalPoints}");
         Assert.True(avgKb < 64.0, $"Expected < 64 KB/op (was ~1330 KB/op), got {avgKb:F2} KB/op");
+    }
+
+    [Fact]
+    public void PacketEnvelope_FlatFrame_Benchmark()
+    {
+        var sample = new MoveInputPacket { Dx = 0.7f, Dz = -0.7f, Yaw = 1.23f, Seq = 42 };
+        // Warm up MemoryPack and thread-local buffer
+        for (int i = 0; i < 100; i++)
+        {
+            var w = PacketEnvelope.Encode(PacketType.MoveInput, sample);
+            _ = PacketEnvelope.Decode(w)?.DecodePayload<MoveInputPacket>();
+        }
+
+        const int iterations = 100_000;
+        long allocBefore = GC.GetAllocatedBytesForCurrentThread();
+        var sw = Stopwatch.StartNew();
+        int bytesTotal = 0;
+        for (int i = 0; i < iterations; i++)
+        {
+            var bytes = PacketEnvelope.Encode(PacketType.MoveInput, sample);
+            bytesTotal += bytes.Length;
+            var env = PacketEnvelope.Decode(bytes);
+            Assert.NotNull(env);
+            Assert.Equal(PacketType.MoveInput, env.Type);
+        }
+        sw.Stop();
+        long allocBytes = GC.GetAllocatedBytesForCurrentThread() - allocBefore;
+        _output.WriteLine($"PacketEnvelope {iterations:N0} round-trips: {sw.Elapsed.TotalMilliseconds:F2} ms | alloc={allocBytes / (double)iterations:F1} B/op | frame={bytesTotal / iterations} B");
+        Assert.True(sw.Elapsed.TotalMilliseconds < 300, $"Expected < 300ms, got {sw.Elapsed.TotalMilliseconds:F2}ms");
     }
 }

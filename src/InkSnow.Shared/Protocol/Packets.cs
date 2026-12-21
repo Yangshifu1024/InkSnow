@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Buffers.Binary;
 using InkSnow.Shared.Domain;
 using MemoryPack;
 
@@ -132,24 +134,52 @@ public partial class PacketEnvelope
     public PacketType Type { get; set; }
     public byte[] Payload { get; set; } = [];
 
+    [ThreadStatic]
+    private static ArrayBufferWriter<byte>? t_encodeBuf;
+
+    /// <summary>
+    /// 扁平帧格式：[2B little-endian PacketType][raw MemoryPack payload]，消除双层序列化与二次 byte[] 分配。
+    /// </summary>
     public static byte[] Encode<T>(PacketType type, T payload)
     {
-        var env = new PacketEnvelope
-        {
-            Type = type,
-            Payload = MemoryPackSerializer.Serialize(payload),
-        };
-        return MemoryPackSerializer.Serialize(env);
+        var buf = t_encodeBuf ??= new ArrayBufferWriter<byte>(1024);
+        buf.Clear();
+        var header = buf.GetSpan(2);
+        BinaryPrimitives.WriteUInt16LittleEndian(header, (ushort)type);
+        buf.Advance(2);
+        MemoryPackSerializer.Serialize(buf, payload);
+        return buf.WrittenSpan.ToArray();
     }
 
     public static byte[] EncodeEmpty(PacketType type)
     {
-        return MemoryPackSerializer.Serialize(new PacketEnvelope { Type = type, Payload = [] });
+        var bytes = new byte[2];
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes, (ushort)type);
+        return bytes;
+    }
+
+    public static bool TryPeekType(ReadOnlySpan<byte> data, out PacketType type, out ReadOnlySpan<byte> payload)
+    {
+        if (data.Length < 2)
+        {
+            type = default;
+            payload = default;
+            return false;
+        }
+        type = (PacketType)BinaryPrimitives.ReadUInt16LittleEndian(data);
+        payload = data[2..];
+        return true;
     }
 
     public static PacketEnvelope? Decode(ReadOnlySpan<byte> data)
     {
-        return MemoryPackSerializer.Deserialize<PacketEnvelope>(data);
+        if (data.Length < 2) return null;
+        var type = (PacketType)BinaryPrimitives.ReadUInt16LittleEndian(data);
+        return new PacketEnvelope
+        {
+            Type = type,
+            Payload = data.Length == 2 ? [] : data[2..].ToArray(),
+        };
     }
 
     public T? DecodePayload<T>()
