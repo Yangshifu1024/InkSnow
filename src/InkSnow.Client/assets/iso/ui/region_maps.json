@@ -1,4 +1,156 @@
 ﻿{
+  "bamboo_mist": {
+    "image": "res://assets/iso/ui/bamboo_mist_region.png",
+    "top": [
+      0.5,
+      0.040039
+    ],
+    "right": [
+      0.959961,
+      0.5
+    ],
+    "bottom": [
+      0.5,
+      0.959961
+    ],
+    "left": [
+      0.040039,
+      0.5
+    ]
+  },
+  "crimson_forge": {
+    "image": "res://assets/iso/ui/crimson_forge_region.png",
+    "top": [
+      0.5,
+      0.040039
+    ],
+    "right": [
+      0.959961,
+      0.5
+    ],
+    "bottom": [
+      0.5,
+      0.959961
+    ],
+    "left": [
+      0.040039,
+      0.5
+    ]
+  },
+  "cuisong_forest": {
+    "image": "res://assets/iso/ui/cuisong_forest_region.png",
+    "top": [
+      0.5,
+      0.040039
+    ],
+    "right": [
+      0.959961,
+      0.5
+    ],
+    "bottom": [
+      0.5,
+      0.959961
+    ],
+    "left": [
+      0.040039,
+      0.5
+    ]
+  },
+  "herb_marsh": {
+    "image": "res://assets/iso/ui/herb_marsh_region.png",
+    "top": [
+      0.5,
+      0.040039
+    ],
+    "right": [
+      0.959961,
+      0.5
+    ],
+    "bottom": [
+      0.5,
+      0.959961
+    ],
+    "left": [
+      0.040039,
+      0.5
+    ]
+  },
+  "paragon_realm": {
+    "image": "res://assets/iso/ui/paragon_realm_region.png",
+    "top": [
+      0.5,
+      0.040039
+    ],
+    "right": [
+      0.959961,
+      0.5
+    ],
+    "bottom": [
+      0.5,
+      0.959961
+    ],
+    "left": [
+      0.040039,
+      0.5
+    ]
+  },
+  "redmaple_valley": {
+    "image": "res://assets/iso/ui/redmaple_valley_region.png",
+    "top": [
+      0.5,
+      0.040039
+    ],
+    "right": [
+      0.959961,
+      0.5
+    ],
+    "bottom": [
+      0.5,
+      0.959961
+    ],
+    "left": [
+      0.040039,
+      0.5
+    ]
+  },
+  "snow_summit": {
+    "image": "res://assets/iso/ui/snow_summit_region.png",
+    "top": [
+      0.5,
+      0.040039
+    ],
+    "right": [
+      0.959961,
+      0.5
+    ],
+    "bottom": [
+      0.5,
+      0.959961
+    ],
+    "left": [
+      0.040039,
+      0.5
+    ]
+  },
+  "snowlisten_pass": {
+    "image": "res://assets/iso/ui/snowlisten_pass_region.png",
+    "top": [
+      0.5,
+      0.040039
+    ],
+    "right": [
+      0.959961,
+      0.5
+    ],
+    "bottom": [
+      0.5,
+      0.959961
+    ],
+    "left": [
+      0.040039,
+      0.5
+    ]
+  },
   "starter_village": {
     "image": "res://assets/iso/ui/starter_village_region.png",
     "top": [
@@ -16,6 +168,44 @@
     "left": [
       0.086914,
       0.496094
+    ]
+  },
+  "taoxi_road": {
+    "image": "res://assets/iso/ui/taoxi_road_region.png",
+    "top": [
+      0.5,
+      0.040039
+    ],
+    "right": [
+      0.959961,
+      0.5
+    ],
+    "bottom": [
+      0.5,
+      0.959961
+    ],
+    "left": [
+      0.040039,
+      0.5
+    ]
+  },
+  "waterfall_plank": {
+    "image": "res://assets/iso/ui/waterfall_plank_region.png",
+    "top": [
+      0.5,
+      0.040039
+    ],
+    "right": [
+      0.959961,
+      0.5
+    ],
+    "bottom": [
+      0.5,
+      0.959961
+    ],
+    "left": [
+      0.040039,
+      0.5
     ]
   }
 }
