@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-export DOTNET_ROOT="${DOTNET_ROOT:-/usr/local/share/dotnet}"
-export PATH="$DOTNET_ROOT:$PATH"
+if [[ -n "${DOTNET_ROOT:-}" ]]; then
+  export PATH="$DOTNET_ROOT:$PATH"
+fi
 
 echo "[InkSnow] Starting .NET 10 authoritative server (HTTP :3001, UDP :7777)..."
 ASPNETCORE_URLS="http://127.0.0.1:3001" \

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-export DOTNET_ROOT="${DOTNET_ROOT:-/usr/local/share/dotnet}"
-export PATH="$DOTNET_ROOT:$PATH"
+if [[ -n "${DOTNET_ROOT:-}" ]]; then
+  export PATH="$DOTNET_ROOT:$PATH"
+fi
 
 if [[ -f "$ROOT/tools/luban/Luban.dll" ]]; then
   echo "[luban] Running official Luban CLI..."
