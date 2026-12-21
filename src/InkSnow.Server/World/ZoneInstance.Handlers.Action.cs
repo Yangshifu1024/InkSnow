@@ -46,7 +46,7 @@ public sealed partial class ZoneInstance
             {
                 var atk = env.DecodePayload<AttackRequestPacket>();
                 if (atk is null) return true;
-                CombatAndAiSystem.HandleAttack(p, atk.TargetType, atk.TargetId, atk.SkillId, _players, _monsters, _loots, _monsterGrid, _lootGrid, nowMs, out var events);
+                CombatAndAiSystem.HandleAttack(p, atk.TargetType, atk.TargetId, atk.SkillId, _players, _monsters, _loots, _monsterGrid, _lootGrid, nowMs, _playerGrid, out var events);
                 BroadcastCombatEvents(events);
                 return true;
             }
@@ -122,6 +122,8 @@ public sealed partial class ZoneInstance
                     p.X = cfg.SpawnPoint.X;
                     p.Z = cfg.SpawnPoint.Z;
                     _playerGrid.Update(p.CharId, p, p.X, p.Z);
+                    p.MovedOrChangedThisTick = true;
+                    _aoiRosterDirty = true;
                 }
                 p.SelfDirty = true;
                 _repo.SaveCharacterFull(p.Record);
@@ -144,11 +146,17 @@ public sealed partial class ZoneInstance
             }
             case PacketType.PickupLoot:
             {
+                if (p.IsDead || p.Stall is not null) return true;
                 var id = env.DecodePayload<StringIdPacket>()?.Id;
-                if (id is not null && _loots.TryGetValue(id, out var loot))
+                if (string.IsNullOrEmpty(id))
                 {
-                    if (IsoProjection.Distance2D(p.X, p.Z, loot.X, loot.Z) <= 6.5)
-                        CombatAndAiSystem.PickupLoot(p, loot, _loots, _lootGrid, nowMs);
+                    if (CombatAndAiSystem.PickupAllNearbyLoot(p, _loots, _lootGrid, nowMs, 8.0) > 0)
+                        _aoiRosterDirty = true;
+                }
+                else if (_loots.TryGetValue(id, out var loot) && IsoProjection.Distance2D(p.X, p.Z, loot.X, loot.Z) <= 8.0)
+                {
+                    if (CombatAndAiSystem.PickupLoot(p, loot, _loots, _lootGrid, nowMs))
+                        _aoiRosterDirty = true;
                 }
                 return true;
             }

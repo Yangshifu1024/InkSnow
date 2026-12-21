@@ -254,7 +254,7 @@ public sealed partial class WuxiaTooltipCard : PanelContainer
     {
         ResetSize();
         Visible = true;
-        CallDeferred(nameof(PositionAboveAnchor), anchor);
+        Callable.From(() => PositionAboveAnchor(anchor)).CallDeferred();
     }
 
     private void PositionAboveAnchor(Control anchor)

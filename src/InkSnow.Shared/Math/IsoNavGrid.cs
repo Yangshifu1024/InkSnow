@@ -156,7 +156,7 @@ public sealed class IsoNavGrid
         if (startIdx == goalIdx)
             return [new IsoWorldPoint(goalX, goalZ)];
         if (HasWalkableLineOfSight(sGx, sGz, gGx, gGz))
-            return [CellToWorld(sGx, sGz), new IsoWorldPoint(goalX, goalZ)];
+            return [new IsoWorldPoint(startX, startZ), new IsoWorldPoint(goalX, goalZ)];
 
         List<IsoWorldPoint> rawPath;
         lock (_searchLock)

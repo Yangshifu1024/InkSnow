@@ -50,6 +50,7 @@ public sealed class PlayerRuntime
     public long LastSaveAtMs { get; set; }
     public int SelfSyncPhase { get; set; }
     public string? AutoTargetMonsterId { get; set; }
+    public int AutoStuckTicks { get; set; }
     public string? PartyId { get; set; }
     public string? GuildName { get; set; }
     public Dictionary<string, long> Cooldowns { get; } = new(StringComparer.Ordinal);

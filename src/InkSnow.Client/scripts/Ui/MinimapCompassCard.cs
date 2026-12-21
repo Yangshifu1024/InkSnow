@@ -35,6 +35,9 @@ public sealed partial class MinimapCompassCard : Control
     private int _viewMode = 1; // 0 close (85m), 1 medium (130m), 2 full
     private string? _lastMapId, _lastCoordText;
     private int _lastFps = -1, _lastFpsTier = -1, _lastFpsCap = -1;
+    private float _lastX = float.NaN, _lastZ = float.NaN, _lastYaw = float.NaN;
+    private int _lastViewMode = -1, _lastNavCount = -1;
+    private object? _lastSnapRef;
 
     private static readonly Color ColFpsGood = Color.FromHtml("#2d6a4f");
     private static readonly Color ColFpsMid = Color.FromHtml("#b45309");
@@ -140,14 +143,14 @@ public sealed partial class MinimapCompassCard : Control
                 }
             }
 
-            // Entity dots
+            // Entity dots (draw slightly larger outer circle instead of 12-segment DrawArc)
             foreach (var (dx, dz, col, stroke, sz, isBoss) in Dots)
             {
                 var pt = Project(dx, dz);
                 if (pt.DistanceTo(center) > DialRadius - 4f) continue;
                 if (isBoss) DrawCircle(pt, 5.2f, ColBossGlow);
+                if (stroke.HasValue) DrawCircle(pt, sz + 0.7f, stroke.Value);
                 DrawCircle(pt, sz, col);
-                if (stroke.HasValue) DrawArc(pt, sz, 0, Mathf.Tau, 12, stroke.Value, 0.7f, true);
             }
 
             // Self heading cone + vermilion chevron
@@ -287,7 +290,7 @@ public sealed partial class MinimapCompassCard : Control
         badgePanel.AddChild(_fpsBadgeLbl);
         fpsCol.AddChild(badgePanel);
 
-        _fpsBtn = new Button { Text = "120", CustomMinimumSize = new Vector2(40, 24), TooltipText = "切换帧率上限（120 / 原刷 / 60）" };
+        _fpsBtn = new Button { Text = "60", CustomMinimumSize = new Vector2(40, 24), TooltipText = "切换帧率上限（60 / 120 / 原刷）" };
         _fpsBtn.AddThemeFontSizeOverride("font_size", 9);
         _fpsBtn.AddThemeColorOverride("font_color", WuxiaTheme.Ink);
         _fpsBtn.Pressed += () => OnCycleFpsCap?.Invoke();
@@ -307,7 +310,8 @@ public sealed partial class MinimapCompassCard : Control
     public void UpdateMetrics(string mapId, float x, float z, float yaw, int fps, int fpsCapMode, IReadOnlyList<IsoWorldPoint> navPath)
     {
         var cfg = GameDataCatalog.Shared.Maps.GetValueOrDefault(mapId);
-        if (mapId != _lastMapId)
+        bool mapChanged = mapId != _lastMapId;
+        if (mapChanged)
         {
             _lastMapId = mapId;
             if (cfg is not null) _plaqueBtn.Text = cfg.Name;
@@ -339,6 +343,22 @@ public sealed partial class MinimapCompassCard : Control
             _lastFpsCap = fpsCapMode;
             _fpsBtn.Text = fpsCapMode == 0 ? "原刷" : fpsCapMode.ToString();
         }
+
+        bool overlayDirty = mapChanged
+            || _viewMode != _lastViewMode
+            || navPath.Count != _lastNavCount
+            || !ReferenceEquals(snap, _lastSnapRef)
+            || MathF.Abs(x - _lastX) > 0.1f
+            || MathF.Abs(z - _lastZ) > 0.1f
+            || MathF.Abs(yaw - _lastYaw) > 0.05f;
+        if (!overlayDirty) return;
+
+        _lastViewMode = _viewMode;
+        _lastNavCount = navPath.Count;
+        _lastSnapRef = snap;
+        _lastX = x;
+        _lastZ = z;
+        _lastYaw = yaw;
 
         // CRUCIAL FIX: pan & scale the painted map texture synchronously with the radar projection so monsters NEVER drift!
         double ext = cfg?.HalfExtent ?? 320.0;

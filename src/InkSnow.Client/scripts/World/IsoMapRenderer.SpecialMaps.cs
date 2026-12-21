@@ -163,42 +163,58 @@ public sealed partial class IsoMapRenderer
                         float dy = Math.Abs(p1.Y - p0.Y);
 
                         var seg = new Node2D { Position = pMid };
+                        float segW, segH;
+                        Vector2 segTopLeft;
                         if (kind == "h")
                         {
-                            seg.AddChild(new Polygon2D { Polygon = BuildEllipseLocal(Math.Max(24f, dx * 0.54f), 16f, 16), Position = new Vector2(6, 8), Color = new Color(0.13f, 0.19f, 0.15f, 0.16f) });
+                            float scX = dx / Math.Max(1f, wallHoriz.Width * 0.88f);
+                            _staticShadowBatch.Ellipses.Add((pMid + new Vector2(6, 8), Math.Max(24f, dx * 0.54f), 16f, new Color(0.13f, 0.19f, 0.15f, 0.16f)));
                             seg.AddChild(new Sprite2D
                             {
                                 Texture = texH,
                                 Centered = false,
                                 Offset = new Vector2(-0.5f * texH.GetWidth(), -0.9f * texH.GetHeight()),
-                                Scale = new Vector2(dx / Math.Max(1f, wallHoriz.Width * 0.88f), 0.54f),
+                                Scale = new Vector2(scX, 0.54f),
                             });
+                            segW = Math.Max(160f, texH.GetWidth() * scX + 80f);
+                            segH = Math.Max(200f, texH.GetHeight() * 0.54f + 80f);
+                            segTopLeft = new Vector2(pMid.X - 0.5f * texH.GetWidth() * scX - 40f, pMid.Y - 0.9f * texH.GetHeight() * 0.54f - 40f);
                         }
                         else if (kind == "v")
                         {
-                            seg.AddChild(new Polygon2D { Polygon = BuildEllipseLocal(28f, Math.Max(30f, dy * 0.54f), 16), Position = new Vector2(8, 8), Color = new Color(0.13f, 0.19f, 0.15f, 0.16f) });
+                            float scY = dy / Math.Max(1f, wallVert.Height * 0.72f);
+                            _staticShadowBatch.Ellipses.Add((pMid + new Vector2(8, 8), 28f, Math.Max(30f, dy * 0.54f), new Color(0.13f, 0.19f, 0.15f, 0.16f)));
                             seg.AddChild(new Sprite2D
                             {
                                 Texture = texV,
                                 Centered = false,
                                 Offset = new Vector2(-0.5f * texV.GetWidth(), -0.62f * texV.GetHeight()),
-                                Scale = new Vector2(0.68f, dy / Math.Max(1f, wallVert.Height * 0.72f)),
+                                Scale = new Vector2(0.68f, scY),
                             });
+                            segW = Math.Max(160f, texV.GetWidth() * 0.68f + 80f);
+                            segH = Math.Max(200f, texV.GetHeight() * scY + 80f);
+                            segTopLeft = new Vector2(pMid.X - 0.5f * texV.GetWidth() * 0.68f - 40f, pMid.Y - 0.62f * texV.GetHeight() * scY - 40f);
                         }
                         else
                         {
                             var asset = kind == "nw" ? wallNw : wallNe;
                             var tex = kind == "nw" ? texNw : texNe;
-                            seg.AddChild(new Polygon2D { Polygon = BuildEllipseLocal(Math.Max(24f, dx * 0.54f), 18f, 16), Position = new Vector2(8, 8), Color = new Color(0.13f, 0.19f, 0.15f, 0.16f) });
+                            float scX = dx / Math.Max(1f, asset.Width * 0.80f);
+                            float scY = dy / Math.Max(1f, asset.Height * 0.40f);
+                            _staticShadowBatch.Ellipses.Add((pMid + new Vector2(8, 8), Math.Max(24f, dx * 0.54f), 18f, new Color(0.13f, 0.19f, 0.15f, 0.16f)));
                             seg.AddChild(new Sprite2D
                             {
                                 Texture = tex,
                                 Centered = false,
                                 Offset = new Vector2(-0.5f * tex.GetWidth(), -0.76f * tex.GetHeight()),
-                                Scale = new Vector2(dx / Math.Max(1f, asset.Width * 0.80f), dy / Math.Max(1f, asset.Height * 0.40f)),
+                                Scale = new Vector2(scX, scY),
                             });
+                            segW = Math.Max(160f, tex.GetWidth() * scX + 80f);
+                            segH = Math.Max(200f, tex.GetHeight() * scY + 80f);
+                            segTopLeft = new Vector2(pMid.X - 0.5f * tex.GetWidth() * scX - 40f, pMid.Y - 0.76f * tex.GetHeight() * scY - 40f);
                         }
                         WorldSortableLayer.AddChild(seg);
+                        RegisterStaticProp(seg, new Rect2(segTopLeft, new Vector2(segW, segH)));
                     }
                 }
                 return;
@@ -257,16 +273,21 @@ public sealed partial class IsoMapRenderer
                         var pMid = ToIso(x0 + (x1 - x0) * tMid, z0 + (z1 - z0) * tMid);
                         float dx = Math.Abs(p1.X - p0.X);
                         float dy = Math.Abs(p1.Y - p0.Y);
+                        float scX = dx / Math.Max(1f, asset.Width * 0.94f);
+                        float scY = dy / Math.Max(1f, asset.Height * 0.48f);
                         var seg = new Node2D { Position = pMid };
-                        seg.AddChild(new Polygon2D { Polygon = BuildEllipseLocal(Math.Max(22f, dx * 0.52f), 14f, 16), Position = new Vector2(6, 7), Color = new Color(0.16f, 0.13f, 0.08f, 0.16f) });
+                        _staticShadowBatch.Ellipses.Add((pMid + new Vector2(6, 7), Math.Max(22f, dx * 0.52f), 14f, new Color(0.16f, 0.13f, 0.08f, 0.16f)));
                         seg.AddChild(new Sprite2D
                         {
                             Texture = tex,
                             Centered = false,
                             Offset = new Vector2(-0.5f * tex.GetWidth(), -0.74f * tex.GetHeight()),
-                            Scale = new Vector2(dx / Math.Max(1f, asset.Width * 0.94f), dy / Math.Max(1f, asset.Height * 0.48f)),
+                            Scale = new Vector2(scX, scY),
                         });
                         WorldSortableLayer.AddChild(seg);
+                        float segW = Math.Max(160f, tex.GetWidth() * scX + 80f);
+                        float segH = Math.Max(200f, tex.GetHeight() * scY + 80f);
+                        RegisterStaticProp(seg, new Rect2(pMid.X - 0.5f * tex.GetWidth() * scX - 40f, pMid.Y - 0.74f * tex.GetHeight() * scY - 40f, segW, segH));
                     }
                 }
                 else

@@ -481,6 +481,7 @@ public static class GameConstants
     public const double PvpDamageMult = 0.45;
     public const double PvpShieldHealMult = 0.60;
     public const string DefaultMapId = "starter_village";
+    public const string NetConnectionKey = "inksnow_v2";
     public const int ServerSimHz = 20;
     public const double ServerSimMs = 1000.0 / ServerSimHz;
     public const int ServerPatchHz = 15;
@@ -540,7 +541,7 @@ public static class GameConstants
 
     // AOI 视野上限与动静分离节流常量（严守单包 MTU 避免分片队头阻塞）
     public const int MaxAoiPlayersPerSnapshot = 48;
-    public const int MaxAoiMonstersPerSnapshot = 48;
+    public const int MaxAoiMonstersPerSnapshot = 64;
     public const int MaxAoiLootsPerSnapshot = 32;
     public const int FullSnapshotTickInterval = 20;
     public const int RosterDirtyMinTickInterval = 5;
@@ -552,7 +553,7 @@ public static class GameConstants
     public const double MoveSendIntervalSec = 0.05;
     public const double MoveSendDirChangeMinSec = 0.02;
     public const float MoveSendDirDotThreshold = 0.96f;
-    public const double HudMetricsEmitIntervalSec = 0.12;
+    public const double HudMetricsEmitIntervalSec = 0.20;
 }
 
 public sealed class GameDataCatalog

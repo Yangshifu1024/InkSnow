@@ -19,6 +19,7 @@ public sealed partial class MainNode : Node
 
     public override void _Ready()
     {
+        WorldScene.ApplyFramePacing(60);
         var treeRoot = GetTree().Root;
         treeRoot.Theme = WuxiaTheme.BuildGlobalTheme();
         WuxiaTheme.InstallCustomCursors();
@@ -208,13 +209,40 @@ public sealed partial class MainNode : Node
 
     public override void _Process(double delta) => _session.Poll();
 
+    public override void _Notification(int what)
+    {
+        if (what == NotificationApplicationFocusOut)
+            WorldScene.ApplyFramePacing(20);
+        else if (what == NotificationApplicationFocusIn)
+            WorldScene.ApplyFramePacing(_worldScene?.FpsCapMode ?? 60);
+    }
+
+    private async Task ReclaimUnusedMemoryAfterFramesAsync()
+    {
+        try
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                if (!IsInsideTree()) return;
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+            GC.Collect(2, GCCollectionMode.Optimized, false);
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
     private void ShowAuthScreen(string? notice = null)
     {
+        WorldScene.ApplyFramePacing(60);
         _gameHud?.QueueFree();
         _gameHud = null;
         _worldScene?.QueueFree();
         _worldScene = null;
         _session.DisconnectWorld();
+        IsoAssetRegistry.Shared.ClearHeavySheetCache();
+        _ = ReclaimUnusedMemoryAfterFramesAsync();
 
         _authScreen?.QueueFree();
         _authScreen = new AuthScreen(_session);
@@ -228,6 +256,10 @@ public sealed partial class MainNode : Node
     {
         _authScreen?.QueueFree();
         _authScreen = null;
+        IsoAssetRegistry.Shared.ClearHeavySheetCache();
+        IsoAssetRegistry.Shared.EvictTexture("res://assets/ui/login_bg.webp");
+        IsoAssetRegistry.Shared.EvictTexture("res://assets/ui/character_bg.webp");
+        _ = ReclaimUnusedMemoryAfterFramesAsync();
 
         _worldScene = new WorldScene(_session) { Name = "WorldScene" };
         AddChild(_worldScene);

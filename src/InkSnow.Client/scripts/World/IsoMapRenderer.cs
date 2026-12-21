@@ -84,13 +84,62 @@ public sealed partial class IsoMapRenderer : Node2D
         return _treeSwayMaterial;
     }
 
+    private struct StaticPropVis
+    {
+        public Node2D Node;
+        public Rect2 Bounds;
+        public bool Visible;
+    }
+
+    private sealed partial class StaticShadowBatchNode : Node2D
+    {
+        public readonly List<(Vector2 Pos, float Rx, float Ry, Color Color)> Ellipses = new(256);
+        private static readonly Vector2[] UnitEllipse16 = BuildUnitEllipse16();
+        private readonly Vector2[] _polyBuf = new Vector2[16];
+
+        private static Vector2[] BuildUnitEllipse16()
+        {
+            var pts = new Vector2[16];
+            for (int i = 0; i < 16; i++)
+            {
+                float a = i * Mathf.Tau / 16f;
+                pts[i] = new Vector2(MathF.Cos(a), MathF.Sin(a));
+            }
+            return pts;
+        }
+
+        public override void _Draw()
+        {
+            for (int i = 0; i < Ellipses.Count; i++)
+            {
+                var e = Ellipses[i];
+                for (int k = 0; k < 16; k++)
+                    _polyBuf[k] = new Vector2(e.Pos.X + UnitEllipse16[k].X * e.Rx, e.Pos.Y + UnitEllipse16[k].Y * e.Ry);
+                DrawColoredPolygon(_polyBuf, e.Color);
+            }
+        }
+    }
+
     private readonly List<OccludableEntry> _occludables = [];
+    private readonly List<StaticPropVis> _staticProps = [];
     private readonly List<(Node2D Node, float Life, float MaxLife)> _ripples = [];
     private readonly List<ShaderMaterial> _waterShaders = [];
 
     private NavPathDrawNode _navPathNode = null!;
     private TargetRingNode _targetRingNode = null!;
     private AmbientParticleDrawNode _ambientDrawNode = null!;
+    private StaticShadowBatchNode _staticShadowBatch = null!;
+    private float _ambientRedrawAccum;
+    private bool _hasLastCullRect;
+    private Vector2 _lastCullPos;
+    private Vector2 _lastCullSize;
+    private float _lastTargetRingRedrawSec = -10f;
+    private Vector2 _lastTargetRingPos;
+    private float _lastTargetRingRadius;
+    private Color _lastTargetRingColor;
+    private float _lastNavRedrawSec = -10f;
+    private Vector2 _lastNavOrigin;
+    private int _lastNavCount;
 
     public override void _Ready()
     {
@@ -108,7 +157,9 @@ public sealed partial class IsoMapRenderer : Node2D
 
         _navPathNode = new NavPathDrawNode { Visible = false };
         _targetRingNode = new TargetRingNode { Visible = false };
+        _staticShadowBatch = new StaticShadowBatchNode { Name = "StaticShadowBatchNode", ZIndex = 5 };
         _ambientDrawNode = new AmbientParticleDrawNode { Name = "AmbientParticleDrawNode" };
+        DecalLayer.AddChild(_staticShadowBatch);
         DecalLayer.AddChild(_targetRingNode);
         DecalLayer.AddChild(_navPathNode);
         AmbientLayer.AddChild(_ambientDrawNode);
@@ -140,16 +191,23 @@ public sealed partial class IsoMapRenderer : Node2D
         ClearLayer(GroundLayer);
         ClearLayer(DecalLayer);
         ClearLayer(WorldSortableLayer);
-        ClearLayer(VfxLayer);
         ClearLayer(AmbientLayer);
         _occludables.Clear();
+        _staticProps.Clear();
+        _hasLastCullRect = false;
+        _ambientRedrawAccum = 0f;
+        _lastTargetRingRedrawSec = -10f;
+        _lastNavRedrawSec = -10f;
+        _lastNavCount = 0;
         _ripples.Clear();
         _waterShaders.Clear();
         Bridges.Clear();
 
         _navPathNode = new NavPathDrawNode { Visible = false };
         _targetRingNode = new TargetRingNode { Visible = false };
+        _staticShadowBatch = new StaticShadowBatchNode { Name = "StaticShadowBatchNode", ZIndex = 5 };
         _ambientDrawNode = new AmbientParticleDrawNode { Name = "AmbientParticleDrawNode" };
+        DecalLayer.AddChild(_staticShadowBatch);
         DecalLayer.AddChild(_targetRingNode);
         DecalLayer.AddChild(_navPathNode);
         AmbientLayer.AddChild(_ambientDrawNode);
@@ -160,10 +218,28 @@ public sealed partial class IsoMapRenderer : Node2D
         CurrentMapData = mapData;
         NavGrid = new IsoNavGrid(mapData);
 
-        // 切图前多线程并发预解码本图所需贴图 PNG，大幅缩短切图主线程卡顿
-        var preloadPaths = new List<string>(128);
+        var baseTileKey = ResolveBaseTileKey(mapId);
+        // 切图前多线程并发预解码本图所需贴图 PNG（仅加载本地图引用到的地块），大幅缩短切图主线程卡顿
+        var preloadPaths = new List<string>(96);
         var reg = IsoAssetRegistry.Shared;
-        foreach (var tdv in reg.TileDefs.Values) preloadPaths.Add(tdv.ImagePath);
+        void AddTileIfExists(string key)
+        {
+            if (reg.TileDefs.TryGetValue(key, out var tdv)) preloadPaths.Add(tdv.ImagePath);
+        }
+        AddTileIfExists(baseTileKey);
+        AddTileIfExists("grass");
+        AddTileIfExists("stone");
+        AddTileIfExists("blue_brick");
+        AddTileIfExists("earth");
+        AddTileIfExists("creek_water");
+        if (mapId == "crimson_forge") AddTileIfExists("lava_stream");
+        for (int i = 0; i < mapData.Decals.Count; i++)
+        {
+            var dk = mapData.Decals[i].Kind;
+            if (dk == "biome_autumn") AddTileIfExists("autumn_leaf");
+            else if (dk == "biome_barren") AddTileIfExists("barren_rock");
+            else if (dk == "bamboo_grove") AddTileIfExists("bamboo_moss");
+        }
         for (int i = 0; i < mapData.Props.Count; i++)
         {
             var ak = mapData.Props[i].AssetKey;
@@ -186,7 +262,6 @@ public sealed partial class IsoMapRenderer : Node2D
         ];
 
         // 1. Base terrain seamless tile
-        var baseTileKey = ResolveBaseTileKey(mapId);
         var baseTex = IsoAssetRegistry.Shared.GetTileTexture(baseTileKey) ?? IsoAssetRegistry.Shared.GetTileTexture("grass");
         float baseTileScale = IsoAssetRegistry.Shared.TileDefs.TryGetValue(baseTileKey, out var td) ? td.TileScale : 0.56f;
         AddTexturedPoly(GroundLayer, corners, baseTex, Color.FromHtml(mapData.Theme.GroundHex), baseTileScale, 1.0f, 1.0f);
@@ -343,6 +418,42 @@ public sealed partial class IsoMapRenderer : Node2D
 
         // 5. Subtle ambient particles (petals, maple leaves, snow, embers)
         SpawnAmbientParticles(mapId, mapCfg?.TerrainParadigm ?? "A");
+        _staticShadowBatch.QueueRedraw();
+    }
+
+    private void RegisterStaticProp(Node2D node, Rect2 bounds)
+    {
+        _staticProps.Add(new StaticPropVis
+        {
+            Node = node,
+            Bounds = bounds,
+            Visible = true,
+        });
+    }
+
+    public void UpdateViewportCulling(Rect2 viewRect)
+    {
+        if (_hasLastCullRect
+            && (viewRect.Position - _lastCullPos).LengthSquared() < 64f * 64f
+            && (viewRect.Size - _lastCullSize).LengthSquared() < 32f * 32f)
+            return;
+
+        _hasLastCullRect = true;
+        _lastCullPos = viewRect.Position;
+        _lastCullSize = viewRect.Size;
+
+        var padded = viewRect.Grow(360f);
+        for (int i = 0; i < _staticProps.Count; i++)
+        {
+            var prop = _staticProps[i];
+            bool vis = padded.Intersects(prop.Bounds);
+            if (vis != prop.Visible)
+            {
+                prop.Visible = vis;
+                prop.Node.Visible = vis;
+                _staticProps[i] = prop;
+            }
+        }
     }
 
     public void UpdateNavPath(Vector2? originIso, IReadOnlyList<IsoWorldPoint> waypoints, float nowSec)
@@ -350,11 +461,22 @@ public sealed partial class IsoMapRenderer : Node2D
         if (originIso is null || waypoints.Count == 0)
         {
             _navPathNode.Visible = false;
+            _lastNavCount = 0;
             return;
         }
-        var pts = new List<Vector2>(waypoints.Count + 1) { originIso.Value };
-        foreach (var wp in waypoints) pts.Add(ToIso(wp.X, wp.Z));
-        _navPathNode.Points = pts;
+        bool dirty = !_navPathNode.Visible
+            || waypoints.Count != _lastNavCount
+            || (originIso.Value - _lastNavOrigin).LengthSquared() > 1f
+            || nowSec - _lastNavRedrawSec >= 1f / 30f;
+        if (!dirty) return;
+
+        var pts = _navPathNode.Points;
+        pts.Clear();
+        pts.Add(originIso.Value);
+        for (int i = 0; i < waypoints.Count; i++) pts.Add(ToIso(waypoints[i].X, waypoints[i].Z));
+        _lastNavOrigin = originIso.Value;
+        _lastNavCount = waypoints.Count;
+        _lastNavRedrawSec = nowSec;
         _navPathNode.Phase = nowSec * 40f;
         _navPathNode.Visible = true;
         _navPathNode.QueueRedraw();
@@ -367,7 +489,19 @@ public sealed partial class IsoMapRenderer : Node2D
             _targetRingNode.Visible = false;
             return;
         }
-        _targetRingNode.Position = ToIso(wx.Value, wz.Value);
+        var pos = ToIso(wx.Value, wz.Value);
+        bool dirty = !_targetRingNode.Visible
+            || (pos - _lastTargetRingPos).LengthSquared() > 0.25f
+            || MathF.Abs(radius - _lastTargetRingRadius) > 0.1f
+            || color != _lastTargetRingColor
+            || nowSec - _lastTargetRingRedrawSec >= 1f / 20f;
+        if (!dirty) return;
+
+        _lastTargetRingPos = pos;
+        _lastTargetRingRadius = radius;
+        _lastTargetRingColor = color;
+        _lastTargetRingRedrawSec = nowSec;
+        _targetRingNode.Position = pos;
         _targetRingNode.Radius = radius;
         _targetRingNode.RingColor = color;
         _targetRingNode.PulseTime = nowSec;
@@ -381,6 +515,7 @@ public sealed partial class IsoMapRenderer : Node2D
         for (int i = 0; i < _occludables.Count; i++)
         {
             var entry = _occludables[i];
+            if (!entry.Node.Visible) continue;
             bool behind = playerIso.HasValue &&
                           Math.Abs(playerIso.Value.X - entry.Sx) < entry.HalfW &&
                           playerIso.Value.Y < entry.Sy - 8f &&
@@ -399,15 +534,21 @@ public sealed partial class IsoMapRenderer : Node2D
 
         if (_ambientDrawNode.Particles.Count > 0)
         {
-            var particles = _ambientDrawNode.Particles;
-            for (int i = 0; i < particles.Count; i++)
+            _ambientRedrawAccum += dt;
+            if (_ambientRedrawAccum >= 1f / 30f)
             {
-                var p = particles[i];
-                p.Life += dt;
-                if (p.Life >= p.MaxLife) p.Life -= p.MaxLife;
-                particles[i] = p;
+                float stepDt = _ambientRedrawAccum;
+                _ambientRedrawAccum = 0f;
+                var particles = _ambientDrawNode.Particles;
+                for (int i = 0; i < particles.Count; i++)
+                {
+                    var p = particles[i];
+                    p.Life += stepDt;
+                    if (p.Life >= p.MaxLife) p.Life -= p.MaxLife;
+                    particles[i] = p;
+                }
+                _ambientDrawNode.QueueRedraw();
             }
-            _ambientDrawNode.QueueRedraw();
         }
 
         for (int i = _ripples.Count - 1; i >= 0; i--)

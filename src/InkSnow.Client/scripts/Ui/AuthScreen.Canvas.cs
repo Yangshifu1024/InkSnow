@@ -41,6 +41,7 @@ public sealed partial class AuthScreen
     {
         private readonly (float X, float Y, float SpeedY, float DriftX, float Phase, float R, Color Col)[] _petals;
         private float _time;
+        private float _redrawAccum;
 
         public PetalsOverlay()
         {
@@ -64,7 +65,12 @@ public sealed partial class AuthScreen
         public override void _Process(double delta)
         {
             _time += (float)delta;
-            QueueRedraw();
+            _redrawAccum += (float)delta;
+            if (_redrawAccum >= 1f / 30f)
+            {
+                _redrawAccum = 0f;
+                QueueRedraw();
+            }
         }
 
         public override void _Draw()
@@ -94,6 +100,7 @@ public sealed partial class AuthScreen
         private string _lastClickId = "";
         private double _lastClickTime;
         private double _time;
+        private float _redrawAccum;
         private readonly Vector2[] _ellipseBuf24 = new Vector2[24];
         private readonly Vector2[] _ellipseBuf25 = new Vector2[25];
 
@@ -101,7 +108,12 @@ public sealed partial class AuthScreen
         {
             if (!Visible) return;
             _time += delta;
-            QueueRedraw();
+            _redrawAccum += (float)delta;
+            if (_redrawAccum >= 1f / 30f)
+            {
+                _redrawAccum = 0f;
+                QueueRedraw();
+            }
         }
 
         private (Vector2 Foot, float DrawSize) GetSeatMetric(StageSeatSpec seat, bool hasRightPanel)
@@ -203,12 +215,18 @@ public sealed partial class AuthScreen
                         int step = (int)Math.Round(dx / 28f);
                         OwnerScreen._previewDir = (((_dragStartDir + step) % 8) + 8) % 8;
                         OwnerScreen.UpdateDirLabel();
+                        QueueRedraw();
                     }
                 }
                 else if (!TryOnMode)
                 {
-                    _hoveredSeat = PickSeat(mm.Position);
-                    MouseDefaultCursorShape = _hoveredSeat >= 0 ? CursorShape.PointingHand : CursorShape.Arrow;
+                    int nextHover = PickSeat(mm.Position);
+                    if (nextHover != _hoveredSeat)
+                    {
+                        _hoveredSeat = nextHover;
+                        MouseDefaultCursorShape = _hoveredSeat >= 0 ? CursorShape.PointingHand : CursorShape.Arrow;
+                        QueueRedraw();
+                    }
                 }
             }
         }

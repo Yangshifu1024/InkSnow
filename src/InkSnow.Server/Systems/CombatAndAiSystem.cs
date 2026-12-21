@@ -95,6 +95,21 @@ public static partial class CombatAndAiSystem
         SpatialGrid<MonsterRuntime> monsterGrid,
         SpatialGrid<LootRuntime> lootGrid,
         long nowMs,
+        out List<CombatEventDto> events) =>
+        HandleAttack(attacker, targetType, targetId, skillId, players, monsters, loots, monsterGrid, lootGrid, nowMs, null, out events);
+
+    public static void HandleAttack(
+        PlayerRuntime attacker,
+        string targetType,
+        string targetId,
+        string skillId,
+        Dictionary<string, PlayerRuntime> players,
+        Dictionary<string, MonsterRuntime> monsters,
+        Dictionary<string, LootRuntime> loots,
+        SpatialGrid<MonsterRuntime> monsterGrid,
+        SpatialGrid<LootRuntime> lootGrid,
+        long nowMs,
+        SpatialGrid<PlayerRuntime>? playerGrid,
         out List<CombatEventDto> events)
     {
         events = [];
@@ -121,6 +136,19 @@ public static partial class CombatAndAiSystem
         {
             attacker.SendNotice("error", "内力不足");
             return;
+        }
+
+        bool isSelfAoe = cat.SelfCenteredAoeSkillIds.Contains(skillId);
+        bool isSupportSkill = skill.HealSelfPct is > 0 || skill.HealAllyPct is > 0 || skill.ShieldMaxHpPct is > 0;
+        if (targetType == "monster" && !isSelfAoe && skill.AoeRadius <= 0 && !isSupportSkill)
+        {
+            if (!monsters.TryGetValue(targetId, out var checkTarget) || checkTarget.State == "dead" || checkTarget.Hp <= 0)
+                return;
+            if (IsoProjection.Distance2D(attacker.X, attacker.Z, checkTarget.X, checkTarget.Z) > skill.Range + 4.5)
+            {
+                attacker.SendNotice("error", "目标距离过远");
+                return;
+            }
         }
 
         attacker.Record.Row.Mp -= mpCost;
@@ -185,6 +213,7 @@ public static partial class CombatAndAiSystem
             var moved = MapCollision.ResolveMapMovement(attacker.MapId, attacker.X, attacker.Z, bx, bz);
             attacker.X = moved.X;
             attacker.Z = moved.Z;
+            playerGrid?.Update(attacker.CharId, attacker, attacker.X, attacker.Z);
             attacker.MovedOrChangedThisTick = true;
         }
         else if (targetType == "monster" && skill.Range >= 6.5 && skill.AoeRadius <= 0 && !skill.IsToggle
@@ -201,6 +230,7 @@ public static partial class CombatAndAiSystem
                 attacker.X = moved.X;
                 attacker.Z = moved.Z;
                 attacker.Yaw = (float)System.Math.Atan2(dx, dz);
+                playerGrid?.Update(attacker.CharId, attacker, attacker.X, attacker.Z);
                 attacker.MovedOrChangedThisTick = true;
             }
         }
@@ -216,7 +246,6 @@ public static partial class CombatAndAiSystem
             Radius = (float)(skill.AoeRadius + attacker.Stats.AoeRadiusBonus),
         });
 
-        bool isSelfAoe = cat.SelfCenteredAoeSkillIds.Contains(skillId);
         double aoeR = skill.AoeRadius + attacker.Stats.AoeRadiusBonus;
 
         // 仅允许同一地图内且符合自愿 PK 矩阵的敌对侠客交手，避免跨队/安全区误伤
@@ -338,7 +367,7 @@ public static partial class CombatAndAiSystem
         }
         else if (monsters.TryGetValue(targetId, out var single) && single.State != "dead" && single.Hp > 0)
         {
-            if (IsoProjection.Distance2D(attacker.X, attacker.Z, single.X, single.Z) <= skill.Range + 3.0)
+            if (IsoProjection.Distance2D(attacker.X, attacker.Z, single.X, single.Z) <= skill.Range + 4.5)
                 targets.Add(single);
         }
 
@@ -365,6 +394,7 @@ public static partial class CombatAndAiSystem
 
                 m.TargetCharId = attacker.CharId;
                 if (m.State == "idle") m.State = "chase";
+                m.MovedOrChangedThisTick = true;
                 int finalDmg = dmg.Damage;
                 bool finalCrit = dmg.IsCrit;
                 if (!dmg.IsMiss && dmg.Damage > 0)
@@ -397,6 +427,7 @@ public static partial class CombatAndAiSystem
                     {
                         m.Hp = System.Math.Max(0, m.Hp - chaseDmg);
                         m.DamageByChar[attacker.CharId] = m.DamageByChar.GetValueOrDefault(attacker.CharId) + chaseDmg;
+                        m.MovedOrChangedThisTick = true;
                         events.Add(new CombatEventDto
                         {
                             Id = NextEventId(), MapId = attacker.MapId, Kind = CombatEventKind.Damage,

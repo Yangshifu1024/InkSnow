@@ -77,7 +77,9 @@ public sealed partial class GameHud
     {
         var dock = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
         dock.SetAnchorsPreset(LayoutPreset.CenterBottom);
-        dock.OffsetLeft = -246; dock.OffsetRight = 246; dock.OffsetBottom = -12; dock.OffsetTop = -132;
+        dock.OffsetLeft = -246; dock.OffsetRight = 246; dock.OffsetBottom = -12; dock.OffsetTop = -142;
+        dock.GrowVertical = GrowDirection.Begin;
+        dock.GrowHorizontal = GrowDirection.Both;
         var dockStyle = (StyleBoxFlat)WuxiaTheme.MakeHudGlassPanelStyle(14, strongBorder: true).Duplicate();
         dockStyle.BorderColor = new Color(WuxiaTheme.CeladonSoft, 0.58f);
         dockStyle.ContentMarginLeft = 14; dockStyle.ContentMarginRight = 14;
@@ -130,7 +132,9 @@ public sealed partial class GameHud
     {
         var navBox = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         navBox.SetAnchorsPreset(LayoutPreset.BottomRight);
-        navBox.OffsetRight = -14; navBox.OffsetBottom = -12; navBox.OffsetLeft = -420; navBox.OffsetTop = -128;
+        navBox.OffsetRight = -14; navBox.OffsetBottom = -12; navBox.OffsetLeft = -420; navBox.OffsetTop = -142;
+        navBox.GrowVertical = GrowDirection.Begin;
+        navBox.GrowHorizontal = GrowDirection.Begin;
         navBox.Alignment = BoxContainer.AlignmentMode.End;
         navBox.AddThemeConstantOverride("separation", 6);
         AddChild(navBox);
@@ -227,10 +231,10 @@ public sealed partial class GameHud
             HorizontalAlignment = HorizontalAlignment.Center,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        caption.AddThemeFontSizeOverride("font_size", 10);
+        caption.AddThemeFontSizeOverride("font_size", 11);
         caption.AddThemeColorOverride("font_color", danger ? Color.FromHtml("#ffd4ce") : WuxiaTheme.TextLight);
         caption.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.85f));
-        caption.AddThemeConstantOverride("outline_size", 2);
+        caption.AddThemeConstantOverride("outline_size", 1);
 
         col.AddChild(host);
         col.AddChild(caption);
@@ -260,6 +264,7 @@ public sealed partial class GameHud
         {
             CustomMinimumSize = new Vector2(72, 56),
             ExpandIcon = true,
+            IconAlignment = HorizontalAlignment.Center,
             MouseDefaultCursorShape = CursorShape.PointingHand,
         };
         btn.AddThemeStyleboxOverride("normal", _emptySkillStyle);
@@ -383,20 +388,21 @@ public sealed partial class GameHud
         var b = new Button
         {
             CustomMinimumSize = new Vector2(58, 48),
+            ClipContents = true,
             MouseDefaultCursorShape = CursorShape.PointingHand,
         };
         WuxiaTheme.StyleLacquerButton(b);
 
         var iconRect = new TextureRect
         {
-            Texture = IsoAssetRegistry.Shared.GetSkillIcon(defaultIconId),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             CustomMinimumSize = new Vector2(26, 26),
             Position = new Vector2(16, 4),
             Size = new Vector2(26, 26),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             MouseFilter = MouseFilterEnum.Ignore,
         };
+        iconRect.Texture = IsoAssetRegistry.Shared.GetSkillIcon(defaultIconId);
         b.AddChild(iconRect);
 
         var keyLbl = new Label { Text = key, Position = new Vector2(4, 1), MouseFilter = MouseFilterEnum.Ignore };
@@ -456,16 +462,17 @@ public sealed partial class GameHud
         var b = new Button
         {
             CustomMinimumSize = new Vector2(56, 48),
+            ClipContents = true,
             MouseDefaultCursorShape = CursorShape.PointingHand,
         };
         WuxiaTheme.StyleLacquerButton(b);
 
         var iconRect = new TextureRect
         {
-            Position = new Vector2(15, 4),
-            Size = new Vector2(26, 26),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            Position = new Vector2(15, 4),
+            Size = new Vector2(26, 26),
             MouseFilter = MouseFilterEnum.Ignore,
         };
         b.AddChild(iconRect);
@@ -673,7 +680,7 @@ public sealed partial class GameHud
         }
         for (int i = idx; i < _chatSlots.Length; i++)
             if (_chatSlots[i].Visible) _chatSlots[i].Visible = false;
-        CallDeferred(nameof(ScrollChatToBottom));
+        Callable.From(ScrollChatToBottom).CallDeferred();
     }
 
     private static string FormatChatChannel(ChatChannel ch) => ch switch

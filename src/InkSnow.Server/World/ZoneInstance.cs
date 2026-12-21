@@ -247,7 +247,7 @@ public sealed partial class ZoneInstance : IAsyncDisposable
                 }
             }
 
-            CombatAndAiSystem.TickAutoHunt(p, dt, nowMs, _players, _monsters, _loots, _monsterGrid, _lootGrid, events);
+            CombatAndAiSystem.TickAutoHunt(p, dt, nowMs, _players, _monsters, _loots, _playerGrid, _monsterGrid, _lootGrid, events);
             _parties.SyncMemberState(p);
         }
 
@@ -301,7 +301,11 @@ public sealed partial class ZoneInstance : IAsyncDisposable
                     var cellKey = ((int)System.Math.Floor(p.X / GameConstants.AoiGridCellSize), (int)System.Math.Floor(p.Z / GameConstants.AoiGridCellSize));
                     if (!_cellSnapshots.TryGetValue(cellKey, out var bytes))
                     {
+                        double refX = (cellKey.Item1 + 0.5) * GameConstants.AoiGridCellSize;
+                        double refZ = (cellKey.Item2 + 0.5) * GameConstants.AoiGridCellSize;
+
                         _playerGrid.QueryRadius(p.X, p.Z, r, _queryPlayersBuf);
+                        SortPlayersByDistance(_queryPlayersBuf, refX, refZ);
                         int pCap = System.Math.Min(_queryPlayersBuf.Count, GameConstants.MaxAoiPlayersPerSnapshot);
                         var pList = new List<ZonePlayerEntityDto>(pCap);
                         for (int i = 0; i < pCap; i++)
@@ -316,6 +320,7 @@ public sealed partial class ZoneInstance : IAsyncDisposable
                         }
 
                         _monsterGrid.QueryRadius(p.X, p.Z, r, _queryMonstersBuf);
+                        SortMonstersForAoi(_queryMonstersBuf, refX, refZ);
                         int mCap = System.Math.Min(_queryMonstersBuf.Count, GameConstants.MaxAoiMonstersPerSnapshot);
                         var mList = new List<ZoneMonsterEntityDto>(mCap);
                         for (int i = 0; i < mCap; i++)
@@ -330,6 +335,7 @@ public sealed partial class ZoneInstance : IAsyncDisposable
                         }
 
                         _lootGrid.QueryRadius(p.X, p.Z, r, _queryLootsBuf);
+                        SortLootsByDistance(_queryLootsBuf, refX, refZ);
                         int lCap = System.Math.Min(_queryLootsBuf.Count, GameConstants.MaxAoiLootsPerSnapshot);
                         var lList = new List<ZoneLootEntityDto>(lCap);
                         for (int i = 0; i < lCap; i++)
@@ -439,6 +445,9 @@ public sealed partial class ZoneInstance : IAsyncDisposable
         _playerGrid.QueryRadius(p.X, p.Z, r, _queryPlayersBuf);
         _monsterGrid.QueryRadius(p.X, p.Z, r, _queryMonstersBuf);
         _lootGrid.QueryRadius(p.X, p.Z, r, _queryLootsBuf);
+        SortPlayersByDistance(_queryPlayersBuf, p.X, p.Z);
+        SortMonstersForAoi(_queryMonstersBuf, p.X, p.Z);
+        SortLootsByDistance(_queryLootsBuf, p.X, p.Z);
         int pCap = System.Math.Min(_queryPlayersBuf.Count, GameConstants.MaxAoiPlayersPerSnapshot);
         var pList = new List<ZonePlayerEntityDto>(pCap + 1);
         bool includedSelf = false;
@@ -479,6 +488,42 @@ public sealed partial class ZoneInstance : IAsyncDisposable
             Friends = _repo.GetFriends(p.CharId, _sessions.IsOnline),
             Blacklist = _repo.GetBlacklist(p.CharId),
         });
+
+    private static void SortMonstersForAoi(List<MonsterRuntime> list, double refX, double refZ)
+    {
+        if (list.Count <= 1) return;
+        list.Sort((a, b) =>
+        {
+            bool aCombat = a.State == "chase" || !string.IsNullOrEmpty(a.TargetCharId);
+            bool bCombat = b.State == "chase" || !string.IsNullOrEmpty(b.TargetCharId);
+            if (aCombat != bCombat) return aCombat ? -1 : 1;
+            double da = (a.X - refX) * (a.X - refX) + (a.Z - refZ) * (a.Z - refZ);
+            double db = (b.X - refX) * (b.X - refX) + (b.Z - refZ) * (b.Z - refZ);
+            return da.CompareTo(db);
+        });
+    }
+
+    private static void SortPlayersByDistance(List<PlayerRuntime> list, double refX, double refZ)
+    {
+        if (list.Count <= 1) return;
+        list.Sort((a, b) =>
+        {
+            double da = (a.X - refX) * (a.X - refX) + (a.Z - refZ) * (a.Z - refZ);
+            double db = (b.X - refX) * (b.X - refX) + (b.Z - refZ) * (b.Z - refZ);
+            return da.CompareTo(db);
+        });
+    }
+
+    private static void SortLootsByDistance(List<LootRuntime> list, double refX, double refZ)
+    {
+        if (list.Count <= 1) return;
+        list.Sort((a, b) =>
+        {
+            double da = (a.X - refX) * (a.X - refX) + (a.Z - refZ) * (a.Z - refZ);
+            double db = (b.X - refX) * (b.X - refX) + (b.Z - refZ) * (b.Z - refZ);
+            return da.CompareTo(db);
+        });
+    }
 
     private static short Quantize100(double v) =>
         (short)System.Math.Clamp(System.Math.Round(v * 100.0), short.MinValue, short.MaxValue);

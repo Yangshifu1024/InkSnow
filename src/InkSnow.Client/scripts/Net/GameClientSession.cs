@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Godot;
+using InkSnow.Shared.Data;
 using InkSnow.Shared.Domain;
 using InkSnow.Shared.Protocol;
 using LiteNetLib;
@@ -16,7 +17,7 @@ public sealed record CreateCharApiResult(bool Ok, string? Error, CharacterSummar
 
 public sealed class GameClientSession : IDisposable
 {
-    public const string ConnectionKey = "inksnow_v1";
+    public const string ConnectionKey = GameConstants.NetConnectionKey;
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
 
     private readonly System.Net.Http.HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(10) };
@@ -72,7 +73,10 @@ public sealed class GameClientSession : IDisposable
                 var env = PacketEnvelope.Decode(reader.GetRemainingBytesSpan());
                 if (env is not null) _inbox.Enqueue(env);
             }
-            catch { }
+            catch (Exception ex)
+            {
+                GD.PrintErr($"[Net] PacketEnvelope.Decode failed: {ex.Message}");
+            }
         };
         _listener.PeerConnectedEvent += _ =>
         {
@@ -82,9 +86,25 @@ public sealed class GameClientSession : IDisposable
                 _pendingHandshake = null;
             }
         };
+        _listener.PeerDisconnectedEvent += (_, info) =>
+        {
+            if (_intentionalDisconnect) return;
+            _peer = null;
+            SessionId = null;
+            Self.Value = null;
+            LatestSnapshot.Value = null;
+            var msg = info.Reason switch
+            {
+                DisconnectReason.ConnectionRejected => "客户端与服务端协议版本不匹配，请重新编译客户端",
+                DisconnectReason.ConnectionFailed or DisconnectReason.Timeout => "无法连接江湖服务器，请确认服务端已启动",
+                _ => "与服务器连接已断开",
+            };
+            OnKicked?.Invoke(msg);
+        };
     }
 
     private AuthHandshakePacket? _pendingHandshake;
+    private bool _intentionalDisconnect;
 
     public async Task<AuthApiResult> RegisterOrLoginAsync(bool isRegister, string username, string password)
     {
@@ -172,12 +192,15 @@ public sealed class GameClientSession : IDisposable
             ParagonTier = paragonTier,
         };
         if (!_net.IsRunning) _net.Start();
+        _intentionalDisconnect = true;
         _peer?.Disconnect();
+        _intentionalDisconnect = false;
         _peer = _net.Connect(UdpHost, UdpPort, ConnectionKey);
     }
 
     public void DisconnectWorld()
     {
+        _intentionalDisconnect = true;
         _peer?.Disconnect();
         _peer = null;
         SessionId = null;
@@ -212,9 +235,26 @@ public sealed class GameClientSession : IDisposable
                 latestSnap = env;
                 continue;
             }
-            Dispatch(env);
+            try
+            {
+                Dispatch(env);
+            }
+            catch (Exception ex)
+            {
+                GD.PrintErr($"[Net] Dispatch {env.Type} failed: {ex.Message}");
+            }
         }
-        if (latestSnap is not null) Dispatch(latestSnap);
+        if (latestSnap is not null)
+        {
+            try
+            {
+                Dispatch(latestSnap);
+            }
+            catch (Exception ex)
+            {
+                GD.PrintErr($"[Net] Dispatch {latestSnap.Type} failed: {ex.Message}");
+            }
+        }
     }
 
     private void Dispatch(PacketEnvelope env)

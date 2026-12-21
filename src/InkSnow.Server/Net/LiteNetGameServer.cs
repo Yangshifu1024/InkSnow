@@ -11,7 +11,7 @@ namespace InkSnow.Server.Net;
 
 public sealed class LiteNetGameServer : IDisposable
 {
-    public const string ConnectionKey = "inksnow_v1";
+    public const string ConnectionKey = GameConstants.NetConnectionKey;
     private readonly EventBasedNetListener _listener = new();
     private readonly NetManager _server;
     private readonly GameRepository _repo;
@@ -53,7 +53,7 @@ public sealed class LiteNetGameServer : IDisposable
             while (!_cts.IsCancellationRequested)
             {
                 _server.PollEvents();
-                await Task.Delay(1, _cts.Token).ConfigureAwait(false);
+                await Task.Delay(4, _cts.Token).ConfigureAwait(false);
             }
         });
     }

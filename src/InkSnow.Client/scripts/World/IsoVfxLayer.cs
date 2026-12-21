@@ -136,6 +136,18 @@ public sealed partial class IsoVfxLayer
         vfxRoot.AddChild(_drawNode);
     }
 
+    public void Clear()
+    {
+        _drawNode.Items.Clear();
+        RequestRedraw();
+    }
+
+    private void RequestRedraw()
+    {
+        if (GodotObject.IsInstanceValid(_drawNode))
+            _drawNode.QueueRedraw();
+    }
+
     public void SpawnCombatEvent(CombatEventDto ev)
     {
         var pos = IsoMapRenderer.ToIso(ev.X, ev.Z);
@@ -211,7 +223,7 @@ public sealed partial class IsoVfxLayer
             Color = color,
             Text = text,
         });
-        _drawNode.QueueRedraw();
+        RequestRedraw();
     }
 
     private void SpawnRingBurst(Vector2 pos, float maxRadius, Color color, float width = 3.0f, float life = 0.36f)
@@ -228,7 +240,7 @@ public sealed partial class IsoVfxLayer
             Color = color,
             Text = string.Empty,
         });
-        _drawNode.QueueRedraw();
+        RequestRedraw();
     }
 
     private void SpawnSlashArc(Vector2 pos, float radius, float angle, float sweep, Color color, Color accent)
@@ -247,7 +259,7 @@ public sealed partial class IsoVfxLayer
             AccentColor = accent,
             Text = string.Empty,
         });
-        _drawNode.QueueRedraw();
+        RequestRedraw();
     }
 
     private void SpawnLightPillar(Vector2 pos, float height, float width, Color color, Color accent, float life)
@@ -265,7 +277,7 @@ public sealed partial class IsoVfxLayer
             AccentColor = accent,
             Text = string.Empty,
         });
-        _drawNode.QueueRedraw();
+        RequestRedraw();
     }
 
     private void SpawnSparks(Vector2 pos, int count, Color color)
@@ -287,7 +299,7 @@ public sealed partial class IsoVfxLayer
                 Text = string.Empty,
             });
         }
-        _drawNode.QueueRedraw();
+        RequestRedraw();
     }
 
     private void SpawnShockLine(Vector2 pos, float radius, float angle, Color color)
@@ -304,7 +316,7 @@ public sealed partial class IsoVfxLayer
             Color = color,
             Text = string.Empty,
         });
-        _drawNode.QueueRedraw();
+        RequestRedraw();
     }
 
     public void Update(float dt)
@@ -329,6 +341,6 @@ public sealed partial class IsoVfxLayer
                 items[i] = it;
             }
         }
-        _drawNode.QueueRedraw();
+        RequestRedraw();
     }
 }

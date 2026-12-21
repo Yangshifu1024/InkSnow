@@ -291,7 +291,7 @@ public static class WuxiaTheme
         if (!File.Exists(path)) return null;
         try
         {
-            var img = Image.LoadFromFile(path);
+            using var img = Image.LoadFromFile(path);
             if (img is null || img.IsEmpty()) return null;
             return ImageTexture.CreateFromImage(img);
         }

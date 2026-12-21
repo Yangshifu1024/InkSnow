@@ -94,13 +94,92 @@ public sealed class IsoAssetRegistry
     public Dictionary<string, string> WeaponManifest { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, string> CloakManifest { get; } = new(StringComparer.Ordinal);
 
+    private const int MaxCachedHeavySheets = 16;
+
     private readonly Dictionary<string, Texture2D?> _texCache = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _iconPathIndex = new(StringComparer.Ordinal);
     private readonly Dictionary<string, LoadedSpriteSheet?> _sheetCache = new(StringComparer.Ordinal);
+    private readonly LinkedList<string> _sheetLru = new();
+    private readonly Dictionary<string, LinkedListNode<string>> _sheetLruNodes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _sheetTexPaths = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Sect, string Gender, int JobTier, string Faction), LoadedSpriteSheet?> _charLookupCache = new();
     private readonly Dictionary<(string WeaponItemId, string Sect, string Faction), LoadedSpriteSheet?> _weaponLookupCache = new();
     private readonly Dictionary<(string CloakId, string Faction), LoadedSpriteSheet?> _cloakLookupCache = new();
     private bool _initialized;
+
+    private void TouchSheetLru(string cacheKey)
+    {
+        if (_sheetLruNodes.TryGetValue(cacheKey, out var node))
+        {
+            if (node == _sheetLru.First) return;
+            _sheetLru.Remove(node);
+            _sheetLru.AddFirst(node);
+        }
+    }
+
+    private void RegisterSheetLru(string cacheKey, string imgPath)
+    {
+        if (_sheetLruNodes.TryGetValue(cacheKey, out var existing))
+        {
+            _sheetLru.Remove(existing);
+            _sheetLru.AddFirst(existing);
+        }
+        else
+        {
+            var node = _sheetLru.AddFirst(cacheKey);
+            _sheetLruNodes[cacheKey] = node;
+        }
+        _sheetTexPaths[cacheKey] = imgPath;
+        while (_sheetLru.Count > MaxCachedHeavySheets && _sheetLru.Last is { } tail)
+        {
+            EvictSheet(tail.Value);
+        }
+    }
+
+    private void EvictSheet(string key)
+    {
+        if (_sheetLruNodes.TryGetValue(key, out var node))
+        {
+            _sheetLru.Remove(node);
+            _sheetLruNodes.Remove(key);
+        }
+        _sheetTexPaths.Remove(key, out var imgPath);
+        if (_sheetCache.Remove(key, out var sheet) && sheet is not null)
+        {
+            PruneLookupCache(_charLookupCache, sheet);
+            PruneLookupCache(_weaponLookupCache, sheet);
+            PruneLookupCache(_cloakLookupCache, sheet);
+            if (!string.IsNullOrEmpty(imgPath) && !_sheetTexPaths.ContainsValue(imgPath))
+                _texCache.Remove(imgPath);
+        }
+    }
+
+    private static void PruneLookupCache<TKey>(Dictionary<TKey, LoadedSpriteSheet?> cache, LoadedSpriteSheet target) where TKey : notnull
+    {
+        List<TKey>? toRemove = null;
+        foreach (var kv in cache)
+        {
+            if (ReferenceEquals(kv.Value, target))
+            {
+                toRemove ??= [];
+                toRemove.Add(kv.Key);
+            }
+        }
+        if (toRemove is null) return;
+        for (int i = 0; i < toRemove.Count; i++)
+            cache.Remove(toRemove[i]);
+    }
+
+    public void ClearHeavySheetCache()
+    {
+        while (_sheetLru.Last is { } tail)
+            EvictSheet(tail.Value);
+        _charLookupCache.Clear();
+        _weaponLookupCache.Clear();
+        _cloakLookupCache.Clear();
+    }
+
+    public void EvictTexture(string resOrWebPath) => _texCache.Remove(resOrWebPath);
 
     public void EnsureInitialized()
     {
@@ -166,7 +245,17 @@ public sealed class IsoAssetRegistry
         });
 
         foreach (var kv in decoded)
-            _texCache[kv.Key] = kv.Value is not null ? ImageTexture.CreateFromImage(kv.Value) : null;
+        {
+            if (kv.Value is not null)
+            {
+                _texCache[kv.Key] = ImageTexture.CreateFromImage(kv.Value);
+                kv.Value.Dispose();
+            }
+            else
+            {
+                _texCache[kv.Key] = null;
+            }
+        }
     }
 
     public static string ResolveAssetPath(string webRelPath)
@@ -177,6 +266,58 @@ public sealed class IsoAssetRegistry
         else if (clean.StartsWith("/assets/", StringComparison.Ordinal))
             clean = "res://assets/" + clean["/assets/".Length..];
         return ProjectSettings.GlobalizePath(clean);
+    }
+
+    private Texture2D? GetSheetTexture(string resOrWebPath, bool allowHalfScale, out string texKey, out float appliedScale)
+    {
+        texKey = allowHalfScale ? $"half::{resOrWebPath}" : resOrWebPath;
+        if (_texCache.TryGetValue(texKey, out var cached))
+        {
+            appliedScale = allowHalfScale && cached is not null ? 0.5f : 1f;
+            return cached;
+        }
+        if (allowHalfScale && _texCache.TryGetValue(resOrWebPath, out var fullCached) && fullCached is not null)
+        {
+            texKey = resOrWebPath;
+            appliedScale = 1f;
+            return fullCached;
+        }
+        var abs = ResolveAssetPath(resOrWebPath);
+        if (!File.Exists(abs))
+        {
+            _texCache[texKey] = null;
+            appliedScale = 1f;
+            return null;
+        }
+        try
+        {
+            using var img = Image.LoadFromFile(abs);
+            if (img is null || img.IsEmpty())
+            {
+                _texCache[texKey] = null;
+                appliedScale = 1f;
+                return null;
+            }
+            if (allowHalfScale && (img.GetWidth() >= 2048 || img.GetHeight() >= 2048))
+            {
+                img.Resize(Math.Max(1, img.GetWidth() / 2), Math.Max(1, img.GetHeight() / 2), Image.Interpolation.Bilinear);
+                appliedScale = 0.5f;
+            }
+            else
+            {
+                texKey = resOrWebPath;
+                appliedScale = 1f;
+            }
+            var tex = ImageTexture.CreateFromImage(img);
+            _texCache[texKey] = tex;
+            return tex;
+        }
+        catch
+        {
+            _texCache[texKey] = null;
+            appliedScale = 1f;
+            return null;
+        }
     }
 
     public Texture2D? GetTexture(string resOrWebPath)
@@ -190,7 +331,7 @@ public sealed class IsoAssetRegistry
         }
         try
         {
-            var img = Image.LoadFromFile(abs);
+            using var img = Image.LoadFromFile(abs);
             if (img is null || img.IsEmpty())
             {
                 _texCache[resOrWebPath] = null;
@@ -227,7 +368,11 @@ public sealed class IsoAssetRegistry
         EnsureInitialized();
         var g = gender == "female" ? "female" : "male";
         var cacheKey = (sect, g, jobTier, faction);
-        if (_charLookupCache.TryGetValue(cacheKey, out var cached)) return cached;
+        if (_charLookupCache.TryGetValue(cacheKey, out var cached))
+        {
+            if (cached is not null) TouchSheetLru(cached.Key);
+            return cached;
+        }
         string[] candidates =
         [
             jobTier >= 1 && faction is "righteous" or "evil" ? $"{sect}_{g}_t{jobTier}_{faction}" : "",
@@ -255,7 +400,11 @@ public sealed class IsoAssetRegistry
         EnsureInitialized();
         var fac = faction is "righteous" or "evil" ? faction : "righteous";
         var cacheKey = (weaponItemId ?? string.Empty, sect, fac);
-        if (_weaponLookupCache.TryGetValue(cacheKey, out var cached)) return cached;
+        if (_weaponLookupCache.TryGetValue(cacheKey, out var cached))
+        {
+            if (cached is not null) TouchSheetLru(cached.Key);
+            return cached;
+        }
         string[] candidates =
         [
             !string.IsNullOrEmpty(weaponItemId) ? $"{weaponItemId}_{fac}" : "",
@@ -283,7 +432,11 @@ public sealed class IsoAssetRegistry
         EnsureInitialized();
         var fac = faction is "righteous" or "evil" ? faction : "righteous";
         var cacheKey = (cloakId, fac);
-        if (_cloakLookupCache.TryGetValue(cacheKey, out var cached)) return cached;
+        if (_cloakLookupCache.TryGetValue(cacheKey, out var cached))
+        {
+            if (cached is not null) TouchSheetLru(cached.Key);
+            return cached;
+        }
         string[] candidates = [$"{cloakId}_{fac}", cloakId];
         LoadedSpriteSheet? found = null;
         foreach (var k in candidates)
@@ -302,7 +455,11 @@ public sealed class IsoAssetRegistry
     {
         EnsureInitialized();
         var cacheKey = "mon_" + templateId;
-        if (_sheetCache.TryGetValue(cacheKey, out var cached)) return cached;
+        if (_sheetCache.TryGetValue(cacheKey, out var cached))
+        {
+            if (cached is not null) TouchSheetLru(cached.Key);
+            return cached;
+        }
         if (!MonsterDefs.TryGetValue(templateId, out var def) || string.IsNullOrEmpty(def.SheetMetaJson))
         {
             _sheetCache[cacheKey] = null;
@@ -313,10 +470,11 @@ public sealed class IsoAssetRegistry
             using var doc = JsonDocument.Parse(def.SheetMetaJson);
             var root = doc.RootElement;
             var imgPath = root.GetProperty("image").GetString() ?? "";
-            var tex = GetTexture(imgPath);
-            if (tex is null) { _sheetCache[cacheKey] = null; return null; }
             int fw = root.GetProperty("frameWidth").GetInt32();
             int fh = root.GetProperty("frameHeight").GetInt32();
+            bool canHalf = (fw % 2 == 0) && (fh % 2 == 0);
+            var tex = GetSheetTexture(imgPath, canHalf, out var texKey, out var texScale);
+            if (tex is null) { _sheetCache[cacheKey] = null; return null; }
             int cols = root.GetProperty("cols").GetInt32();
             int cpr = root.TryGetProperty("colsPerRow", out var cprEl) ? cprEl.GetInt32() : cols;
             int rows = root.GetProperty("rows").GetInt32();
@@ -338,19 +496,20 @@ public sealed class IsoAssetRegistry
             {
                 Key = cacheKey,
                 BaseTexture = tex,
-                FrameWidth = fw,
-                FrameHeight = fh,
+                FrameWidth = (int)MathF.Round(fw * texScale),
+                FrameHeight = (int)MathF.Round(fh * texScale),
                 Cols = cols,
                 ColsPerRow = cpr,
                 Rows = rows,
                 AnchorX = ax,
                 AnchorY = ay,
-                StandingHeightPx = sh,
+                StandingHeightPx = sh * texScale,
                 SplitWeapon = false,
                 PixelArt = false,
                 States = states,
             };
             _sheetCache[cacheKey] = sheet;
+            RegisterSheetLru(cacheKey, texKey);
             return sheet;
         }
         catch
@@ -380,7 +539,11 @@ public sealed class IsoAssetRegistry
 
     private LoadedSpriteSheet? LoadSheetFromMetaJson(string cacheKey, string metaPath)
     {
-        if (_sheetCache.TryGetValue(cacheKey, out var cached)) return cached;
+        if (_sheetCache.TryGetValue(cacheKey, out var cached))
+        {
+            if (cached is not null) TouchSheetLru(cached.Key);
+            return cached;
+        }
         var abs = ResolveAssetPath(metaPath);
         if (!File.Exists(abs)) { _sheetCache[cacheKey] = null; return null; }
         try
@@ -388,8 +551,6 @@ public sealed class IsoAssetRegistry
             using var doc = JsonDocument.Parse(File.ReadAllText(abs));
             var root = doc.RootElement;
             var imgPath = root.GetProperty("image").GetString() ?? "";
-            var tex = GetTexture(imgPath);
-            if (tex is null) { _sheetCache[cacheKey] = null; return null; }
             int fw = root.GetProperty("frameWidth").GetInt32();
             int fh = root.GetProperty("frameHeight").GetInt32();
             int cols = root.GetProperty("cols").GetInt32();
@@ -400,6 +561,9 @@ public sealed class IsoAssetRegistry
             float sh = root.TryGetProperty("standingHeightPx", out var shEl) ? (float)shEl.GetDouble() : 135f;
             bool split = root.TryGetProperty("splitWeapon", out var swEl) && swEl.GetBoolean();
             bool pixel = root.TryGetProperty("pixelArt", out var pxEl) && pxEl.GetBoolean();
+            bool canHalf = !pixel && (fw % 2 == 0) && (fh % 2 == 0);
+            var tex = GetSheetTexture(imgPath, canHalf, out var texKey, out var texScale);
+            if (tex is null) { _sheetCache[cacheKey] = null; return null; }
             var states = new Dictionary<string, SpriteStateSpec>(StringComparer.Ordinal);
             if (root.TryGetProperty("states", out var stEl))
             {
@@ -415,19 +579,20 @@ public sealed class IsoAssetRegistry
             {
                 Key = cacheKey,
                 BaseTexture = tex,
-                FrameWidth = fw,
-                FrameHeight = fh,
+                FrameWidth = (int)MathF.Round(fw * texScale),
+                FrameHeight = (int)MathF.Round(fh * texScale),
                 Cols = cols,
                 ColsPerRow = cpr,
                 Rows = rows,
                 AnchorX = ax,
                 AnchorY = ay,
-                StandingHeightPx = sh,
+                StandingHeightPx = sh * texScale,
                 SplitWeapon = split,
                 PixelArt = pixel,
                 States = states,
             };
             _sheetCache[cacheKey] = sheet;
+            RegisterSheetLru(cacheKey, texKey);
             return sheet;
         }
         catch

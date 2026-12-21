@@ -1,6 +1,7 @@
 using InkSnow.Server.Systems;
 using InkSnow.Shared.Data;
 using InkSnow.Shared.Domain;
+using InkSnow.Shared.Math;
 using InkSnow.Shared.Protocol;
 
 namespace InkSnow.Server.World;
@@ -213,7 +214,10 @@ public sealed partial class ZoneInstance
                 var en = env.DecodePayload<BoolTogglePacket>()?.Enabled ?? !p.Record.AutoSettings.Enabled;
                 p.Record.AutoSettings.Enabled = en;
                 p.SelfDirty = true;
-                p.SendNotice("info", en ? "已开启自动挂机" : "已停止自动挂机");
+                if (en && MapCollision.IsInsideSafeZone(p.MapId, p.X, p.Z))
+                    p.SendNotice("info", "已开启自动挂机（当前处于安全区，走出城门进入刷怪区后自动寻怪）");
+                else
+                    p.SendNotice("info", en ? "已开启自动挂机" : "已停止自动挂机");
                 return true;
             }
             default:

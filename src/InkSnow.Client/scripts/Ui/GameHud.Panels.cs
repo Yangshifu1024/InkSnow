@@ -15,7 +15,7 @@ public sealed partial class GameHud
         vb.AddThemeConstantOverride("separation", 6);
         AddChild(vb);
 
-        var wrap = new Control { CustomMinimumSize = new Vector2(342, 118), MouseFilter = MouseFilterEnum.Ignore };
+        var wrap = new Control { CustomMinimumSize = new Vector2(346, 134), MouseFilter = MouseFilterEnum.Ignore };
         vb.AddChild(wrap);
 
         // Right translucent pine-soot glass plate extending under portrait
@@ -107,12 +107,15 @@ public sealed partial class GameHud
 
         _pkBtn = new Button { Text = "和平" };
         _pkBtn.AddThemeFontSizeOverride("font_size", 10);
+        WuxiaTheme.StyleLacquerButton(_pkBtn);
         _pkBtn.Pressed += () => _session.Send(PacketType.TogglePkMode, new BoolTogglePacket { Enabled = !(_session.Self.Value?.PkMode ?? false) });
         var autoCfgBtn = new Button { Text = "挂机设置" };
         autoCfgBtn.AddThemeFontSizeOverride("font_size", 10);
+        WuxiaTheme.StyleLacquerButton(autoCfgBtn);
         autoCfgBtn.Pressed += () => OpenModal(new AutoHuntSettingsModal(_session));
         _autoHuntBtn = new Button { Text = "挂机" };
         _autoHuntBtn.AddThemeFontSizeOverride("font_size", 10);
+        WuxiaTheme.StyleLacquerButton(_autoHuntBtn);
         _autoHuntBtn.Pressed += () =>
         {
             var cur = _session.Self.Value?.AutoSettings.Enabled ?? false;
@@ -141,7 +144,28 @@ public sealed partial class GameHud
             nameLbl.AddThemeColorOverride("font_color", WuxiaTheme.TextLight);
             top.AddChild(nameLbl);
 
-            var slot = new PartySlotView { Card = card, NameLbl = nameLbl, HpFill = null!, MpFill = null! };
+            var hpBg = new ColorRect { CustomMinimumSize = new Vector2(0, 4), Color = new Color(0.10f, 0.08f, 0.06f, 0.78f), ClipContents = true };
+            var hpFill = new ColorRect { Color = Color.FromHtml("#c84333") };
+            hpFill.SetAnchorsPreset(LayoutPreset.LeftWide);
+            hpFill.AnchorRight = 1f;
+            hpFill.OffsetLeft = hpFill.OffsetRight = hpFill.OffsetTop = hpFill.OffsetBottom = 0;
+            hpBg.AddChild(hpFill);
+
+            var mpBg = new ColorRect { CustomMinimumSize = new Vector2(0, 3), Color = new Color(0.10f, 0.08f, 0.06f, 0.78f), ClipContents = true };
+            var mpFill = new ColorRect { Color = Color.FromHtml("#3a8fb0") };
+            mpFill.SetAnchorsPreset(LayoutPreset.LeftWide);
+            mpFill.AnchorRight = 1f;
+            mpFill.OffsetLeft = mpFill.OffsetRight = mpFill.OffsetTop = mpFill.OffsetBottom = 0;
+            mpBg.AddChild(mpFill);
+
+            var slot = new PartySlotView
+            {
+                Card = card,
+                NameLbl = nameLbl,
+                HpFill = hpFill,
+                MpFill = mpFill,
+            };
+            _partySlots[i] = slot;
 
             var navBtn = new Button { Text = "寻", TooltipText = "同图寻路至队友", CustomMinimumSize = new Vector2(20, 18) };
             navBtn.AddThemeFontSizeOverride("font_size", 9);
@@ -167,31 +191,10 @@ public sealed partial class GameHud
             };
             top.AddChild(navBtn); top.AddChild(inspBtn); top.AddChild(chatBtn);
             mvb.AddChild(top);
-
-            var hpBg = new ColorRect { CustomMinimumSize = new Vector2(0, 4), Color = new Color(0.10f, 0.08f, 0.06f, 0.78f), ClipContents = true };
-            var hpFill = new ColorRect { Color = Color.FromHtml("#c84333") };
-            hpFill.SetAnchorsPreset(LayoutPreset.LeftWide);
-            hpFill.AnchorRight = 1f;
-            hpFill.OffsetLeft = hpFill.OffsetRight = hpFill.OffsetTop = hpFill.OffsetBottom = 0;
-            hpBg.AddChild(hpFill);
             mvb.AddChild(hpBg);
-
-            var mpBg = new ColorRect { CustomMinimumSize = new Vector2(0, 3), Color = new Color(0.10f, 0.08f, 0.06f, 0.78f), ClipContents = true };
-            var mpFill = new ColorRect { Color = Color.FromHtml("#3a8fb0") };
-            mpFill.SetAnchorsPreset(LayoutPreset.LeftWide);
-            mpFill.AnchorRight = 1f;
-            mpFill.OffsetLeft = mpFill.OffsetRight = mpFill.OffsetTop = mpFill.OffsetBottom = 0;
-            mpBg.AddChild(mpFill);
             mvb.AddChild(mpBg);
 
             card.AddChild(mvb);
-            _partySlots[i] = new PartySlotView
-            {
-                Card = card,
-                NameLbl = nameLbl,
-                HpFill = hpFill,
-                MpFill = mpFill,
-            };
             _partyHudList.AddChild(card);
         }
         _partyHudCard.AddChild(_partyHudList);

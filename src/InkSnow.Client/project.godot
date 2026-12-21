@@ -14,7 +14,7 @@ config/name="墨雪江湖"
 config/description="阳光青野、桃花酒肆、少年豪气、轻松幽默的 Q 版武侠 2.5D 等距 MMORPG"
 config/version="0.1.0"
 run/main_scene="res://scenes/Main.tscn"
-config/features=PackedStringArray("4.8", "C#", "Forward Plus")
+config/features=PackedStringArray("4.8", "C#", "Mobile")
 
 [display]
 
@@ -32,6 +32,8 @@ project/assembly_name="InkSnow.Client"
 
 [rendering]
 
-textures/canvas_textures/default_texture_filter=2
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+textures/canvas_textures/default_texture_filter=1
 environment/defaults/default_clear_color=Color(0.517647, 0.690196, 0.419608, 1)
-anti_aliasing/quality/msaa_2d=1
+anti_aliasing/quality/msaa_2d=0

@@ -132,21 +132,18 @@ public sealed partial class IsoMapRenderer
 
                 if (prop.Kind is "gate" or "moon_gate")
                 {
+                    container.Free();
                     SpawnThreeWaySlicedGate(prop, entry, tex, scr, scale, propScaleMul);
                     return;
                 }
 
-                // Grounding contact shadow ellipse
+                // Grounding contact shadow ellipse (batched on DecalLayer)
                 if (!isGroundOverlay && prop.Kind != "waterwheel" && (prop.Kind == "building" || prop.Kind == "terrain_landmark" || entry.WorldUnitsWidth >= 2.2f))
                 {
                     float rx = prop.Kind == "building" ? (float)(prop.W * 13) : prop.Kind == "terrain_landmark" ? (float)(prop.W * 12.5) : entry.WorldUnitsWidth * 9.5f;
                     float ry = prop.Kind == "building" ? (float)(prop.D * 7.5) : prop.Kind == "terrain_landmark" ? (float)(prop.D * 6.8) : entry.WorldUnitsWidth * 4.6f;
-                    container.AddChild(new Polygon2D
-                    {
-                        Polygon = BuildEllipseLocal(Math.Max(10f, rx), Math.Max(6f, ry), 20),
-                        Color = new Color(0.09f, 0.13f, 0.10f, 0.16f),
-                        Position = prop.Kind == "building" ? new Vector2(0, 6) : new Vector2(10, 5),
-                    });
+                    var shOff = prop.Kind == "building" ? new Vector2(0, 6) : new Vector2(10, 5);
+                    _staticShadowBatch.Ellipses.Add((scr + shOff, Math.Max(10f, rx), Math.Max(6f, ry), new Color(0.09f, 0.13f, 0.10f, 0.16f)));
                 }
 
                 var sp = new Sprite2D
@@ -184,13 +181,7 @@ public sealed partial class IsoMapRenderer
                 }
                 if (prop.Kind == "lantern")
                 {
-                    container.AddChild(new Polygon2D
-                    {
-                        Polygon = BuildCircle(34),
-                        Color = new Color(Color.FromHtml("#ffd27a"), 0.13f),
-                        Position = new Vector2(0, -56),
-                        ZIndex = -1,
-                    });
+                    _staticShadowBatch.Ellipses.Add((scr + new Vector2(0, -56), 34f, 34f, new Color(Color.FromHtml("#ffd27a"), 0.13f)));
                 }
                 // Only draw floating plaque label if building does NOT already have a baked plaque!
                 if (!string.IsNullOrEmpty(prop.Label) && prop.Kind == "building" && !entry.HasBakedPlaque)
@@ -208,19 +199,22 @@ public sealed partial class IsoMapRenderer
                     lbl.AddThemeConstantOverride("outline_size", 4);
                     container.AddChild(lbl);
                 }
+
+                float bw = Math.Max(160f, tex.GetWidth() * scale + 80f);
+                float bh = Math.Max(200f, tex.GetHeight() * scale + 80f);
+                var bPos = new Vector2(scr.X - entry.AnchorX * tex.GetWidth() * scale - 40f, scr.Y - entry.AnchorY * tex.GetHeight() * scale - 40f);
+                WorldSortableLayer.AddChild(container);
+                RegisterStaticProp(container, new Rect2(bPos, new Vector2(bw, bh)));
+                return;
             }
         }
         else if (prop.Kind is "lantern" or "red_lantern")
         {
-            container.AddChild(new Polygon2D
-            {
-                Polygon = BuildCircle(14),
-                Color = new Color(Color.FromHtml(prop.LightHex ?? "#ffba5a"), 0.28f),
-                Position = new Vector2(0, -18),
-            });
+            _staticShadowBatch.Ellipses.Add((scr + new Vector2(0, -18), 14f, 14f, new Color(Color.FromHtml(prop.LightHex ?? "#ffba5a"), 0.28f)));
         }
 
         WorldSortableLayer.AddChild(container);
+        RegisterStaticProp(container, new Rect2(scr - new Vector2(80f, 100f), new Vector2(160f, 200f)));
     }
 
     private void SpawnThreeWaySlicedGate(IsoPropSpec prop, ManifestAssetEntry entry, Texture2D tex, Vector2 scr, float scale, float propScaleMul)
@@ -252,14 +246,7 @@ public sealed partial class IsoMapRenderer
 
         if (!isMoonGate)
         {
-            var shNode = new Node2D { Position = new Vector2(scr.X, scr.Y - 240) };
-            shNode.AddChild(new Polygon2D
-            {
-                Polygon = BuildEllipseLocal((float)(prop.W * 13), (float)(prop.D * 7.5), 20),
-                Color = new Color(0.09f, 0.13f, 0.10f, 0.16f),
-                Position = new Vector2(0, 246),
-            });
-            DecalLayer.AddChild(shNode);
+            _staticShadowBatch.Ellipses.Add((scr + new Vector2(0, 6), (float)(prop.W * 13), (float)(prop.D * 7.5), new Color(0.09f, 0.13f, 0.10f, 0.16f)));
         }
 
         foreach (var (x0, sw, zSy) in slices)
@@ -277,6 +264,10 @@ public sealed partial class IsoMapRenderer
             };
             seg.AddChild(sp);
             WorldSortableLayer.AddChild(seg);
+            float sliceW = Math.Max(160f, sw * scale + 80f);
+            float sliceH = Math.Max(200f, h * scale + 80f);
+            var sliceTopLeft = new Vector2(scr.X + baseOriginX + x0 * scale - 40f, scr.Y + baseOriginY - 40f);
+            RegisterStaticProp(seg, new Rect2(sliceTopLeft, new Vector2(sliceW, sliceH)));
             if (!isMoonGate)
                 _occludables.Add(new OccludableEntry
                 {

@@ -27,14 +27,15 @@ public sealed partial class WorldScene : Node2D
 
     public (string Kind, string Id)? SelectedTarget { get; private set; }
     public List<IsoWorldPoint> Waypoints { get; } = [];
-    public int FpsCapMode { get; private set; } = 120; // 120, 0 (native), 60
+    public int FpsCapMode { get; private set; } = 60; // 60, 120, 0 (native)
     public bool IsPursuingOrAutoAttacking => _pursueRequest is not null || _autoAttackTarget is not null;
 
     private const double AutoAttackSwingIntervalSec = 0.65;
 
     private double _camX, _camZ, _zoom = 0.95, _targetZoom = 0.95;
     private double _localX, _localZ, _serverX, _serverZ;
-    private bool _hasInitPos, _wasMoving, _lastSentMoving, _activeStopReconcile;
+    private bool _hasInitPos, _wasMoving, _lastSentMoving, _activeStopReconcile, _isAutoMoving;
+    private double _lastServerPosChangeSec = -10;
     private bool _isRightGroundHeld;
     private double _lastHoldPickSec, _lastHoverPickSec;
     private float _lastSentDx, _lastSentDz;
@@ -59,7 +60,7 @@ public sealed partial class WorldScene : Node2D
 
     public override void _Ready()
     {
-        Engine.MaxFps = FpsCapMode;
+        ApplyCurrentFramePacing();
         MapRenderer = new IsoMapRenderer { Name = "MapRenderer" };
         AddChild(MapRenderer);
         EntityLayer = new IsoEntityLayer(MapRenderer, MapRenderer.WorldSortableLayer);
@@ -95,7 +96,10 @@ public sealed partial class WorldScene : Node2D
         _pendingSkillCdUntil.Clear();
         _lastSyncedSnapshot = null;
         _lastSyncedSelfForQuests = null;
+        _lastServerPosChangeSec = -10;
+        _isAutoMoving = false;
         EntityLayer.ClearAll();
+        VfxLayer.Clear();
         MapRenderer.LoadMap(mapId);
         EntityLayer.BuildNpcs(mapId);
         if (GameDataCatalog.Shared.Maps.TryGetValue(mapId, out var cfg))
@@ -120,10 +124,27 @@ public sealed partial class WorldScene : Node2D
         return bestId;
     }
 
+    public static void ApplyFramePacing(int fpsCapMode)
+    {
+        bool hasWindow = !string.Equals(DisplayServer.GetName(), "headless", StringComparison.OrdinalIgnoreCase);
+        if (fpsCapMode <= 0)
+        {
+            if (hasWindow) DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Enabled);
+            Engine.MaxFps = 0;
+        }
+        else
+        {
+            if (hasWindow) DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
+            Engine.MaxFps = fpsCapMode;
+        }
+    }
+
+    public void ApplyCurrentFramePacing() => ApplyFramePacing(FpsCapMode);
+
     public int CycleFpsCap()
     {
-        FpsCapMode = FpsCapMode == 120 ? 0 : FpsCapMode == 0 ? 60 : 120;
-        Engine.MaxFps = FpsCapMode;
+        FpsCapMode = FpsCapMode == 60 ? 120 : FpsCapMode == 120 ? 0 : 60;
+        ApplyCurrentFramePacing();
         return FpsCapMode;
     }
 
@@ -147,7 +168,19 @@ public sealed partial class WorldScene : Node2D
         {
             var path = MapRenderer.NavGrid.FindPath(_localX, _localZ, clamped.X, clamped.Z);
             Waypoints.Clear();
-            if (path.Count > 0) Waypoints.AddRange(path);
+            if (path.Count > 0)
+            {
+                int startIdx = 0;
+                if (path.Count > 1)
+                {
+                    double d0 = IsoProjection.Distance2D(_localX, _localZ, path[0].X, path[0].Z);
+                    double vx = path[1].X - _localX, vz = path[1].Z - _localZ;
+                    double seg0x = path[0].X - _localX, seg0z = path[0].Z - _localZ;
+                    if (d0 < 1.8 || (d0 < 3.0 && seg0x * vx + seg0z * vz <= 0))
+                        startIdx = 1;
+                }
+                for (int i = startIdx; i < path.Count; i++) Waypoints.Add(path[i]);
+            }
             else Waypoints.Add(clamped);
         }
         else
@@ -173,8 +206,10 @@ public sealed partial class WorldScene : Node2D
 
     public void PickupNearestLoot()
     {
-        var lootId = GetNearestLootId(8.0);
-        _session.Send(PacketType.PickupLoot, new StringIdPacket { Id = lootId ?? "" });
+        var self = _session.Self.Value;
+        if (self is null || self.Hp <= 0 || self.Stall is not null) return;
+        // 空 ID 代表向权威服发起一键全拾（8m 内所有可拾取掉落物）
+        _session.Send(PacketType.PickupLoot, new StringIdPacket { Id = "" });
     }
 
     public void InteractOrBasicAttack()
@@ -284,8 +319,26 @@ public sealed partial class WorldScene : Node2D
     private void HandleCombatEvent(CombatEventDto ev)
     {
         VfxLayer.SpawnCombatEvent(ev);
-        if (ev.Kind == CombatEventKind.Damage && !string.IsNullOrEmpty(ev.TargetId) && EntityLayer.Monsters.TryGetValue(ev.TargetId, out var m))
-            m.HitFlashUntilSec = _nowSec + 0.16;
+        if (ev.Kind == CombatEventKind.Damage)
+        {
+            if (!string.IsNullOrEmpty(ev.TargetId) && EntityLayer.Monsters.TryGetValue(ev.TargetId, out var hitMon))
+                hitMon.HitFlashUntilSec = _nowSec + 0.16;
+            if (!string.IsNullOrEmpty(ev.SourceId) && EntityLayer.Monsters.ContainsKey(ev.SourceId))
+            {
+                PlayerVisual? tp = !string.IsNullOrEmpty(ev.TargetId) && EntityLayer.Players.TryGetValue(ev.TargetId, out var pv) ? pv : null;
+                EntityLayer.TriggerMonsterAttack(ev.SourceId, _nowSec, tp?.X, tp?.Z);
+            }
+        }
+        else if (ev.Kind == CombatEventKind.Skill && !string.IsNullOrEmpty(ev.SourceId))
+        {
+            double? tx = null, tz = null;
+            if (!string.IsNullOrEmpty(ev.TargetId))
+            {
+                if (EntityLayer.Monsters.TryGetValue(ev.TargetId, out var tm)) { tx = tm.X; tz = tm.Z; }
+                else if (EntityLayer.Players.TryGetValue(ev.TargetId, out var tp)) { tx = tp.X; tz = tp.Z; }
+            }
+            EntityLayer.TriggerPlayerSlash(ev.SourceId, _nowSec, tx, tz);
+        }
     }
 
     private void HandleZoneDelta(ZoneDeltaPacket delta)
@@ -295,6 +348,8 @@ public sealed partial class WorldScene : Node2D
         EntityLayer.ApplyDelta(delta, self.Id, out var sx, out var sz);
         if (sx.HasValue && sz.HasValue)
         {
+            double dSq = (sx.Value - _serverX) * (sx.Value - _serverX) + (sz.Value - _serverZ) * (sz.Value - _serverZ);
+            if (dSq > 0.0025) _lastServerPosChangeSec = _nowSec;
             _serverX = sx.Value;
             _serverZ = sz.Value;
             if (!_hasInitPos || IsoProjection.Distance2D(_localX, _localZ, _serverX, _serverZ) > GameConstants.ClientSnapThresholdMeters)

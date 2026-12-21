@@ -8,6 +8,17 @@ namespace InkSnow.Server.Systems;
 
 public static partial class CombatAndAiSystem
 {
+    private static bool HasNearbyPlayer(double x, double z, double maxDistSq, Dictionary<string, PlayerRuntime> players)
+    {
+        foreach (var p in players.Values)
+        {
+            double dx = p.X - x;
+            double dz = p.Z - z;
+            if (dx * dx + dz * dz <= maxDistSq) return true;
+        }
+        return false;
+    }
+
     /// <summary>
     /// 怪物 AI 帧循环：安全区与超出 LeashRange 立即脱战回位并满血重置，防止把高阶怪拉回新手安全区无限卡地形。
     /// </summary>
@@ -45,9 +56,6 @@ public static partial class CombatAndAiSystem
                 }
                 continue;
             }
-
-            // 被动空闲怪跳过每帧扫描（如青墨镇 617 只被动怪空闲时近乎零开销）
-            if (m.State == "idle" && !m.IsAggressive) continue;
 
             PlayerRuntime? target = null;
             if (!string.IsNullOrEmpty(m.TargetCharId))
@@ -101,28 +109,47 @@ public static partial class CombatAndAiSystem
                 continue;
             }
 
-            if (m.State == "idle" && m.IsAggressive && target is null && players.Count > 0)
+            if (m.State == "idle" && target is null && players.Count > 0)
             {
-                if ((tickCount + m.AiPhase * 17) % 80 == 0)
+                if ((tickCount + m.NetId * 7L) % 60 == 0
+                    && HasNearbyPlayer(m.X, m.Z, 110.0 * 110.0, players)
+                    && Random.Shared.NextDouble() < 0.65)
                 {
                     var rng = Random.Shared;
-                    var wx = m.SpawnX + (rng.NextDouble() * 2.0 - 1.0) * 4.0;
-                    var wz = m.SpawnZ + (rng.NextDouble() * 2.0 - 1.0) * 4.0;
+                    var wx = m.SpawnX + (rng.NextDouble() * 2.0 - 1.0) * 6.5;
+                    var wz = m.SpawnZ + (rng.NextDouble() * 2.0 - 1.0) * 6.5;
                     var safe = MapCollision.ResolveMapMovement(mapId, m.X, m.Z, wx, wz);
                     m.WanderX = safe.X;
                     m.WanderZ = safe.Z;
                 }
-                var wd = IsoProjection.Distance2D(m.X, m.Z, m.WanderX, m.WanderZ);
-                if (wd > 0.5)
+                var wdx = m.WanderX - m.X;
+                var wdz = m.WanderZ - m.Z;
+                var wdSq = wdx * wdx + wdz * wdz;
+                if (wdSq > 0.25)
                 {
+                    var wd = System.Math.Sqrt(wdSq);
                     var step = System.Math.Min(wd, m.Template.MoveSpeed * 0.45 * dt);
-                    var dx = (m.WanderX - m.X) / wd;
-                    var dz = (m.WanderZ - m.Z) / wd;
-                    m.X += dx * step;
-                    m.Z += dz * step;
-                    m.Yaw = (float)System.Math.Atan2(dx, dz);
-                    m.MovedOrChangedThisTick = true;
-                    monsterGrid.Update(m.Id, m, m.X, m.Z);
+                    var dx = wdx / wd;
+                    var dz = wdz / wd;
+                    var moved = MapCollision.ResolveMapMovement(mapId, m.X, m.Z, m.X + dx * step, m.Z + dz * step);
+                    if (IsoProjection.Distance2D(m.X, m.Z, moved.X, moved.Z) < step * 0.2)
+                    {
+                        m.WanderX = m.X;
+                        m.WanderZ = m.Z;
+                    }
+                    else
+                    {
+                        m.X = moved.X;
+                        m.Z = moved.Z;
+                        m.Yaw = (float)System.Math.Atan2(dx, dz);
+                        m.MovedOrChangedThisTick = true;
+                        monsterGrid.Update(m.Id, m, m.X, m.Z);
+                    }
+                }
+                else if (wdSq > 0)
+                {
+                    m.WanderX = m.X;
+                    m.WanderZ = m.Z;
                 }
             }
 
@@ -154,6 +181,7 @@ public static partial class CombatAndAiSystem
                                 var counterDmg = (int)System.Math.Max(1, System.Math.Round((target.Stats.AtkMin + target.Stats.AtkMax) * 0.62 - m.Template.Def * 0.35));
                                 m.Hp = System.Math.Max(0, m.Hp - counterDmg);
                                 m.DamageByChar[target.CharId] = m.DamageByChar.GetValueOrDefault(target.CharId) + counterDmg;
+                                m.MovedOrChangedThisTick = true;
                                 events.Add(new CombatEventDto
                                 {
                                     Id = NextEventId(), MapId = mapId, Kind = CombatEventKind.Damage,
@@ -180,6 +208,7 @@ public static partial class CombatAndAiSystem
                                 var reflDmg = (int)System.Math.Max(1, System.Math.Round(dmg * 0.35));
                                 m.Hp = System.Math.Max(0, m.Hp - reflDmg);
                                 m.DamageByChar[target.CharId] = m.DamageByChar.GetValueOrDefault(target.CharId) + reflDmg;
+                                m.MovedOrChangedThisTick = true;
                                 events.Add(new CombatEventDto
                                 {
                                     Id = NextEventId(), MapId = mapId, Kind = CombatEventKind.Damage,
@@ -216,6 +245,7 @@ public static partial class CombatAndAiSystem
         Dictionary<string, PlayerRuntime> players,
         Dictionary<string, MonsterRuntime> monsters,
         Dictionary<string, LootRuntime> loots,
+        SpatialGrid<PlayerRuntime> playerGrid,
         SpatialGrid<MonsterRuntime> monsterGrid,
         SpatialGrid<LootRuntime> lootGrid,
         List<CombatEventDto> events)
@@ -336,13 +366,48 @@ public static partial class CombatAndAiSystem
             var dz = (target.Z - p.Z) / dist;
             var step = System.Math.Min(dist - 1.6, p.Stats.MoveSpeed * dt);
             var moved = MapCollision.ResolveMapMovement(p.MapId, p.X, p.Z, p.X + dx * step, p.Z + dz * step);
-            p.X = moved.X; p.Z = moved.Z;
-            p.Yaw = (float)System.Math.Atan2(dx, dz);
+            double movedDist = IsoProjection.Distance2D(p.X, p.Z, moved.X, moved.Z);
+            if (movedDist < step * 0.25)
+            {
+                var sideL = MapCollision.ResolveMapMovement(p.MapId, p.X, p.Z, p.X - dz * step, p.Z + dx * step);
+                var sideR = MapCollision.ResolveMapMovement(p.MapId, p.X, p.Z, p.X + dz * step, p.Z - dx * step);
+                double dL = IsoProjection.Distance2D(p.X, p.Z, sideL.X, sideL.Z);
+                double dR = IsoProjection.Distance2D(p.X, p.Z, sideR.X, sideR.Z);
+                if (dL >= step * 0.25 || dR >= step * 0.25)
+                {
+                    bool pickL = dL >= dR;
+                    moved = pickL ? sideL : sideR;
+                    double sdx = pickL ? -dz : dz;
+                    double sdz = pickL ? dx : -dx;
+                    dx = sdx;
+                    dz = sdz;
+                    movedDist = System.Math.Max(dL, dR);
+                }
+            }
+            if (movedDist < step * 0.25)
+            {
+                p.AutoStuckTicks++;
+                if (p.AutoStuckTicks > 25)
+                {
+                    p.AutoTargetMonsterId = null;
+                    p.AutoStuckTicks = 0;
+                }
+            }
+            else
+            {
+                p.AutoStuckTicks = 0;
+                p.X = moved.X; p.Z = moved.Z;
+                p.Yaw = (float)System.Math.Atan2(dx, dz);
+                playerGrid.Update(p.CharId, p, p.X, p.Z);
+                p.MovedOrChangedThisTick = true;
+            }
         }
         else if (nowMs - p.LastAutoAttackAtMs >= GameConstants.AutoAttackIntervalMs)
         {
+            p.AutoStuckTicks = 0;
+            p.Yaw = (float)System.Math.Atan2(target.X - p.X, target.Z - p.Z);
             p.LastAutoAttackAtMs = nowMs;
-            HandleAttack(p, "monster", target.Id, chosenSkill, players, monsters, loots, monsterGrid, lootGrid, nowMs, out var atkEvents);
+            HandleAttack(p, "monster", target.Id, chosenSkill, players, monsters, loots, monsterGrid, lootGrid, nowMs, playerGrid, out var atkEvents);
             events.AddRange(atkEvents);
         }
     }
@@ -364,7 +429,7 @@ public static partial class CombatAndAiSystem
     /// <summary>
     /// 掉落拾取受 ProtectedUntilMs 归属保护期约束，保护期内仅击杀/中奖者可拾取，过期后转为自由拾取。
     /// </summary>
-    public static bool PickupLoot(PlayerRuntime p, LootRuntime loot, Dictionary<string, LootRuntime> loots, SpatialGrid<LootRuntime> lootGrid, long nowMs)
+    public static bool PickupLoot(PlayerRuntime p, LootRuntime loot, Dictionary<string, LootRuntime> loots, SpatialGrid<LootRuntime> lootGrid, long nowMs, bool sendNotice = true)
     {
         if (loot.OwnerCharId is not null && loot.OwnerCharId != p.CharId && nowMs < loot.ProtectedUntilMs) return false;
         if (loot.Kind == LootKind.Gold)
@@ -375,15 +440,94 @@ public static partial class CombatAndAiSystem
         {
             if (!InventoryHelper.AddItem(p.Record.Items, loot.ItemId, loot.Quantity, loot.Rarity))
             {
-                p.SendNotice("error", "背包已满，无法拾取");
+                if (sendNotice) p.SendNotice("error", "背包已满，无法拾取");
                 return false;
             }
         }
         loots.Remove(loot.Id);
         lootGrid.Remove(loot.Id);
         p.SelfDirty = true;
-        p.SendNotice("info", $"拾取：{loot.Label}");
+        if (sendNotice) p.SendNotice("info", $"拾取：{loot.Label}");
         return true;
+    }
+
+    public static int PickupAllNearbyLoot(PlayerRuntime p, Dictionary<string, LootRuntime> loots, SpatialGrid<LootRuntime> lootGrid, long nowMs, double radius = 8.0)
+    {
+        if (p.IsDead || p.Stall is not null) return 0;
+        var nearby = GetLootQueryBuf();
+        lootGrid.QueryRadius(p.X, p.Z, radius, nearby);
+        double maxDistSq = radius * radius;
+        var candidates = new List<LootRuntime>();
+        for (int i = 0; i < nearby.Count; i++)
+        {
+            var l = nearby[i];
+            double dx = l.X - p.X, dz = l.Z - p.Z;
+            if (dx * dx + dz * dz <= maxDistSq) candidates.Add(l);
+        }
+        if (candidates.Count == 0) return 0;
+
+        // 优先拾取碎银（即使背包满也可入账），再按距离由近及远
+        candidates.Sort((a, b) =>
+        {
+            bool ag = a.Kind == LootKind.Gold;
+            bool bg = b.Kind == LootKind.Gold;
+            if (ag != bg) return ag ? -1 : 1;
+            double da = (a.X - p.X) * (a.X - p.X) + (a.Z - p.Z) * (a.Z - p.Z);
+            double db = (b.X - p.X) * (b.X - p.X) + (b.Z - p.Z) * (b.Z - p.Z);
+            return da.CompareTo(db);
+        });
+
+        int pickedCount = 0;
+        int protectedSkipped = 0;
+        long totalGold = 0;
+        bool bagFull = false;
+        var pickedLabels = new List<string>();
+
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            var loot = candidates[i];
+            if (loot.OwnerCharId is not null && loot.OwnerCharId != p.CharId && nowMs < loot.ProtectedUntilMs)
+            {
+                protectedSkipped++;
+                continue;
+            }
+            if (loot.Kind == LootKind.Item && bagFull) continue;
+
+            bool isGold = loot.Kind == LootKind.Gold;
+            long goldAmt = loot.GoldAmount;
+            string label = loot.Label;
+            if (PickupLoot(p, loot, loots, lootGrid, nowMs, sendNotice: false))
+            {
+                pickedCount++;
+                if (isGold) totalGold += goldAmt;
+                else pickedLabels.Add(label);
+            }
+            else if (!isGold)
+            {
+                bagFull = true;
+            }
+        }
+
+        if (pickedCount == 1)
+        {
+            p.SendNotice("info", $"拾取：{(totalGold > 0 ? $"{totalGold} 碎银" : pickedLabels[0])}");
+        }
+        else if (pickedCount > 1)
+        {
+            var parts = new List<string>(4);
+            if (totalGold > 0) parts.Add($"{totalGold} 碎银");
+            int takeItems = System.Math.Min(3, pickedLabels.Count);
+            for (int i = 0; i < takeItems; i++) parts.Add(pickedLabels[i]);
+            var suffix = pickedLabels.Count > takeItems ? " 等" : "";
+            p.SendNotice("info", $"一键拾取 {pickedCount} 件：{string.Join("、", parts)}{suffix}");
+        }
+
+        if (bagFull)
+            p.SendNotice("error", "背包已满，部分物品未能拾取");
+        else if (pickedCount == 0 && protectedSkipped > 0)
+            p.SendNotice("info", "附近掉落物正处于他人归属保护期");
+
+        return pickedCount;
     }
 
     private static bool ShouldAutoPickup(AutoSettings cfg, LootRuntime loot)

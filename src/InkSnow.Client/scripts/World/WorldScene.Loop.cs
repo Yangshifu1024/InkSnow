@@ -57,11 +57,15 @@ public sealed partial class WorldScene
                 }
                 if (serverMe is not null)
                 {
+                    double dSq = (serverMe.X - _serverX) * (serverMe.X - _serverX) + (serverMe.Z - _serverZ) * (serverMe.Z - _serverZ);
+                    if (dSq > 0.0025) _lastServerPosChangeSec = _nowSec;
                     _serverX = serverMe.X;
                     _serverZ = serverMe.Z;
                 }
                 else
                 {
+                    double dSq = (self.X - _serverX) * (self.X - _serverX) + (self.Z - _serverZ) * (self.Z - _serverZ);
+                    if (dSq > 0.0025) _lastServerPosChangeSec = _nowSec;
                     _serverX = self.X;
                     _serverZ = self.Z;
                 }
@@ -137,7 +141,7 @@ public sealed partial class WorldScene
         }
 
         // Smooth sub-pixel camera follow
-        var camNext = LocalReconciliation.StepIsoCameraFollow(_camX, _camZ, _localX, _localZ, _zoom, dt, isMovingLocal || _activeStopReconcile);
+        var camNext = LocalReconciliation.StepIsoCameraFollow(_camX, _camZ, _localX, _localZ, _zoom, dt, isMovingLocal || _isAutoMoving || _activeStopReconcile);
         _camX = camNext.X; _camZ = camNext.Z;
         if (Math.Abs(_targetZoom - _zoom) > 0.0005) _zoom += (_targetZoom - _zoom) * (1.0 - Math.Exp(-12.0 * dt));
         else _zoom = _targetZoom;
@@ -148,6 +152,7 @@ public sealed partial class WorldScene
 
         var vpSize = GetViewportRect().Size / (float)_zoom;
         var viewRect = new Rect2(camIso - vpSize * 0.5f, vpSize);
+        MapRenderer.UpdateViewportCulling(viewRect);
 
         var localIso = IsoMapRenderer.ToIso(_localX, _localZ);
         EntityLayer.Update(dt, _nowSec, viewRect, MapRenderer.Bridges, self?.Level ?? 1);
@@ -266,6 +271,7 @@ public sealed partial class WorldScene
     {
         if (isMovingLocal && self.Stall is null)
         {
+            _isAutoMoving = false;
             double step = customStep >= 0 ? customStep : moveSpeed * dt;
             var moved = MapCollision.ResolveMapMovement(MapRenderer.CurrentMapId, _localX, _localZ, _localX + mdx * step, _localZ + mdz * step);
             _localX = moved.X;
@@ -279,11 +285,37 @@ public sealed partial class WorldScene
         }
         else if (EntityLayer.Players.TryGetValue(self.Id, out var lp))
         {
-            var rec = LocalReconciliation.StepLocalPlayerReconciliation(
-                _localX, _localZ, _serverX, _serverZ, dt, false, (_nowSec - _stoppedAtSec) * 1000.0, _activeStopReconcile);
-            _localX = rec.X; _localZ = rec.Z; _activeStopReconcile = rec.ActiveStopReconcile;
-            lp.X = _localX; lp.Z = _localZ;
-            lp.LocalMoving = false;
+            if (self.AutoSettings.Enabled)
+            {
+                double dx = _serverX - _localX, dz = _serverZ - _localZ;
+                double dist = Math.Sqrt(dx * dx + dz * dz);
+                if (dist > 0.015)
+                {
+                    double rate = dist > 4.0 ? 14.0 : 10.5;
+                    double step = Math.Min(dist, dist * (1.0 - Math.Exp(-rate * dt)));
+                    _localX += dx / dist * step;
+                    _localZ += dz / dist * step;
+                    if (dist > 0.08) lp.Yaw = (float)Math.Atan2(dx, dz);
+                }
+                else
+                {
+                    _localX = _serverX;
+                    _localZ = _serverZ;
+                }
+                _activeStopReconcile = false;
+                _isAutoMoving = dist > 0.10 || (_nowSec - _lastServerPosChangeSec) < 0.22;
+                lp.X = _localX; lp.Z = _localZ;
+                lp.LocalMoving = _isAutoMoving;
+            }
+            else
+            {
+                _isAutoMoving = false;
+                var rec = LocalReconciliation.StepLocalPlayerReconciliation(
+                    _localX, _localZ, _serverX, _serverZ, dt, false, (_nowSec - _stoppedAtSec) * 1000.0, _activeStopReconcile);
+                _localX = rec.X; _localZ = rec.Z; _activeStopReconcile = rec.ActiveStopReconcile;
+                lp.X = _localX; lp.Z = _localZ;
+                lp.LocalMoving = false;
+            }
         }
 
         // Clear stale NPC target when walking >NpcAutoDeselectDistanceMeters away
@@ -315,7 +347,7 @@ public sealed partial class WorldScene
             _lastSentMoving = false; _lastSentDx = 0; _lastSentDz = 0;
             _session.Send(PacketType.MoveInput, new MoveInputPacket
             {
-                Dx = 0, Dz = 0, Yaw = 0, Seq = ++_moveSeq,
+                Dx = 0, Dz = 0, Yaw = EntityLayer.Players.TryGetValue(self.Id, out var stopLp) ? stopLp.Yaw : 0f, Seq = ++_moveSeq,
             }, DeliveryMethod.Sequenced);
         }
     }

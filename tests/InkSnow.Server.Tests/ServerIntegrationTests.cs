@@ -8,6 +8,7 @@ using InkSnow.Server.World;
 using InkSnow.Shared.Data;
 using InkSnow.Shared.Domain;
 using InkSnow.Shared.Formulas;
+using InkSnow.Shared.Math;
 using InkSnow.Shared.Protocol;
 using LiteNetLib;
 using Xunit;
@@ -359,5 +360,172 @@ public class ServerIntegrationTests : IDisposable
         p.RecallEndsAtMs = 999_999;
         CombatAndAiSystem.ApplyDamageToPlayer(p, 5, 1000);
         Assert.Equal(0, p.RecallEndsAtMs);
+    }
+
+    [Fact]
+    public async Task Combat_AutoHuntSync_RangePrecheck_And_AoiDistanceSorting()
+    {
+        var (token, c1) = CreateAccountAndChar($"ah_{Guid.NewGuid():N}"[..12], $"侠{Guid.NewGuid():N}"[..6]);
+        var accId = JwtHelper.VerifyToken(token, JwtSecret)!.AccountId;
+        var rec = _repo.LoadCharacterForAccount(accId, c1.Id)!;
+        var p = new PlayerRuntime
+        {
+            SessionId = "s_ah", AccountId = accId, Record = rec,
+            SendRaw = (_, _) => { }, DisconnectAsync = (_, _) => Task.CompletedTask,
+        };
+        p.Record.Row.Level = 5;
+        p.RecomputeStats(0, false);
+        p.Record.Row.Hp = p.Stats.MaxHp;
+        p.Record.Row.Mp = p.Stats.MaxMp;
+
+        var svMonsters = new Dictionary<string, MonsterRuntime>();
+        var mGrid = new SpatialGrid<MonsterRuntime>();
+        var pGrid = new SpatialGrid<PlayerRuntime>();
+        var lGrid = new SpatialGrid<LootRuntime>();
+        var loots = new Dictionary<string, LootRuntime>();
+        CombatAndAiSystem.SpawnMonstersForMap("starter_village", 0, svMonsters, mGrid);
+
+        // 1. Out-of-range HandleAttack must NOT burn MP or start cooldown
+        var target = svMonsters.Values.First(m => m.Template.Id == "toad" && m.Z > 180);
+        p.X = target.X + 20.0;
+        p.Z = target.Z;
+        pGrid.Update(p.CharId, p, p.X, p.Z);
+        var players = new Dictionary<string, PlayerRuntime> { [p.CharId] = p };
+        int mpBefore = p.Record.Row.Mp;
+        CombatAndAiSystem.HandleAttack(p, "monster", target.Id, "blade_duanshan_zhongpi", players, svMonsters, loots, mGrid, lGrid, 2000, pGrid, out _);
+        Assert.Equal(mpBefore, p.Record.Row.Mp);
+        Assert.False(p.Cooldowns.ContainsKey("blade_duanshan_zhongpi"));
+
+        // 2. TickAutoHunt moves player, updates playerGrid & MovedOrChangedThisTick, then attacks and damages target
+        p.Record.AutoSettings.Enabled = true;
+        p.Record.AutoSettings.Radius = 35;
+        p.AutoTargetMonsterId = target.Id;
+        p.MovedOrChangedThisTick = false;
+        double startX = p.X;
+        var evs = new List<CombatEventDto>();
+        CombatAndAiSystem.TickAutoHunt(p, 0.2, 2200, players, svMonsters, loots, pGrid, mGrid, lGrid, evs);
+        Assert.True(p.X < startX);
+        Assert.True(p.MovedOrChangedThisTick);
+
+        // Move player inside melee range and trigger attack -> must mark monster MovedOrChangedThisTick
+        p.X = target.X + 1.5;
+        p.Z = target.Z;
+        pGrid.Update(p.CharId, p, p.X, p.Z);
+        target.MovedOrChangedThisTick = false;
+        target.Hp = 500;
+        CombatAndAiSystem.HandleAttack(p, "monster", target.Id, "blade_putong_zhanji", players, svMonsters, loots, mGrid, lGrid, 3500, pGrid, out var hitEvs);
+        Assert.True(target.MovedOrChangedThisTick);
+        Assert.Contains(hitEvs, e => e.Kind == CombatEventKind.Damage && e.TargetId == target.Id);
+
+        // 3. ZoneInstance AOI snapshot at south wetland (24, 210) with >100 nearby monsters MUST include the closest monster
+        var zone = new ZoneInstance("starter_village", 0, _repo, new SessionRegistry(), new PartyManager(), new ZoneManager(_repo, new SessionRegistry(), new PartyManager()));
+        ZoneSnapshotPacket? receivedSnap = null;
+        var c2 = _repo.CreateCharacter(accId, $"影{Guid.NewGuid():N}"[..6], "blade", "male");
+        var snapRec = _repo.LoadCharacterForAccount(accId, c2.Id)!;
+        var snapPlayer = new PlayerRuntime
+        {
+            SessionId = "s_aoi", AccountId = accId, Record = snapRec,
+            SendRaw = (t, bytes) =>
+            {
+                if (t == PacketType.ZoneSnapshot)
+                    receivedSnap = PacketEnvelope.Decode(bytes)?.DecodePayload<ZoneSnapshotPacket>();
+            },
+            DisconnectAsync = (_, _) => Task.CompletedTask,
+        };
+        snapPlayer.X = 24;
+        snapPlayer.Z = 210;
+        zone.AddPlayer(snapPlayer);
+        var deadline = DateTime.UtcNow.AddSeconds(3);
+        while (receivedSnap is null && DateTime.UtcNow < deadline) await Task.Delay(20);
+        Assert.NotNull(receivedSnap);
+        Assert.True(receivedSnap!.Monsters.Count > 0);
+        Assert.True(receivedSnap.Monsters.Count <= GameConstants.MaxAoiMonstersPerSnapshot);
+        double closestDist = receivedSnap.Monsters.Min(m => IsoProjection.Distance2D(24, 210, m.X, m.Z));
+        Assert.True(closestDist < 20.0, $"Expected closest monster <20m from (24,210), got {closestDist:F1}m");
+        // 4. Passive starter_village monsters near a player MUST patrol/wander
+        foreach (var m in svMonsters.Values) m.MovedOrChangedThisTick = false;
+        var patrolAnchor = svMonsters.Values.First(m => m.Template.Id == "toad" && m.Z > 180);
+        p.X = patrolAnchor.X;
+        p.Z = patrolAnchor.Z;
+        pGrid.Update(p.CharId, p, p.X, p.Z);
+        var patrolEvs = new List<CombatEventDto>();
+        bool anyPatrolled = false;
+        for (int tick = 1; tick <= 120; tick++)
+        {
+            CombatAndAiSystem.TickMonsters(0.05, 4000 + tick * 50, "starter_village", svMonsters, players, mGrid, pGrid, patrolEvs, tick, loots, lGrid);
+            if (svMonsters.Values.Any(m => !m.IsAggressive && m.State == "idle" && m.MovedOrChangedThisTick && IsoProjection.Distance2D(m.SpawnX, m.SpawnZ, m.X, m.Z) > 0.05))
+            {
+                anyPatrolled = true;
+                break;
+            }
+        }
+        Assert.True(anyPatrolled, "Expected passive starter_village monsters near player to patrol/wander.");
+
+        await zone.DisposeAsync();
+    }
+
+    [Fact]
+    public void PickupAllNearbyLoot_CollectsAllPickable_RespectsRangeProtectionAndFullBag()
+    {
+        var (token, c1) = CreateAccountAndChar($"pk_{Guid.NewGuid():N}"[..12], $"拾{Guid.NewGuid():N}"[..6]);
+        var accId = JwtHelper.VerifyToken(token, JwtSecret)!.AccountId;
+        var rec = _repo.LoadCharacterForAccount(accId, c1.Id)!;
+        var p = new PlayerRuntime
+        {
+            SessionId = "s_pk", AccountId = accId, Record = rec,
+            SendRaw = (_, _) => { }, DisconnectAsync = (_, _) => Task.CompletedTask,
+        };
+        p.X = 10;
+        p.Z = 10;
+        p.Record.Row.Gold = 0;
+        long nowMs = 50_000;
+
+        var loots = new Dictionary<string, LootRuntime>();
+        var lGrid = new SpatialGrid<LootRuntime>();
+        void AddLoot(LootRuntime l)
+        {
+            loots[l.Id] = l;
+            lGrid.Update(l.Id, l, l.X, l.Z);
+        }
+
+        // 1. In-range gold + own item + expired-protection item
+        AddLoot(new LootRuntime { Id = "l_g1", Kind = LootKind.Gold, GoldAmount = 120, Label = "120 碎银", X = 11, Z = 10, OwnerCharId = p.CharId, ProtectedUntilMs = nowMs + 10_000, ExpiresAtMs = nowMs + 60_000 });
+        AddLoot(new LootRuntime { Id = "l_i1", Kind = LootKind.Item, ItemId = ItemIds.HpPotionSmall, Quantity = 2, Rarity = ItemRarity.Common, Label = "金创药", X = 12, Z = 11, OwnerCharId = p.CharId, ProtectedUntilMs = nowMs + 10_000, ExpiresAtMs = nowMs + 60_000 });
+        AddLoot(new LootRuntime { Id = "l_i2", Kind = LootKind.Item, ItemId = ItemIds.MpPotionSmall, Quantity = 1, Rarity = ItemRarity.Common, Label = "回气丹", X = 13, Z = 10, OwnerCharId = "other_char", ProtectedUntilMs = nowMs - 1, ExpiresAtMs = nowMs + 60_000 });
+        // 2. Protected loot belonging to another player (must NOT be picked up)
+        AddLoot(new LootRuntime { Id = "l_prot", Kind = LootKind.Item, ItemId = ItemIds.EnhanceStone, Quantity = 1, Rarity = ItemRarity.Rare, Label = "强化石", X = 10.5, Z = 10.5, OwnerCharId = "other_char", ProtectedUntilMs = nowMs + 10_000, ExpiresAtMs = nowMs + 60_000 });
+        // 3. Out-of-range loot (>8m, must NOT be picked up)
+        AddLoot(new LootRuntime { Id = "l_far", Kind = LootKind.Gold, GoldAmount = 500, Label = "500 碎银", X = 25, Z = 10, OwnerCharId = p.CharId, ProtectedUntilMs = nowMs + 10_000, ExpiresAtMs = nowMs + 60_000 });
+
+        int picked = CombatAndAiSystem.PickupAllNearbyLoot(p, loots, lGrid, nowMs, 8.0);
+        Assert.Equal(3, picked);
+        Assert.Equal(120, p.Record.Row.Gold);
+        Assert.False(loots.ContainsKey("l_g1"));
+        Assert.False(loots.ContainsKey("l_i1"));
+        Assert.False(loots.ContainsKey("l_i2"));
+        Assert.True(loots.ContainsKey("l_prot"));
+        Assert.True(loots.ContainsKey("l_far"));
+
+        // 4. Full bag: gold is STILL picked up while unstackable item stays on ground
+        p.Record.Items.RemoveAll(i => i.EquippedSlot is null);
+        for (int i = 0; i < GameConstants.MaxInventorySlots; i++)
+        {
+            p.Record.Items.Add(new ItemInstance
+            {
+                Uid = $"fill_{i}",
+                ItemId = "blade_wp_lv1",
+                SlotType = ItemCategory.Weapon,
+                Quantity = 1,
+                Rarity = ItemRarity.Common,
+            });
+        }
+        AddLoot(new LootRuntime { Id = "l_g2", Kind = LootKind.Gold, GoldAmount = 80, Label = "80 碎银", X = 10, Z = 11, OwnerCharId = p.CharId, ProtectedUntilMs = nowMs + 10_000, ExpiresAtMs = nowMs + 60_000 });
+        AddLoot(new LootRuntime { Id = "l_full_item", Kind = LootKind.Item, ItemId = "blade_wp_lv1", Quantity = 1, Rarity = ItemRarity.Common, Label = "铁刀", X = 10, Z = 12, OwnerCharId = p.CharId, ProtectedUntilMs = nowMs + 10_000, ExpiresAtMs = nowMs + 60_000 });
+
+        int pickedFull = CombatAndAiSystem.PickupAllNearbyLoot(p, loots, lGrid, nowMs, 8.0);
+        Assert.Equal(1, pickedFull);
+        Assert.Equal(200, p.Record.Row.Gold);
+        Assert.False(loots.ContainsKey("l_g2"));
+        Assert.True(loots.ContainsKey("l_full_item"));
     }
 }

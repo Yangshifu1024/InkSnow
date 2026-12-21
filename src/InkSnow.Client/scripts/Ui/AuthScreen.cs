@@ -86,7 +86,7 @@ public sealed partial class AuthScreen : Control
         {
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
-            Texture = WuxiaTheme.LoadTextureDirect("res://assets/ui/login_bg.webp"),
+            Texture = IsoAssetRegistry.Shared.GetTexture("res://assets/ui/login_bg.webp"),
         };
         _bgRect.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_bgRect);
@@ -167,7 +167,7 @@ public sealed partial class AuthScreen : Control
 
     private void ShowLoginView()
     {
-        _bgRect.Texture = WuxiaTheme.LoadTextureDirect("res://assets/ui/login_bg.webp");
+        _bgRect.Texture = IsoAssetRegistry.Shared.GetTexture("res://assets/ui/login_bg.webp");
         ApplyScrim(true);
         _loginRoot.Visible = true;
         _stageRoot.Visible = false;
@@ -176,7 +176,7 @@ public sealed partial class AuthScreen : Control
 
     private void ShowStageView()
     {
-        _bgRect.Texture = WuxiaTheme.LoadTextureDirect("res://assets/ui/character_bg.webp");
+        _bgRect.Texture = IsoAssetRegistry.Shared.GetTexture("res://assets/ui/character_bg.webp");
         ApplyScrim(false);
         _loginRoot.Visible = false;
         _stageRoot.Visible = true;
@@ -190,7 +190,7 @@ public sealed partial class AuthScreen : Control
 
     private void EnterCreateMode()
     {
-        _bgRect.Texture = WuxiaTheme.LoadTextureDirect("res://assets/ui/character_bg.webp");
+        _bgRect.Texture = IsoAssetRegistry.Shared.GetTexture("res://assets/ui/character_bg.webp");
         ApplyScrim(false);
         _loginRoot.Visible = false;
         _stageRoot.Visible = false;

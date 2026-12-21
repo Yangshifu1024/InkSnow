@@ -247,46 +247,57 @@ public sealed partial class GameHud : Control
             if (inv is not null) _inviteLbl.Text = $"{inv.InviterName} 邀请你加入队伍";
         }).AddTo(_subs);
 
-        _session.OnNotice += (lvl, msg) =>
+        _session.OnNotice += HandleSessionNotice;
+        _session.OnCombatEvent += HandleSessionCombatEvent;
+        _session.OnChatMessage += HandleSessionChatMessage;
+    }
+
+    private void HandleSessionNotice(string lvl, string msg)
+    {
+        PushToast(lvl, msg);
+        if (msg.Contains("拾取")) AudioManager.Instance?.PlaySfx("loot.ogg");
+        else if (msg.Contains("购买") || msg.Contains("出售") || msg.Contains("购走")) AudioManager.Instance?.PlaySfx("trade.ogg");
+    }
+
+    private void HandleSessionCombatEvent(CombatEventDto ev)
+    {
+        var ts = DateTime.Now.ToString("HH:mm:ss");
+        var selfId = _session.Self.Value?.Id;
+        if (ev.Kind == CombatEventKind.Skill) AudioManager.Instance?.PlaySfx($"slash_{Random.Shared.Next(3)}.ogg");
+        else if (ev.Kind == CombatEventKind.Damage)
         {
-            PushToast(lvl, msg);
-            if (msg.Contains("拾取")) AudioManager.Instance?.PlaySfx("loot.ogg");
-            else if (msg.Contains("购买") || msg.Contains("出售") || msg.Contains("购走")) AudioManager.Instance?.PlaySfx("trade.ogg");
-        };
-        _session.OnCombatEvent += ev =>
+            AudioManager.Instance?.PlaySfx(ev.IsCrit ? "crit.ogg" : "hit.ogg");
+            var skName = !string.IsNullOrEmpty(ev.SkillId) && GameDataCatalog.Shared.Skills.TryGetValue(ev.SkillId, out var skDef) ? $"（{skDef.Name}）" : "";
+            if (ev.IsMiss)
+                _combatLogs.Add($"[{ts}] [闪] {(ev.TargetId == selfId ? "你闪避了攻击" : "攻击被闪避")}{skName}");
+            else if (ev.TargetId == selfId)
+                _combatLogs.Add($"[{ts}] [受] 承受 {ev.Amount} 点伤害{skName}");
+            else
+                _combatLogs.Add($"[{ts}] [{(ev.IsCrit ? "暴" : "攻")}] 造成 {ev.Amount} 点伤害{skName}");
+            if (_combatLogs.Count > 500) _combatLogs.RemoveAt(0);
+            if (_chatTab == "combat") _chatDirty = true;
+        }
+        else if (ev.Kind == CombatEventKind.Heal)
         {
-            var ts = DateTime.Now.ToString("HH:mm:ss");
-            var selfId = _session.Self.Value?.Id;
-            if (ev.Kind == CombatEventKind.Skill) AudioManager.Instance?.PlaySfx($"slash_{Random.Shared.Next(3)}.ogg");
-            else if (ev.Kind == CombatEventKind.Damage)
-            {
-                AudioManager.Instance?.PlaySfx(ev.IsCrit ? "crit.ogg" : "hit.ogg");
-                var skName = !string.IsNullOrEmpty(ev.SkillId) && GameDataCatalog.Shared.Skills.TryGetValue(ev.SkillId, out var skDef) ? $"（{skDef.Name}）" : "";
-                if (ev.IsMiss)
-                    _combatLogs.Add($"[{ts}] [闪] {(ev.TargetId == selfId ? "你闪避了攻击" : "攻击被闪避")}{skName}");
-                else if (ev.TargetId == selfId)
-                    _combatLogs.Add($"[{ts}] [受] 承受 {ev.Amount} 点伤害{skName}");
-                else
-                    _combatLogs.Add($"[{ts}] [{(ev.IsCrit ? "暴" : "攻")}] 造成 {ev.Amount} 点伤害{skName}");
-                if (_combatLogs.Count > 500) _combatLogs.RemoveAt(0);
-                if (_chatTab == "combat") _chatDirty = true;
-            }
-            else if (ev.Kind == CombatEventKind.Heal)
-            {
-                AudioManager.Instance?.PlaySfx("heal.ogg");
-                _combatLogs.Add($"[{ts}] [疗] 恢复 {ev.Amount} 点气血");
-                if (_combatLogs.Count > 500) _combatLogs.RemoveAt(0);
-                if (_chatTab == "combat") _chatDirty = true;
-            }
-            else if (ev.Kind == CombatEventKind.Death && !string.IsNullOrEmpty(ev.Label))
-            {
-                _combatLogs.Add($"[{ts}] [斩] 击败了 {ev.Label}");
-                if (_combatLogs.Count > 500) _combatLogs.RemoveAt(0);
-                if (_chatTab == "combat") _chatDirty = true;
-            }
-            else if (ev.Kind == CombatEventKind.Levelup) AudioManager.Instance?.PlaySfx("levelup.ogg");
-        };
-        _session.OnChatMessage += msg => { _chatHistory.Add(msg); if (_chatHistory.Count > 80) _chatHistory.RemoveAt(0); RefreshChat(); };
+            AudioManager.Instance?.PlaySfx("heal.ogg");
+            _combatLogs.Add($"[{ts}] [疗] 恢复 {ev.Amount} 点气血");
+            if (_combatLogs.Count > 500) _combatLogs.RemoveAt(0);
+            if (_chatTab == "combat") _chatDirty = true;
+        }
+        else if (ev.Kind == CombatEventKind.Death && !string.IsNullOrEmpty(ev.Label))
+        {
+            _combatLogs.Add($"[{ts}] [斩] 击败了 {ev.Label}");
+            if (_combatLogs.Count > 500) _combatLogs.RemoveAt(0);
+            if (_chatTab == "combat") _chatDirty = true;
+        }
+        else if (ev.Kind == CombatEventKind.Levelup) AudioManager.Instance?.PlaySfx("levelup.ogg");
+    }
+
+    private void HandleSessionChatMessage(ChatMessageDto msg)
+    {
+        _chatHistory.Add(msg);
+        if (_chatHistory.Count > 80) _chatHistory.RemoveAt(0);
+        RefreshChat();
     }
 
     public override void _Process(double delta)
@@ -341,6 +352,7 @@ public sealed partial class GameHud : Control
                     SetBarAnchor(_castFill, p);
                 }
                 else _castPanel.Visible = false;
+                if (_targetOuter.Visible) RefreshTarget();
             }
         }
     }
@@ -425,7 +437,7 @@ public sealed partial class GameHud : Control
         float ratio = max > 0 ? Math.Clamp(cur / (float)max, 0f, 1f) : 0f;
         SetBarAnchor(fill, ratio);
         lbl.Text = string.IsNullOrEmpty(prefix) ? $"{cur}/{max}" : $"{prefix} {cur}/{max}";
-        if (lastRatio < 0f || ratio >= lastRatio)
+        if (!IsInsideTree() || lastRatio < 0f || ratio >= lastRatio)
         {
             SetBarAnchor(trail, ratio);
         }
@@ -480,5 +492,11 @@ public sealed partial class GameHud : Control
         return pts;
     }
 
-    public override void _ExitTree() => _subs.Dispose();
+    public override void _ExitTree()
+    {
+        _session.OnNotice -= HandleSessionNotice;
+        _session.OnCombatEvent -= HandleSessionCombatEvent;
+        _session.OnChatMessage -= HandleSessionChatMessage;
+        _subs.Dispose();
+    }
 }

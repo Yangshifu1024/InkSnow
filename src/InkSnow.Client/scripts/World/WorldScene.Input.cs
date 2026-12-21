@@ -53,8 +53,13 @@ public sealed partial class WorldScene
     private void SendAttackNow(string targetType, string targetId, string skillId)
     {
         var self = _session.Self.Value;
-        if (self is not null && EntityLayer.Players.TryGetValue(self.Id, out var lp))
-            lp.SlashUntilSec = _nowSec + 0.45;
+        if (self is not null)
+        {
+            double? tx = null, tz = null;
+            if (targetType == "monster" && EntityLayer.Monsters.TryGetValue(targetId, out var tm)) { tx = tm.X; tz = tm.Z; }
+            else if (targetType == "player" && EntityLayer.Players.TryGetValue(targetId, out var tp)) { tx = tp.X; tz = tp.Z; }
+            EntityLayer.TriggerPlayerSlash(self.Id, _nowSec, tx, tz);
+        }
         if (GameDataCatalog.Shared.Skills.TryGetValue(skillId, out var sk))
             _pendingSkillCdUntil[skillId] = _nowSec + Math.Max(0.6, sk.CooldownSec + 0.06);
         _session.Send(PacketType.AttackRequest, new AttackRequestPacket
