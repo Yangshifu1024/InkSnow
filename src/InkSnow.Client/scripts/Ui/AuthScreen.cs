@@ -50,6 +50,9 @@ public sealed partial class AuthScreen : Control
 
     // Create controls
     private readonly Dictionary<string, Button> _sectBtns = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Button> _animBtns = new(StringComparer.Ordinal);
+    private readonly Button[] _tierBtns = new Button[6];
+    private Button _facRighteousBtn = null!, _facEvilBtn = null!;
     private Button _maleBtn = null!, _femaleBtn = null!;
     private Label _poemLbl = null!, _sectSummaryLbl = null!, _createErrLbl = null!;
     private LineEdit _newCharNameEdit = null!;

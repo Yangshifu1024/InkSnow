@@ -18,9 +18,9 @@ public sealed partial class GameHud
         var wrap = new Control { CustomMinimumSize = new Vector2(342, 118), MouseFilter = MouseFilterEnum.Ignore };
         vb.AddChild(wrap);
 
-        // Right Xuan-paper plate extending under portrait
+        // Right translucent pine-soot glass plate extending under portrait
         var plate = new PanelContainer { Position = new Vector2(44, 6), CustomMinimumSize = new Vector2(292, 0), MouseFilter = MouseFilterEnum.Stop };
-        var ps = WuxiaTheme.MakePaperPanelStyle(10, strongBorder: true);
+        var ps = (StyleBoxFlat)WuxiaTheme.MakeHudGlassPanelStyle(10, strongBorder: true).Duplicate();
         ps.ContentMarginLeft = 48; ps.ContentMarginRight = 14; ps.ContentMarginTop = 7; ps.ContentMarginBottom = 7;
         plate.AddThemeStyleboxOverride("panel", ps);
         wrap.AddChild(plate);
@@ -31,7 +31,7 @@ public sealed partial class GameHud
 
         var nameRow = new HBoxContainer();
         nameRow.AddThemeConstantOverride("separation", 6);
-        _selfNameLbl = WuxiaTheme.MakeTitleLabel("侠客", 15, Color.FromHtml("#241b12"));
+        _selfNameLbl = WuxiaTheme.MakeTitleLabel("侠客", 15, WuxiaTheme.TextLight);
         _selfTitleLbl = new Label { Text = "初涉江湖" };
         _selfTitleLbl.AddThemeFontSizeOverride("font_size", 10);
         _selfTitleLbl.AddThemeColorOverride("font_color", Colors.White);
@@ -43,15 +43,15 @@ public sealed partial class GameHud
         var metaRow = new HBoxContainer();
         _selfMetaLbl = new Label { Text = "断雪门 · 0转", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _selfMetaLbl.AddThemeFontSizeOverride("font_size", 10);
-        _selfMetaLbl.AddThemeColorOverride("font_color", Color.FromHtml("#5d4e3b"));
+        _selfMetaLbl.AddThemeColorOverride("font_color", WuxiaTheme.TextMuted);
         _selfGoldLbl = new Label { Text = "0 两" };
         _selfGoldLbl.AddThemeFontSizeOverride("font_size", 10);
-        _selfGoldLbl.AddThemeColorOverride("font_color", Color.FromHtml("#8a5b12"));
+        _selfGoldLbl.AddThemeColorOverride("font_color", WuxiaTheme.GoldSoft);
         metaRow.AddChild(_selfMetaLbl);
         metaRow.AddChild(_selfGoldLbl);
         info.AddChild(metaRow);
 
-        (_selfHpFill, _selfHpLbl) = AddAnchoredBar(info, Color.FromHtml("#c84333"), 16);
+        (_selfHpFill, _selfHpTrail, _selfHpLbl) = AddAnchoredBarWithTrail(info, Color.FromHtml("#c84333"), 16);
         (_selfMpFill, _selfMpLbl) = AddAnchoredBar(info, Color.FromHtml("#3a8fb0"), 14);
         (_selfRageFill, _selfRageLbl) = AddAnchoredBar(info, Color.FromHtml("#e07d24"), 13);
         (_selfExpFill, _selfExpLbl) = AddAnchoredBar(info, Color.FromHtml("#b8842d"), 13);
@@ -122,12 +122,13 @@ public sealed partial class GameHud
         vb.AddChild(pillRow);
 
         _partyHudCard = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(240, 0), MouseFilter = MouseFilterEnum.Stop };
-        _partyHudCard.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperPanelStyle(8));
+        _partyHudCard.AddThemeStyleboxOverride("panel", WuxiaTheme.MakeHudGlassPanelStyle(8));
         _partyHudList = new VBoxContainer();
         for (int i = 0; i < _partySlots.Length; i++)
         {
             var l = new Label { Visible = false };
             l.AddThemeFontSizeOverride("font_size", 11);
+            l.AddThemeColorOverride("font_color", WuxiaTheme.TextLight);
             _partySlots[i] = l;
             _partyHudList.AddChild(l);
         }
@@ -148,7 +149,7 @@ public sealed partial class GameHud
         var lRoller = new ColorRect { CustomMinimumSize = new Vector2(10, 0), Color = Color.FromHtml("#9d7942") };
         var rRoller = new ColorRect { CustomMinimumSize = new Vector2(10, 0), Color = Color.FromHtml("#9d7942") };
         _targetPanel = new PanelContainer { CustomMinimumSize = new Vector2(304, 0) };
-        _targetPanel.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperPanelStyle(4, strongBorder: true));
+        _targetPanel.AddThemeStyleboxOverride("panel", WuxiaTheme.MakeHudGlassPanelStyle(6, strongBorder: true));
         var tvb = new VBoxContainer();
         tvb.AddThemeConstantOverride("separation", 4);
         var th = new HBoxContainer();
@@ -157,16 +158,18 @@ public sealed partial class GameHud
         _targetSealLbl.AddThemeFontSizeOverride("font_size", 10);
         _targetSealLbl.AddThemeColorOverride("font_color", Colors.White);
         _targetSealLbl.AddThemeStyleboxOverride("normal", WuxiaTheme.MakePaperButtonStyle(WuxiaTheme.Celadon, WuxiaTheme.CeladonDeep, 1, 4));
-        _targetNameLbl = WuxiaTheme.MakeTitleLabel("", 13, Color.FromHtml("#241b12"));
+        _targetNameLbl = WuxiaTheme.MakeTitleLabel("", 13, WuxiaTheme.TextLight);
         _targetNameLbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _targetLvLbl = new Label { Text = "Lv.1" };
         _targetLvLbl.AddThemeFontSizeOverride("font_size", 11);
+        _targetLvLbl.AddThemeColorOverride("font_color", WuxiaTheme.GoldSoft);
         var clrBtn = new Button { Text = "✕", CustomMinimumSize = new Vector2(20, 20), TooltipText = "取消选中 (Esc)" };
         clrBtn.AddThemeFontSizeOverride("font_size", 9);
+        WuxiaTheme.StyleLacquerButton(clrBtn);
         clrBtn.Pressed += _world.ClearTargetAndActions;
         th.AddChild(_targetSealLbl); th.AddChild(_targetNameLbl); th.AddChild(_targetLvLbl); th.AddChild(clrBtn);
         tvb.AddChild(th);
-        (_targetHpFill, _targetHpLbl) = AddAnchoredBar(tvb, Color.FromHtml("#c84333"), 16);
+        (_targetHpFill, _targetHpTrail, _targetHpLbl) = AddAnchoredBarWithTrail(tvb, Color.FromHtml("#c84333"), 16);
         _targetPanel.AddChild(tvb);
         _targetOuter.AddChild(lRoller); _targetOuter.AddChild(_targetPanel); _targetOuter.AddChild(rRoller);
         anchor.AddChild(_targetOuter);
@@ -191,10 +194,11 @@ public sealed partial class GameHud
         anchor.AddChild(_targetThreatLbl);
 
         _castPanel = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(248, 0), MouseFilter = MouseFilterEnum.Ignore };
-        _castPanel.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperPanelStyle(12, strongBorder: true));
+        _castPanel.AddThemeStyleboxOverride("panel", WuxiaTheme.MakeHudGlassPanelStyle(12, strongBorder: true));
         var cvb = new VBoxContainer();
         _castLbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
         _castLbl.AddThemeFontSizeOverride("font_size", 11);
+        _castLbl.AddThemeColorOverride("font_color", WuxiaTheme.GoldSoft);
         var (cf, _) = AddAnchoredBar(cvb, WuxiaTheme.Gold, 8);
         _castFill = cf;
         cvb.AddChild(_castLbl);
@@ -221,13 +225,14 @@ public sealed partial class GameHud
         vb.AddChild(_minimap);
 
         _questCard = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(226, 0), MouseFilter = MouseFilterEnum.Stop };
-        _questCard.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperPanelStyle(8));
+        _questCard.AddThemeStyleboxOverride("panel", WuxiaTheme.MakeHudGlassPanelStyle(8));
         var qVb = new VBoxContainer();
         qVb.AddThemeConstantOverride("separation", 4);
         var qHead = new HBoxContainer();
-        qHead.AddChild(WuxiaTheme.MakeTitleLabel("江湖任务", 13));
+        qHead.AddChild(WuxiaTheme.MakeTitleLabel("江湖任务", 13, WuxiaTheme.GoldSoft));
         var qDet = new Button { Text = "详情(L)", SizeFlagsHorizontal = SizeFlags.ShrinkEnd };
         qDet.AddThemeFontSizeOverride("font_size", 10);
+        WuxiaTheme.StyleLacquerButton(qDet);
         qDet.Pressed += () => OpenModal(new QuestModal(_session, _world.NavigateToNpc));
         qHead.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         qHead.AddChild(qDet);
@@ -241,6 +246,7 @@ public sealed partial class GameHud
                 Btn = new Button { Alignment = HorizontalAlignment.Left, Visible = false },
             };
             slot.Btn.AddThemeFontSizeOverride("font_size", 11);
+            WuxiaTheme.StyleLacquerButton(slot.Btn);
             slot.Btn.Pressed += () => { if (!string.IsNullOrEmpty(slot.TargetNpcId)) _world.NavigateToNpc(slot.TargetNpcId); };
             _questSlots[i] = slot;
             _questTracker.AddChild(slot.Btn);
@@ -333,7 +339,7 @@ public sealed partial class GameHud
         if (s.Hp != _lastSelfHp || s.MaxHp != _lastSelfMaxHp)
         {
             _lastSelfHp = s.Hp; _lastSelfMaxHp = s.MaxHp;
-            SetBar(_selfHpFill, _selfHpLbl, s.Hp, s.MaxHp, "气血");
+            SetBarWithTrail(_selfHpFill, _selfHpTrail, _selfHpLbl, s.Hp, s.MaxHp, "气血", ref _lastSelfHpRatio);
         }
         if (s.Mp != _lastSelfMp || s.MaxMp != _lastSelfMaxMp)
         {
@@ -361,14 +367,14 @@ public sealed partial class GameHud
             _lastPkMode = s.PkMode;
             _pkBtn.Text = s.PkMode ? "PK中" : "和平";
             if (s.PkMode) WuxiaTheme.StyleDangerButton(_pkBtn);
-            else { _pkBtn.RemoveThemeStyleboxOverride("normal"); _pkBtn.RemoveThemeColorOverride("font_color"); }
+            else WuxiaTheme.StyleLacquerButton(_pkBtn);
         }
         if (!_deathOverlayInit || s.AutoSettings.Enabled != _lastAutoEnabled)
         {
             _lastAutoEnabled = s.AutoSettings.Enabled;
             _autoHuntBtn.Text = s.AutoSettings.Enabled ? "挂机中" : "挂机";
             if (s.AutoSettings.Enabled) WuxiaTheme.StyleGoldButton(_autoHuntBtn);
-            else { _autoHuntBtn.RemoveThemeStyleboxOverride("normal"); _autoHuntBtn.RemoveThemeColorOverride("font_color"); }
+            else WuxiaTheme.StyleLacquerButton(_autoHuntBtn);
         }
         bool isDead = s.Hp <= 0;
         if (!_deathOverlayInit || isDead != _lastIsDead)
@@ -460,12 +466,14 @@ public sealed partial class GameHud
         if (st.Value.Kind == "monster" && _world.EntityLayer.Monsters.TryGetValue(st.Value.Id, out var m))
         {
             _targetOuter.Visible = true;
+            var sealKey = m.IsBoss ? "boss" : m.IsAggressive ? "aggro" : "passive";
             _targetSealLbl.Text = m.IsBoss ? "首领" : m.IsAggressive ? "主动" : "被动";
+            ApplyTargetSealColor(sealKey);
             _targetNameLbl.Text = m.DisplayName;
             var tpl = GameDataCatalog.Shared.Monsters.GetValueOrDefault(m.TemplateId);
             int mLv = tpl?.Level ?? 1;
             _targetLvLbl.Text = $"Lv.{mLv}";
-            SetBar(_targetHpFill, _targetHpLbl, m.Hp, m.MaxHp, "气血");
+            SetBarWithTrail(_targetHpFill, _targetHpTrail, _targetHpLbl, m.Hp, m.MaxHp, "气血", ref _lastTargetHpRatio);
             int delta = mLv - selfLv;
             if (delta > 5) { _targetThreatLbl.Text = $"境界压制（高出 {delta} 级）· 命中骤降且无经验掉落"; _targetThreatLbl.Visible = true; }
             else if (delta < -5) { _targetThreatLbl.Text = $"等级过低（低出 {Math.Abs(delta)} 级）· 击杀无经验与掉落"; _targetThreatLbl.Visible = true; }
@@ -474,21 +482,38 @@ public sealed partial class GameHud
         {
             _targetOuter.Visible = true;
             _targetSealLbl.Text = "江湖";
+            ApplyTargetSealColor("npc");
             _targetNameLbl.Text = $"{n.Def.Name} ({n.Def.Title})";
             _targetLvLbl.Text = "NPC";
-            SetBar(_targetHpFill, _targetHpLbl, 1, 1, "气血");
+            SetBarWithTrail(_targetHpFill, _targetHpTrail, _targetHpLbl, 1, 1, "气血", ref _lastTargetHpRatio);
         }
         else if (st.Value.Kind == "player" && _world.EntityLayer.Players.TryGetValue(st.Value.Id, out var p))
         {
             _targetOuter.Visible = true;
             _targetSealLbl.Text = "侠客";
+            ApplyTargetSealColor("player");
             _targetNameLbl.Text = p.DisplayName;
             _targetLvLbl.Text = "";
-            SetBar(_targetHpFill, _targetHpLbl, 1, 1, "气血");
+            SetBarWithTrail(_targetHpFill, _targetHpTrail, _targetHpLbl, 1, 1, "气血", ref _lastTargetHpRatio);
             _targetPlayerCharId = p.CharId;
             _targetPlayerName = p.DisplayName;
             _targetActions.Visible = true;
         }
         else _targetOuter.Visible = false;
+    }
+
+    private void ApplyTargetSealColor(string sealKey)
+    {
+        if (sealKey == _lastTargetSealKey) return;
+        _lastTargetSealKey = sealKey;
+        var (bg, border) = sealKey switch
+        {
+            "boss" => (WuxiaTheme.Brass, WuxiaTheme.GoldSoft),
+            "aggro" => (WuxiaTheme.Vermilion, WuxiaTheme.VermilionBright),
+            "passive" => (Color.FromHtml("#9d7921"), WuxiaTheme.GoldSoft),
+            "player" => (WuxiaTheme.Azure, Color.FromHtml("#7dd3fc")),
+            _ => (WuxiaTheme.Celadon, WuxiaTheme.CeladonSoft),
+        };
+        _targetSealLbl.AddThemeStyleboxOverride("normal", WuxiaTheme.MakePaperButtonStyle(bg, border, 1, 4));
     }
 }

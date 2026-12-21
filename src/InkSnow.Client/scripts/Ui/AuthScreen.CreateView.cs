@@ -121,18 +121,17 @@ public sealed partial class AuthScreen
             tb.AddThemeFontSizeOverride("font_size", 11);
             WuxiaTheme.StyleLacquerButton(tb);
             tb.Pressed += () => { _previewTier = tier; RefreshCreateUi(); };
+            _tierBtns[t] = tb;
             tbh.AddChild(tb);
         }
         tbh.AddChild(new VSeparator());
-        var rBtn = new Button { Text = "青云" };
-        var eBtn = new Button { Text = "赤霄" };
-        rBtn.AddThemeFontSizeOverride("font_size", 11);
-        eBtn.AddThemeFontSizeOverride("font_size", 11);
-        WuxiaTheme.StylePrimaryButton(rBtn, WuxiaTheme.Azure);
-        WuxiaTheme.StylePrimaryButton(eBtn, WuxiaTheme.Vermilion);
-        rBtn.Pressed += () => { _previewFaction = "righteous"; if (_previewTier == 0) _previewTier = 1; RefreshCreateUi(); };
-        eBtn.Pressed += () => { _previewFaction = "evil"; if (_previewTier == 0) _previewTier = 1; RefreshCreateUi(); };
-        tbh.AddChild(rBtn); tbh.AddChild(eBtn);
+        _facRighteousBtn = new Button { Text = "青云" };
+        _facEvilBtn = new Button { Text = "赤霄" };
+        _facRighteousBtn.AddThemeFontSizeOverride("font_size", 11);
+        _facEvilBtn.AddThemeFontSizeOverride("font_size", 11);
+        _facRighteousBtn.Pressed += () => { _previewFaction = "righteous"; if (_previewTier == 0) _previewTier = 1; RefreshCreateUi(); };
+        _facEvilBtn.Pressed += () => { _previewFaction = "evil"; if (_previewTier == 0) _previewTier = 1; RefreshCreateUi(); };
+        tbh.AddChild(_facRighteousBtn); tbh.AddChild(_facEvilBtn);
         tierBar.AddChild(tbh);
         barRow.AddChild(tierBar);
 
@@ -177,10 +176,18 @@ public sealed partial class AuthScreen
         fh.AddThemeConstantOverride("separation", 10);
         _newCharNameEdit = new LineEdit { PlaceholderText = "输入侠客名号（2–10 位）", SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 40) };
         _newCharNameEdit.TextSubmitted += _ => SubmitCreateCharacterAsync();
+        var randBtn = new Button { Text = "随机名号", CustomMinimumSize = new Vector2(92, 40) };
+        WuxiaTheme.StyleLacquerButton(randBtn);
+        randBtn.Pressed += () =>
+        {
+            string[] surnames = ["沈", "苏", "叶", "顾", "林", "陆", "楚", "白", "江", "谢", "温", "秦"];
+            string[] names = ["听雪", "青崖", "流云", "孤舟", "问剑", "惊鸿", "清风", "墨白", "疏影", "寒梅", "长风", "知秋"];
+            _newCharNameEdit.Text = surnames[Random.Shared.Next(surnames.Length)] + names[Random.Shared.Next(names.Length)];
+        };
         _doCreateBtn = new Button { Text = "确认拜入「断雪门」", CustomMinimumSize = new Vector2(200, 40) };
         WuxiaTheme.StylePrimaryButton(_doCreateBtn, WuxiaTheme.Vermilion);
         _doCreateBtn.Pressed += SubmitCreateCharacterAsync;
-        fh.AddChild(_newCharNameEdit); fh.AddChild(_doCreateBtn);
+        fh.AddChild(_newCharNameEdit); fh.AddChild(randBtn); fh.AddChild(_doCreateBtn);
         formBar.AddChild(fh);
         rvb.AddChild(formBar);
     }
@@ -202,6 +209,22 @@ public sealed partial class AuthScreen
         }
         if (_selectedGender == "male") { WuxiaTheme.StylePrimaryButton(_maleBtn, WuxiaTheme.Vermilion); _femaleBtn.RemoveThemeStyleboxOverride("normal"); }
         else { WuxiaTheme.StylePrimaryButton(_femaleBtn, WuxiaTheme.Vermilion); _maleBtn.RemoveThemeStyleboxOverride("normal"); }
+
+        for (int t = 0; t < _tierBtns.Length; t++)
+        {
+            if (t == _previewTier) WuxiaTheme.StyleGoldButton(_tierBtns[t]);
+            else WuxiaTheme.StyleLacquerButton(_tierBtns[t]);
+        }
+        if (_previewFaction == "righteous")
+        {
+            WuxiaTheme.StylePrimaryButton(_facRighteousBtn, WuxiaTheme.Azure);
+            WuxiaTheme.StyleLacquerButton(_facEvilBtn);
+        }
+        else
+        {
+            WuxiaTheme.StylePrimaryButton(_facEvilBtn, WuxiaTheme.Vermilion);
+            WuxiaTheme.StyleLacquerButton(_facRighteousBtn);
+        }
 
         _poemLbl.Text = sectCfg is not null ? string.Join("  ", sectCfg.Poem) : "";
         _sectSummaryLbl.Text = sectCfg?.Summary ?? "";

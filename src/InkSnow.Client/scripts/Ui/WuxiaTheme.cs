@@ -88,6 +88,20 @@ public static class WuxiaTheme
         theme.SetStylebox("hover", "Button", MakePaperButtonStyle(PaperMid, Gold, 1, 6));
         theme.SetStylebox("pressed", "Button", MakePaperButtonStyle(Celadon, CeladonDeep, 1, 6));
         theme.SetStylebox("disabled", "Button", MakePaperButtonStyle(new Color(PaperDeep, 0.55f), new Color(Bamboo, 0.3f), 1, 6));
+        theme.SetStylebox("focus", "Button", new StyleBoxEmpty());
+
+        // 国风细窄竹木滚动条
+        var scrollBg = MakeScrollBarStyle(new Color(PaperDeep, 0.35f), 4, 3);
+        var grabber = MakeScrollBarStyle(new Color(Bamboo, 0.58f), 4, 3);
+        var grabberHover = MakeScrollBarStyle(new Color(Gold, 0.85f), 4, 3);
+        var grabberPress = MakeScrollBarStyle(Brass, 4, 3);
+        foreach (var sbType in new[] { "VScrollBar", "HScrollBar" })
+        {
+            theme.SetStylebox("scroll", sbType, scrollBg);
+            theme.SetStylebox("grabber", sbType, grabber);
+            theme.SetStylebox("grabber_highlight", sbType, grabberHover);
+            theme.SetStylebox("grabber_pressed", sbType, grabberPress);
+        }
 
         var inputStyle = MakePaperButtonStyle(new Color(1, 0.99f, 0.96f, 0.96f), new Color(Bamboo, 0.55f), 1, 6);
         inputStyle.ContentMarginLeft = 10;
@@ -139,6 +153,45 @@ public static class WuxiaTheme
         };
         sb.SetBorderWidthAll(strongBorder ? 2 : 1);
         sb.SetCornerRadiusAll(radius);
+        return sb;
+    }
+
+    private static StyleBoxFlat MakeScrollBarStyle(Color bg, int thickness, int radius)
+    {
+        var sb = new StyleBoxFlat
+        {
+            BgColor = bg,
+            ContentMarginLeft = thickness,
+            ContentMarginRight = thickness,
+            ContentMarginTop = thickness,
+            ContentMarginBottom = thickness,
+        };
+        sb.SetCornerRadiusAll(radius);
+        return sb;
+    }
+
+    private static readonly Dictionary<(int Radius, bool Strong), StyleBoxFlat> HudGlassCache = new();
+
+    /// <summary>通透松烟墨玻璃 HUD 底座样式：降低大面积色块遮挡，突出 2.5D 地图视野。</summary>
+    public static StyleBoxFlat MakeHudGlassPanelStyle(int radius = 10, bool strongBorder = false)
+    {
+        var key = (radius, strongBorder);
+        if (HudGlassCache.TryGetValue(key, out var cached)) return cached;
+        var sb = new StyleBoxFlat
+        {
+            BgColor = new Color(0.055f, 0.08f, 0.098f, 0.72f),
+            BorderColor = new Color(Gold, strongBorder ? 0.62f : 0.36f),
+            ShadowColor = new Color(0f, 0f, 0f, 0.38f),
+            ShadowSize = 8,
+            ShadowOffset = new Vector2(0, 3),
+            ContentMarginLeft = 10,
+            ContentMarginRight = 10,
+            ContentMarginTop = 8,
+            ContentMarginBottom = 8,
+        };
+        sb.SetBorderWidthAll(1);
+        sb.SetCornerRadiusAll(radius);
+        HudGlassCache[key] = sb;
         return sb;
     }
 

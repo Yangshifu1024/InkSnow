@@ -23,7 +23,10 @@ public sealed partial class GameHud : Control
 
     private Label _selfNameLbl = null!, _selfTitleLbl = null!, _selfMetaLbl = null!, _selfGoldLbl = null!, _selfLvLbl = null!;
     private Label _selfHpLbl = null!, _selfMpLbl = null!, _selfRageLbl = null!, _selfExpLbl = null!;
-    private Control _selfHpFill = null!, _selfMpFill = null!, _selfRageFill = null!, _selfExpFill = null!;
+    private Control _selfHpFill = null!, _selfHpTrail = null!, _selfMpFill = null!, _selfRageFill = null!, _selfExpFill = null!;
+    private float _lastSelfHpRatio = -1f, _lastTargetHpRatio = -1f;
+    private readonly Dictionary<string, Button> _chatTabBtns = new(StringComparer.Ordinal);
+    private string? _lastTargetSealKey;
     private TextureRect _selfPortrait = null!;
     private RageArcNode _rageArc = null!;
     private Button _pkBtn = null!, _autoHuntBtn = null!;
@@ -31,7 +34,7 @@ public sealed partial class GameHud : Control
     private PanelContainer _targetPanel = null!;
     private HBoxContainer _targetOuter = null!;
     private Label _targetSealLbl = null!, _targetNameLbl = null!, _targetLvLbl = null!, _targetHpLbl = null!;
-    private Control _targetHpFill = null!;
+    private Control _targetHpFill = null!, _targetHpTrail = null!;
     private Label _targetThreatLbl = null!;
     private HBoxContainer _targetActions = null!;
 
@@ -277,17 +280,29 @@ public sealed partial class GameHud : Control
     private void PushToast(string level, string message)
     {
         var isErr = level == "error";
-        var style = isErr
-            ? (_toastErrorStyle ??= WuxiaTheme.MakePaperButtonStyle(Color.FromHtml("#fbe4e0"), WuxiaTheme.Vermilion, 1, 8))
-            : (_toastInfoStyle ??= WuxiaTheme.MakePaperButtonStyle(Color.FromHtml("#faf3e2"), WuxiaTheme.Bamboo, 1, 8));
-        var p = new PanelContainer();
-        p.AddThemeStyleboxOverride("panel", style);
+        _toastErrorStyle ??= WuxiaTheme.MakePaperButtonStyle(new Color(0.24f, 0.08f, 0.07f, 0.86f), WuxiaTheme.VermilionBright, 1, 8);
+        _toastInfoStyle ??= WuxiaTheme.MakePaperButtonStyle(new Color(0.06f, 0.09f, 0.11f, 0.84f), new Color(WuxiaTheme.Gold, 0.65f), 1, 8);
+        while (_toastBox.GetChildCount() >= 4)
+            _toastBox.GetChild(0).QueueFree();
+
+        var p = new PanelContainer { Modulate = new Color(1f, 1f, 1f, 0f) };
+        p.AddThemeStyleboxOverride("panel", isErr ? _toastErrorStyle : _toastInfoStyle);
         var l = new Label { Text = message };
-        l.AddThemeColorOverride("font_color", isErr ? Color.FromHtml("#8f2217") : Color.FromHtml("#2d2217"));
+        l.AddThemeColorOverride("font_color", isErr ? Color.FromHtml("#ffd4ce") : WuxiaTheme.TextLight);
         l.AddThemeFontSizeOverride("font_size", 12);
         p.AddChild(l);
         _toastBox.AddChild(p);
-        GetTree().CreateTimer(3.5).Timeout += () => { if (IsInstanceValid(p)) p.QueueFree(); };
+
+        var enterTw = CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        enterTw.TweenProperty(p, "modulate:a", 1f, 0.14);
+
+        GetTree().CreateTimer(3.2).Timeout += () =>
+        {
+            if (!IsInstanceValid(p)) return;
+            var exitTw = CreateTween();
+            exitTw.TweenProperty(p, "modulate:a", 0f, 0.24);
+            exitTw.TweenCallback(Callable.From(() => { if (IsInstanceValid(p)) p.QueueFree(); }));
+        };
     }
 
     private void OpenModal(WuxiaModalBase modal)
@@ -297,6 +312,50 @@ public sealed partial class GameHud : Control
         _activeModal = modal;
         modal.OnClosed += () => { if (_activeModal == modal) _activeModal = null; };
         _modalHost.AddChild(modal);
+    }
+
+    private static (Control Fill, Control Trail, Label Lbl) AddAnchoredBarWithTrail(Control parent, Color color, int h)
+    {
+        var bg = new ColorRect { CustomMinimumSize = new Vector2(0, h), Color = new Color(0.10f, 0.08f, 0.06f, 0.72f), ClipContents = true };
+        var trail = new ColorRect { Color = new Color(1f, 0.88f, 0.62f, 0.62f) };
+        trail.SetAnchorsPreset(LayoutPreset.LeftWide);
+        trail.AnchorRight = 1f;
+        trail.OffsetLeft = trail.OffsetRight = trail.OffsetTop = trail.OffsetBottom = 0;
+        bg.AddChild(trail);
+        var fill = new ColorRect { Color = color };
+        fill.SetAnchorsPreset(LayoutPreset.LeftWide);
+        fill.AnchorRight = 1f;
+        fill.OffsetLeft = fill.OffsetRight = fill.OffsetTop = fill.OffsetBottom = 0;
+        bg.AddChild(fill);
+        var lbl = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        lbl.SetAnchorsPreset(LayoutPreset.FullRect);
+        lbl.AddThemeFontOverride("font", WuxiaTheme.CreateChineseFont(true));
+        lbl.AddThemeFontSizeOverride("font_size", Math.Max(10, h - 3));
+        lbl.AddThemeColorOverride("font_color", Color.FromHtml("#fffaf0"));
+        lbl.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.9f));
+        lbl.AddThemeConstantOverride("shadow_offset_y", 1);
+        lbl.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.65f));
+        lbl.AddThemeConstantOverride("outline_size", 1);
+        bg.AddChild(lbl);
+        parent.AddChild(bg);
+        return (fill, trail, lbl);
+    }
+
+    private void SetBarWithTrail(Control fill, Control trail, Label lbl, long cur, long max, string prefix, ref float lastRatio)
+    {
+        float ratio = max > 0 ? Math.Clamp(cur / (float)max, 0f, 1f) : 0f;
+        SetBarAnchor(fill, ratio);
+        lbl.Text = string.IsNullOrEmpty(prefix) ? $"{cur}/{max}" : $"{prefix} {cur}/{max}";
+        if (lastRatio < 0f || ratio >= lastRatio)
+        {
+            SetBarAnchor(trail, ratio);
+        }
+        else
+        {
+            var tw = CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            tw.TweenProperty(trail, "anchor_right", ratio, 0.36);
+        }
+        lastRatio = ratio;
     }
 
     private static (Control Fill, Label Lbl) AddAnchoredBar(Control parent, Color color, int h)

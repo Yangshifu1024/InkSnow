@@ -12,6 +12,16 @@ public sealed partial class QuestModal : WuxiaModalBase
     private readonly GameClientSession _session;
     private readonly Action<string> _onNavigateNpc;
     private VBoxContainer _list = null!;
+    private string? _confirmAbandonId;
+
+    private static string StatusToCn(QuestStatus st) => st switch
+    {
+        QuestStatus.Available => "可接取",
+        QuestStatus.Active => "进行中",
+        QuestStatus.Ready => "可交付",
+        QuestStatus.Completed => "已完结",
+        _ => "进行中",
+    };
 
     public QuestModal(GameClientSession session, Action<string> onNavigateNpc)
         : base("江湖任务卷宗", "任", new Vector2(680, 480))
@@ -48,7 +58,8 @@ public sealed partial class QuestModal : WuxiaModalBase
             card.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperButtonStyle(WuxiaTheme.PaperBg, qp.Status == QuestStatus.Ready ? WuxiaTheme.Gold : WuxiaTheme.Bamboo, 1, 8));
             var vb = new VBoxContainer();
             var h = new HBoxContainer();
-            h.AddChild(WuxiaTheme.MakeTitleLabel($"[{def.Code}] {def.Title} ({qp.Status})", 15));
+            h.AddThemeConstantOverride("separation", 6);
+            h.AddChild(WuxiaTheme.MakeTitleLabel($"[{def.Code}] {def.Title} [{StatusToCn(qp.Status)}]", 15));
             if (qp.Status is QuestStatus.Active or QuestStatus.Ready)
             {
                 var navNpc = qp.Status == QuestStatus.Ready ? def.TurnInNpcId : def.GiverNpcId;
@@ -56,9 +67,22 @@ public sealed partial class QuestModal : WuxiaModalBase
                 WuxiaTheme.StylePrimaryButton(navBtn);
                 navBtn.Pressed += () => { _onNavigateNpc(navNpc); CloseModal(); };
                 h.AddChild(navBtn);
-                var abBtn = new Button { Text = "放弃" };
-                abBtn.Pressed += () => _session.Send(PacketType.AbandonQuest, new StringIdPacket { Id = qp.QuestId });
+                bool confirming = _confirmAbandonId == qp.QuestId;
+                var abBtn = new Button { Text = confirming ? "确认放弃" : "放弃" };
+                if (confirming) WuxiaTheme.StyleDangerButton(abBtn);
+                abBtn.Pressed += () =>
+                {
+                    if (!confirming) { _confirmAbandonId = qp.QuestId; Refresh(); return; }
+                    _confirmAbandonId = null;
+                    _session.Send(PacketType.AbandonQuest, new StringIdPacket { Id = qp.QuestId });
+                };
                 h.AddChild(abBtn);
+                if (confirming)
+                {
+                    var cancelBtn = new Button { Text = "取消" };
+                    cancelBtn.Pressed += () => { _confirmAbandonId = null; Refresh(); };
+                    h.AddChild(cancelBtn);
+                }
             }
             vb.AddChild(h);
             var objText = string.Join("；", def.Objectives.Select((o, idx) => $"{o.Label} ({qp.Progress.GetValueOrDefault(idx.ToString())}/{o.Required})"));
@@ -78,6 +102,7 @@ public sealed partial class WorldMapModal : WuxiaModalBase
     private TextureRect _atlasImg = null!;
     private GridContainer _mapGrid = null!;
     private Label _mapInfoLbl = null!;
+    private Button _zoneBtn = null!, _worldBtn = null!;
 
     private sealed partial class ZoneMapCanvas : Control
     {
@@ -152,12 +177,13 @@ public sealed partial class WorldMapModal : WuxiaModalBase
     public override void _Ready()
     {
         var bar = new HBoxContainer();
-        var zoneBtn = new Button { Text = "当前区域舆图" };
-        var worldBtn = new Button { Text = "九州世界总图" };
-        zoneBtn.Pressed += () => { _showWorldAtlas = false; Refresh(); };
-        worldBtn.Pressed += () => { _showWorldAtlas = true; Refresh(); };
-        bar.AddChild(zoneBtn);
-        bar.AddChild(worldBtn);
+        bar.AddThemeConstantOverride("separation", 6);
+        _zoneBtn = new Button { Text = "当前区域舆图" };
+        _worldBtn = new Button { Text = "九州世界总图" };
+        _zoneBtn.Pressed += () => { _showWorldAtlas = false; Refresh(); };
+        _worldBtn.Pressed += () => { _showWorldAtlas = true; Refresh(); };
+        bar.AddChild(_zoneBtn);
+        bar.AddChild(_worldBtn);
         _mapInfoLbl = new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right };
         _mapInfoLbl.AddThemeColorOverride("font_color", WuxiaTheme.Ink);
         bar.AddChild(_mapInfoLbl);
@@ -200,6 +226,18 @@ public sealed partial class WorldMapModal : WuxiaModalBase
         _mapInfoLbl.Text = curCfg is not null ? $"当前：{curCfg.Name}（Lv.{curCfg.RecommendedLevelMin}-{curCfg.RecommendedLevelMax}）· 点击地图自动寻路" : curId;
         _zoneCanvas.Visible = !_showWorldAtlas;
         _atlasImg.Visible = _showWorldAtlas;
+        if (!_showWorldAtlas)
+        {
+            WuxiaTheme.StylePrimaryButton(_zoneBtn);
+            _worldBtn.RemoveThemeStyleboxOverride("normal");
+            _worldBtn.RemoveThemeColorOverride("font_color");
+        }
+        else
+        {
+            WuxiaTheme.StylePrimaryButton(_worldBtn);
+            _zoneBtn.RemoveThemeStyleboxOverride("normal");
+            _zoneBtn.RemoveThemeColorOverride("font_color");
+        }
         _zoneCanvas.MapId = curId;
         _zoneCanvas.SelfX = _session.Self.Value?.X ?? 0;
         _zoneCanvas.SelfZ = _session.Self.Value?.Z ?? 0;

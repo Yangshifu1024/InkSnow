@@ -35,7 +35,42 @@ public sealed partial class SkillsModal : WuxiaModalBase
             var card = new PanelContainer();
             card.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperButtonStyle(unlocked ? WuxiaTheme.PaperBg : WuxiaTheme.PaperDeep, unlocked ? WuxiaTheme.Celadon : WuxiaTheme.Bamboo, 1, 8));
             var vb = new VBoxContainer();
-            vb.AddChild(WuxiaTheme.MakeTitleLabel($"[{sk.Hotkey}] {sk.Name}  {(unlocked ? "已习得" : $"Lv.{sk.UnlockLevel}/{sk.RequiredJobTier}转解锁")}", 15, unlocked ? WuxiaTheme.Ink : WuxiaTheme.InkMuted));
+            var h = new HBoxContainer();
+            h.AddThemeConstantOverride("separation", 6);
+            var tLbl = WuxiaTheme.MakeTitleLabel($"[{sk.Hotkey}] {sk.Name}  {(unlocked ? "已习得" : $"Lv.{sk.UnlockLevel}/{sk.RequiredJobTier}转解锁")}", 15, unlocked ? WuxiaTheme.Ink : WuxiaTheme.InkMuted);
+            tLbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            h.AddChild(tLbl);
+            if (unlocked && !sk.IsToggle && !sk.IsBurst)
+            {
+                var eqHint = new Label { Text = "装配:" };
+                eqHint.AddThemeFontSizeOverride("font_size", 11);
+                eqHint.AddThemeColorOverride("font_color", WuxiaTheme.InkMuted);
+                h.AddChild(eqHint);
+                for (int slotIdx = 0; slotIdx < 5; slotIdx++)
+                {
+                    int capIdx = slotIdx;
+                    bool equippedHere = slotIdx < s.Hotbar.Slots.Count && s.Hotbar.Slots[slotIdx] == sk.Id;
+                    var sBtn = new Button { Text = (slotIdx + 1).ToString(), CustomMinimumSize = new Vector2(28, 24) };
+                    sBtn.AddThemeFontSizeOverride("font_size", 11);
+                    if (equippedHere) WuxiaTheme.StylePrimaryButton(sBtn, WuxiaTheme.Celadon);
+                    sBtn.Pressed += () =>
+                    {
+                        var curHb = _session.Self.Value?.Hotbar;
+                        if (curHb is null) return;
+                        var nextSlots = new List<string?>(curHb.Slots);
+                        while (nextSlots.Count < 5) nextSlots.Add(string.Empty);
+                        nextSlots[capIdx] = sk.Id;
+                        _session.Send(PacketType.UpdateHotbar, new InkSnow.Shared.Domain.HotbarConfig
+                        {
+                            Slots = nextSlots,
+                            HpPotionItemId = curHb.HpPotionItemId,
+                            MpPotionItemId = curHb.MpPotionItemId,
+                        });
+                    };
+                    h.AddChild(sBtn);
+                }
+            }
+            vb.AddChild(h);
             vb.AddChild(new Label { Text = $"{sk.Description}\n耗蓝: {sk.MpCost}  冷却: {sk.CooldownSec}s  射程: {sk.Range}m  倍率: {sk.Multiplier * 100:F0}%", AutowrapMode = TextServer.AutowrapMode.Word });
             card.AddChild(vb);
             _list.AddChild(card);
@@ -48,17 +83,41 @@ public sealed partial class QigongModal : WuxiaModalBase
     private readonly GameClientSession _session;
     private Label _ptsLbl = null!;
     private GridContainer _grid = null!;
+    private Button _resetBtn = null!, _resetCancelBtn = null!;
+    private bool _confirmReset;
     public QigongModal(GameClientSession session) : base("内功心法 · 十二气功", "气", new Vector2(760, 520)) => _session = session;
 
     public override void _Ready()
     {
         var top = new HBoxContainer();
+        top.AddThemeConstantOverride("separation", 6);
         _ptsLbl = new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        var resetBtn = new Button { Text = "洗点重置" };
-        WuxiaTheme.StyleDangerButton(resetBtn);
-        resetBtn.Pressed += () => _session.SendEmpty(PacketType.ResetQigong);
+        _resetBtn = new Button { Text = "洗点重置" };
+        WuxiaTheme.StyleDangerButton(_resetBtn);
+        _resetBtn.Pressed += () =>
+        {
+            if (!_confirmReset)
+            {
+                _confirmReset = true;
+                _resetBtn.Text = "确认洗点";
+                _resetCancelBtn.Visible = true;
+                return;
+            }
+            _confirmReset = false;
+            _resetBtn.Text = "洗点重置";
+            _resetCancelBtn.Visible = false;
+            _session.SendEmpty(PacketType.ResetQigong);
+        };
+        _resetCancelBtn = new Button { Text = "取消", Visible = false };
+        _resetCancelBtn.Pressed += () =>
+        {
+            _confirmReset = false;
+            _resetBtn.Text = "洗点重置";
+            _resetCancelBtn.Visible = false;
+        };
         top.AddChild(_ptsLbl);
-        top.AddChild(resetBtn);
+        top.AddChild(_resetBtn);
+        top.AddChild(_resetCancelBtn);
         Body.AddChild(top);
 
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -110,6 +169,7 @@ public sealed partial class ParagonModal : WuxiaModalBase
     private readonly GameClientSession _session;
     private Label _ptsLbl = null!;
     private VBoxContainer _nodes = null!;
+    private readonly Button[] _tierBtns = new Button[5];
     private int _selectedTier = 1;
     public ParagonModal(GameClientSession session) : base("无极雪境 · 巅峰星盘", "巅", new Vector2(620, 440), darkLacquer: true) => _session = session;
 
@@ -123,12 +183,16 @@ public sealed partial class ParagonModal : WuxiaModalBase
 
         Body.AddChild(new HSeparator());
         var realmRow = new HBoxContainer();
-        realmRow.AddChild(new Label { Text = "挑战无极雪境层数：" });
+        realmRow.AddThemeConstantOverride("separation", 6);
+        var tierLbl = new Label { Text = "挑战无极雪境层数：" };
+        tierLbl.AddThemeColorOverride("font_color", WuxiaTheme.TextLight);
+        realmRow.AddChild(tierLbl);
         for (int t = 1; t <= 5; t++)
         {
             int tier = t;
-            var tb = new Button { Text = $"T{t}" };
+            var tb = new Button { Text = $"T{t}", CustomMinimumSize = new Vector2(36, 28) };
             tb.Pressed += () => { _selectedTier = tier; Refresh(); };
+            _tierBtns[t - 1] = tb;
             realmRow.AddChild(tb);
         }
         var enterBtn = new Button { Text = "前往雪境" };
@@ -148,6 +212,11 @@ public sealed partial class ParagonModal : WuxiaModalBase
         var s = _session.Self.Value;
         if (s is null) return;
         _ptsLbl.Text = $"巅峰等级：{s.ParagonLevel}   可用星盘点：{s.ParagonPoints}   当前选择层数：T{_selectedTier}";
+        for (int i = 0; i < _tierBtns.Length; i++)
+        {
+            if (i + 1 == _selectedTier) WuxiaTheme.StyleGoldButton(_tierBtns[i]);
+            else WuxiaTheme.StyleLacquerButton(_tierBtns[i]);
+        }
         foreach (var c in _nodes.GetChildren()) c.QueueFree();
         foreach (var (key, label, desc, val) in new[]
         {

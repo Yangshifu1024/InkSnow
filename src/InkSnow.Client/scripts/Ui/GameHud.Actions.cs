@@ -12,10 +12,10 @@ public sealed partial class GameHud
 {
     private void BuildBottomLeftChat()
     {
-        _chatCard = new PanelContainer { CustomMinimumSize = new Vector2(340, 178), MouseFilter = MouseFilterEnum.Stop };
+        _chatCard = new PanelContainer { CustomMinimumSize = new Vector2(332, 178), MouseFilter = MouseFilterEnum.Stop };
         _chatCard.SetAnchorsPreset(LayoutPreset.BottomLeft);
         _chatCard.OffsetLeft = 12; _chatCard.OffsetBottom = -12; _chatCard.OffsetTop = -190;
-        _chatCard.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperPanelStyle(10));
+        _chatCard.AddThemeStyleboxOverride("panel", WuxiaTheme.MakeHudGlassPanelStyle(10));
         AddChild(_chatCard);
 
         var vb = new VBoxContainer();
@@ -28,14 +28,18 @@ public sealed partial class GameHud
         {
             var b = new Button { Text = l, CustomMinimumSize = new Vector2(28, 22) };
             b.AddThemeFontSizeOverride("font_size", 10);
-            b.Pressed += () => { _chatTab = k; RefreshChat(); };
+            b.Pressed += () => { _chatTab = k; UpdateChatTabHighlight(); RefreshChat(); };
+            _chatTabBtns[k] = b;
             tabs.AddChild(b);
         }
+        UpdateChatTabHighlight();
         tabs.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         var gmBtn = new Button { Text = "GM", CustomMinimumSize = new Vector2(32, 22) };
         gmBtn.AddThemeFontSizeOverride("font_size", 10);
+        WuxiaTheme.StyleLacquerButton(gmBtn);
         gmBtn.Pressed += () => OpenModal(new GmModal(_session));
         var colBtn = new Button { Text = "▾", CustomMinimumSize = new Vector2(24, 22) };
+        WuxiaTheme.StyleLacquerButton(colBtn);
         colBtn.Pressed += () =>
         {
             _chatCollapsed = !_chatCollapsed;
@@ -110,38 +114,36 @@ public sealed partial class GameHud
     {
         var navBox = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         navBox.SetAnchorsPreset(LayoutPreset.BottomRight);
-        navBox.OffsetRight = -14; navBox.OffsetBottom = -12; navBox.OffsetLeft = -540; navBox.OffsetTop = -92;
+        navBox.OffsetRight = -12; navBox.OffsetBottom = -12; navBox.OffsetLeft = -420; navBox.OffsetTop = -84;
         navBox.Alignment = BoxContainer.AlignmentMode.End;
-        navBox.AddThemeConstantOverride("separation", 6);
+        navBox.AddThemeConstantOverride("separation", 4);
         AddChild(navBox);
 
         var row1 = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
-        row1.AddThemeConstantOverride("separation", 4);
+        row1.AddThemeConstantOverride("separation", 3);
         foreach (var (lbl, act) in new (string, Action)[]
         {
-            ("背包(B)", () => OpenModal(new CharacterAndBagModal(_session))),
+            ("包(B)", () => OpenModal(new CharacterAndBagModal(_session))),
             ("百炼", () => OpenModal(new ForgeModal(_session))),
-            ("武功(J)", () => OpenModal(new SkillsModal(_session))),
-            ("气功(K)", () => OpenModal(new QigongModal(_session))),
-            ("巅峰(P)", () => OpenModal(new ParagonModal(_session))),
-            ("任务(L)", () => OpenModal(new QuestModal(_session, _world.NavigateToNpc))),
-            ("舆图(M)", OpenWorldMapModal),
+            ("武(J)", () => OpenModal(new SkillsModal(_session))),
+            ("气(K)", () => OpenModal(new QigongModal(_session))),
+            ("巅(P)", () => OpenModal(new ParagonModal(_session))),
+            ("任(L)", () => OpenModal(new QuestModal(_session, _world.NavigateToNpc))),
+            ("图(M)", OpenWorldMapModal),
         })
         {
             var b = new Button { Text = lbl };
             b.AddThemeFontSizeOverride("font_size", 11);
-            var sb = WuxiaTheme.MakePaperButtonStyle(WuxiaTheme.PaperBg, WuxiaTheme.Bamboo, 1, 6);
-            sb.ContentMarginLeft = 8; sb.ContentMarginRight = 8;
-            b.AddThemeStyleboxOverride("normal", sb);
+            WuxiaTheme.StyleLacquerButton(b);
             b.Pressed += act;
             row1.AddChild(b);
         }
 
         var row2 = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
-        row2.AddThemeConstantOverride("separation", 4);
+        row2.AddThemeConstantOverride("separation", 3);
         foreach (var (lbl, act) in new (string, Action)[]
         {
-            ("组队(T)", () => OpenModal(new PartyModal(_session))),
+            ("队(T)", () => OpenModal(new PartyModal(_session))),
             ("社交", () => OpenModal(new SocialModal(_session))),
             ("风云", () => OpenModal(new EndgameModal(_session))),
             ("摆摊", () => OpenModal(new StallModal(_session))),
@@ -150,9 +152,7 @@ public sealed partial class GameHud
         {
             var b = new Button { Text = lbl };
             b.AddThemeFontSizeOverride("font_size", 11);
-            var sb = WuxiaTheme.MakePaperButtonStyle(WuxiaTheme.PaperBg, WuxiaTheme.Bamboo, 1, 6);
-            sb.ContentMarginLeft = 8; sb.ContentMarginRight = 8;
-            b.AddThemeStyleboxOverride("normal", sb);
+            WuxiaTheme.StyleLacquerButton(b);
             b.Pressed += act;
             row2.AddChild(b);
         }
@@ -294,9 +294,18 @@ public sealed partial class GameHud
         _session.Send(PacketType.ChatSend, new ChatSendPacket { Channel = ch, Content = t });
     }
 
-    private static readonly Color ChatCombatColor = Color.FromHtml("#7c4d0e");
-    private static readonly Color ChatWhisperColor = Color.FromHtml("#9e315c");
-    private static readonly Color ChatNormalColor = Color.FromHtml("#261e16");
+    private static readonly Color ChatCombatColor = Color.FromHtml("#f2cf82");
+    private static readonly Color ChatWhisperColor = Color.FromHtml("#f48fb1");
+    private static readonly Color ChatNormalColor = Color.FromHtml("#f4ede0");
+
+    private void UpdateChatTabHighlight()
+    {
+        foreach (var (k, b) in _chatTabBtns)
+        {
+            if (k == _chatTab) WuxiaTheme.StylePrimaryButton(b, WuxiaTheme.Vermilion);
+            else WuxiaTheme.StyleLacquerButton(b);
+        }
+    }
 
     private void RefreshChat()
     {
@@ -344,6 +353,13 @@ public sealed partial class GameHud
         }
         for (int i = idx; i < _chatSlots.Length; i++)
             if (_chatSlots[i].Visible) _chatSlots[i].Visible = false;
+        CallDeferred(nameof(ScrollChatToBottom));
+    }
+
+    private void ScrollChatToBottom()
+    {
+        if (IsInstanceValid(_chatScroll))
+            _chatScroll.ScrollVertical = int.MaxValue;
     }
 
     public override void _UnhandledKeyInput(InputEvent @event)

@@ -52,7 +52,8 @@ public abstract partial class WuxiaModalBase : Control
         TitleLbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         header.AddChild(TitleLbl);
 
-        var closeBtn = new Button { Text = "✕" };
+        var closeBtn = new Button { Text = "✕", CustomMinimumSize = new Vector2(28, 28), FocusMode = FocusModeEnum.None };
+        WuxiaTheme.StyleDangerButton(closeBtn);
         closeBtn.Pressed += CloseModal;
         header.AddChild(closeBtn);
         rootVb.AddChild(header);
@@ -62,6 +63,27 @@ public abstract partial class WuxiaModalBase : Control
         Body = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         Body.AddThemeConstantOverride("separation", 8);
         rootVb.AddChild(Body);
+
+        // 通过 Ready 信号挂载视口自适应与轻动效，避免被子类 override void _Ready() 覆盖
+        Ready += OnModalReady;
+    }
+
+    private void OnModalReady()
+    {
+        var vp = GetViewportRect().Size;
+        if (vp.X > 100f && vp.Y > 100f)
+        {
+            Card.CustomMinimumSize = new Vector2(
+                Math.Min(Card.CustomMinimumSize.X, vp.X * 0.92f),
+                Math.Min(Card.CustomMinimumSize.Y, vp.Y * 0.90f));
+        }
+
+        Modulate = new Color(1f, 1f, 1f, 0f);
+        Card.PivotOffset = Card.CustomMinimumSize * 0.5f;
+        Card.Scale = new Vector2(0.95f, 0.95f);
+        var tw = CreateTween().SetParallel(true).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        tw.TweenProperty(this, "modulate:a", 1f, 0.14);
+        tw.TweenProperty(Card, "scale", Vector2.One, 0.14);
     }
 
     public virtual void Refresh() { }

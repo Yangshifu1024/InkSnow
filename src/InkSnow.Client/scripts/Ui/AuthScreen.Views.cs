@@ -11,8 +11,8 @@ public sealed partial class AuthScreen
         _loginRoot.SetAnchorsPreset(LayoutPreset.FullRect);
         AddChild(_loginRoot);
 
-        var grid = new HBoxContainer { CustomMinimumSize = new Vector2(1060, 0), Alignment = BoxContainer.AlignmentMode.Center };
-        grid.AddThemeConstantOverride("separation", 56);
+        var grid = new HBoxContainer { CustomMinimumSize = new Vector2(880, 0), Alignment = BoxContainer.AlignmentMode.Center };
+        grid.AddThemeConstantOverride("separation", 40);
         _loginRoot.AddChild(grid);
 
         // Left hero title block (7/12 visual weight)
@@ -195,10 +195,11 @@ public sealed partial class AuthScreen
         {
             var ab = new Button { Text = lbl, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             ab.AddThemeFontSizeOverride("font_size", 11);
-            WuxiaTheme.StyleLacquerButton(ab);
-            ab.Pressed += () => { _previewAnim = k; if (k == "slash") _slashShowcaseUntil = Time.GetTicksMsec() / 1000.0 + 0.72; };
+            ab.Pressed += () => { _previewAnim = k; if (k == "slash") _slashShowcaseUntil = Time.GetTicksMsec() / 1000.0 + 0.72; RefreshAnimHighlight(); };
+            _animBtns[k] = ab;
             animRow.AddChild(ab);
         }
+        RefreshAnimHighlight();
         cvb.AddChild(animRow);
 
         // Inline delete confirmation
@@ -351,6 +352,16 @@ public sealed partial class AuthScreen
         _delHintLbl.Text = confirming ? "确认移除名录？" : "键位 ←/→ · 1–6 · Enter";
         _delConfirmBtn.Visible = confirming;
         _confirmDelCancelBtn.Visible = confirming;
+        RefreshAnimHighlight();
         UpdateDirLabel();
+    }
+
+    private void RefreshAnimHighlight()
+    {
+        foreach (var (k, ab) in _animBtns)
+        {
+            if (k == _previewAnim) WuxiaTheme.StyleGoldButton(ab);
+            else WuxiaTheme.StyleLacquerButton(ab);
+        }
     }
 }
