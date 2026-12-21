@@ -188,6 +188,19 @@ public sealed partial class IsoMapRenderer : Node2D
     public void LoadMap(string mapId)
     {
         IsoAssetRegistry.Shared.EnsureInitialized();
+        var mapData = LoadIsoMapData(mapId);
+        LoadMapDataCore(mapData);
+    }
+
+    public void LoadMapData(IsoMapData mapData)
+    {
+        IsoAssetRegistry.Shared.EnsureInitialized();
+        LoadMapDataCore(mapData);
+    }
+
+    private void LoadMapDataCore(IsoMapData mapData)
+    {
+        var mapId = mapData.MapId;
         ClearLayer(GroundLayer);
         ClearLayer(DecalLayer);
         ClearLayer(WorldSortableLayer);
@@ -214,7 +227,6 @@ public sealed partial class IsoMapRenderer : Node2D
 
         CurrentMapId = mapId;
         var cat = GameDataCatalog.Shared;
-        var mapData = LoadIsoMapData(mapId);
         CurrentMapData = mapData;
         NavGrid = new IsoNavGrid(mapData);
 

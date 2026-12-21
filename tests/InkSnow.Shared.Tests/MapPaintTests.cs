@@ -218,4 +218,21 @@ public sealed class MapPaintTests
         foreach (var k in defaultScatterKeys)
             Assert.Contains(k, keys);
     }
+
+    [Fact]
+    public void ReplaceJsonObjectEntry_PreservesAdjacentEntriesByteForByte()
+    {
+        const string original = "{\n  \"first\": {\"a\": 1, \"s\": \"x\\\"y}z\"},\n  \"middle\": { \"k\": [1, 2, 3] },\n  \"last\": {\"done\": true}\n}\n";
+
+        var rFirst = MapBakeWriter.ReplaceJsonObjectEntryText(original, "first", "{\"a\":9}");
+        Assert.Equal("{\n  \"first\": {\"a\":9},\n  \"middle\": { \"k\": [1, 2, 3] },\n  \"last\": {\"done\": true}\n}\n", rFirst);
+
+        var rMiddle = MapBakeWriter.ReplaceJsonObjectEntryText(original, "middle", "{\"m\":true}");
+        Assert.Equal("{\n  \"first\": {\"a\": 1, \"s\": \"x\\\"y}z\"},\n  \"middle\": {\"m\":true},\n  \"last\": {\"done\": true}\n}\n", rMiddle);
+
+        var rLast = MapBakeWriter.ReplaceJsonObjectEntryText(original, "last", "{\"done\":false}");
+        Assert.Equal("{\n  \"first\": {\"a\": 1, \"s\": \"x\\\"y}z\"},\n  \"middle\": { \"k\": [1, 2, 3] },\n  \"last\": {\"done\":false}\n}\n", rLast);
+
+        Assert.Throws<InvalidDataException>(() => MapBakeWriter.ReplaceJsonObjectEntryText(original, "missing", "{}"));
+    }
 }
