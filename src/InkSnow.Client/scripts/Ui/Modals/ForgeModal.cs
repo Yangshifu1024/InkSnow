@@ -127,11 +127,22 @@ public sealed partial class ForgeModal : WuxiaModalBase
         {
             var fragCount = s.Inventory.Where(i => i.ItemId == ItemIds.EnhanceFragment).Sum(i => i.Quantity);
             var stoneCount = s.Inventory.Where(i => i.ItemId == ItemIds.EnhanceStone).Sum(i => i.Quantity);
-            _detailBox.AddChild(new Label { Text = $"淬锋碎片: {fragCount}  |  淬锋石: {stoneCount}  |  碎银: {s.Gold}" });
-            var craftBtn = new Button { Text = "5 碎片合成 1 淬锋石" };
+            _detailBox.AddChild(new Label { Text = $"淬锋碎片: {fragCount}  |  淬锋石: {stoneCount}  |  碎银: {s.Gold:N0}" });
+            int maxCraft = Math.Min(50, fragCount / 5);
+            var craftRow = new HBoxContainer();
+            craftRow.AddThemeConstantOverride("separation", 8);
+            var craftBtn = new Button { Text = "5 碎片合成 1 淬锋石", Disabled = fragCount < 5 };
             WuxiaTheme.StylePrimaryButton(craftBtn);
             craftBtn.Pressed += () => _session.SendEmpty(PacketType.CraftEnhanceStone);
-            _detailBox.AddChild(craftBtn);
+            var craftAllBtn = new Button { Text = maxCraft > 0 ? $"一键合成全部 (×{maxCraft})" : "一键合成全部", Disabled = maxCraft <= 0 };
+            WuxiaTheme.StyleGoldButton(craftAllBtn);
+            craftAllBtn.Pressed += () =>
+            {
+                for (int i = 0; i < maxCraft; i++) _session.SendEmpty(PacketType.CraftEnhanceStone);
+            };
+            craftRow.AddChild(craftBtn);
+            craftRow.AddChild(craftAllBtn);
+            _detailBox.AddChild(craftRow);
 
             var batchCommon = new Button { Text = "批量拆解普通(白)装备" };
             batchCommon.Pressed += () => _session.Send(PacketType.BatchSalvage, new BatchSalvagePacket { MaxRarity = ItemRarity.Common });
@@ -141,7 +152,7 @@ public sealed partial class ForgeModal : WuxiaModalBase
             _detailBox.AddChild(batchUnc);
             if (sel is not null && sel.EquippedSlot is null)
             {
-                var salOne = new Button { Text = "拆解当前选中背包装备" };
+                var salOne = new Button { Text = sel.Locked ? "已锁定（请先在行囊解锁）" : "拆解当前选中背包装备", Disabled = sel.Locked };
                 WuxiaTheme.StyleDangerButton(salOne);
                 salOne.Pressed += () => _session.Send(PacketType.SalvageItem, new StringIdPacket { Id = sel.Uid });
                 _detailBox.AddChild(salOne);
@@ -177,6 +188,22 @@ public sealed partial class ForgeModal : WuxiaModalBase
                 Text = $"目标: +{step.TargetLevel} ({step.Tier})   基础成功率: {step.BaseChance * 100:F0}%",
                 AutowrapMode = TextServer.AutowrapMode.Word,
             });
+            var milestone = nextLv switch
+            {
+                6 => " · 达成觉醒：青岚剑意流光",
+                9 => " · 达成觉醒：赤金碎岳流光",
+                12 => " · 达成觉醒：紫微玄芒流光",
+                15 => " · 达成觉醒：七阶巅峰神芒",
+                _ => "",
+            };
+            var previewLbl = new Label
+            {
+                Text = $"属性预览：+{sel.EnhanceLevel * 6}% → +{nextLv * 6}% 基础属性{milestone}",
+                AutowrapMode = TextServer.AutowrapMode.Word,
+            };
+            previewLbl.AddThemeFontSizeOverride("font_size", 11);
+            previewLbl.AddThemeColorOverride("font_color", WuxiaTheme.Azure);
+            _detailBox.AddChild(previewLbl);
             AddCostRow(_detailBox, "碎银", s.Gold, step.SilverCost);
             AddCostRow(_detailBox, "淬锋石", stonesOwned, step.Stones);
             if (step.RefinedIron > 0) AddCostRow(_detailBox, "精炼玄铁", ironOwned, step.RefinedIron);
@@ -238,7 +265,13 @@ public sealed partial class ForgeModal : WuxiaModalBase
             var tpl = GameDataCatalog.Shared.Items.GetValueOrDefault(sel.ItemId);
             var cost = GameFormulas.GetRerollCost(tpl?.LevelReq ?? 1, false);
             _detailBox.AddChild(new Label { Text = $"当前词条 ({sel.Affixes.Count} 条)：\n" + string.Join("\n", sel.Affixes.Select((a, i) => $"  [{i + 1}] {CharacterAndBagModal.FormatAffix(a)}")) + $"\n消耗：1 洗练石 + {cost} 碎银" });
-            var reBtn = new Button { Text = "重铸全部词条" };
+            if (sel.Locked)
+            {
+                var lk = new Label { Text = "⚠ 已锁定装备受保护，请先在行囊解锁后再重铸。" };
+                lk.AddThemeColorOverride("font_color", WuxiaTheme.Vermilion);
+                _detailBox.AddChild(lk);
+            }
+            var reBtn = new Button { Text = sel.Locked ? "已锁定（不可重铸）" : "重铸全部词条", Disabled = sel.Locked };
             WuxiaTheme.StylePrimaryButton(reBtn);
             reBtn.Pressed += () => _session.Send(PacketType.RerollAffix, new RerollAffixPacket { ItemUid = sel.Uid });
             _detailBox.AddChild(reBtn);

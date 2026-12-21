@@ -140,8 +140,18 @@ public sealed partial class SocialModal : WuxiaModalBase
             foreach (var f in friends)
             {
                 var r = new HBoxContainer();
+                r.AddThemeConstantOverride("separation", 4);
                 r.AddChild(new Label { Text = $"{f.Name}  Lv.{f.Level}  {(f.Online ? "[在线]" : "[离线]")}", SizeFlagsHorizontal = SizeFlags.ExpandFill });
+                if (f.Online)
+                {
+                    var inv = new Button { Text = "组队" };
+                    inv.AddThemeFontSizeOverride("font_size", 11);
+                    WuxiaTheme.StylePrimaryButton(inv);
+                    inv.Pressed += () => _session.Send(PacketType.PartyInvite, new StringIdPacket { Id = f.CharacterId });
+                    r.AddChild(inv);
+                }
                 var del = new Button { Text = "移除" };
+                del.AddThemeFontSizeOverride("font_size", 11);
                 del.Pressed += () => _session.Send(PacketType.FriendRemove, new StringIdPacket { Id = f.CharacterId });
                 r.AddChild(del);
                 _list.AddChild(r);
@@ -167,8 +177,22 @@ public sealed partial class SocialModal : WuxiaModalBase
             var g = _session.GuildInfo.Value;
             if (g is not null)
             {
+                var myId = _session.Self.Value?.Id;
+                bool isLeader = g.Members.Any(m => m.CharacterId == myId && m.Rank == GuildRank.Leader);
                 _list.AddChild(WuxiaTheme.MakeTitleLabel($"{g.Name}  总贡献: {g.TotalContribution}  成员: {g.Members.Count}/{GameConstants.GuildMaxMembers}", 16));
                 _list.AddChild(new Label { Text = $"公告：{g.Notice}", AutowrapMode = TextServer.AutowrapMode.Word });
+                if (isLeader)
+                {
+                    var nRow = new HBoxContainer();
+                    nRow.AddThemeConstantOverride("separation", 6);
+                    var nEdit = new LineEdit { Text = g.Notice, PlaceholderText = "编辑帮派公告...", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                    var nBtn = new Button { Text = "更新公告" };
+                    WuxiaTheme.StylePrimaryButton(nBtn);
+                    nBtn.Pressed += () => _session.Send(PacketType.GuildUpdateNotice, new StringIdPacket { Id = nEdit.Text.Trim() });
+                    nRow.AddChild(nEdit);
+                    nRow.AddChild(nBtn);
+                    _list.AddChild(nRow);
+                }
                 var actions = new HBoxContainer();
                 var checkin = new Button { Text = "每日签到" };
                 WuxiaTheme.StyleGoldButton(checkin);
@@ -180,7 +204,19 @@ public sealed partial class SocialModal : WuxiaModalBase
                 actions.AddChild(leave);
                 _list.AddChild(actions);
                 foreach (var m in g.Members)
-                    _list.AddChild(new Label { Text = $"[{RankToCn(m.Rank)}] {m.Name} Lv.{m.Level} 贡献 {m.Contribution} {(m.Online ? "●" : "○")}" });
+                {
+                    var mr = new HBoxContainer();
+                    mr.AddChild(new Label { Text = $"[{RankToCn(m.Rank)}] {m.Name} Lv.{m.Level} 贡献 {m.Contribution} {(m.Online ? "●" : "○")}", SizeFlagsHorizontal = SizeFlags.ExpandFill });
+                    if (isLeader && m.CharacterId != myId)
+                    {
+                        var kick = new Button { Text = "踢出" };
+                        kick.AddThemeFontSizeOverride("font_size", 10);
+                        WuxiaTheme.StyleDangerButton(kick);
+                        kick.Pressed += () => _session.Send(PacketType.GuildKick, new StringIdPacket { Id = m.CharacterId });
+                        mr.AddChild(kick);
+                    }
+                    _list.AddChild(mr);
+                }
             }
             else
             {

@@ -63,7 +63,7 @@ public sealed partial class GameHud : Control
     private readonly List<SkillSlotView> _skillSlots = new(5);
     private UtilSlotView _meditateSlot = null!, _recallSlot = null!, _qinggongSlot = null!, _pickupSlot = null!;
     private PotionSlotView _mpPotionSlot = null!, _hpPotionSlot = null!;
-    private readonly Label[] _partySlots = new Label[6];
+    private readonly PartySlotView[] _partySlots = new PartySlotView[6];
     private readonly QuestSlotView[] _questSlots = new QuestSlotView[3];
     private readonly Label[] _chatSlots = new Label[24];
     private readonly Dictionary<string, NavMedallionView> _navBadges = new(StringComparer.Ordinal);
@@ -122,6 +122,19 @@ public sealed partial class GameHud : Control
         public required string KeyLabel { get; init; }
         public string? LastItemId;
         public int LastCount = -1;
+    }
+
+    private sealed class PartySlotView
+    {
+        public required PanelContainer Card { get; init; }
+        public required Label NameLbl { get; init; }
+        public required Control HpFill { get; init; }
+        public required Control MpFill { get; init; }
+        public string? MemberCharId;
+        public string? MemberName;
+        public string? MemberMapId;
+        public float MemberX;
+        public float MemberZ;
     }
 
     private sealed class QuestSlotView
@@ -242,19 +255,33 @@ public sealed partial class GameHud : Control
         };
         _session.OnCombatEvent += ev =>
         {
+            var ts = DateTime.Now.ToString("HH:mm:ss");
+            var selfId = _session.Self.Value?.Id;
             if (ev.Kind == CombatEventKind.Skill) AudioManager.Instance?.PlaySfx($"slash_{Random.Shared.Next(3)}.ogg");
             else if (ev.Kind == CombatEventKind.Damage)
             {
                 AudioManager.Instance?.PlaySfx(ev.IsCrit ? "crit.ogg" : "hit.ogg");
-                var skName = !string.IsNullOrEmpty(ev.SkillId) && GameDataCatalog.Shared.Skills.TryGetValue(ev.SkillId, out var skDef) ? skDef.Name : "";
-                _combatLogs.Add($"[{(ev.IsCrit ? "暴" : "攻")}] 造成 {ev.Amount} 点伤害{(string.IsNullOrEmpty(skName) ? "" : $"（{skName}）")}");
-                if (_combatLogs.Count > 200) _combatLogs.RemoveAt(0);
+                var skName = !string.IsNullOrEmpty(ev.SkillId) && GameDataCatalog.Shared.Skills.TryGetValue(ev.SkillId, out var skDef) ? $"（{skDef.Name}）" : "";
+                if (ev.IsMiss)
+                    _combatLogs.Add($"[{ts}] [闪] {(ev.TargetId == selfId ? "你闪避了攻击" : "攻击被闪避")}{skName}");
+                else if (ev.TargetId == selfId)
+                    _combatLogs.Add($"[{ts}] [受] 承受 {ev.Amount} 点伤害{skName}");
+                else
+                    _combatLogs.Add($"[{ts}] [{(ev.IsCrit ? "暴" : "攻")}] 造成 {ev.Amount} 点伤害{skName}");
+                if (_combatLogs.Count > 500) _combatLogs.RemoveAt(0);
                 if (_chatTab == "combat") _chatDirty = true;
             }
             else if (ev.Kind == CombatEventKind.Heal)
             {
                 AudioManager.Instance?.PlaySfx("heal.ogg");
-                _combatLogs.Add($"[疗] 恢复 {ev.Amount} 点气血");
+                _combatLogs.Add($"[{ts}] [疗] 恢复 {ev.Amount} 点气血");
+                if (_combatLogs.Count > 500) _combatLogs.RemoveAt(0);
+                if (_chatTab == "combat") _chatDirty = true;
+            }
+            else if (ev.Kind == CombatEventKind.Death && !string.IsNullOrEmpty(ev.Label))
+            {
+                _combatLogs.Add($"[{ts}] [斩] 击败了 {ev.Label}");
+                if (_combatLogs.Count > 500) _combatLogs.RemoveAt(0);
                 if (_chatTab == "combat") _chatDirty = true;
             }
             else if (ev.Kind == CombatEventKind.Levelup) AudioManager.Instance?.PlaySfx("levelup.ogg");

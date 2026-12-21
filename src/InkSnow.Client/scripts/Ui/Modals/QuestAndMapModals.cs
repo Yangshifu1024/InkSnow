@@ -205,17 +205,20 @@ public sealed partial class WorldMapModal : WuxiaModalBase
     private readonly GameClientSession _session;
     private readonly Action<double, double> _onMoveWorld;
     private bool _showWorldAtlas;
+    private int _selectedParagonTier;
     private ZoneMapCanvas _zoneCanvas = null!;
     private TextureRect _atlasImg = null!;
     private GridContainer _mapGrid = null!;
     private Label _mapInfoLbl = null!;
     private Button _zoneBtn = null!, _worldBtn = null!;
+    private string _hoverCoordSuffix = "";
 
     private sealed partial class ZoneMapCanvas : Control
     {
         public string MapId = "starter_village";
         public float SelfX, SelfZ;
         public event Action<double, double>? OnClickMove;
+        public event Action<double, double>? OnHoverWorld;
 
         public override void _GuiInput(InputEvent @event)
         {
@@ -227,6 +230,14 @@ public sealed partial class WorldMapModal : WuxiaModalBase
                 var w = MapProjection.UnprojectMap(MapId, mb.Position.X - center.X, mb.Position.Y - center.Y, ext, mapSize, 2, 0, 0, 130);
                 OnClickMove?.Invoke(w.X, w.Z);
                 AcceptEvent();
+            }
+            else if (@event is InputEventMouseMotion mm)
+            {
+                var ext = GameDataCatalog.Shared.Maps.TryGetValue(MapId, out var c) ? c.HalfExtent : 320.0;
+                float mapSize = GetEffectiveMapSize();
+                var center = Size * 0.5f;
+                var w = MapProjection.UnprojectMap(MapId, mm.Position.X - center.X, mm.Position.Y - center.Y, ext, mapSize, 2, 0, 0, 130);
+                OnHoverWorld?.Invoke(w.X, w.Z);
             }
         }
 
@@ -261,11 +272,20 @@ public sealed partial class WorldMapModal : WuxiaModalBase
                 DrawArc(sp, sr, 0, Mathf.Tau, 48, new Color(0.21f, 0.51f, 0.57f, 0.55f), 1.6f, true);
             }
 
+            var font = WuxiaTheme.CreateChineseFont(false);
+            foreach (var z in GameDataCatalog.Shared.GetSpawnZonesForMap(MapId))
+            {
+                var zp = Project((z.XMin + z.XMax) * 0.5, (z.ZMin + z.ZMax) * 0.5);
+                DrawCircle(zp, 4.2f, new Color(0.82f, 0.25f, 0.20f, 0.65f));
+                DrawString(font, zp + new Vector2(6, 3), z.Name, HorizontalAlignment.Left, -1, 9, Color.FromHtml("#6e1d16"));
+            }
+
             foreach (var npc in GameDataCatalog.Shared.GetNpcsForMap(MapId))
             {
                 var np = Project(npc.X, npc.Z);
                 DrawCircle(np, 3.8f, Color.FromHtml("#e0a42b"));
                 DrawArc(np, 3.8f, 0, Mathf.Tau, 12, Color.FromHtml("#3b240c"), 1f, true);
+                DrawString(font, np + new Vector2(5, 3), npc.Name, HorizontalAlignment.Left, -1, 9, WuxiaTheme.Ink);
             }
 
             var selfPt = Project(SelfX, SelfZ);
@@ -304,6 +324,13 @@ public sealed partial class WorldMapModal : WuxiaModalBase
         _zoneCanvas = new ZoneMapCanvas { MouseFilter = MouseFilterEnum.Stop };
         _zoneCanvas.SetAnchorsPreset(LayoutPreset.FullRect);
         _zoneCanvas.OnClickMove += (wx, wz) => { _onMoveWorld(wx, wz); CloseModal(); };
+        _zoneCanvas.OnHoverWorld += (wx, wz) =>
+        {
+            _hoverCoordSuffix = $" · 指针 ({wx:F0}, {wz:F0})";
+            var cfg = GameDataCatalog.Shared.Maps.GetValueOrDefault(_session.CurrentMapId);
+            if (cfg is not null)
+                _mapInfoLbl.Text = $"当前：{cfg.Name}（Lv.{cfg.RecommendedLevelMin}-{cfg.RecommendedLevelMax}）{_hoverCoordSuffix}";
+        };
         mapHost.AddChild(_zoneCanvas);
 
         _atlasImg = new TextureRect
@@ -351,6 +378,40 @@ public sealed partial class WorldMapModal : WuxiaModalBase
         _zoneCanvas.QueueRedraw();
 
         foreach (var c in _mapGrid.GetChildren()) c.QueueFree();
+
+        var zones = GameDataCatalog.Shared.GetSpawnZonesForMap(curId).ToList();
+        if (zones.Count > 0)
+        {
+            _mapGrid.AddChild(WuxiaTheme.MakeTitleLabel("本图刷怪区寻路", 13, WuxiaTheme.CeladonDeep));
+            foreach (var z in zones)
+            {
+                var zb = new Button
+                {
+                    Text = $"• {z.Name}",
+                    Alignment = HorizontalAlignment.Left,
+                    SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                };
+                zb.AddThemeFontSizeOverride("font_size", 10);
+                zb.Pressed += () => { _onMoveWorld((z.XMin + z.XMax) * 0.5, (z.ZMin + z.ZMax) * 0.5); CloseModal(); };
+                _mapGrid.AddChild(zb);
+            }
+        }
+
+        _mapGrid.AddChild(WuxiaTheme.MakeTitleLabel("雪境秘境阶 (T 层)", 13, WuxiaTheme.Azure));
+        var tierRow = new HBoxContainer();
+        tierRow.AddThemeConstantOverride("separation", 3);
+        foreach (var t in new[] { 0, 1, 2, 3, 5 })
+        {
+            var tb = new Button { Text = $"T{t}", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            tb.AddThemeFontSizeOverride("font_size", 10);
+            if (t == _selectedParagonTier) WuxiaTheme.StylePrimaryButton(tb, WuxiaTheme.Azure);
+            int capT = t;
+            tb.Pressed += () => { _selectedParagonTier = capT; Refresh(); };
+            tierRow.AddChild(tb);
+        }
+        _mapGrid.AddChild(tierRow);
+
+        _mapGrid.AddChild(WuxiaTheme.MakeTitleLabel("九州 11 域驿站传送", 13, WuxiaTheme.BambooDark));
         foreach (var mid in GameDataCatalog.Shared.MapOrder)
         {
             var mc = GameDataCatalog.Shared.Maps[mid];
@@ -362,9 +423,10 @@ public sealed partial class WorldMapModal : WuxiaModalBase
             };
             btn.AddThemeFontSizeOverride("font_size", 11);
             if (mid == curId) WuxiaTheme.StylePrimaryButton(btn);
+            int tierToUse = mid.Contains("snow", StringComparison.OrdinalIgnoreCase) ? _selectedParagonTier : 0;
             btn.Pressed += () =>
             {
-                _session.Send(PacketType.RequestMapTransfer, new MapTransferPacket { TargetMapId = mid });
+                _session.Send(PacketType.RequestMapTransfer, new MapTransferPacket { TargetMapId = mid, ParagonTier = tierToUse });
                 CloseModal();
             };
             _mapGrid.AddChild(btn);

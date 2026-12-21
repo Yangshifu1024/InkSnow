@@ -121,16 +121,78 @@ public sealed partial class GameHud
         pillRow.AddChild(_pkBtn); pillRow.AddChild(autoCfgBtn); pillRow.AddChild(_autoHuntBtn);
         vb.AddChild(pillRow);
 
-        _partyHudCard = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(240, 0), MouseFilter = MouseFilterEnum.Stop };
+        _partyHudCard = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(246, 0), MouseFilter = MouseFilterEnum.Stop };
         _partyHudCard.AddThemeStyleboxOverride("panel", WuxiaTheme.MakeHudGlassPanelStyle(8));
         _partyHudList = new VBoxContainer();
+        _partyHudList.AddThemeConstantOverride("separation", 4);
         for (int i = 0; i < _partySlots.Length; i++)
         {
-            var l = new Label { Visible = false };
-            l.AddThemeFontSizeOverride("font_size", 11);
-            l.AddThemeColorOverride("font_color", WuxiaTheme.TextLight);
-            _partySlots[i] = l;
-            _partyHudList.AddChild(l);
+            var card = new PanelContainer { Visible = false };
+            var cs = WuxiaTheme.MakePaperButtonStyle(new Color(0.08f, 0.12f, 0.14f, 0.65f), new Color(WuxiaTheme.Gold, 0.25f), 1, 6);
+            cs.ContentMarginLeft = 6; cs.ContentMarginRight = 6; cs.ContentMarginTop = 4; cs.ContentMarginBottom = 4;
+            card.AddThemeStyleboxOverride("panel", cs);
+            var mvb = new VBoxContainer();
+            mvb.AddThemeConstantOverride("separation", 2);
+
+            var top = new HBoxContainer();
+            top.AddThemeConstantOverride("separation", 3);
+            var nameLbl = new Label { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            nameLbl.AddThemeFontSizeOverride("font_size", 10);
+            nameLbl.AddThemeColorOverride("font_color", WuxiaTheme.TextLight);
+            top.AddChild(nameLbl);
+
+            var slot = new PartySlotView { Card = card, NameLbl = nameLbl, HpFill = null!, MpFill = null! };
+
+            var navBtn = new Button { Text = "寻", TooltipText = "同图寻路至队友", CustomMinimumSize = new Vector2(20, 18) };
+            navBtn.AddThemeFontSizeOverride("font_size", 9);
+            WuxiaTheme.StyleLacquerButton(navBtn);
+            navBtn.Pressed += () =>
+            {
+                if (slot.MemberMapId == _session.CurrentMapId) _world.MoveToWorld(slot.MemberX, slot.MemberZ);
+                else PushToast("info", "队友不在当前地图");
+            };
+            var inspBtn = new Button { Text = "查", TooltipText = "查看侠客档案", CustomMinimumSize = new Vector2(20, 18) };
+            inspBtn.AddThemeFontSizeOverride("font_size", 9);
+            WuxiaTheme.StyleLacquerButton(inspBtn);
+            inspBtn.Pressed += () =>
+            {
+                if (!string.IsNullOrEmpty(slot.MemberCharId)) _session.Send(PacketType.InspectPlayer, new StringIdPacket { Id = slot.MemberCharId });
+            };
+            var chatBtn = new Button { Text = "聊", TooltipText = "私聊", CustomMinimumSize = new Vector2(20, 18) };
+            chatBtn.AddThemeFontSizeOverride("font_size", 9);
+            WuxiaTheme.StyleLacquerButton(chatBtn);
+            chatBtn.Pressed += () =>
+            {
+                if (!string.IsNullOrEmpty(slot.MemberName)) { _chatInput.Text = $"/w {slot.MemberName} "; _chatInput.GrabFocus(); }
+            };
+            top.AddChild(navBtn); top.AddChild(inspBtn); top.AddChild(chatBtn);
+            mvb.AddChild(top);
+
+            var hpBg = new ColorRect { CustomMinimumSize = new Vector2(0, 4), Color = new Color(0.10f, 0.08f, 0.06f, 0.78f), ClipContents = true };
+            var hpFill = new ColorRect { Color = Color.FromHtml("#c84333") };
+            hpFill.SetAnchorsPreset(LayoutPreset.LeftWide);
+            hpFill.AnchorRight = 1f;
+            hpFill.OffsetLeft = hpFill.OffsetRight = hpFill.OffsetTop = hpFill.OffsetBottom = 0;
+            hpBg.AddChild(hpFill);
+            mvb.AddChild(hpBg);
+
+            var mpBg = new ColorRect { CustomMinimumSize = new Vector2(0, 3), Color = new Color(0.10f, 0.08f, 0.06f, 0.78f), ClipContents = true };
+            var mpFill = new ColorRect { Color = Color.FromHtml("#3a8fb0") };
+            mpFill.SetAnchorsPreset(LayoutPreset.LeftWide);
+            mpFill.AnchorRight = 1f;
+            mpFill.OffsetLeft = mpFill.OffsetRight = mpFill.OffsetTop = mpFill.OffsetBottom = 0;
+            mpBg.AddChild(mpFill);
+            mvb.AddChild(mpBg);
+
+            card.AddChild(mvb);
+            _partySlots[i] = new PartySlotView
+            {
+                Card = card,
+                NameLbl = nameLbl,
+                HpFill = hpFill,
+                MpFill = mpFill,
+            };
+            _partyHudList.AddChild(card);
         }
         _partyHudCard.AddChild(_partyHudList);
         vb.AddChild(_partyHudCard);
@@ -384,7 +446,7 @@ public sealed partial class GameHud
             _deathOverlay.Visible = isDead;
         }
 
-        // 队伍列表固定 6 槽复用
+        // 队伍列表固定 6 槽复用（含气血/内力条与寻路/查看/私聊快捷钮）
         bool hasParty = s.Party is not null;
         if (_partyHudCard.Visible != hasParty) _partyHudCard.Visible = hasParty;
         if (hasParty)
@@ -392,15 +454,22 @@ public sealed partial class GameHud
             var members = s.Party!.Members;
             for (int i = 0; i < _partySlots.Length; i++)
             {
-                var lbl = _partySlots[i];
+                var pv = _partySlots[i];
                 if (i < members.Count)
                 {
                     var m = members[i];
-                    var txt = $"{(m.IsLeader ? "★ " : "")}{m.Name} Lv.{m.Level} ({m.Hp}/{m.MaxHp})";
-                    if (lbl.Text != txt) lbl.Text = txt;
-                    if (!lbl.Visible) lbl.Visible = true;
+                    pv.MemberCharId = m.CharacterId;
+                    pv.MemberName = m.Name;
+                    pv.MemberMapId = m.MapId;
+                    pv.MemberX = m.X;
+                    pv.MemberZ = m.Z;
+                    var txt = $"{(m.IsLeader ? "★ " : "")}{m.Name} Lv.{m.Level}";
+                    if (pv.NameLbl.Text != txt) pv.NameLbl.Text = txt;
+                    SetBarAnchor(pv.HpFill, m.MaxHp > 0 ? Math.Clamp(m.Hp / (float)m.MaxHp, 0f, 1f) : 0f);
+                    SetBarAnchor(pv.MpFill, m.MaxMp > 0 ? Math.Clamp(m.Mp / (float)m.MaxMp, 0f, 1f) : 0f);
+                    if (!pv.Card.Visible) pv.Card.Visible = true;
                 }
-                else if (lbl.Visible) lbl.Visible = false;
+                else if (pv.Card.Visible) pv.Card.Visible = false;
             }
         }
 
