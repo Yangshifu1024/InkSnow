@@ -174,6 +174,7 @@ InkSnow/
   - **其余 10 张地图仍走旧管线**（`IsoMapData.Painted == null`），渲染与碰撞行为完全不变。
   - 使用说明见 `docs/map-painting-guide.md`。
   - **区域色变体与草图初稿**：已新增 `GrassB/C`、`SparseForestB/C`、`DenseForestB/C`（ID `10~15`）及双 splat 地表材质通道（`groundB`/`groundC`，青墨镇约定 B=红枫、C=桃花），并新增 `paint-map <id> --draft-from-ref` 从 `ref_topdown.png` 生成 `layout_draft.png` 初稿。
+  - **一站式地图工具与数据驱动区域舆图**：M 键区域地图与小地图改为读取 `src/InkSnow.Client/assets/iso/ui/region_maps.json`（青墨镇经 `--basemap` 登记 AI 底图，其余 10 张经 `--region-auto-all` 生成宣纸水彩 2:1 校准舆图）；`MapEditorScene` 支持三模式（摆件/地形/实体）、底图半透明叠加（`B` 键）、16 色地形画笔与吸管、50 步撤销重做、拖拽编辑 NPC/刷怪区/安全区并写回 `data/compiled/maps.json`（`WorldDataWriter`）。
 - **下一步建议**：
   1. 在 Godot 地图编辑器中精修青墨镇（城内广场徽纹、桃花林密度与排除区）；
   2. 逐张用 `paint-map <id> --init-from-legacy` 迁移其余 10 张地图，结合 `layout.png` 与 `biome.json` 对齐设定；
