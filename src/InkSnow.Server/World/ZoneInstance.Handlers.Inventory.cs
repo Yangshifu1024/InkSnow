@@ -141,7 +141,17 @@ public sealed partial class ZoneInstance
             case PacketType.AllocateQigong:
             {
                 var req = env.DecodePayload<AllocateStatPacket>();
-                if (req is null || !GameDataCatalog.Shared.Qigongs.TryGetValue(req.Key, out var qDef)) return true;
+                if (req is null || p.Record.Row.QigongPoints <= 0 || !GameDataCatalog.Shared.Qigongs.TryGetValue(req.Key, out var qDef)) return true;
+                if (!string.Equals(qDef.Sect, p.Record.Row.Sect, StringComparison.Ordinal))
+                {
+                    p.SendNotice("error", "非本门派气功，无法研习");
+                    return true;
+                }
+                if (p.Record.Row.Level < qDef.UnlockLevel || p.Record.Row.JobTier < qDef.RequiredJobTier)
+                {
+                    p.SendNotice("error", $"需 Lv.{qDef.UnlockLevel} 且 {qDef.RequiredJobTier} 转方可研习「{qDef.Name}」");
+                    return true;
+                }
                 var amt = System.Math.Clamp(req.Amount, 1, p.Record.Row.QigongPoints);
                 var cur = p.Record.Qigong.GetValueOrDefault(req.Key);
                 var add = System.Math.Min(amt, qDef.MaxLevel - cur);
@@ -167,7 +177,7 @@ public sealed partial class ZoneInstance
             case PacketType.AllocateParagon:
             {
                 var req = env.DecodePayload<AllocateStatPacket>();
-                if (req is null) return true;
+                if (req is null || p.Record.Row.ParagonPoints <= 0) return true;
                 var amt = System.Math.Clamp(req.Amount, 1, p.Record.Row.ParagonPoints);
                 if (amt <= 0 || p.Record.Row.ParagonPoints < amt) return true;
                 if (req.Key == ParagonStatKeys.Vitality) p.Record.Paragon.Vitality += amt;

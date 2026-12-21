@@ -39,6 +39,8 @@ public sealed class PlayerRuntime
     public long DodgeCounterEndsAtMs { get; set; }
     public long CombatEndsAtMs { get; set; }
     public long PvpCombatEndsAtMs { get; set; }
+    public double NextHitDamageBonus { get; set; }
+    public double NextHitCritDmgBonus { get; set; }
     public long RecallEndsAtMs { get; set; }
     public long RecallStartedAtMs { get; set; }
     public long RecallCooldownEndsAtMs { get; set; }
@@ -64,6 +66,12 @@ public sealed class PlayerRuntime
 
     public DerivedStats Stats { get; set; } = new();
     public bool SelfDirty { get; set; } = true;
+
+    public int GetEffectiveQigongLevel(string qigongId)
+    {
+        if (!Record.Qigong.TryGetValue(qigongId, out var v) || v <= 0) return 0;
+        return System.Math.Clamp(v, 0, 40) + Stats.ExtraQigongLevels;
+    }
 
     public void Send<T>(PacketType type, T payload) => SendRaw(type, PacketEnvelope.Encode(type, payload));
     public void SendNotice(string level, string message) =>

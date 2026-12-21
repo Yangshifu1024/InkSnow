@@ -306,6 +306,14 @@ public static partial class GameFormulas
                 armorPenChance = System.Math.Min(0.8, qg("md_xuanyin") * 0.01);
                 critDamage += qg("md_xuanyin") * 0.02;
                 maxHp = System.Math.Round(maxHp * (1 + qg("md_tianren") * 0.004));
+                var sn = qg("md_shennong");
+                if (sn > 0)
+                {
+                    var mult = 1.0 + sn * 0.003;
+                    atkMin = System.Math.Round(atkMin * mult);
+                    atkMax = System.Math.Round(atkMax * mult);
+                    def = System.Math.Round(def * mult, 2);
+                }
                 break;
             case "bow":
                 hit += qg("bw_baibu") * 3;

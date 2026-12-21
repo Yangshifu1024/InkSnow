@@ -144,4 +144,28 @@ public class SharedCoreTests
         Assert.True(pathNorth.Count > 1);
         Assert.True(pathEast.Count > 1);
     }
+
+    [Fact]
+    public void Qigong_ShennongAndLegendaryBonusApplyOnlyWhenAllocated()
+    {
+        var baseQg = GameFormulas.CreateDefaultQigongForSect("medic");
+        var baseStats = GameFormulas.ComputeDerivedStats("medic", 50, 3, baseQg, new ParagonAllocation(), []);
+
+        // 仅穿戴绝世 +2 气功词缀装备，未加点的神农百草不应白送加成
+        var legItem = new ItemInstance
+        {
+            Uid = "leg_1",
+            ItemId = "blade_weapon_t1",
+            SlotType = ItemCategory.Weapon,
+            EquippedSlot = ItemCategory.Weapon,
+            LegendaryAffixId = LegendaryAffixIds.XinglinShengxin,
+        };
+        var withLegOnly = GameFormulas.ComputeDerivedStats("medic", 50, 3, baseQg, new ParagonAllocation(), [legItem]);
+        Assert.Equal(2, withLegOnly.ExtraQigongLevels);
+
+        var boostedQg = new Dictionary<string, int>(baseQg) { ["md_shennong"] = 20 };
+        var boostedStats = GameFormulas.ComputeDerivedStats("medic", 50, 3, boostedQg, new ParagonAllocation(), []);
+        Assert.True(boostedStats.AtkMax > baseStats.AtkMax);
+        Assert.True(boostedStats.Def > baseStats.Def);
+    }
 }

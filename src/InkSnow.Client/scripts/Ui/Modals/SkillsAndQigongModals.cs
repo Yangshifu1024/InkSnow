@@ -140,16 +140,29 @@ public sealed partial class QigongModal : WuxiaModalBase
         {
             if (!GameDataCatalog.Shared.Qigongs.TryGetValue(qId, out var q)) continue;
             int cur = s.Qigong.GetValueOrDefault(qId);
+            bool unlocked = s.Level >= q.UnlockLevel && s.JobTier >= q.RequiredJobTier;
+            bool hasBonus = cur > 0 && s.Stats.ExtraQigongLevels > 0;
             var card = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            card.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperButtonStyle(WuxiaTheme.PaperBg, WuxiaTheme.Bamboo, 1, 8));
+            card.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperButtonStyle(
+                unlocked ? WuxiaTheme.PaperBg : WuxiaTheme.PaperDeep,
+                hasBonus ? WuxiaTheme.Gold : unlocked ? WuxiaTheme.Bamboo : new Color(WuxiaTheme.Bamboo, 0.4f),
+                hasBonus ? 2 : 1, 8));
             var vb = new VBoxContainer();
             var h = new HBoxContainer();
-            h.AddChild(WuxiaTheme.MakeTitleLabel($"{q.Name} ({cur}/{q.MaxLevel})", 14));
+            h.AddThemeConstantOverride("separation", 4);
+            var levelText = !unlocked
+                ? $"{q.Name} (Lv.{q.UnlockLevel}/{q.RequiredJobTier}转解锁)"
+                : hasBonus
+                    ? $"{q.Name} ({cur}+{s.Stats.ExtraQigongLevels}/{q.MaxLevel})"
+                    : $"{q.Name} ({cur}/{q.MaxLevel})";
+            var titleLbl = WuxiaTheme.MakeTitleLabel(levelText, 14, !unlocked ? WuxiaTheme.InkMuted : hasBonus ? WuxiaTheme.Brass : WuxiaTheme.Ink);
+            titleLbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            h.AddChild(titleLbl);
             var add1 = new Button { Text = "+1" };
-            add1.Disabled = s.QigongPoints <= 0 || cur >= q.MaxLevel;
+            add1.Disabled = !unlocked || s.QigongPoints <= 0 || cur >= q.MaxLevel;
             add1.Pressed += () => _session.Send(PacketType.AllocateQigong, new AllocateStatPacket { Key = qId, Amount = 1 });
             var add5 = new Button { Text = "+5" };
-            add5.Disabled = s.QigongPoints <= 0 || cur >= q.MaxLevel;
+            add5.Disabled = !unlocked || s.QigongPoints <= 0 || cur >= q.MaxLevel;
             add5.Pressed += () => _session.Send(PacketType.AllocateQigong, new AllocateStatPacket { Key = qId, Amount = 5 });
             h.AddChild(add1);
             h.AddChild(add5);

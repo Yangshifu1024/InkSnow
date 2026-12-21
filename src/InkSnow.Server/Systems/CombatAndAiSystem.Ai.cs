@@ -148,6 +148,7 @@ public static partial class CombatAndAiSystem
                                 SourceId = m.Id, TargetId = target.CharId,
                                 X = (float)target.X, Z = (float)target.Z, Amount = 0, IsMiss = true,
                             });
+                            TriggerYihuaOnDodge(target);
                             if (nowMs < target.DodgeCounterEndsAtMs && m.State != "dead" && m.Hp > 0)
                             {
                                 var counterDmg = (int)System.Math.Max(1, System.Math.Round((target.Stats.AtkMin + target.Stats.AtkMax) * 0.62 - m.Template.Def * 0.35));

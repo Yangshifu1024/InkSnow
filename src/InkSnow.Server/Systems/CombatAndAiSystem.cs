@@ -113,7 +113,10 @@ public static partial class CombatAndAiSystem
         if (attacker.Cooldowns.TryGetValue(skillId, out var cdEnd) && nowMs < cdEnd)
             return;
 
-        var mpCost = (int)System.Math.Round(attacker.Record.Row.JobTier >= 4 && skill.MpCostTier4.HasValue ? skill.MpCostTier4.Value : skill.MpCost);
+        var rawMpCost = attacker.Record.Row.JobTier >= 4 && skill.MpCostTier4.HasValue ? skill.MpCostTier4.Value : skill.MpCost;
+        var taijiLv = attacker.GetEffectiveQigongLevel("md_taiji");
+        if (taijiLv > 0) rawMpCost *= System.Math.Max(0.60, 1.0 - taijiLv * 0.01);
+        var mpCost = (int)System.Math.Round(rawMpCost);
         if (attacker.Record.Row.Mp < mpCost)
         {
             attacker.SendNotice("error", "内力不足");
@@ -126,16 +129,21 @@ public static partial class CombatAndAiSystem
         attacker.RecallEndsAtMs = 0;
         attacker.CombatEndsAtMs = nowMs + GameConstants.OutOfCombatDelayMs;
         var effCdMs = (long)(skill.CooldownSec * 1000.0 * (1.0 - attacker.Stats.CooldownReduction));
+        var huifengLv = skill.Hotkey != "A" ? attacker.GetEffectiveQigongLevel("sw_huifeng") : 0;
+        if (huifengLv > 0 && Random.Shared.NextDouble() < System.Math.Min(0.32, huifengLv * 0.008))
+            effCdMs /= 2;
         attacker.Cooldowns[skillId] = nowMs + System.Math.Max(250, effCdMs);
         attacker.SelfDirty = true;
 
         // Support / Shield / Self buffs
         bool isPvpContext = targetType == "player" || nowMs < attacker.PvpCombatEndsAtMs;
+        double xisuiMult = 1.0 + attacker.GetEffectiveQigongLevel("md_xisui") * 0.012;
+        double lingdunMult = 1.0 + attacker.GetEffectiveQigongLevel("md_lingdun") * 0.015;
         if (skill.HealSelfPct is > 0 || skill.HealAllyPct is > 0 || skill.ShieldMaxHpPct is > 0)
         {
             if (skill.HealSelfPct is > 0)
             {
-                var rawHeal = attacker.Stats.MaxHp * skill.HealSelfPct.Value / 100.0;
+                var rawHeal = attacker.Stats.MaxHp * skill.HealSelfPct.Value / 100.0 * xisuiMult;
                 var heal = (int)System.Math.Round(GameFormulas.ScalePvpHealOrShield(rawHeal, isPvpContext));
                 attacker.Record.Row.Hp = System.Math.Min(attacker.Stats.MaxHp, attacker.Record.Row.Hp + heal);
                 events.Add(new CombatEventDto { Id = NextEventId(), MapId = attacker.MapId, Kind = CombatEventKind.Heal, SourceId = attacker.CharId, TargetId = attacker.CharId, SkillId = skillId, X = (float)attacker.X, Z = (float)attacker.Z, Amount = heal });
@@ -146,7 +154,7 @@ public static partial class CombatAndAiSystem
                 {
                     if (ally.CharId == attacker.CharId || ally.PartyId != attacker.PartyId || ally.IsDead) continue;
                     if (IsoProjection.Distance2D(attacker.X, attacker.Z, ally.X, ally.Z) > 20.0) continue;
-                    var rawAllyHeal = ally.Stats.MaxHp * skill.HealAllyPct.Value / 100.0;
+                    var rawAllyHeal = ally.Stats.MaxHp * skill.HealAllyPct.Value / 100.0 * xisuiMult;
                     var allyHeal = (int)System.Math.Round(GameFormulas.ScalePvpHealOrShield(rawAllyHeal, isPvpContext || nowMs < ally.PvpCombatEndsAtMs));
                     ally.Record.Row.Hp = System.Math.Min(ally.Stats.MaxHp, ally.Record.Row.Hp + allyHeal);
                     ally.SelfDirty = true;
@@ -155,7 +163,7 @@ public static partial class CombatAndAiSystem
             }
             if (skill.ShieldMaxHpPct is > 0)
             {
-                var rawShield = attacker.Stats.MaxHp * skill.ShieldMaxHpPct.Value / 100.0;
+                var rawShield = attacker.Stats.MaxHp * skill.ShieldMaxHpPct.Value / 100.0 * lingdunMult;
                 var shield = (int)System.Math.Round(GameFormulas.ScalePvpHealOrShield(rawShield, isPvpContext));
                 attacker.ShieldHp = System.Math.Max(attacker.ShieldHp, shield);
                 attacker.ShieldEndsAtMs = nowMs + GameConstants.ShieldDurationMs;
@@ -226,28 +234,51 @@ public static partial class CombatAndAiSystem
             attacker.PvpCombatEndsAtMs = nowMs + GameConstants.OutOfCombatDelayMs;
             victim.PvpCombatEndsAtMs = nowMs + GameConstants.OutOfCombatDelayMs;
 
+            double pvpDist = IsoProjection.Distance2D(attacker.X, attacker.Z, victim.X, victim.Z);
+            double pvpPartyMult = 1.0 + GetPartyShennongBonus(attacker, players);
             int pvpHits = skill.Hotkey == "A" && attacker.Stats.ComboChance > 0 && Random.Shared.NextDouble() < attacker.Stats.ComboChance ? 2 : 1;
             for (int h = 0; h < pvpHits; h++)
             {
                 if (victim.IsDead) break;
-                var dmg = GameFormulas.CalculateDamage(attacker.Stats, victim.Stats.Def, victim.Stats.Dodge, victim.Stats.DamageReduction, skill, isPvp: true, forceCrit: nowMs < attacker.GuaranteedCritEndsAtMs);
+                var (extraMult, extraCrit) = ComputeConditionalQigongAttackBonus(attacker, pvpDist);
+                var dmg = GameFormulas.CalculateDamage(
+                    attacker.Stats, victim.Stats.Def, victim.Stats.Dodge, victim.Stats.DamageReduction,
+                    skill, isPvp: true,
+                    forceCrit: nowMs < attacker.GuaranteedCritEndsAtMs || extraCrit,
+                    finalDamageMult: pvpPartyMult * extraMult);
                 if (!dmg.IsMiss && dmg.Damage > 0)
                 {
-                    ApplyDamageToPlayer(victim, dmg.Damage, nowMs);
+                    var (finalDmg, finalCrit) = ApplyHitQigongProcs(attacker, dmg.Damage, dmg.IsCrit);
+                    ApplyDamageToPlayer(victim, finalDmg, nowMs);
                     if (attacker.Stats.LifestealPct > 0)
                     {
-                        var ls = (int)System.Math.Round(GameFormulas.ScalePvpHealOrShield(dmg.Damage * attacker.Stats.LifestealPct, true));
+                        var ls = (int)System.Math.Round(GameFormulas.ScalePvpHealOrShield(finalDmg * attacker.Stats.LifestealPct, true));
                         if (ls > 0) attacker.Record.Row.Hp = System.Math.Min(attacker.Stats.MaxHp, attacker.Record.Row.Hp + ls);
                     }
                     events.Add(new CombatEventDto
                     {
                         Id = NextEventId(), MapId = attacker.MapId, Kind = CombatEventKind.Damage,
                         SourceId = attacker.CharId, TargetId = victim.CharId, SkillId = skillId,
-                        X = (float)victim.X, Z = (float)victim.Z, Amount = dmg.Damage, IsCrit = dmg.IsCrit, IsMiss = false,
+                        X = (float)victim.X, Z = (float)victim.Z, Amount = finalDmg, IsCrit = finalCrit, IsMiss = false,
                     });
+                    // 回马一枪 / 无明暗矢 追击（PVP）
+                    if (!victim.IsDead && skill.Hotkey != "A")
+                    {
+                        var chaseDmg = RollFollowUpQigongDamage(attacker, victim.Stats.Def, isPvp: true);
+                        if (chaseDmg > 0)
+                        {
+                            ApplyDamageToPlayer(victim, chaseDmg, nowMs);
+                            events.Add(new CombatEventDto
+                            {
+                                Id = NextEventId(), MapId = attacker.MapId, Kind = CombatEventKind.Damage,
+                                SourceId = attacker.CharId, TargetId = victim.CharId, SkillId = skillId,
+                                X = (float)victim.X, Z = (float)victim.Z, Amount = chaseDmg,
+                            });
+                        }
+                    }
                     if (!victim.IsDead && victim.Stats.ReflectChance > 0 && Random.Shared.NextDouble() < victim.Stats.ReflectChance)
                     {
-                        var refl = (int)System.Math.Max(1, System.Math.Round(dmg.Damage * 0.35));
+                        var refl = (int)System.Math.Max(1, System.Math.Round(finalDmg * 0.35));
                         ApplyDamageToPlayer(attacker, refl, nowMs);
                         events.Add(new CombatEventDto
                         {
@@ -265,6 +296,7 @@ public static partial class CombatAndAiSystem
                         SourceId = attacker.CharId, TargetId = victim.CharId, SkillId = skillId,
                         X = (float)victim.X, Z = (float)victim.Z, Amount = 0, IsMiss = true,
                     });
+                    TriggerYihuaOnDodge(victim);
                     if (nowMs < victim.DodgeCounterEndsAtMs)
                     {
                         var counterDmg = (int)System.Math.Max(1, System.Math.Round((victim.Stats.AtkMin + victim.Stats.AtkMax) * 0.5 * GameConstants.PvpDamageMult));
@@ -310,46 +342,73 @@ public static partial class CombatAndAiSystem
                 targets.Add(single);
         }
 
+        double pvePartyMult = 1.0 + GetPartyShennongBonus(attacker, players);
         foreach (var m in targets)
         {
             attacker.Yaw = (float)System.Math.Atan2(m.X - attacker.X, m.Z - attacker.Z);
             var supp = GameFormulas.ComputeUnderlevelSuppression(attacker.Record.Row.Level, m.Template.Level);
+            double distToM = IsoProjection.Distance2D(attacker.X, attacker.Z, m.X, m.Z);
             var hits = System.Math.Max(1, skill.Hits);
             if (skill.Hotkey == "A" && attacker.Stats.ComboChance > 0 && Random.Shared.NextDouble() < attacker.Stats.ComboChance)
                 hits += 1;
             for (int h = 0; h < hits; h++)
             {
                 if (m.State == "dead" || m.Hp <= 0) break;
+                var (extraMult, extraCrit) = ComputeConditionalQigongAttackBonus(attacker, distToM);
                 var dmg = GameFormulas.CalculateDamage(
                     attacker.Stats, m.Template.Def, 0, 0, skill, isPvp: false,
-                    forceCrit: nowMs < attacker.GuaranteedCritEndsAtMs,
+                    forceCrit: nowMs < attacker.GuaranteedCritEndsAtMs || extraCrit,
                     isBossTarget: m.Template.IsBoss,
                     hitChanceBonus: supp.PlayerHitPenalty,
                     minHitChance: supp.PlayerMinHitChance,
-                    finalDamageMult: supp.PlayerDamageMult);
+                    finalDamageMult: supp.PlayerDamageMult * pvePartyMult * extraMult);
 
                 m.TargetCharId = attacker.CharId;
                 if (m.State == "idle") m.State = "chase";
+                int finalDmg = dmg.Damage;
+                bool finalCrit = dmg.IsCrit;
                 if (!dmg.IsMiss && dmg.Damage > 0)
                 {
-                    m.Hp = System.Math.Max(0, m.Hp - dmg.Damage);
-                    m.DamageByChar[attacker.CharId] = m.DamageByChar.GetValueOrDefault(attacker.CharId) + dmg.Damage;
+                    (finalDmg, finalCrit) = ApplyHitQigongProcs(attacker, dmg.Damage, dmg.IsCrit);
+                    m.Hp = System.Math.Max(0, m.Hp - finalDmg);
+                    m.DamageByChar[attacker.CharId] = m.DamageByChar.GetValueOrDefault(attacker.CharId) + finalDmg;
                     attacker.Record.Row.Rage = System.Math.Min(GameConstants.MaxRage, attacker.Record.Row.Rage + (int)System.Math.Round(6 * attacker.Stats.RageGainMult));
                     if (attacker.Stats.LifestealPct > 0)
                     {
-                        attacker.Record.Row.Hp = System.Math.Min(attacker.Stats.MaxHp, attacker.Record.Row.Hp + (int)System.Math.Max(1, System.Math.Round(dmg.Damage * attacker.Stats.LifestealPct)));
+                        attacker.Record.Row.Hp = System.Math.Min(attacker.Stats.MaxHp, attacker.Record.Row.Hp + (int)System.Math.Max(1, System.Math.Round(finalDmg * attacker.Stats.LifestealPct)));
                     }
                 }
                 events.Add(new CombatEventDto
                 {
                     Id = NextEventId(), MapId = attacker.MapId, Kind = CombatEventKind.Damage,
                     SourceId = attacker.CharId, TargetId = m.Id, SkillId = skillId,
-                    X = (float)m.X, Z = (float)m.Z, Amount = dmg.Damage, IsCrit = dmg.IsCrit, IsMiss = dmg.IsMiss,
+                    X = (float)m.X, Z = (float)m.Z, Amount = finalDmg, IsCrit = finalCrit, IsMiss = dmg.IsMiss,
                 });
                 if (m.Hp <= 0)
                 {
                     HandleMonsterKilled(m, attacker, players, loots, lootGrid, nowMs, events);
                     break;
+                }
+                // 回马一枪 / 无明暗矢 追击（PVE）
+                if (!dmg.IsMiss && skill.Hotkey != "A" && h == hits - 1)
+                {
+                    var chaseDmg = RollFollowUpQigongDamage(attacker, m.Template.Def, isPvp: false);
+                    if (chaseDmg > 0)
+                    {
+                        m.Hp = System.Math.Max(0, m.Hp - chaseDmg);
+                        m.DamageByChar[attacker.CharId] = m.DamageByChar.GetValueOrDefault(attacker.CharId) + chaseDmg;
+                        events.Add(new CombatEventDto
+                        {
+                            Id = NextEventId(), MapId = attacker.MapId, Kind = CombatEventKind.Damage,
+                            SourceId = attacker.CharId, TargetId = m.Id, SkillId = skillId,
+                            X = (float)m.X, Z = (float)m.Z, Amount = chaseDmg,
+                        });
+                        if (m.Hp <= 0)
+                        {
+                            HandleMonsterKilled(m, attacker, players, loots, lootGrid, nowMs, events);
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -486,6 +545,17 @@ public static partial class CombatAndAiSystem
         victim.IsMeditating = false;
 
         int rem = rawDamage;
+        var lingjiaLv = victim.GetEffectiveQigongLevel("sp_lingjia");
+        if (lingjiaLv > 0 && Random.Shared.NextDouble() < System.Math.Min(0.20, lingjiaLv * 0.005))
+            rem = System.Math.Max(1, rem / 2);
+
+        var zhuanshouLv = victim.GetEffectiveQigongLevel("sp_zhuanshou");
+        if (zhuanshouLv > 0 && Random.Shared.NextDouble() < System.Math.Min(0.40, zhuanshouLv * 0.01))
+        {
+            victim.Record.Row.Rage = System.Math.Min(GameConstants.MaxRage, victim.Record.Row.Rage + 15);
+            victim.NextHitCritDmgBonus = 0.30;
+        }
+
         if (nowMs < victim.ShieldEndsAtMs && victim.ShieldHp > 0)
         {
             var absorb = System.Math.Min(victim.ShieldHp, rem);
@@ -502,5 +572,111 @@ public static partial class CombatAndAiSystem
         }
         victim.SelfDirty = true;
         victim.MovedOrChangedThisTick = true;
+    }
+
+    /// <summary>移花接木（sw_yihua）：闪避后回复气血并强化下一次攻击。</summary>
+    internal static void TriggerYihuaOnDodge(PlayerRuntime defender)
+    {
+        var yhLv = defender.GetEffectiveQigongLevel("sw_yihua");
+        if (yhLv <= 0) return;
+        var heal = (int)System.Math.Max(1, System.Math.Round(defender.Stats.MaxHp * yhLv * 0.0012));
+        defender.Record.Row.Hp = System.Math.Min(defender.Stats.MaxHp, defender.Record.Row.Hp + heal);
+        defender.NextHitDamageBonus = System.Math.Max(defender.NextHitDamageBonus, 0.15);
+        defender.SelfDirty = true;
+    }
+
+    private static double GetPartyShennongBonus(PlayerRuntime p, Dictionary<string, PlayerRuntime> players)
+    {
+        if (string.IsNullOrEmpty(p.PartyId)) return 0;
+        double best = 0;
+        foreach (var ally in players.Values)
+        {
+            if (ally.CharId == p.CharId || ally.PartyId != p.PartyId || ally.IsDead) continue;
+            if (IsoProjection.Distance2D(p.X, p.Z, ally.X, ally.Z) > 12.0) continue;
+            var sn = ally.GetEffectiveQigongLevel("md_shennong");
+            if (sn > 0) best = System.Math.Max(best, sn * 0.003);
+        }
+        return best;
+    }
+
+    private static (double ExtraMult, bool ExtraCrit) ComputeConditionalQigongAttackBonus(PlayerRuntime attacker, double dist)
+    {
+        double mult = 1.0;
+        bool extraCrit = false;
+
+        // 无我剑境（sw_wuwo）：气血 >= 50% 增攻暴
+        var wuwoLv = attacker.GetEffectiveQigongLevel("sw_wuwo");
+        if (wuwoLv > 0 && attacker.Record.Row.Hp * 2 >= attacker.Stats.MaxHp)
+        {
+            mult *= 1.0 + wuwoLv * 0.006;
+            if (Random.Shared.NextDouble() < wuwoLv * 0.004) extraCrit = true;
+        }
+
+        // 流光贯日（bw_liuguang）：距离 >= 7m 全伤提升（最高 +28%）
+        var lgLv = attacker.GetEffectiveQigongLevel("bw_liuguang");
+        if (lgLv > 0 && dist >= 7.0)
+            mult *= 1.0 + System.Math.Min(0.28, lgLv * 0.007);
+
+        // 移花接木（sw_yihua）：消费闪避后下击增伤
+        if (attacker.NextHitDamageBonus > 0)
+        {
+            mult *= 1.0 + attacker.NextHitDamageBonus;
+            attacker.NextHitDamageBonus = 0;
+        }
+
+        return (mult, extraCrit);
+    }
+
+    private static (int Damage, bool IsCrit) ApplyHitQigongProcs(PlayerRuntime attacker, int rawDmg, bool isCrit)
+    {
+        int dmg = rawDmg;
+        bool crit = isCrit;
+
+        // 转守为攻（sp_zhuanshou）：消费受击后下击暴伤 +30%
+        if (crit && attacker.NextHitCritDmgBonus > 0)
+        {
+            dmg = (int)System.Math.Round(dmg * (1.0 + attacker.NextHitCritDmgBonus / System.Math.Max(1.0, attacker.Stats.CritDamage)));
+            attacker.NextHitCritDmgBonus = 0;
+        }
+
+        // 致命一击（bw_zhiming）：几率双倍超会心
+        var zmLv = attacker.GetEffectiveQigongLevel("bw_zhiming");
+        if (zmLv > 0 && Random.Shared.NextDouble() < System.Math.Min(0.30, zmLv * 0.0075))
+        {
+            dmg *= 2;
+            crit = true;
+        }
+
+        // 致命连环（b2_lianhuan）：暴击几率回 10 内力与 1% 最大气血
+        if (crit)
+        {
+            var lhLv = attacker.GetEffectiveQigongLevel("b2_lianhuan");
+            if (lhLv > 0 && Random.Shared.NextDouble() < System.Math.Min(0.32, lhLv * 0.008))
+            {
+                attacker.Record.Row.Mp = System.Math.Min(attacker.Stats.MaxMp, attacker.Record.Row.Mp + 10);
+                var hpGain = (int)System.Math.Max(1, System.Math.Round(attacker.Stats.MaxHp * 0.01));
+                attacker.Record.Row.Hp = System.Math.Min(attacker.Stats.MaxHp, attacker.Record.Row.Hp + hpGain);
+            }
+        }
+
+        return (dmg, crit);
+    }
+
+    private static int RollFollowUpQigongDamage(PlayerRuntime attacker, double targetDef, bool isPvp)
+    {
+        double avgAtk = (attacker.Stats.AtkMin + attacker.Stats.AtkMax) * 0.5;
+        var hmLv = attacker.GetEffectiveQigongLevel("sp_huima");
+        if (hmLv > 0 && Random.Shared.NextDouble() < System.Math.Min(0.40, hmLv * 0.01))
+        {
+            var d = System.Math.Max(1.0, avgAtk * 1.2 - targetDef * 0.45);
+            return (int)System.Math.Max(1, System.Math.Round(isPvp ? d * GameConstants.PvpDamageMult : d));
+        }
+        var wmLv = attacker.GetEffectiveQigongLevel("bw_wuming");
+        if (wmLv > 0 && Random.Shared.NextDouble() < System.Math.Min(0.40, wmLv * 0.01))
+        {
+            var d = System.Math.Max(1.0, avgAtk * 1.0 - targetDef * 0.45);
+            return (int)System.Math.Max(1, System.Math.Round(isPvp ? d * GameConstants.PvpDamageMult : d));
+        }
+        return 0;
     }
 }
