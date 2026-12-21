@@ -209,6 +209,35 @@ internal static class PaintMapImageIo
         canvas.DrawBitmap(outBmp, ox, oy);
     }
 
+    public static void SaveResizedRegionPng(string srcPath, string dstPath, int maxWidth = 2048)
+    {
+        using var bmp = SKBitmap.Decode(srcPath);
+        if (bmp is null)
+            throw new InvalidOperationException($"Failed to decode image: {srcPath}");
+        var dir = Path.GetDirectoryName(dstPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+        SKBitmap target = bmp;
+        bool resized = false;
+        if (bmp.Width > maxWidth)
+        {
+            int newH = Math.Max(1, (int)Math.Round(bmp.Height * (double)maxWidth / bmp.Width));
+            target = bmp.Resize(new SKImageInfo(maxWidth, newH, SKColorType.Rgba8888, SKAlphaType.Unpremul), SKSamplingOptions.Default);
+            resized = true;
+        }
+        try
+        {
+            using var img = SKImage.FromBitmap(target);
+            using var data = img.Encode(SKEncodedImageFormat.Png, 100);
+            using var fs = File.Create(dstPath);
+            data.SaveTo(fs);
+        }
+        finally
+        {
+            if (resized) target.Dispose();
+        }
+    }
+
     public static void DeprojectRefImage(
         string srcImagePath,
         string outDir,

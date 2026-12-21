@@ -326,4 +326,27 @@ public sealed class MapPaintTests
                 Assert.Equal("oak_tree", p.AssetKey);
         }
     }
+
+    [Fact]
+    public void RegionMapIndex_RoundTripAndUvCalculation()
+    {
+        var meta = new BasemapMeta
+        {
+            Width = 2048,
+            Height = 1024,
+            Top = [1024f, 115f],
+            Right = [1870f, 508f],
+            Bottom = [1020f, 936f],
+            Left = [178f, 508f],
+        };
+        var entry = meta.ToRegionMapEntry("res://assets/iso/ui/starter_village_region.png");
+        Assert.Equal(0.5f, entry.Top[0], 4);
+        Assert.Equal(115f / 1024f, entry.Top[1], 4);
+
+        var json = RegionMapIndex.Serialize(new Dictionary<string, RegionMapEntry> { ["starter_village"] = entry });
+        var parsed = RegionMapIndex.Parse(json);
+        Assert.True(parsed.ContainsKey("starter_village"));
+        Assert.Equal(entry.Image, parsed["starter_village"].Image);
+        Assert.Equal(entry.Top[1], parsed["starter_village"].Top[1], 5);
+    }
 }

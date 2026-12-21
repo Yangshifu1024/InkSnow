@@ -1,4 +1,5 @@
 using Godot;
+using InkSnow.Shared.MapPaint;
 
 namespace InkSnow.Client.Ui;
 
@@ -8,17 +9,55 @@ public static class MapProjection
 {
     private const double Sqrt2 = 1.4142135623730951;
 
-    public static readonly Dictionary<string, (string Path, MapDiamondUv Uv)> Calibrated2To1Maps = new(StringComparer.Ordinal)
+    public static readonly Dictionary<string, (string Path, MapDiamondUv Uv)> Calibrated2To1Maps = LoadCalibratedMaps();
+
+    private static Dictionary<string, (string Path, MapDiamondUv Uv)> LoadCalibratedMaps()
     {
-        ["starter_village"] = (
-            "res://assets/iso/ui/starter_village_map.webp",
-            new MapDiamondUv(
-                new Vector2(0.5f, 0.041016f),
-                new Vector2(0.912109f, 0.498047f),
-                new Vector2(0.5f, 0.955078f),
-                new Vector2(0.087891f, 0.498047f))
-        ),
-    };
+        var result = new Dictionary<string, (string Path, MapDiamondUv Uv)>(StringComparer.Ordinal);
+        try
+        {
+            const string resPath = "res://assets/iso/ui/region_maps.json";
+            string? json = null;
+            if (Godot.FileAccess.FileExists(resPath))
+            {
+                using var f = Godot.FileAccess.Open(resPath, Godot.FileAccess.ModeFlags.Read);
+                json = f?.GetAsText();
+            }
+            if (!string.IsNullOrEmpty(json))
+            {
+                var parsed = RegionMapIndex.Parse(json);
+                foreach (var (mapId, e) in parsed)
+                {
+                    if (string.IsNullOrEmpty(e.Image) || e.Top.Length < 2 || e.Right.Length < 2 || e.Bottom.Length < 2 || e.Left.Length < 2)
+                        continue;
+                    result[mapId] = (
+                        e.Image,
+                        new MapDiamondUv(
+                            new Vector2(e.Top[0], e.Top[1]),
+                            new Vector2(e.Right[0], e.Right[1]),
+                            new Vector2(e.Bottom[0], e.Bottom[1]),
+                            new Vector2(e.Left[0], e.Left[1])));
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            GD.PrintErr($"[MapProjection] Failed to load region_maps.json, using fallback: {ex.Message}");
+        }
+
+        if (result.Count == 0)
+        {
+            result["starter_village"] = (
+                "res://assets/iso/ui/starter_village_map.webp",
+                new MapDiamondUv(
+                    new Vector2(0.5f, 0.041016f),
+                    new Vector2(0.912109f, 0.498047f),
+                    new Vector2(0.5f, 0.955078f),
+                    new Vector2(0.087891f, 0.498047f))
+            );
+        }
+        return result;
+    }
 
     public static bool IsCalibrated2To1(string mapId) => Calibrated2To1Maps.ContainsKey(mapId);
 

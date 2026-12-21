@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using InkSnow.Shared.Data;
 using InkSnow.Shared.MapPaint;
 
@@ -13,17 +14,23 @@ internal static class PaintMapCommand
         bool force = args.Contains("--force");
         bool initFromLegacy = args.Contains("--init-from-legacy");
         bool draftFromRef = args.Contains("--draft-from-ref");
+        bool regionAuto = args.Contains("--region-auto");
+        bool regionAutoAll = args.Contains("--region-auto-all");
         bool probe = args.Contains("--probe");
         string? refPath = GetArgValue(args, "--ref");
+        string? basemapPath = GetArgValue(args, "--basemap");
         string? diamondArg = GetArgValue(args, "--diamond");
 
         if (checkOnly)
             return RunCheck(root);
 
+        if (regionAutoAll)
+            return RunRegionAutoAll(root);
+
         var mapId = args.Skip(1).FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
         if (string.IsNullOrEmpty(mapId))
         {
-            Console.Error.WriteLine("Usage: paint-map <mapId> [--init-from-legacy [--force]] [--ref <image> [--diamond ...] [--probe]] [--draft-from-ref] [--force] | paint-map --check");
+            Console.Error.WriteLine("Usage: paint-map <mapId> [--init-from-legacy [--force]] [--basemap <image> --diamond ...] [--ref <image> [--diamond ...] [--probe]] [--draft-from-ref] [--region-auto] [--force] | paint-map --region-auto-all | paint-map --check");
             return 1;
         }
 
@@ -36,6 +43,15 @@ internal static class PaintMapCommand
 
         if (draftFromRef)
             return RunDraftFromRef(mapId, mapSrcDir, palette);
+
+        if (regionAuto)
+        {
+            RegionMapRenderer.Render(root, mapId);
+            return 0;
+        }
+
+        if (!string.IsNullOrEmpty(basemapPath))
+            return RunBasemap(root, mapId, mapSrcDir, basemapPath, diamondArg);
 
         if (!string.IsNullOrEmpty(refPath))
             return RunDeprojectRef(root, mapId, mapSrcDir, refPath, diamondArg, probe);
@@ -100,6 +116,84 @@ internal static class PaintMapCommand
         PaintMapImageIo.SaveRgbaPng(outPath, w, h, PaintTerrain.EncodeTerrainToRgba(draft, palette));
         RefDraftClassifier.PrintStats(draft, palette);
         Console.WriteLine($"[paint-map --draft-from-ref] Wrote {outPath} (layout.png untouched).");
+        return 0;
+    }
+
+    private static int RunRegionAutoAll(string root)
+    {
+        var mapsSrcRoot = Path.Combine(root, "assets/maps_src");
+        int generated = 0;
+        int skipped = 0;
+        foreach (var mapId in GameDataCatalog.Shared.MapOrder)
+        {
+            if (File.Exists(Path.Combine(mapsSrcRoot, mapId, "basemap.json")))
+            {
+                Console.WriteLine($"[paint-map --region-auto-all] Skip {mapId} (has basemap.json).");
+                skipped++;
+                continue;
+            }
+            RegionMapRenderer.Render(root, mapId);
+            generated++;
+        }
+        Console.WriteLine($"[paint-map --region-auto-all] Done: generated={generated}, skipped={skipped}.");
+        return 0;
+    }
+
+    private static int RunBasemap(string root, string mapId, string mapSrcDir, string srcPath, string? diamondArg)
+    {
+        var fullSrc = Path.IsPathRooted(srcPath) ? srcPath : Path.Combine(root, srcPath);
+        if (!File.Exists(fullSrc))
+        {
+            Console.Error.WriteLine($"Basemap image not found: {fullSrc}");
+            return 1;
+        }
+        if (string.IsNullOrEmpty(diamondArg))
+        {
+            Console.Error.WriteLine("--basemap requires --diamond tx,ty,rx,ry,bx,by,lx,ly");
+            return 1;
+        }
+        var parts = diamondArg.Split(',').Select(s => float.Parse(s.Trim(), CultureInfo.InvariantCulture)).ToArray();
+        if (parts.Length != 8)
+        {
+            Console.Error.WriteLine("--diamond requires 8 comma-separated numbers: tx,ty,rx,ry,bx,by,lx,ly");
+            return 1;
+        }
+
+        var (sw, sh, rgba) = PaintMapImageIo.LoadRgba(fullSrc);
+        Directory.CreateDirectory(mapSrcDir);
+        var basemapPng = Path.Combine(mapSrcDir, "basemap.png");
+        PaintMapImageIo.SaveRgbaPng(basemapPng, sw, sh, rgba);
+
+        var meta = new BasemapMeta
+        {
+            Width = sw,
+            Height = sh,
+            Top = [parts[0], parts[1]],
+            Right = [parts[2], parts[3]],
+            Bottom = [parts[4], parts[5]],
+            Left = [parts[6], parts[7]],
+        };
+        var metaOpts = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
+        var basemapJson = Path.Combine(mapSrcDir, "basemap.json");
+        File.WriteAllText(basemapJson, JsonSerializer.Serialize(meta, metaOpts) + "\n", Encoding.UTF8);
+
+        // Generate deprojected ref_topdown.png / ref_topdown_4x.png
+        var cat = GameDataCatalog.Shared;
+        int dim = cat.IsoMaps.TryGetValue(mapId, out var seed) ? seed.GridDim : 320;
+        PaintMapImageIo.DeprojectRefImage(
+            basemapPng, mapSrcDir, dim,
+            (parts[0], parts[1]), (parts[2], parts[3]), (parts[4], parts[5]), (parts[6], parts[7]),
+            probeOnly: false);
+
+        // Export region map PNG (max width 2048) and upsert region_maps.json
+        var regionFile = $"{mapId}_region.png";
+        var regionDst = Path.Combine(root, "src/InkSnow.Client/assets/iso/ui", regionFile);
+        PaintMapImageIo.SaveResizedRegionPng(basemapPng, regionDst, 2048);
+
+        var entry = meta.ToRegionMapEntry($"res://assets/iso/ui/{regionFile}");
+        RegionMapIndex.Upsert(RegionMapIndex.GetIndexPath(root), mapId, entry);
+
+        Console.WriteLine($"[paint-map --basemap] Registered {mapId}: {sw}x{sh} -> {basemapPng}, {regionDst}, region_maps.json updated.");
         return 0;
     }
 
