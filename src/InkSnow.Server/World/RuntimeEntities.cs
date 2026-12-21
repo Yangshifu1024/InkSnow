@@ -41,6 +41,15 @@ public sealed class PlayerRuntime
     public long PvpCombatEndsAtMs { get; set; }
     public double NextHitDamageBonus { get; set; }
     public double NextHitCritDmgBonus { get; set; }
+    public string? DialogueNpcId { get; set; }
+    public bool WaitingForRecall { get; set; }
+
+    public bool CanReachNpc(string npcId) =>
+        !IsDead && GameDataCatalog.Shared.NpcsById.TryGetValue(npcId, out var npc)
+        && npc.MapId == MapId && InkSnow.Shared.Math.IsoProjection.Distance2D(X, Z, npc.X, npc.Z) <= 6;
+
+    public bool TalkingTo(string npcId) => DialogueNpcId == npcId && CanReachNpc(npcId);
+
     public long RecallEndsAtMs { get; set; }
     public long RecallStartedAtMs { get; set; }
     public long RecallCooldownEndsAtMs { get; set; }

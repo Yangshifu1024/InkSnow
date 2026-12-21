@@ -193,7 +193,7 @@ public sealed partial class PlayerInspectModal : WuxiaModalBase
             {
                 var icon = new TextureRect
                 {
-                    Texture = IsoAssetRegistry.Shared.GetItemIcon(eq.ItemId, eq.SlotType.ToWireName()),
+                    Texture = IsoAssetRegistry.Shared.GetItemIcon(eq.ItemId, eq.SlotType.ToWireName(), p.Faction),
                     CustomMinimumSize = new Vector2(30, 30),
                     ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                     StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,

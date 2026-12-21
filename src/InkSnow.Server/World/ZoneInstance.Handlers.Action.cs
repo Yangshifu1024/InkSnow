@@ -32,6 +32,7 @@ public sealed partial class ZoneInstance
                     p.IsMeditating = false;
                     p.IsDancing = false;
                     p.RecallEndsAtMs = 0;
+                    p.WaitingForRecall = false;
                     if (p.Record.AutoSettings.Enabled)
                     {
                         p.Record.AutoSettings.Enabled = false;

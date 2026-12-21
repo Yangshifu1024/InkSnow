@@ -55,6 +55,12 @@ INKSNOW_SMOKE_TEST=1 godot-mono --headless --path src/InkSnow.Client
 
 ---
 
+### 1.7 青墨镇 1–10 级回归
+
+- `dotnet test tests/InkSnow.Server.Tests --filter FullyQualifiedName~StarterVillageTests` 使用内存库，覆盖六门派任务、满包重试、交互距离、补给和挂机。
+- 本机图形客户端可选联调需先设置一次性开发密码环境变量 `INKSNOW_STARTER_TEST_PASSWORD`，随后运行 `INKSNOW_STARTER_TEST_DIR="$(mktemp -d)" ./run-dev.sh`。请先退出其他占用同一端口的开发实例。
+- 仅 Debug 启用。每次在本地开发库注册新账号和断雪门角色，使用 Godot 寻路、任务按钮、正常强化与自动战斗，输出截图和 `[ROUTE]` 日志。通过时保留角色在青墨镇，失败时在日志中报告步骤。角色数据不会自动清除。
+
 ## 2. 仓库目录结构（`InkSnow.sln`）
 
 ```text

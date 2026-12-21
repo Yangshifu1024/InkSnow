@@ -22,34 +22,11 @@ internal static class ItemComparisonHelper
 
     public sealed record SalvagePreview(int Count, string YieldSummary);
 
-    public static string? GetUnusableSectReason(ItemTemplate tpl, string sect)
-    {
-        if (!tpl.Category.IsEquipment()) return null;
-        var cat = GameDataCatalog.Shared;
-        if (!string.IsNullOrEmpty(tpl.SectReq) && !string.Equals(tpl.SectReq, sect, StringComparison.Ordinal))
-        {
-            var reqName = cat.SectLabels.GetValueOrDefault(tpl.SectReq, tpl.SectReq);
-            return $"仅限{reqName}穿戴";
-        }
-        if (!string.IsNullOrEmpty(tpl.ArmorClassReq) && cat.Sects.TryGetValue(sect, out var sc)
-            && !string.Equals(sc.ArmorClass, tpl.ArmorClassReq, StringComparison.Ordinal))
-        {
-            return tpl.ArmorClassReq == "heavy" ? "仅限重甲门派" : "仅限轻甲门派";
-        }
-        return null;
-    }
+    public static string? GetUnusableSectReason(ItemTemplate tpl, string sect) =>
+        GameFormulas.GetUnusableSectReason(tpl, sect);
 
-    public static string? GetUnusableReason(ItemTemplate tpl, string sect, int playerLevel)
-    {
-        var sectReason = GetUnusableSectReason(tpl, sect);
-        if (sectReason is not null) return sectReason;
-        if (tpl.LevelReq > 1 && playerLevel < tpl.LevelReq
-            && (tpl.Category.IsEquipment() || tpl.Category == ItemCategory.Consumable))
-        {
-            return $"需要 Lv.{tpl.LevelReq}";
-        }
-        return null;
-    }
+    public static string? GetUnusableReason(ItemTemplate tpl, string sect, int playerLevel) =>
+        GameFormulas.GetUnusableReason(tpl, sect, playerLevel);
 
     public static CompareVerdict? CompareToEquipped(
         ItemInstance item,

@@ -184,6 +184,26 @@ internal static class Program
             }
         }
 
+        var icons = Path.Combine(assetsDir, "iso/icons");
+        var tables = Path.Combine(root, "data/compiled");
+        using var skills = JsonDocument.Parse(File.ReadAllText(Path.Combine(tables, "skills.json")));
+        foreach (var skill in skills.RootElement.GetProperty("ALL_SKILLS").EnumerateObject())
+        {
+            var path = Path.Combine(icons, "skills", skill.Name);
+            if (!File.Exists(path + ".png") && !File.Exists(path + ".svg"))
+                errors.Add($"Missing skill icon: {skill.Name}");
+        }
+        using var items = JsonDocument.Parse(File.ReadAllText(Path.Combine(tables, "items.json")));
+        var keys = new[] { "weapons", "equipment", "armors", "cloaks", "potions", "materials" }
+            .SelectMany(dir => Directory.EnumerateFiles(Path.Combine(icons, dir), "*.png"))
+            .Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.Ordinal);
+        foreach (var item in items.RootElement.GetProperty("ITEM_TEMPLATES").EnumerateObject())
+        foreach (var side in new[] { "righteous", "evil" })
+        {
+            var key = InkSnow.Shared.Data.IconPaths.ItemKey(item.Name, side);
+            if (!keys.Contains(key)) errors.Add($"Missing item icon: {item.Name} => {key}");
+        }
+
         // Validate all 11 iso map JSONs exist
         var isoMapsDir = Path.Combine(assetsDir, "iso/maps");
         var mapCount = Directory.Exists(isoMapsDir) ? Directory.GetFiles(isoMapsDir, "*.json").Length : 0;

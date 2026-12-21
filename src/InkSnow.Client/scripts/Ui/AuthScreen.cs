@@ -174,7 +174,7 @@ public sealed partial class AuthScreen : Control
         _createRoot.Visible = false;
     }
 
-    private void ShowStageView()
+    public void ShowStageView()
     {
         _bgRect.Texture = IsoAssetRegistry.Shared.GetTexture("res://assets/ui/character_bg.webp");
         ApplyScrim(false);

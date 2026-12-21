@@ -194,7 +194,7 @@ public sealed partial class WorldScene
             else if (mb.ButtonIndex == MouseButton.WheelDown)
                 _targetZoom = Math.Clamp(_targetZoom / 1.1, 0.55, 1.80);
             else if (mb.ButtonIndex is MouseButton.Left or MouseButton.Right)
-                HandleWorldMouseDown(mb.ButtonIndex, GetGlobalMousePosition());
+                HandleWorldMouseDown(mb.ButtonIndex, GetCanvasTransform().AffineInverse() * mb.Position);
         }
         else if (@event is InputEventMouseMotion)
         {

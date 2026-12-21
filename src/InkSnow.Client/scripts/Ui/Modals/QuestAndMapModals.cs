@@ -15,6 +15,7 @@ public sealed partial class QuestModal : WuxiaModalBase
     private readonly Dictionary<string, Button> _tabBtns = new(StringComparer.Ordinal);
     private string _tab = "current";
     private string? _confirmAbandonId;
+    private int? _lastQuestHash;
 
     private static string StatusToCn(QuestStatus st) => st switch
     {
@@ -68,6 +69,21 @@ public sealed partial class QuestModal : WuxiaModalBase
     {
         var s = _session.Self.Value;
         if (s is null) return;
+        var hash = new HashCode();
+        hash.Add(_tab);
+        hash.Add(_confirmAbandonId);
+        hash.Add(s.MapId);
+        hash.Add(s.Level);
+        hash.Add(s.JobTier);
+        hash.Add(s.Faction);
+        foreach (var quest in s.Quests)
+        {
+            hash.Add(quest.QuestId);
+            hash.Add(quest.Status);
+            foreach (var value in quest.Progress) hash.Add(value);
+        }
+        if (_lastQuestHash == hash.ToHashCode()) return;
+        _lastQuestHash = hash.ToHashCode();
         foreach (var c in _list.GetChildren()) c.QueueFree();
         var cat = GameDataCatalog.Shared;
         var progressMap = s.Quests.ToDictionary(q => q.QuestId, q => q, StringComparer.Ordinal);
@@ -85,6 +101,7 @@ public sealed partial class QuestModal : WuxiaModalBase
             if (!matchTab) continue;
 
             progressMap.TryGetValue(def.Id, out var qp);
+            if (def.Repeatable && qp?.Status == QuestStatus.Completed) qp = null;
             string? lockReason = null;
             int rank;
             if (qp is { Status: QuestStatus.Ready }) rank = 0;
@@ -138,7 +155,7 @@ public sealed partial class QuestModal : WuxiaModalBase
 
             if (rank is 0 or 1)
             {
-                var navNpc = rank == 0 ? def.TurnInNpcId : def.GiverNpcId;
+                var navNpc = rank == 0 ? def.TurnInFor(qp, s.Faction) : def.GiverNpcId;
                 var navBtn = new Button { Text = rank == 0 ? "前往交付" : "寻路NPC" };
                 WuxiaTheme.StylePrimaryButton(navBtn);
                 navBtn.Pressed += () => { _onNavigateNpc(navNpc); CloseModal(); };
@@ -183,9 +200,10 @@ public sealed partial class QuestModal : WuxiaModalBase
             if (def.RewardExp > 0) rewardParts.Add($"经验 {def.RewardExp:N0}");
             if (def.RewardGold > 0) rewardParts.Add($"碎银 {def.RewardGold:N0}");
             if (def.QigongPoints is > 0) rewardParts.Add($"气功点 +{def.QigongPoints}");
+            if (def.SilverCost > 0) rewardParts.Add($"需交付 {def.SilverCost} 碎银");
             if (def.UnlockJobTier is > 0) rewardParts.Add($"解锁 {def.UnlockJobTier} 转");
             foreach (var ri in def.RewardItems)
-                rewardParts.Add($"{cat.GetItemDisplayName(ri.ItemId, s.Faction)}×{ri.Count}");
+                rewardParts.Add($"{cat.GetItemDisplayName(ri.ForSect(s.Sect), s.Faction)}×{ri.Count}");
 
             var bodyLbl = new Label
             {
@@ -273,11 +291,28 @@ public sealed partial class WorldMapModal : WuxiaModalBase
             }
 
             var font = WuxiaTheme.CreateChineseFont(false);
+            var labels = new List<Rect2>();
+            void PlaceLabel(Vector2 point, string text, Color color)
+            {
+                var width = font.GetStringSize(text, HorizontalAlignment.Left, -1, 10).X + 6;
+                for (int step = 0; step < 24; step++)
+                {
+                    float dy = ((step + 1) / 2) * (step % 2 == 0 ? 14 : -14);
+                    var box = new Rect2(Math.Clamp(point.X + 5, 0, Math.Max(0, Size.X - width)),
+                        point.Y - 7 + dy, width, 14);
+                    if (box.Position.Y < 0 || box.End.Y > Size.Y || labels.Any(r => r.Intersects(box))) continue;
+                    labels.Add(box);
+                    if (step > 0) DrawLine(point, box.Position + new Vector2(0, 7), color);
+                    DrawRect(box, new Color(WuxiaTheme.PaperBg, 0.85f));
+                    DrawString(font, box.Position + new Vector2(3, 11), text, HorizontalAlignment.Left, -1, 10, color);
+                    break;
+                }
+            }
             foreach (var z in GameDataCatalog.Shared.GetSpawnZonesForMap(MapId))
             {
                 var zp = Project((z.XMin + z.XMax) * 0.5, (z.ZMin + z.ZMax) * 0.5);
                 DrawCircle(zp, 4.2f, new Color(0.82f, 0.25f, 0.20f, 0.65f));
-                DrawString(font, zp + new Vector2(6, 3), z.Name, HorizontalAlignment.Left, -1, 9, Color.FromHtml("#6e1d16"));
+                PlaceLabel(zp, z.Name, Color.FromHtml("#6e1d16"));
             }
 
             foreach (var npc in GameDataCatalog.Shared.GetNpcsForMap(MapId))
@@ -285,7 +320,7 @@ public sealed partial class WorldMapModal : WuxiaModalBase
                 var np = Project(npc.X, npc.Z);
                 DrawCircle(np, 3.8f, Color.FromHtml("#e0a42b"));
                 DrawArc(np, 3.8f, 0, Mathf.Tau, 12, Color.FromHtml("#3b240c"), 1f, true);
-                DrawString(font, np + new Vector2(5, 3), npc.Name, HorizontalAlignment.Left, -1, 9, WuxiaTheme.Ink);
+                PlaceLabel(np, npc.Name, WuxiaTheme.Ink);
             }
 
             var selfPt = Project(SelfX, SelfZ);
@@ -294,11 +329,15 @@ public sealed partial class WorldMapModal : WuxiaModalBase
         }
     }
 
-    public WorldMapModal(GameClientSession session, Action<double, double> onMoveWorld)
+    private readonly Action<string> _navigateNpc;
+    private (string Map, bool Atlas, int Tier)? _shownMap;
+
+    public WorldMapModal(GameClientSession session, Action<double, double> onMoveWorld, Action<string> navigateNpc)
         : base("墨雪山河舆图（全 11 域）", "图", new Vector2(880, 580))
     {
         _session = session;
         _onMoveWorld = onMoveWorld;
+        _navigateNpc = navigateNpc;
     }
 
     public override void _Ready()
@@ -377,7 +416,18 @@ public sealed partial class WorldMapModal : WuxiaModalBase
         _zoneCanvas.SelfZ = _session.Self.Value?.Z ?? 0;
         _zoneCanvas.QueueRedraw();
 
+        if (_shownMap == (curId, _showWorldAtlas, _selectedParagonTier)) return;
+        _shownMap = (curId, _showWorldAtlas, _selectedParagonTier);
         foreach (var c in _mapGrid.GetChildren()) c.QueueFree();
+
+        _mapGrid.AddChild(WuxiaTheme.MakeTitleLabel("本图人物 · 寻路交谈", 13, WuxiaTheme.CeladonDeep));
+        foreach (var npc in GameDataCatalog.Shared.GetNpcsForMap(curId))
+        {
+            var button = new Button { Text = $"{npc.Name} · {npc.Title}", Alignment = HorizontalAlignment.Left };
+            button.AddThemeFontSizeOverride("font_size", 11);
+            button.Pressed += () => { CloseModal(); _navigateNpc(npc.Id); };
+            _mapGrid.AddChild(button);
+        }
 
         var zones = GameDataCatalog.Shared.GetSpawnZonesForMap(curId).ToList();
         if (zones.Count > 0)
@@ -387,7 +437,7 @@ public sealed partial class WorldMapModal : WuxiaModalBase
             {
                 var zb = new Button
                 {
-                    Text = $"• {z.Name}",
+                    Text = $"• {z.Name} · Lv.{GameDataCatalog.Shared.Monsters[z.MonsterId].Level} {GameDataCatalog.Shared.Monsters[z.MonsterId].Name}",
                     Alignment = HorizontalAlignment.Left,
                     SizeFlagsHorizontal = SizeFlags.ExpandFill,
                 };

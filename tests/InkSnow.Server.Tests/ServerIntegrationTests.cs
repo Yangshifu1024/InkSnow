@@ -256,8 +256,14 @@ public class ServerIntegrationTests : IDisposable
         // GM level 10 locks at tier 0 until transfer 1
         CombatAndAiSystem.ExecuteGmCommand(p, "/lv 10", 0, (_, _, _) => { });
         Assert.Equal(10, p.Record.Row.Level);
-        var (trOk, _) = ProgressionSystem.TransferJobTier(p, "righteous", 0);
-        Assert.True(trOk);
+        Assert.False(ProgressionSystem.ChooseFaction(p, "righteous").Ok);
+        Assert.True(QuestSystem.AcceptQuest(p, "T1").Ok);
+        Assert.True(ProgressionSystem.ChooseFaction(p, "righteous").Ok);
+        Assert.Equal(0, rec.Row.JobTier);
+        Assert.False(QuestSystem.CompleteQuest(p, "T1", 0, out _).Ok);
+        QuestSystem.OnKillMonster(p, "mad_bull");
+        Assert.True(InventoryHelper.AddItem(rec.Items, "bull_horn"));
+        Assert.True(QuestSystem.CompleteQuest(p, "T1", 0, out _).Ok);
         Assert.Equal(1, p.Record.Row.JobTier);
         Assert.Equal("righteous", p.Record.Row.Faction);
 

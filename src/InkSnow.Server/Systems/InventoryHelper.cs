@@ -17,6 +17,12 @@ public static class InventoryHelper
         var cat = GameDataCatalog.Shared;
         if (!cat.Items.TryGetValue(itemId, out var tpl)) return false;
 
+        if (qty <= 0) return false;
+        long capacity = (long)(GameConstants.MaxInventorySlots - UsedBagSlots(items)) * (tpl.Stackable ? tpl.MaxStack : 1);
+        if (tpl.Stackable)
+            capacity += items.Where(i => i.EquippedSlot is null && i.ItemId == itemId).Sum(i => (long)tpl.MaxStack - i.Quantity);
+        if (qty > capacity) return false;
+
         if (tpl.Stackable)
         {
             var remaining = qty;

@@ -345,7 +345,7 @@
         "quests",
         "transfer"
       ],
-      "greeting": "年轻人，既有胆气执起这把大刀，便要担起守护青墨镇的重任！城外野兽皆受阵法约束不会先手伤人，切记按 K 键勤修气功！"
+      "greeting": "年轻人，既有胆气踏入江湖，便要担起守护青墨镇的重任！城外野兽皆受阵法约束不会先手伤人，切记按 K 键勤修气功！"
     },
     "gu_qingchuan": {
       "id": "gu_qingchuan",
@@ -1196,7 +1196,7 @@
       "xMax": -190,
       "zMin": -286,
       "zMax": -190,
-      "count": 24
+      "count": 5
     },
     {
       "id": "sv_bull_ne",
@@ -1207,7 +1207,7 @@
       "xMax": 286,
       "zMin": -286,
       "zMax": -194,
-      "count": 24
+      "count": 5
     },
     {
       "id": "tx_bandit_south",

@@ -15,6 +15,9 @@ public sealed partial class ZoneInstance
             {
                 var npcId = env.DecodePayload<StringIdPacket>()?.Id;
                 if (npcId is null || !GameDataCatalog.Shared.NpcsById.TryGetValue(npcId, out var npc)) return;
+                if (!p.CanReachNpc(npcId)) { p.SendNotice("error", "请靠近再交谈"); return; }
+                p.DialogueNpcId = npcId;
+                QuestSystem.SyncNonKillObjectives(p);
                 QuestSystem.OnTalkNpc(p, npcId);
                 p.Send(PacketType.NpcDialogue, new NpcDialogueDto
                 {
@@ -25,7 +28,7 @@ public sealed partial class ZoneInstance
                     Services = npc.Services,
                     ShopItemIds = GameDataCatalog.Shared.GetNpcShopItems(npc.Id),
                     Quests = QuestSystem.GetAvailableAndActiveForNpc(p, npc.Id),
-                    CanTransfer = npc.Services.Contains("transfer") && p.Record.Row.JobTier < 5,
+                    CanTransfer = npc.Id == GameDataCatalog.Shared.Quests["T1"].GiverNpcId && ProgressionSystem.CanChooseFaction(p),
                     TransferTargetTier = p.Record.Row.JobTier + 1,
                 });
                 break;
@@ -34,6 +37,11 @@ public sealed partial class ZoneInstance
             {
                 var qid = env.DecodePayload<StringIdPacket>()?.Id;
                 if (qid is null) return;
+                if (!GameDataCatalog.Shared.Quests.TryGetValue(qid, out var quest) || !p.TalkingTo(quest.GiverNpcId))
+                {
+                    p.SendNotice("error", "请与指定的任务人物交谈");
+                    return;
+                }
                 var (ok, err) = QuestSystem.AcceptQuest(p, qid);
                 if (!ok) p.SendNotice("error", err ?? "接取失败");
                 else _repo.SaveCharacterFull(p.Record);
@@ -43,6 +51,11 @@ public sealed partial class ZoneInstance
             {
                 var qid = env.DecodePayload<StringIdPacket>()?.Id;
                 if (qid is null) return;
+                if (!GameDataCatalog.Shared.Quests.TryGetValue(qid, out var quest) || !p.TalkingTo(quest.TurnInFor(p.Record.Quests.Find(q => q.QuestId == qid), p.Record.Row.Faction)))
+                {
+                    p.SendNotice("error", "请与指定的任务人物交谈");
+                    return;
+                }
                 var (ok, err) = QuestSystem.CompleteQuest(p, qid, nowMs, out var qEvs);
                 if (!ok) p.SendNotice("error", err ?? "交付失败");
                 else { _repo.SaveCharacterFull(p.Record); BroadcastCombatEvents(qEvs); }
@@ -65,11 +78,11 @@ public sealed partial class ZoneInstance
             case PacketType.RequestTransferFaction:
             {
                 var req = env.DecodePayload<TransferFactionPacket>();
-                var (ok, err) = ProgressionSystem.TransferJobTier(p, req?.Faction, nowMs);
+                if (!p.TalkingTo(GameDataCatalog.Shared.Quests["T1"].GiverNpcId)) return;
+                var (ok, err) = ProgressionSystem.ChooseFaction(p, req?.Faction);
                 if (!ok) { p.SendNotice("error", err ?? "转职失败"); return; }
-                QuestSystem.OnFactionJoined(p, p.Record.Row.Faction);
                 _repo.SaveCharacterFull(p.Record);
-                p.SendNotice("info", $"恭喜完成 {p.Record.Row.JobTier} 转突破！");
+                p.SendNotice("info", "已记下分宗意向，请完成试炼并交付后再正式分宗。");
                 break;
             }
             case PacketType.RequestMapTransfer:
@@ -87,7 +100,7 @@ public sealed partial class ZoneInstance
             {
                 var npcId = env.DecodePayload<StringIdPacket>()?.Id;
                 if (p.IsDead || npcId is null || !GameDataCatalog.Shared.NpcsById.TryGetValue(npcId, out var npc)) return;
-                if (!npc.Services.Contains("heal")) return;
+                if (!p.TalkingTo(npcId) || !npc.Services.Contains("heal")) return;
                 p.Record.Row.Hp = p.Stats.MaxHp;
                 p.Record.Row.Mp = p.Stats.MaxMp;
                 p.SelfDirty = true;

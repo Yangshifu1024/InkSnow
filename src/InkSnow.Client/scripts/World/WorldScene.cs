@@ -87,6 +87,7 @@ public sealed partial class WorldScene : Node2D
         Waypoints.Clear();
         SelectedTarget = null;
         _hasInitPos = false;
+        HuntOnArrival = false;
         _pendingNpcId = null;
         _pendingLootId = null;
         _pendingWaypointId = null;
@@ -148,10 +149,24 @@ public sealed partial class WorldScene : Node2D
         return FpsCapMode;
     }
 
+    public bool HuntOnArrival { get; private set; }
+
+    public void ToggleHunt()
+    {
+        if (Waypoints.Count > 0 || HuntOnArrival)
+        {
+            HuntOnArrival = !HuntOnArrival;
+            OnClientNotice?.Invoke("info", HuntOnArrival ? "抵达后自动挂机，再点一次取消" : "已取消抵达后挂机");
+            return;
+        }
+        _session.Send(PacketType.ToggleAutoHunt, new BoolTogglePacket { Enabled = !(_session.Self.Value?.AutoSettings.Enabled ?? false) });
+    }
+
     public void MoveToWorld(double wx, double wz, bool keepTarget = true)
     {
         var self = _session.Self.Value;
         if (self is not null && (self.Hp <= 0 || self.Stall is not null)) return;
+        HuntOnArrival = false;
         _pendingNpcId = null;
         _pendingLootId = null;
         _pendingWaypointId = null;
@@ -164,6 +179,17 @@ public sealed partial class WorldScene : Node2D
             OnTargetChanged?.Invoke(null, null);
         }
         var clamped = MapCollision.ClampToMap(MapRenderer.CurrentMapId, wx, wz, 2);
+        PlanRoute(clamped);
+        MapRenderer.SpawnClickRipple(clamped.X, clamped.Z);
+    }
+
+    private double _waypointBestDistance;
+    private double _lastRouteProgress;
+
+    private void PlanRoute(IsoWorldPoint clamped)
+    {
+        _waypointBestDistance = double.PositiveInfinity;
+        _lastRouteProgress = _nowSec;
         if (MapRenderer.NavGrid is not null)
         {
             var path = MapRenderer.NavGrid.FindPath(_localX, _localZ, clamped.X, clamped.Z);
@@ -188,12 +214,16 @@ public sealed partial class WorldScene : Node2D
             Waypoints.Clear();
             Waypoints.Add(clamped);
         }
-        MapRenderer.SpawnClickRipple(clamped.X, clamped.Z);
     }
 
     public void NavigateToNpc(string npcId)
     {
         if (!GameDataCatalog.Shared.NpcsById.TryGetValue(npcId, out var npc)) return;
+        if (npc.MapId != _session.CurrentMapId)
+        {
+            OnClientNotice?.Invoke("info", $"请先前往{GameDataCatalog.Shared.Maps[npc.MapId].Name}");
+            return;
+        }
         if (IsoProjection.Distance2D(_localX, _localZ, npc.X, npc.Z) <= 5.2)
         {
             _session.Send(PacketType.InteractNpc, new StringIdPacket { Id = npcId });
@@ -231,6 +261,7 @@ public sealed partial class WorldScene : Node2D
         Waypoints.Clear();
         _pursueRequest = null;
         _autoAttackTarget = null;
+        HuntOnArrival = false;
         _pendingNpcId = null;
         _pendingLootId = null;
         _pendingWaypointId = null;
@@ -242,6 +273,7 @@ public sealed partial class WorldScene : Node2D
         _pursueRequest = null;
         _autoAttackTarget = null;
         _pendingLootId = null;
+        HuntOnArrival = false;
         _pendingNpcId = null;
         _pendingWaypointId = null;
         OnTargetChanged?.Invoke(null, null);
@@ -304,6 +336,7 @@ public sealed partial class WorldScene : Node2D
         }
 
         Waypoints.Clear();
+        HuntOnArrival = false;
         _pendingNpcId = null;
         _pendingLootId = null;
         _pendingWaypointId = null;

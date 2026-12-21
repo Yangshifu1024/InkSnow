@@ -10,6 +10,75 @@ namespace InkSnow.Shared.Tests;
 
 public class SharedCoreTests
 {
+    [Theory]
+    [InlineData(1, 8, 1.0)]
+    [InlineData(6, 1, 0.7)]
+    [InlineData(7, 1, 0.0)]
+    public void RewardThresholdIsDirectional(int player, int monster, double multiplier)
+    {
+        Assert.Equal(multiplier == 0, GameFormulas.IsZeroRewardDelta(player, monster));
+        Assert.Equal(multiplier, GameFormulas.LevelDeltaExpMultiplier(player, monster));
+    }
+
+    [Theory]
+    [InlineData("spear_wp_lv10", "righteous", "spear_wp_t1_righteous")]
+    [InlineData("bow_wp_lv1", "none", "bow_wp_t0")]
+    [InlineData("blade_wp_lv10", "evil", "blade_wp_lv10_evil")]
+    [InlineData("cloak_lv10", "evil", "cloak_t1_evil")]
+    [InlineData("medic_ar_lv4", "none", "medic_ar_lv4")]
+    public void EquipmentIconsUseTheMatchingSectTierAndSide(string item, string faction, string expected) =>
+        Assert.Equal(expected, IconPaths.ItemKey(item, faction));
+
+    [Fact]
+    public void StarterEquipmentHpAndBossSupplyStayInRange()
+    {
+        var cat = GameDataCatalog.Shared;
+        var rng = new Random(17);
+        var types = Enum.GetValues<AffixType>().Where(type => type != AffixType.Hp).ToHashSet();
+        var jade = cat.Items["jade_pendant"];
+        for (int i = 0; i < 100; i++)
+        {
+            var affix = GameFormulas.RollSingleAffix(jade.Category, jade.LevelReq, types, rng);
+            Assert.Equal(AffixType.Hp, affix.Type);
+            Assert.InRange(affix.Value, 1, 90);
+        }
+        var bull = cat.Monsters["mad_bull"];
+        Assert.Equal(0, bull.AggroRange);
+        Assert.Equal(1, bull.Drops.Single(d => d.ItemId == "bull_horn").Chance);
+        Assert.Equal(30, bull.RespawnSec);
+        Assert.All(cat.SpawnZones.Where(z => z.MonsterId == bull.Id), z => Assert.InRange(z.Count, 1, 5));
+    }
+
+    [Fact]
+    public void WestGateAndStarterDestinationsAreReachableWithMovementCollision()
+    {
+        const string map = GameConstants.DefaultMapId;
+        var cat = GameDataCatalog.Shared;
+        var grid = new IsoNavGrid(cat.IsoMaps[map]);
+        foreach (var zone in cat.GetSpawnZonesForMap(map))
+        {
+            var goalX = (zone.XMin + zone.XMax) / 2;
+            var goalZ = (zone.ZMin + zone.ZMax) / 2;
+            double x = -172, z = 15;
+            var path = grid.FindPath(x, z, goalX, goalZ);
+            Assert.NotEmpty(path);
+            foreach (var point in path)
+            {
+                for (int i = 0; i < 1500; i++)
+                {
+                    var d = IsoProjection.Distance2D(x, z, point.X, point.Z);
+                    if (d <= 0.85) break;
+                    var moved = MapCollision.ResolveMapMovement(map, x, z,
+                        x + (point.X - x) * 0.55 / d, z + (point.Z - z) * 0.55 / d);
+                    x = moved.X;
+                    z = moved.Z;
+                }
+                Assert.True(IsoProjection.Distance2D(x, z, point.X, point.Z) <= 0.85, $"{zone.Id} at {point}");
+            }
+            Assert.True(IsoProjection.Distance2D(x, z, goalX, goalZ) < 6, zone.Id);
+        }
+    }
+
     [Fact]
     public void Catalog_LoadsAll11MapsAndCoreTables()
     {

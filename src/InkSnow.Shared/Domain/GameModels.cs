@@ -15,6 +15,7 @@ public partial class Affix
 [MemoryPackable]
 public partial class ItemInstance
 {
+    public ItemInstance CopyForInventory() => (ItemInstance)MemberwiseClone();
     public string Uid { get; set; } = string.Empty; // 全局唯一实例 ID（数据库主键）
     public string ItemId { get; set; } = string.Empty; // 静态物品模板 ID
     public ItemCategory SlotType { get; set; } // 所属类别或装备部位

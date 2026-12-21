@@ -235,7 +235,7 @@
       "leashRange": 38,
       "moveSpeed": 4.4,
       "attackCooldownSec": 1.6,
-      "respawnSec": 8,
+      "respawnSec": 30,
       "exp": 520,
       "goldMin": 140,
       "goldMax": 240,
@@ -246,7 +246,7 @@
       "drops": [
         {
           "itemId": "bull_horn",
-          "chance": 0.9
+          "chance": 1
         },
         {
           "itemId": "enhance_stone",

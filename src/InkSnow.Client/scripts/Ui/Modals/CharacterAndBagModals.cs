@@ -518,7 +518,7 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
             if (it.ItemId != sv.BoundItemId)
             {
                 sv.BoundItemId = it.ItemId;
-                sv.IconRect.Texture = IsoAssetRegistry.Shared.GetItemIcon(it.ItemId, it.SlotType.ToWireName());
+                sv.IconRect.Texture = IsoAssetRegistry.Shared.GetItemIcon(it.ItemId, it.SlotType.ToWireName(), s.Faction);
             }
             sv.IconRect.Visible = sv.IconRect.Texture is not null;
             sv.Btn.TooltipText = isUnusable ? $"{displayName}（{unusableReason}）" : displayName;

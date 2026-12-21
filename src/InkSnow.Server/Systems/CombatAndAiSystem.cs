@@ -61,6 +61,13 @@ public static partial class CombatAndAiSystem
             {
                 var sx = zone.XMin + rng.NextDouble() * (zone.XMax - zone.XMin);
                 var sz = zone.ZMin + rng.NextDouble() * (zone.ZMax - zone.ZMin);
+                // 在任务寻路落点左右各留一只，避免首领分散在边缘，默认半径内无目标。
+                if (mapId == "starter_village" && i < 2)
+                {
+                    var offset = System.Math.Min(8.0, (zone.XMax - zone.XMin) / 4.0);
+                    sx = (zone.XMin + zone.XMax) / 2.0 + (i == 0 ? -offset : offset);
+                    sz = (zone.ZMin + zone.ZMax) / 2.0;
+                }
                 var safe = MapCollision.ResolveMapMovement(mapId, sx, sz, sx, sz);
                 var m = new MonsterRuntime
                 {

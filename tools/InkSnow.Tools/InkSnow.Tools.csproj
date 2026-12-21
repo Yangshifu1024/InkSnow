@@ -4,4 +4,7 @@
     <RootNamespace>InkSnow.Tools</RootNamespace>
     <AssemblyName>InkSnow.Tools</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/InkSnow.Shared/Data/IconPaths.cs" Link="IconPaths.cs" />
+  </ItemGroup>
 </Project>

@@ -119,8 +119,8 @@ public sealed partial class GameHud
             {
                 var s = _session.Self.Value;
                 var qgId = s is not null ? GameDataCatalog.Shared.GetQinggongSkillForSect(s.Sect) : null;
-                if (!string.IsNullOrEmpty(qgId) && GameDataCatalog.Shared.Skills.TryGetValue(qgId, out var qgDef))
-                    return (qgDef.Name, "轻功身法", WuxiaTheme.Azure, qgDef.Description, "点击或按 [Q] 开关门派轻功");
+                if (s is not null && !string.IsNullOrEmpty(qgId) && GameDataCatalog.Shared.Skills.TryGetValue(qgId, out var qgDef))
+                    return (qgDef.Name, s.JobTier < qgDef.RequiredJobTier ? $"{qgDef.RequiredJobTier} 转解锁" : "轻功身法", WuxiaTheme.Azure, qgDef.Description, "点击或按 [Q] 开关门派轻功");
                 return ("门派轻功", "轻功身法", WuxiaTheme.Azure, "开启或关闭门派轻功以大幅提升移动速度。", "点击或按 [Q] 开关门派轻功");
             });
         _pickupSlot = CreateUtilSlot("E", "拾取", "action_pickup",
@@ -553,9 +553,12 @@ public sealed partial class GameHud
             var name = GameDataCatalog.Shared.Items.TryGetValue(id, out var tpl) ? tpl.Name : id;
             int cnt = 0;
             for (int j = 0; j < s.Inventory.Count; j++)
-                if (s.Inventory[j].ItemId == id) cnt += s.Inventory[j].Quantity;
+                if (s.Inventory[j].ItemId == id && !s.Inventory[j].Locked) cnt += s.Inventory[j].Quantity;
             var mark = id == currentId ? "✓ " : "";
-            _potionMenu.AddItem($"{mark}{name} (×{cnt})", i);
+            var needsLevel = tpl is not null && s.Level < tpl.LevelReq;
+            var condition = needsLevel ? $" · Lv.{tpl!.LevelReq}" : "";
+            _potionMenu.AddItem($"{mark}{name} (×{cnt}){condition}", i);
+            _potionMenu.SetItemDisabled(i, needsLevel || cnt == 0);
         }
         var rect = anchor.GetGlobalRect();
         _potionMenu.Position = new Vector2I((int)rect.Position.X, Math.Max(12, (int)rect.Position.Y - ids.Count * 28 - 10));
@@ -597,8 +600,13 @@ public sealed partial class GameHud
     {
         var s = _session.Self.Value;
         if (s is null) return;
-        var pItem = s.Inventory.FirstOrDefault(x => x.ItemId == itemId);
-        if (pItem is null) { PushToast("error", "背包中暂无此丹药"); return; }
+        var pItem = s.Inventory.FirstOrDefault(x => x.ItemId == itemId && !x.Locked);
+        if (pItem is null) { PushToast("error", "所选药品已用尽，请点药品旁的箭头切换"); return; }
+        if (GameDataCatalog.Shared.Items.TryGetValue(itemId, out var potion) && potion.LevelReq > s.Level)
+        {
+            PushToast("error", $"该药品需 Lv.{potion.LevelReq}，请切换药品");
+            return;
+        }
         AudioManager.Instance?.PlaySfx("heal.ogg");
         _session.Send(PacketType.UseItem, new UseItemPacket { ItemUid = pItem.Uid, Quantity = 1 });
     }
@@ -717,7 +725,7 @@ public sealed partial class GameHud
             case Key.K: ToggleModal(() => new QigongModal(_session)); break;
             case Key.P: ToggleModal(() => new ParagonModal(_session)); break;
             case Key.L: ToggleModal(() => new QuestModal(_session, _world.NavigateToNpc)); break;
-            case Key.M: ToggleModal(() => new WorldMapModal(_session, (wx, wz) => _world.MoveToWorld(wx, wz))); break;
+            case Key.M: ToggleModal(() => new WorldMapModal(_session, (wx, wz) => _world.MoveToWorld(wx, wz), _world.NavigateToNpc)); break;
             case Key.T: ToggleModal(() => new PartyModal(_session)); break;
             case Key.F12: ToggleModal(() => new GmModal(_session)); break;
             case Key.Key1 or Key.Key2 or Key.Key3 or Key.Key4 or Key.Key5:

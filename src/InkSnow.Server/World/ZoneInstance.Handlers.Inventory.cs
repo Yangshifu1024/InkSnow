@@ -2,6 +2,7 @@ using InkSnow.Server.Systems;
 using InkSnow.Shared.Data;
 using InkSnow.Shared.Domain;
 using InkSnow.Shared.Math;
+using InkSnow.Shared.Formulas;
 using InkSnow.Shared.Protocol;
 
 namespace InkSnow.Server.World;
@@ -17,7 +18,12 @@ public sealed partial class ZoneInstance
                 var uid = env.DecodePayload<StringIdPacket>()?.Id;
                 var it = p.Record.Items.FirstOrDefault(i => i.Uid == uid && i.EquippedSlot is null);
                 if (it is null || !GameDataCatalog.Shared.Items.TryGetValue(it.ItemId, out var tpl) || !tpl.Category.IsEquipment()) return true;
-                if (p.Record.Row.Level < tpl.LevelReq) { p.SendNotice("error", $"需要 Lv.{tpl.LevelReq} 方可穿戴"); return true; }
+                var reason = GameFormulas.GetUnusableReason(tpl, p.Record.Row.Sect, p.Record.Row.Level);
+                if (reason is not null)
+                {
+                    p.SendNotice("error", reason);
+                    return true;
+                }
                 var cur = p.Record.Items.FirstOrDefault(i => i.EquippedSlot == tpl.Category);
                 if (cur is not null) cur.EquippedSlot = null;
                 it.EquippedSlot = tpl.Category;
@@ -44,7 +50,7 @@ public sealed partial class ZoneInstance
                 var req = env.DecodePayload<UseItemPacket>();
                 var it = p.Record.Items.FirstOrDefault(i => i.Uid == req?.ItemUid && i.EquippedSlot is null);
                 if (it is null) return true;
-                if (!CombatAndAiSystem.UseConsumable(p, it.ItemId, nowMs))
+                if (it.Locked || !CombatAndAiSystem.UseConsumable(p, it.ItemId, nowMs))
                     p.SendNotice("error", "该物品无法直接使用");
                 return true;
             }
@@ -212,6 +218,8 @@ public sealed partial class ZoneInstance
             case PacketType.ToggleAutoHunt:
             {
                 var en = env.DecodePayload<BoolTogglePacket>()?.Enabled ?? !p.Record.AutoSettings.Enabled;
+                p.WaitingForRecall = false;
+                p.AutoTargetMonsterId = null;
                 p.Record.AutoSettings.Enabled = en;
                 p.SelfDirty = true;
                 if (en && MapCollision.IsInsideSafeZone(p.MapId, p.X, p.Z))

@@ -36,6 +36,14 @@ public sealed partial class MainNode : Node
         ShowAuthScreen();
         GD.Print("[InkSnow] Godot 4.8 .NET client initialized (full UI + 2.5D world + LiteNetLib ready).");
 
+#if DEBUG
+        var routeDir = OS.GetEnvironment("INKSNOW_STARTER_TEST_DIR");
+        if (!string.IsNullOrWhiteSpace(routeDir))
+        {
+            _ = RunStarterRouteAsync(routeDir);
+            return;
+        }
+#endif
         var playtestDir = OS.GetEnvironment("INKSNOW_PLAYTEST_DIR");
         if (!string.IsNullOrWhiteSpace(playtestDir))
         {
@@ -233,6 +241,17 @@ public sealed partial class MainNode : Node
         }
     }
 
+    private async void ReturnToRoster()
+    {
+        ShowAuthScreen();
+        var screen = _authScreen;
+        if (screen is null) return;
+        var result = await _session.FetchCharactersAsync();
+        if (screen != _authScreen || !IsInstanceValid(screen)) return;
+        if (result.Ok) screen.ShowStageView();
+        else screen.ShowNotice("会话已失效，请重新登录");
+    }
+
     private void ShowAuthScreen(string? notice = null)
     {
         WorldScene.ApplyFramePacing(60);
@@ -264,7 +283,7 @@ public sealed partial class MainNode : Node
         _worldScene = new WorldScene(_session) { Name = "WorldScene" };
         AddChild(_worldScene);
 
-        _gameHud = new GameHud(_session, _worldScene, () => ShowAuthScreen());
+        _gameHud = new GameHud(_session, _worldScene, ReturnToRoster);
         _gameHud.Theme = WuxiaTheme.GetGlobalTheme();
         _uiLayer.AddChild(_gameHud);
 

@@ -33,9 +33,9 @@
     "Q2": {
       "id": "Q2",
       "code": "Q2",
-      "title": "清理南门湿地",
+      "title": "清理城郊湿地",
       "category": "main",
-      "description": "南门外湿地的蛤蟆聚成一团吵得紧，去练练刀法清理 8 只。",
+      "description": "去城郊湿地练练身手，赶走吵闹的 8 只蛤蟆。",
       "giverNpcId": "shen_qingya",
       "turnInNpcId": "shen_qingya",
       "minLevel": 1,
@@ -48,7 +48,7 @@
           "required": 8
         }
       ],
-      "rewardExp": 200,
+      "rewardExp": 260,
       "rewardGold": 160,
       "rewardItems": [
         {
@@ -78,7 +78,7 @@
           "required": 10
         }
       ],
-      "rewardExp": 480,
+      "rewardExp": 650,
       "rewardGold": 260,
       "rewardItems": [
         {
@@ -100,7 +100,7 @@
       "code": "Q4",
       "title": "神兵初淬",
       "category": "main",
-      "description": "在百炼坊使用强化石成功淬锋强化任意装备 1 次。",
+      "description": "在百炼坊将任意装备淬锋至 +1，已达标可直接交付。",
       "giverNpcId": "tie_qianchui",
       "turnInNpcId": "tie_qianchui",
       "minLevel": 2,
@@ -108,17 +108,24 @@
         {
           "type": "enhance",
           "targetId": "any",
-          "label": "成功强化任意装备",
+          "label": "持有淬锋 +1 以上装备",
           "required": 1
         }
       ],
-      "rewardExp": 360,
+      "rewardExp": 500,
       "rewardGold": 220,
       "rewardItems": [
         {
           "itemId": "blue_armor",
           "count": 1,
-          "rarity": "uncommon"
+          "rarity": "uncommon",
+          "sectItems": {
+            "sword": "sword_ar_lv4",
+            "spear": "spear_ar_lv4",
+            "medic": "medic_ar_lv4",
+            "bow": "bow_ar_lv4",
+            "twinblade": "twinblade_ar_lv4"
+          }
         },
         {
           "itemId": "enhance_stone",
@@ -131,17 +138,17 @@
       "code": "Q3b",
       "title": "春风备料",
       "category": "main",
-      "description": "春风楼茶客日多，帮柳如烟击退 8 只野猫与 6 只狐狸，顺便备齐皮毛与下酒杂料。",
+      "description": "请钱满贯备好酒菜，再赶走 6 只偷吃的狐狸。",
       "giverNpcId": "liu_ruyan",
       "turnInNpcId": "liu_ruyan",
       "minLevel": 3,
       "prereqQuestId": "Q3",
       "objectives": [
         {
-          "type": "kill",
-          "targetId": "wild_cat",
-          "label": "击败野猫",
-          "required": 8
+          "type": "talk",
+          "targetId": "qian_manguan",
+          "label": "向钱满贯预订酒菜",
+          "required": 1
         },
         {
           "type": "kill",
@@ -150,7 +157,7 @@
           "required": 6
         }
       ],
-      "rewardExp": 920,
+      "rewardExp": 1320,
       "rewardGold": 420,
       "rewardItems": [
         {
@@ -168,7 +175,7 @@
       "code": "Q5",
       "title": "东桥外患",
       "category": "main",
-      "description": "穿过村东木拱桥，清理 10 只藏铜板的狐狸与 8 头横冲直撞的野猪。",
+      "description": "到郊外林地清理 10 只藏铜板的狐狸与 8 头横冲直撞的野猪。",
       "giverNpcId": "shen_qingya",
       "turnInNpcId": "shen_qingya",
       "minLevel": 4,
@@ -187,7 +194,7 @@
           "required": 8
         }
       ],
-      "rewardExp": 1450,
+      "rewardExp": 3600,
       "rewardGold": 680,
       "rewardItems": [
         {
@@ -210,7 +217,7 @@
       "code": "Q5b",
       "title": "百炼再淬",
       "category": "main",
-      "description": "铁千锤邀你再淬锋刃并清剿竹林 10 头野猪，磨砺重刀杀伐之势。",
+      "description": "将任意装备淬锋至 +2，请钱满贯估价后回百炼坊复命。",
       "giverNpcId": "tie_qianchui",
       "turnInNpcId": "tie_qianchui",
       "minLevel": 6,
@@ -219,17 +226,17 @@
         {
           "type": "enhance",
           "targetId": "any",
-          "label": "成功强化任意装备",
-          "required": 1
+          "label": "持有装备的最高淬锋等级",
+          "required": 2
         },
         {
-          "type": "kill",
-          "targetId": "boar",
-          "label": "击败野猪",
-          "required": 10
+          "type": "talk",
+          "targetId": "qian_manguan",
+          "label": "请钱满贯估价",
+          "required": 1
         }
       ],
-      "rewardExp": 1850,
+      "rewardExp": 3150,
       "rewardGold": 850,
       "rewardItems": [
         {
@@ -251,7 +258,7 @@
       "code": "Q6",
       "title": "降伏狂牛",
       "category": "main",
-      "description": "前往远郊苍松林与边陲荒坡，击败 12 只灰狼与 2 头 ★ 狂牛首领！",
+      "description": "先接青墨巡原，再去苍松林击败 14 只灰狼，最后前往荒坡挑战 1 头狂牛首领。",
       "giverNpcId": "shen_qingya",
       "turnInNpcId": "shen_qingya",
       "minLevel": 7,
@@ -261,22 +268,29 @@
           "type": "kill",
           "targetId": "grey_wolf",
           "label": "击败灰狼",
-          "required": 12
+          "required": 14
         },
         {
           "type": "kill",
           "targetId": "mad_bull",
           "label": "击败 ★ 狂牛",
-          "required": 2
+          "required": 1
         }
       ],
-      "rewardExp": 2600,
+      "rewardExp": 5000,
       "rewardGold": 1200,
       "rewardItems": [
         {
           "itemId": "iron_armor",
           "count": 1,
-          "rarity": "rare"
+          "rarity": "rare",
+          "sectItems": {
+            "sword": "sword_ar_lv7",
+            "spear": "spear_ar_lv7",
+            "medic": "medic_ar_lv7",
+            "bow": "bow_ar_lv7",
+            "twinblade": "twinblade_ar_lv7"
+          }
         },
         {
           "itemId": "hp_potion_mid",
@@ -326,7 +340,7 @@
       "code": "T1",
       "title": "一转 · 淬脉分宗",
       "category": "transfer",
-      "description": "年满 10 级触发境界瓶颈！择定加入「青云正盟」或「赤霄豪盟」，击败 1 头 ★ 狂牛并带回狂牛金角以证侠心。",
+      "description": "到达 10 级后向沈青崖说明阵营意向，击败狂牛并带金角向对应特使交付，正式分宗。",
       "giverNpcId": "shen_qingya",
       "turnInNpcId": "gu_qingchuan",
       "minLevel": 10,
@@ -358,7 +372,14 @@
         {
           "itemId": "blade_wp_lv10",
           "count": 1,
-          "rarity": "rare"
+          "rarity": "rare",
+          "sectItems": {
+            "sword": "sword_wp_lv10",
+            "spear": "spear_wp_lv10",
+            "medic": "medic_wp_lv10",
+            "bow": "bow_wp_lv10",
+            "twinblade": "twinblade_wp_lv10"
+          }
         },
         {
           "itemId": "cloak_lv10",

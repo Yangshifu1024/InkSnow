@@ -244,6 +244,8 @@ public sealed class QuestObjectiveDef
 public sealed class QuestRewardItem
 {
     public string ItemId { get; set; } = string.Empty;
+    public Dictionary<string, string>? SectItems { get; set; }
+    public string ForSect(string sect) => SectItems?.GetValueOrDefault(sect) ?? ItemId;
     public int Count { get; set; } = 1;
     public InkSnow.Shared.Domain.ItemRarity? Rarity { get; set; }
 }
@@ -265,6 +267,12 @@ public sealed class QuestDef
     public long RewardExp { get; set; }
     public long RewardGold { get; set; }
     public List<QuestRewardItem> RewardItems { get; set; } = [];
+    public string TurnInFor(InkSnow.Shared.Domain.QuestProgressDto? progress, string faction) =>
+        UnlockJobTier > 0 && (faction == "evil" || progress?.Progress.GetValueOrDefault("zhenying") == 2)
+            ? "lie_qianshan" : TurnInNpcId;
+
+    public long SilverCost { get; set; }
+    [JsonPropertyName("grantsJobTier")]
     public int? UnlockJobTier { get; set; }
     public int? QigongPoints { get; set; }
 }

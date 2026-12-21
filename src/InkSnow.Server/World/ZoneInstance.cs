@@ -433,6 +433,7 @@ public sealed partial class ZoneInstance : IAsyncDisposable
         {
             if (p.SelfDirty || (_tickCount + p.SelfSyncPhase) % 40 == 0)
             {
+                QuestSystem.SyncNonKillObjectives(p);
                 p.SelfDirty = false;
                 p.Send(PacketType.PlayerSelf, p.ToSelfSnapshot(nowMs, _parties.GetPartyForChar(p.CharId)));
             }

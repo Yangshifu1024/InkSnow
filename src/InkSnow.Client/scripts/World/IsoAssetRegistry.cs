@@ -199,7 +199,7 @@ public sealed class IsoAssetRegistry
 
     private void BuildIconIndex()
     {
-        string[] subdirs = ["equipment", "armors", "cloaks", "potions", "materials"];
+        string[] subdirs = ["weapons", "equipment", "armors", "cloaks", "potions", "materials"];
         foreach (var d in subdirs)
         {
             var absDir = ProjectSettings.GlobalizePath($"res://assets/iso/icons/{d}");
@@ -409,6 +409,7 @@ public sealed class IsoAssetRegistry
         [
             !string.IsNullOrEmpty(weaponItemId) ? $"{weaponItemId}_{fac}" : "",
             weaponItemId ?? "",
+            InkSnow.Shared.Data.IconPaths.ItemKey(weaponItemId ?? "", fac),
             $"{sect}_wp_t0",
             "blade_wp_lv1",
         ];
@@ -519,16 +520,17 @@ public sealed class IsoAssetRegistry
         }
     }
 
-    public Texture2D? GetItemIcon(string itemId, string category)
+    public Texture2D? GetItemIcon(string itemId, string category, string faction = "none")
     {
         EnsureInitialized();
-        if (_iconPathIndex.TryGetValue(itemId, out var resPath))
+        if (_iconPathIndex.TryGetValue(InkSnow.Shared.Data.IconPaths.ItemKey(itemId, faction), out var resPath))
             return GetTexture(resPath);
         return null;
     }
 
     public Texture2D? GetSkillIcon(string skillId) =>
-        GetTexture($"res://assets/iso/icons/skills/{skillId}.png");
+        GetTexture($"res://assets/iso/icons/skills/{skillId}.png")
+        ?? GetTexture($"res://assets/iso/icons/skills/{skillId}.svg");
 
     public Texture2D? GetMinimapTexture(string mapId) =>
         GetTexture($"res://assets/iso/ui/{mapId}_map.png");

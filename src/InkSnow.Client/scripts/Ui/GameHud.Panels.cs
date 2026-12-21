@@ -4,6 +4,8 @@ using InkSnow.Client.World;
 using InkSnow.Shared.Data;
 using InkSnow.Shared.Domain;
 using InkSnow.Shared.Protocol;
+using InkSnow.Shared.Formulas;
+using InkSnow.Shared.Math;
 
 namespace InkSnow.Client.Ui;
 
@@ -116,11 +118,7 @@ public sealed partial class GameHud
         _autoHuntBtn = new Button { Text = "挂机" };
         _autoHuntBtn.AddThemeFontSizeOverride("font_size", 10);
         WuxiaTheme.StyleLacquerButton(_autoHuntBtn);
-        _autoHuntBtn.Pressed += () =>
-        {
-            var cur = _session.Self.Value?.AutoSettings.Enabled ?? false;
-            _session.Send(PacketType.ToggleAutoHunt, new BoolTogglePacket { Enabled = !cur });
-        };
+        _autoHuntBtn.Pressed += _world.ToggleHunt;
         pillRow.AddChild(_pkBtn); pillRow.AddChild(autoCfgBtn); pillRow.AddChild(_autoHuntBtn);
         vb.AddChild(pillRow);
 
@@ -523,6 +521,7 @@ public sealed partial class GameHud
         for (int i = 0; i < s.Inventory.Count; i++)
         {
             var it = s.Inventory[i];
+            if (it.Locked) continue;
             if (it.ItemId == mpId) mpCnt += it.Quantity;
             else if (it.ItemId == hpId) hpCnt += it.Quantity;
         }
@@ -552,14 +551,14 @@ public sealed partial class GameHud
             var sealKey = m.IsBoss ? "boss" : m.IsAggressive ? "aggro" : "passive";
             _targetSealLbl.Text = m.IsBoss ? "首领" : m.IsAggressive ? "主动" : "被动";
             ApplyTargetSealColor(sealKey);
-            _targetNameLbl.Text = m.DisplayName;
+            _targetNameLbl.Text = m.BaseName;
             var tpl = GameDataCatalog.Shared.Monsters.GetValueOrDefault(m.TemplateId);
             int mLv = tpl?.Level ?? 1;
             _targetLvLbl.Text = $"Lv.{mLv}";
             SetBarWithTrail(_targetHpFill, _targetHpTrail, _targetHpLbl, m.Hp, m.MaxHp, "气血", ref _lastTargetHpRatio);
             int delta = mLv - selfLv;
-            if (delta > 5) { _targetThreatLbl.Text = $"境界压制（高出 {delta} 级）· 命中骤降且无经验掉落"; _targetThreatLbl.Visible = true; }
-            else if (delta < -5) { _targetThreatLbl.Text = $"等级过低（低出 {Math.Abs(delta)} 级）· 击杀无经验与掉落"; _targetThreatLbl.Visible = true; }
+            if (delta > GameConstants.ZeroRewardLevelDelta) { _targetThreatLbl.Text = $"境界压制（高出 {delta} 级）· 越级挑战，注意补给"; _targetThreatLbl.Visible = true; }
+            else if (GameFormulas.IsZeroRewardDelta(selfLv, mLv)) { _targetThreatLbl.Text = $"等级过低（低出 {Math.Abs(delta)} 级）· 击杀无经验与掉落"; _targetThreatLbl.Visible = true; }
         }
         else if (st.Value.Kind == "npc" && _world.EntityLayer.Npcs.TryGetValue(st.Value.Id, out var n))
         {
@@ -589,6 +588,9 @@ public sealed partial class GameHud
     {
         var fp = new HashCode();
         fp.Add(s.MapId, StringComparer.Ordinal);
+        fp.Add(s.Level);
+        fp.Add(s.JobTier);
+        foreach (var q in s.Quests) { fp.Add(q.QuestId); fp.Add(q.Status); }
         int activeCount = 0;
         for (int i = 0; i < s.Quests.Count && activeCount < _questSlots.Length; i++)
         {
@@ -631,7 +633,7 @@ public sealed partial class GameHud
             };
             titleBtn.AddThemeFontSizeOverride("font_size", 11);
             titleBtn.AddThemeColorOverride("font_color", ready ? Color.FromHtml("#7de3a6") : WuxiaTheme.GoldSoft);
-            var npcTarget = ready ? qd.TurnInNpcId : qd.GiverNpcId;
+            var npcTarget = ready ? qd.TurnInFor(qp, s.Faction) : qd.GiverNpcId;
             titleBtn.Pressed += () => _world.NavigateToNpc(npcTarget);
             head.AddChild(titleBtn);
 
@@ -640,7 +642,7 @@ public sealed partial class GameHud
                 var turnInBtn = new Button { Text = "去交付", MouseDefaultCursorShape = CursorShape.PointingHand };
                 turnInBtn.AddThemeFontSizeOverride("font_size", 9);
                 WuxiaTheme.StylePrimaryButton(turnInBtn, WuxiaTheme.Celadon);
-                turnInBtn.Pressed += () => _world.NavigateToNpc(qd.TurnInNpcId);
+                turnInBtn.Pressed += () => _world.NavigateToNpc(npcTarget);
                 head.AddChild(turnInBtn);
             }
             slot.Box.AddChild(head);
@@ -684,39 +686,83 @@ public sealed partial class GameHud
             if (!slot.Card.Visible) slot.Card.Visible = true;
         }
 
+        var cat = GameDataCatalog.Shared;
+        if (qSlotIdx < _questSlots.Length)
+        {
+            var next = cat.QuestOrder.Select(id => cat.Quests[id]).FirstOrDefault(q =>
+                q.Category is "main" or "transfer" && s.Level >= q.MinLevel && s.JobTier >= q.RequiredJobTier &&
+                cat.NpcsById.TryGetValue(q.GiverNpcId, out var npc) && npc.MapId == s.MapId &&
+                !s.Quests.Any(t => t.QuestId == q.Id) &&
+                (string.IsNullOrEmpty(q.PrereqQuestId) || s.Quests.Any(t => t.QuestId == q.PrereqQuestId && t.Status == QuestStatus.Completed)));
+            if (next is not null)
+            {
+                var slot = _questSlots[qSlotIdx++];
+                foreach (var c in slot.Box.GetChildren()) c.QueueFree();
+                var btn = new Button { Text = $"可接 · {next.Title} › {cat.NpcsById[next.GiverNpcId].Name}", TooltipText = next.Description };
+                btn.AddThemeFontSizeOverride("font_size", 11);
+                WuxiaTheme.StyleGoldButton(btn);
+                btn.Pressed += () => _world.NavigateToNpc(next.GiverNpcId);
+                slot.Box.AddChild(btn);
+                slot.Card.Visible = true;
+            }
+        }
         bool hasQuest = qSlotIdx > 0;
         if (_questCard.Visible != hasQuest) _questCard.Visible = hasQuest;
         for (int i = qSlotIdx; i < _questSlots.Length; i++)
             if (_questSlots[i].Card.Visible) _questSlots[i].Card.Visible = false;
     }
 
-    private void NavigateQuestObjective(string currentMapId, QuestObjectiveDef obj, QuestDef qd)
+    internal void NavigateQuestObjective(string currentMapId, QuestObjectiveDef obj, QuestDef qd)
     {
         if (obj.Type == QuestObjectiveType.Talk && !string.IsNullOrEmpty(obj.TargetId))
         {
             _world.NavigateToNpc(obj.TargetId);
             return;
         }
-        if (!string.IsNullOrEmpty(obj.TargetId))
+        if (obj.Type is QuestObjectiveType.Faction or QuestObjectiveType.Enhance)
         {
-            var cat = GameDataCatalog.Shared;
-            for (int i = 0; i < cat.SpawnZones.Count; i++)
+            _world.NavigateToNpc(qd.GiverNpcId);
+            return;
+        }
+        var cat = GameDataCatalog.Shared;
+        var pos = _world.GetSelfPosition();
+        var self = _session.Self.Value;
+        var grid = _world.MapRenderer.NavGrid;
+        double best = double.PositiveInfinity;
+        SpawnZoneDef? chosen = null;
+        foreach (var zone in cat.GetSpawnZonesForMap(currentMapId))
+        {
+            if (!cat.Monsters.TryGetValue(zone.MonsterId, out var monster)) continue;
+            if (obj.Type == QuestObjectiveType.Collect)
             {
-                var z = cat.SpawnZones[i];
-                if (z.MapId == currentMapId && z.MonsterId == obj.TargetId)
+                if (!monster.Drops.Any(drop => drop.ItemId == obj.TargetId || drop.ItemPool?.Contains(obj.TargetId!) == true)) continue;
+            }
+            else if (obj.TargetId?.EndsWith("_any", StringComparison.Ordinal) == true)
+            {
+                if (cat.NpcsById[qd.GiverNpcId].MapId != currentMapId || monster.IsBoss ||
+                    GameFormulas.IsZeroRewardDelta(self?.Level ?? 1, monster.Level)) continue;
+            }
+            else if (zone.MonsterId != obj.TargetId) continue;
+            var x = (zone.XMin + zone.XMax) / 2;
+            var z = (zone.ZMin + zone.ZMax) / 2;
+            double cost = 0, px = pos.X, pz = pos.Z;
+            if (grid is not null)
+            {
+                var path = grid.FindPath(px, pz, x, z);
+                if (path.Count == 0) continue;
+                foreach (var point in path)
                 {
-                    _world.MoveToWorld((z.XMin + z.XMax) * 0.5, (z.ZMin + z.ZMax) * 0.5);
-                    return;
+                    cost += IsoProjection.Distance2D(px, pz, point.X, point.Z);
+                    px = point.X;
+                    pz = point.Z;
                 }
             }
-            if (cat.NpcsById.ContainsKey(obj.TargetId))
-            {
-                _world.NavigateToNpc(obj.TargetId);
-                return;
-            }
+            cost += IsoProjection.Distance2D(px, pz, x, z);
+            if (cost < best) { best = cost; chosen = zone; }
         }
-        if (!string.IsNullOrEmpty(qd.TurnInNpcId)) _world.NavigateToNpc(qd.TurnInNpcId);
-        else OpenModal(new QuestModal(_session, _world.NavigateToNpc));
+        if (chosen is null) { PushToast("info", "本图没有对应猎场，请查看任务卷宗或舆图"); return; }
+        _world.MoveToWorld((chosen.XMin + chosen.XMax) / 2, (chosen.ZMin + chosen.ZMax) / 2);
+        PushToast("info", $"前往{chosen.Name}，约 {best:F0} 米");
     }
 
     private void ApplyTargetSealColor(string sealKey)

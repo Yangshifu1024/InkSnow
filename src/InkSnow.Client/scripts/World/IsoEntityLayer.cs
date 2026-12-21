@@ -195,9 +195,15 @@ public sealed partial class IsoEntityLayer
             foreach (var n in Layer.Npcs.Values)
             {
                 if (!n.InView) continue;
-                DrawCenteredLabel(n.ScreenPos + new Vector2(0f, -96f), n.DisplayName, WuxiaTheme.GoldSoft, 11, 160f);
+                var offset = 0f;
+                foreach (var player in Layer.Players.Values)
+                {
+                    if (!player.InView || Math.Abs(player.ScreenPos.X - n.ScreenPos.X) > 96) continue;
+                    if (Math.Abs(player.ScreenPos.Y - n.ScreenPos.Y) < 36) { offset = -40; break; }
+                }
+                DrawCenteredLabel(n.ScreenPos + new Vector2(0f, -96f + offset), n.DisplayName, WuxiaTheme.GoldSoft, 11, 160f);
                 if (!string.IsNullOrEmpty(n.QuestMarkText))
-                    DrawCenteredLabel(n.ScreenPos + new Vector2(0f, -124f), n.QuestMarkText, n.QuestMarkColor, 20, 48f);
+                    DrawCenteredLabel(n.ScreenPos + new Vector2(0f, -124f + offset), n.QuestMarkText, n.QuestMarkColor, 20, 48f);
             }
 
             // 3. 怪物血条与名牌
@@ -351,7 +357,7 @@ public sealed partial class IsoEntityLayer
             for (int i = 0; i < quests.Count; i++)
             {
                 var q = quests[i];
-                if (q.Status == QuestStatus.Ready && cat.Quests.TryGetValue(q.QuestId, out var qd) && qd.TurnInNpcId == nv.Def.Id)
+                if (q.Status == QuestStatus.Ready && cat.Quests.TryGetValue(q.QuestId, out var qd) && qd.TurnInFor(q, self.Faction) == nv.Def.Id)
                 {
                     hasReady = true;
                     break;
@@ -575,8 +581,8 @@ public sealed partial class IsoEntityLayer
             HpRatio = Math.Clamp(dto.Hp / (float)Math.Max(1, dto.MaxHp), 0f, 1f),
             HpColor = dto.IsBoss ? ColBossHp : dto.IsAggressive ? ColAggroHp : ColPassiveHp,
             NameColor = dto.IsBoss ? WuxiaTheme.GoldSoft : Colors.White,
-            BaseName = dto.Name,
-            DisplayName = dto.IsBoss ? $"★ Lv.{dto.Level} {dto.Name}" : $"Lv.{dto.Level} {dto.Name}",
+            BaseName = dto.Name.TrimStart('★', ' '),
+            DisplayName = dto.IsBoss ? $"★ Lv.{dto.Level} {dto.Name.TrimStart('★', ' ')}" : $"Lv.{dto.Level} {dto.Name}",
             IsBoss = dto.IsBoss, IsAggressive = dto.IsAggressive, State = dto.State.ToWireName(),
         };
     }

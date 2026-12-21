@@ -70,16 +70,7 @@ public static class ProgressionSystem
             p.RecomputeStats(nowMs, false);
             row.Hp = p.Stats.MaxHp;
             row.Mp = p.Stats.MaxMp;
-            // 升级解锁新武功时自动填入空闲快捷栏，减少新人还要手动打开武功面板拖拽的门槛
-            var activeSkills = GameDataCatalog.Shared.GetActiveMartialSkillsForSect(row.Sect);
-            foreach (var skId in activeSkills)
-            {
-                if (p.Record.Hotbar.Slots.Contains(skId)) continue;
-                var sk = GameDataCatalog.Shared.Skills[skId];
-                if (!GameFormulas.IsSkillUnlocked(sk, row.Level, row.JobTier)) continue;
-                var emptyIdx = p.Record.Hotbar.Slots.FindIndex(string.IsNullOrEmpty);
-                if (emptyIdx >= 0) p.Record.Hotbar.Slots[emptyIdx] = skId;
-            }
+            FillUnlockedSkills(p);
             p.SendNotice("info", $"修为精进！升至 Lv.{row.Level}，当前气功点 {row.QigongPoints}");
             events.Add(new CombatEventDto
             {
@@ -97,10 +88,12 @@ public static class ProgressionSystem
     public static void ApplyDeathPenalty(PlayerRuntime p)
     {
         var row = p.Record.Row;
-        var penalty = GameFormulas.ComputeDeathExpPenalty(row.Level);
+        var penalty = System.Math.Min(row.Exp, GameFormulas.ComputeDeathExpPenalty(row.Level));
         row.Exp = System.Math.Max(0, row.Exp - penalty);
         row.Hp = 0;
         p.IsDead = true;
+        p.WaitingForRecall = false;
+        p.Record.AutoSettings.Enabled = false;
         p.IsMeditating = false;
         p.IsDancing = false;
         p.IsRageActive = false;
@@ -111,25 +104,46 @@ public static class ProgressionSystem
         p.SendNotice("error", penalty > 0 ? $"重伤倒地，损失经验 {penalty}（不掉级、不掉装）" : "重伤倒地（不掉级、不掉装）");
     }
 
-    public static (bool Ok, string? Error) TransferJobTier(PlayerRuntime p, string? factionChoice, long nowMs)
+    private static void FillUnlockedSkills(PlayerRuntime p)
     {
         var row = p.Record.Row;
-        var targetTier = row.JobTier + 1;
-        if (targetTier > 5) return (false, "已达五转墨雪大宗师");
-        if (row.Level < GameConstants.JobTierRequiredLevels[targetTier]) return (false, $"需要达到 Lv.{GameConstants.JobTierRequiredLevels[targetTier]} 方可进行 {targetTier} 转");
-        if (targetTier == 1)
+        var activeSkills = GameDataCatalog.Shared.GetActiveMartialSkillsForSect(row.Sect);
+        foreach (var skId in activeSkills)
         {
-            if (factionChoice is not (FactionIds.Righteous or FactionIds.Evil))
-                return (false, "一转分宗须选择青云正盟或赤霄豪盟");
-            row.Faction = factionChoice;
+            if (p.Record.Hotbar.Slots.Contains(skId)) continue;
+            var sk = GameDataCatalog.Shared.Skills[skId];
+            if (!GameFormulas.IsSkillUnlocked(sk, row.Level, row.JobTier)) continue;
+            var emptyIdx = p.Record.Hotbar.Slots.FindIndex(string.IsNullOrEmpty);
+            if (emptyIdx >= 0) p.Record.Hotbar.Slots[emptyIdx] = skId;
         }
-        row.JobTier = targetTier;
-        row.QigongPoints += targetTier * 2;
+    }
+
+    public static bool CanChooseFaction(PlayerRuntime p) =>
+        p.Record.Row.JobTier == 0 && p.Record.Row.Level >= GameConstants.JobTierRequiredLevels[1] &&
+        p.Record.Quests.Any(q => q.QuestId == "T1" && q.Status is QuestStatus.Active or QuestStatus.Ready);
+
+    public static (bool Ok, string? Error) ChooseFaction(PlayerRuntime p, string? faction)
+    {
+        if (!CanChooseFaction(p)) return (false, "请先接取一转试炼");
+        if (faction is not (FactionIds.Righteous or FactionIds.Evil)) return (false, "请选择阵营");
+        var trial = p.Record.Quests.Single(q => q.QuestId == "T1");
+        trial.Progress["zhenying"] = faction == FactionIds.Righteous ? 1 : 2;
+        QuestSystem.SyncNonKillObjectives(p);
+        p.SelfDirty = true;
+        return (true, null);
+    }
+
+    internal static void ApplyTrialReward(PlayerRuntime p, QuestProgressDto trial, int tier, long nowMs)
+    {
+        var row = p.Record.Row;
+        if (tier == 1) row.Faction = trial.Progress["zhenying"] == 1 ? FactionIds.Righteous : FactionIds.Evil;
+        row.JobTier = tier;
+        row.QigongPoints += tier * 2;
+        FillUnlockedSkills(p);
         p.RecomputeStats(nowMs, false);
         row.Hp = p.Stats.MaxHp;
         row.Mp = p.Stats.MaxMp;
-        p.SelfDirty = true;
-        return (true, null);
+        p.SendNotice("info", $"恭喜完成 {tier} 转突破！");
     }
 
     public static List<string> ComputeUnlockedTitles(PlayerRuntime p)

@@ -17,13 +17,11 @@ public static class QuestSystem
         {
             if (!cat.Quests.TryGetValue(qid, out var def)) continue;
             var existing = p.Record.Quests.FirstOrDefault(q => q.QuestId == qid);
-            if (existing is not null)
+            if (existing is not null && !(existing.Status == QuestStatus.Completed && def.Repeatable))
             {
-                if (def.TurnInNpcId == npcId || def.GiverNpcId == npcId)
-                {
-                    if (existing.Status is QuestStatus.Active or QuestStatus.Ready || (existing.Status == QuestStatus.Completed && def.Repeatable))
-                        result.Add(existing);
-                }
+                if ((existing.Status == QuestStatus.Ready && def.TurnInFor(existing, p.Record.Row.Faction) == npcId)
+                    || (existing.Status == QuestStatus.Active && def.GiverNpcId == npcId))
+                    result.Add(existing);
                 continue;
             }
             if (def.GiverNpcId != npcId) continue;
@@ -69,7 +67,29 @@ public static class QuestSystem
     public static void OnTalkNpc(PlayerRuntime p, string npcId) => AdvanceObjectives(p, QuestObjectiveType.Talk, npcId, 1);
     public static void OnKillMonster(PlayerRuntime p, string monsterTemplateId) => AdvanceObjectives(p, QuestObjectiveType.Kill, monsterTemplateId, 1);
     public static void OnEnhanceSuccess(PlayerRuntime p, int newLevel) => AdvanceObjectives(p, QuestObjectiveType.Enhance, null, 1, newLevel);
-    public static void OnFactionJoined(PlayerRuntime p, string faction) => AdvanceObjectives(p, QuestObjectiveType.Faction, faction, 1);
+    private static bool MatchesKill(QuestDef def, string mapId, string? target, string? monsterId) =>
+        target?.EndsWith("_any", StringComparison.Ordinal) == true
+            ? GameDataCatalog.Shared.NpcsById[def.GiverNpcId].MapId == mapId
+              && GameDataCatalog.Shared.GetSpawnZonesForMap(mapId).Any(z => z.MonsterId == monsterId)
+            : string.IsNullOrEmpty(target) || target == monsterId;
+
+    public static int HuntPriority(PlayerRuntime p, string monsterId)
+    {
+        int priority = 0;
+        foreach (var q in p.Record.Quests)
+        {
+            if (q.Status != QuestStatus.Active || !GameDataCatalog.Shared.Quests.TryGetValue(q.QuestId, out var def)) continue;
+            for (int i = 0; i < def.Objectives.Count; i++)
+            {
+                var obj = def.Objectives[i];
+                if (obj.Type != QuestObjectiveType.Kill || !MatchesKill(def, p.MapId, obj.TargetId, monsterId)
+                    || q.Progress.GetValueOrDefault(i.ToString()) >= obj.Required) continue;
+                if (obj.TargetId?.EndsWith("_any", StringComparison.Ordinal) != true) return 2;
+                priority = 1;
+            }
+        }
+        return priority;
+    }
 
     private static void AdvanceObjectives(PlayerRuntime p, QuestObjectiveType type, string? targetId, int delta, int setVal = -1)
     {
@@ -83,10 +103,11 @@ public static class QuestSystem
             {
                 var obj = def.Objectives[i];
                 if (obj.Type != type) continue;
-                if (type is QuestObjectiveType.Kill or QuestObjectiveType.Talk && !string.IsNullOrEmpty(obj.TargetId) && obj.TargetId != targetId) continue;
+                if (type == QuestObjectiveType.Kill && !MatchesKill(def, p.MapId, obj.TargetId, targetId)) continue;
+                if (type == QuestObjectiveType.Talk && !string.IsNullOrEmpty(obj.TargetId) && obj.TargetId != targetId) continue;
                 var key = i.ToString();
                 var cur = qp.Progress.GetValueOrDefault(key);
-                var next = setVal >= 0 ? System.Math.Max(cur, setVal) : System.Math.Min(obj.Required, cur + delta);
+                var next = setVal >= 0 ? System.Math.Min(obj.Required, System.Math.Max(cur, setVal)) : System.Math.Min(obj.Required, cur + delta);
                 if (next != cur)
                 {
                     qp.Progress[key] = next;
@@ -121,14 +142,14 @@ public static class QuestSystem
                 {
                     qp.Progress[key] = System.Math.Min(obj.Required, InventoryHelper.CountItem(p.Record.Items, obj.TargetId));
                 }
-                else if (obj.Type == QuestObjectiveType.Faction && p.Record.Row.Faction != FactionIds.None)
+                else if (obj.Type == QuestObjectiveType.Faction)
                 {
-                    qp.Progress[key] = obj.Required;
+                    qp.Progress[key] = p.Record.Row.Faction != FactionIds.None || qp.Progress.GetValueOrDefault("zhenying") is 1 or 2 ? obj.Required : 0;
                 }
                 else if (obj.Type == QuestObjectiveType.Enhance)
                 {
                     var maxEnh = p.Record.Items.Count > 0 ? p.Record.Items.Max(it => it.EnhanceLevel) : 0;
-                    if (maxEnh > 0) qp.Progress[key] = System.Math.Min(obj.Required, maxEnh);
+                    qp.Progress[key] = System.Math.Min(obj.Required, maxEnh);
                 }
             }
             qp.Status = IsReadyToTurnIn(p, def, qp) ? QuestStatus.Ready : QuestStatus.Active;
@@ -161,24 +182,27 @@ public static class QuestSystem
         SyncNonKillObjectives(p);
         if (!IsReadyToTurnIn(p, def, qp)) return (false, "任务目标尚未全部完成");
 
+        var row = p.Record.Row;
+        if (row.Gold < def.SilverCost) return (false, "碎银不足");
+        if (def.UnlockJobTier is int tier && row.JobTier < tier &&
+            (row.JobTier + 1 != tier || row.Level < GameConstants.JobTierRequiredLevels[tier] ||
+             (tier == 1 && qp.Progress.GetValueOrDefault("zhenying") is not (1 or 2))))
+            return (false, "请先满足试炼条件并选择阵营");
+
+        // 在副本中模拟完整的扣发过程。只修改数量与列表，不修改已有装备的词缀。
+        var items = p.Record.Items.ConvertAll(it => it.CopyForInventory());
         foreach (var obj in def.Objectives.Where(o => o.Type == QuestObjectiveType.Collect && !string.IsNullOrEmpty(o.TargetId)))
-        {
-            if (!InventoryHelper.ConsumeItem(p.Record.Items, obj.TargetId!, obj.Required))
-                return (false, "任务所需物品不足");
-        }
+            if (!InventoryHelper.ConsumeItem(items, obj.TargetId!, obj.Required))
+                return (false, "任务所需物品不足或已锁定");
         foreach (var ri in def.RewardItems)
-        {
-            InventoryHelper.AddItem(p.Record.Items, ri.ItemId, ri.Count, ri.Rarity);
-        }
-        p.Record.Row.Gold += def.RewardGold;
-        if (def.QigongPoints is > 0) p.Record.Row.QigongPoints += def.QigongPoints.Value;
-        if (def.UnlockJobTier is > 0 && p.Record.Row.JobTier < def.UnlockJobTier.Value)
-        {
-            p.Record.Row.JobTier = def.UnlockJobTier.Value;
-            p.RecomputeStats(nowMs, false);
-            p.Record.Row.Hp = p.Stats.MaxHp;
-            p.Record.Row.Mp = p.Stats.MaxMp;
-        }
+            if (!InventoryHelper.AddItem(items, ri.ForSect(row.Sect), ri.Count, ri.Rarity))
+                return (false, "无法放入全部奖励，请整理背包后重新交付");
+
+        p.Record.Items = items;
+        row.Gold += def.RewardGold - def.SilverCost;
+        if (def.QigongPoints is > 0) row.QigongPoints += def.QigongPoints.Value;
+        if (def.UnlockJobTier is int target && row.JobTier < target)
+            ProgressionSystem.ApplyTrialReward(p, qp, target, nowMs);
         if (def.RewardExp > 0)
         {
             ProgressionSystem.GrantExp(p, def.RewardExp, nowMs, out var lvEvents);
@@ -186,6 +210,7 @@ public static class QuestSystem
         }
         qp.Status = QuestStatus.Completed;
         qp.CompletedCount++;
+        SyncNonKillObjectives(p);
         p.SelfDirty = true;
         p.SendNotice("info", $"完成任务「{def.Title}」！经验 +{def.RewardExp}，碎银 +{def.RewardGold}");
         return (true, null);

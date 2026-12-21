@@ -250,44 +250,51 @@ public static partial class CombatAndAiSystem
         SpatialGrid<LootRuntime> lootGrid,
         List<CombatEventDto> events)
     {
-        if (!p.Record.AutoSettings.Enabled || p.IsDead || p.Stall is not null) return;
-        if (MapCollision.IsInsideSafeZone(p.MapId, p.X, p.Z)) return;
         var cfg = p.Record.AutoSettings;
-
-        // Auto potions + low HP fallback
-        bool hasHpPot = false;
-        if (nowMs - p.LastPotionAtMs >= GameConstants.AutoPotionCooldownMs)
+        if (!cfg.Enabled && !p.WaitingForRecall) return;
+        if (p.IsDead || p.Stall is not null || MapCollision.IsInsideSafeZone(p.MapId, p.X, p.Z))
         {
-            var hpId = GameDataCatalog.Shared.HpPotionIds.FirstOrDefault(id => InventoryHelper.CountItem(p.Record.Items, id) > 0);
-            hasHpPot = hpId is not null;
+            p.WaitingForRecall = false;
+            return;
+        }
+        var cat = GameDataCatalog.Shared;
+        bool Available(string id) => cat.Items[id].LevelReq <= p.Record.Row.Level &&
+            p.Record.Items.Exists(i => i.ItemId == id && !i.Locked && i.EquippedSlot is null && i.Quantity > 0);
+        var hpId = cat.HpPotionIds.FirstOrDefault(Available);
+        if (cfg.Enabled && nowMs - p.LastPotionAtMs >= GameConstants.AutoPotionCooldownMs)
+        {
             if (p.Record.Row.Hp * 100.0 / System.Math.Max(1, p.Stats.MaxHp) <= cfg.HpPotionPct)
             {
                 if (hpId is not null && UseConsumable(p, hpId, nowMs)) p.LastPotionAtMs = nowMs;
             }
             else if (p.Record.Row.Mp * 100.0 / System.Math.Max(1, p.Stats.MaxMp) <= cfg.MpPotionPct)
             {
-                var mpId = GameDataCatalog.Shared.MpPotionIds.FirstOrDefault(id => InventoryHelper.CountItem(p.Record.Items, id) > 0);
+                var mpId = cat.MpPotionIds.FirstOrDefault(Available);
                 if (mpId is not null && UseConsumable(p, mpId, nowMs)) p.LastPotionAtMs = nowMs;
             }
         }
-        else
-        {
-            hasHpPot = GameDataCatalog.Shared.HpPotionIds.Any(id => InventoryHelper.CountItem(p.Record.Items, id) > 0);
-        }
 
-        if (cfg.ReturnWhenLowHp && !hasHpPot && p.Record.Row.Hp * 100.0 / System.Math.Max(1, p.Stats.MaxHp) <= cfg.ReturnHpPct)
+        if (cfg.ReturnWhenLowHp && hpId is null && p.Record.Row.Hp * 100.0 / System.Math.Max(1, p.Stats.MaxHp) <= cfg.ReturnHpPct)
         {
-            cfg.Enabled = false;
-            p.AutoTargetMonsterId = null;
+            if (!p.WaitingForRecall)
+            {
+                cfg.Enabled = false;
+                p.AutoTargetMonsterId = null;
+                p.WaitingForRecall = true;
+                p.SelfDirty = true;
+                p.SendNotice("info", "气血危急且无可用药品，已停挂，脱战后回城。移动可取消。");
+            }
             if (nowMs >= p.CombatEndsAtMs && nowMs >= p.RecallCooldownEndsAtMs && p.RecallEndsAtMs == 0)
             {
+                p.WaitingForRecall = false;
                 p.RecallStartedAtMs = nowMs;
                 p.RecallEndsAtMs = nowMs + GameConstants.RecallSkillCastMs;
+                p.SelfDirty = true;
             }
-            p.SelfDirty = true;
-            p.SendNotice("info", "气血危急且丹药耗尽，已停止自动挂机");
             return;
         }
+        p.WaitingForRecall = false;
+        if (!cfg.Enabled) return;
 
         // Auto rage burst
         if (cfg.UseBurst && !p.IsRageActive && p.Record.Row.Rage >= GameConstants.MaxRage)
@@ -325,6 +332,7 @@ public static partial class CombatAndAiSystem
         }
         else
         {
+            int bestPriority = -1;
             double bestSq = cfg.Radius * cfg.Radius;
             var nearbyMonsters = GetMonsterQueryBuf();
             monsterGrid.QueryRadius(p.X, p.Z, cfg.Radius, nearbyMonsters);
@@ -336,7 +344,15 @@ public static partial class CombatAndAiSystem
                 var dx = p.X - m.X;
                 var dz = p.Z - m.Z;
                 var dSq = dx * dx + dz * dz;
-                if (dSq < bestSq) { bestSq = dSq; target = m; }
+                if (dSq > cfg.Radius * cfg.Radius) continue;
+                var priority = QuestSystem.HuntPriority(p, m.Template.Id);
+                if (priority == 0 && GameFormulas.IsZeroRewardDelta(p.Record.Row.Level, m.Template.Level)) continue;
+                if (priority > bestPriority || (priority == bestPriority && dSq < bestSq))
+                {
+                    bestSq = dSq;
+                    bestPriority = priority;
+                    target = m;
+                }
             }
             p.AutoTargetMonsterId = target?.Id;
         }
@@ -415,6 +431,7 @@ public static partial class CombatAndAiSystem
     public static bool UseConsumable(PlayerRuntime p, string itemId, long nowMs)
     {
         if (!GameDataCatalog.Shared.Items.TryGetValue(itemId, out var tpl)) return false;
+        if (p.IsDead || p.Record.Row.Level < tpl.LevelReq) return false;
         if (tpl.HealHp is > 0 || tpl.HealMp is > 0)
         {
             if (!InventoryHelper.ConsumeItem(p.Record.Items, itemId, 1, skipLocked: true)) return false;
@@ -444,6 +461,7 @@ public static partial class CombatAndAiSystem
                 return false;
             }
         }
+        if (loot.Kind == LootKind.Item) QuestSystem.SyncNonKillObjectives(p);
         loots.Remove(loot.Id);
         lootGrid.Remove(loot.Id);
         p.SelfDirty = true;

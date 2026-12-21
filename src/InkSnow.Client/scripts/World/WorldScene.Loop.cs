@@ -109,6 +109,7 @@ public sealed partial class WorldScene
 
         if (!isTyping && (Math.Abs(inputSx) > 0.01f || Math.Abs(inputSy) > 0.01f))
         {
+            HuntOnArrival = false;
             Waypoints.Clear();
             _pendingNpcId = null;
             _pendingLootId = null;
@@ -138,6 +139,14 @@ public sealed partial class WorldScene
         if (self is not null)
         {
             SyncLocalMovementAndNetwork(self, isMovingLocal, mdx, mdz, customStep, moveSpeed, dt);
+        }
+
+        // 移动与挂机走不同通道。等停步指令发出并经过移动超时窗口，再发送挂机指令。
+        if (HuntOnArrival && Waypoints.Count == 0 && !isMovingLocal && canAct &&
+            (_nowSec - _lastMoveSentSec) * 1000 > GameConstants.MoveInputTimeoutMs)
+        {
+            HuntOnArrival = false;
+            _session.Send(PacketType.ToggleAutoHunt, new BoolTogglePacket { Enabled = true });
         }
 
         // Smooth sub-pixel camera follow
@@ -211,12 +220,34 @@ public sealed partial class WorldScene
 
     private void StepWaypoints(ref double mdx, ref double mdz)
     {
+        // 长距离自动寻路时，以权威位置校正拐点，避免本地先越过城门后服务器仍在墙内。
+        if (_hasInitPos && IsoProjection.Distance2D(_localX, _localZ, _serverX, _serverZ) > 1.6)
+        {
+            _localX = _serverX;
+            _localZ = _serverZ;
+        }
+        if (HuntOnArrival && IsoProjection.Distance2D(_localX, _localZ, Waypoints[^1].X, Waypoints[^1].Z) <= 4)
+        {
+            Waypoints.Clear();
+            return;
+        }
         var wp = Waypoints[0];
         double dx = wp.X - _localX, dz = wp.Z - _localZ;
         double d = Math.Sqrt(dx * dx + dz * dz);
-        double stopDist = Waypoints.Count == 1 && (_pendingNpcId is not null || _pendingLootId is not null || _pendingWaypointId is not null) ? _onArriveStopDist : 0.45;
+        double stopDist = Waypoints.Count == 1 && (_pendingNpcId is not null || _pendingLootId is not null || _pendingWaypointId is not null) ? _onArriveStopDist : 0.85;
+        if (d < _waypointBestDistance - 0.25)
+        {
+            _waypointBestDistance = d;
+            _lastRouteProgress = _nowSec;
+        }
+        else if (_nowSec - _lastRouteProgress > 1.2)
+        {
+            PlanRoute(Waypoints[^1]);
+            return;
+        }
         if (d <= stopDist)
         {
+            _waypointBestDistance = double.PositiveInfinity;
             Waypoints.RemoveAt(0);
             if (Waypoints.Count == 0)
             {

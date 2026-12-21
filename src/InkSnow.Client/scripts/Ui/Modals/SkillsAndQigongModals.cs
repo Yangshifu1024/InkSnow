@@ -37,7 +37,7 @@ public sealed partial class SkillsModal : WuxiaModalBase
             var vb = new VBoxContainer();
             var h = new HBoxContainer();
             h.AddThemeConstantOverride("separation", 6);
-            var tLbl = WuxiaTheme.MakeTitleLabel($"[{sk.Hotkey}] {sk.Name}  {(unlocked ? "已习得" : $"Lv.{sk.UnlockLevel}/{sk.RequiredJobTier}转解锁")}", 15, unlocked ? WuxiaTheme.Ink : WuxiaTheme.InkMuted);
+            var tLbl = WuxiaTheme.MakeTitleLabel($"[{(sk.Hotkey == "A" ? "普攻 · 右键" : sk.Hotkey)}] {sk.Name}  {(unlocked ? "已习得" : $"Lv.{sk.UnlockLevel}/{sk.RequiredJobTier}转解锁")}", 15, unlocked ? WuxiaTheme.Ink : WuxiaTheme.InkMuted);
             tLbl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             h.AddChild(tLbl);
             if (unlocked && !sk.IsToggle && !sk.IsBurst)

@@ -188,7 +188,7 @@ public sealed partial class GameHud : Control
     }
 
     public void OpenWorldMapForTest() => OpenWorldMapModal();
-    public void OpenWorldMapModal() => OpenModal(new WorldMapModal(_session, (wx, wz) => _world.MoveToWorld(wx, wz)));
+    public void OpenWorldMapModal() => OpenModal(new WorldMapModal(_session, (wx, wz) => _world.MoveToWorld(wx, wz), _world.NavigateToNpc));
     public void CloseActiveModalForTest() { _activeModal?.QueueFree(); _activeModal = null; }
 
     public override void _Ready()

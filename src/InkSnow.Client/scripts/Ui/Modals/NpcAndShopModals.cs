@@ -121,29 +121,23 @@ public sealed partial class NpcModal : WuxiaModalBase
         // 转职与分宗
         if (dlg.CanTransfer)
         {
-            _content.AddChild(WuxiaTheme.MakeTitleLabel($"转职突破（目标 {dlg.TransferTargetTier} 转）", 15));
+            _content.AddChild(WuxiaTheme.MakeTitleLabel("选择阵营意向 · 交付后正式分宗，决定同盟与交手对象", 14));
             var trRow = new HBoxContainer();
-            trRow.AddThemeConstantOverride("separation", 8);
-            if (dlg.TransferTargetTier == 1)
+            foreach (var (id, label) in new[] { ("righteous", "青云正盟 · 顾清川"), ("evil", "赤霄豪盟 · 烈千山") })
             {
-                var rBtn = new Button { Text = "加入青云正盟（一转）" };
-                WuxiaTheme.StylePrimaryButton(rBtn, WuxiaTheme.Azure);
-                rBtn.Pressed += () => { _session.Send(PacketType.RequestTransferFaction, new TransferFactionPacket { Faction = "righteous" }); CloseModal(); };
-                var eBtn = new Button { Text = "加入赤霄豪盟（一转）" };
-                WuxiaTheme.StyleDangerButton(eBtn);
-                eBtn.Pressed += () => { _session.Send(PacketType.RequestTransferFaction, new TransferFactionPacket { Faction = "evil" }); CloseModal(); };
-                trRow.AddChild(rBtn);
-                trRow.AddChild(eBtn);
-            }
-            else
-            {
-                var tBtn = new Button { Text = $"突破至 {dlg.TransferTargetTier} 转" };
-                WuxiaTheme.StyleGoldButton(tBtn);
-                tBtn.Pressed += () => { _session.Send(PacketType.RequestTransferFaction, new TransferFactionPacket { Faction = s.Faction }); CloseModal(); };
-                trRow.AddChild(tBtn);
+                var btn = new Button { Text = label };
+                WuxiaTheme.StylePrimaryButton(btn, id == "righteous" ? WuxiaTheme.Azure : WuxiaTheme.Vermilion);
+                btn.Pressed += () =>
+                {
+                    _session.Send(PacketType.RequestTransferFaction, new TransferFactionPacket { Faction = id });
+                    CloseModal();
+                };
+                trRow.AddChild(btn);
             }
             _content.AddChild(trRow);
         }
+        else if (dlg.Services.Contains("transfer") && s.JobTier == 0)
+            _content.AddChild(new Label { Text = "一转需达到 10 级，并向沈青崖接取试炼、选择阵营。" });
 
         // 商店（买/卖双页签）
         if (dlg.ShopItemIds.Count > 0)
@@ -229,7 +223,7 @@ public sealed partial class NpcModal : WuxiaModalBase
             row.AddThemeConstantOverride("separation", 6);
             var icon = new TextureRect
             {
-                Texture = IsoAssetRegistry.Shared.GetItemIcon(itemId, tpl.Category.ToWireName()),
+                Texture = IsoAssetRegistry.Shared.GetItemIcon(itemId, tpl.Category.ToWireName(), s.Faction),
                 CustomMinimumSize = new Vector2(28, 28),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
@@ -273,7 +267,7 @@ public sealed partial class NpcModal : WuxiaModalBase
             row.AddThemeConstantOverride("separation", 6);
             var icon = new TextureRect
             {
-                Texture = IsoAssetRegistry.Shared.GetItemIcon(it.ItemId, it.SlotType.ToWireName()),
+                Texture = IsoAssetRegistry.Shared.GetItemIcon(it.ItemId, it.SlotType.ToWireName(), s.Faction),
                 CustomMinimumSize = new Vector2(28, 28),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,

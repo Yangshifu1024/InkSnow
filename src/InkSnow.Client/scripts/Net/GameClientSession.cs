@@ -92,6 +92,7 @@ public sealed class GameClientSession : IDisposable
             _peer = null;
             SessionId = null;
             Self.Value = null;
+            NpcDialogue.Value = null;
             LatestSnapshot.Value = null;
             var msg = info.Reason switch
             {
@@ -205,6 +206,7 @@ public sealed class GameClientSession : IDisposable
         _peer = null;
         SessionId = null;
         Self.Value = null;
+        NpcDialogue.Value = null;
         LatestSnapshot.Value = null;
     }
 

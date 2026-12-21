@@ -5,6 +5,35 @@ namespace InkSnow.Shared.Formulas;
 
 public static partial class GameFormulas
 {
+    public static string? GetUnusableSectReason(ItemTemplate tpl, string sect)
+    {
+        if (!tpl.Category.IsEquipment()) return null;
+        var cat = GameDataCatalog.Shared;
+        if (!string.IsNullOrEmpty(tpl.SectReq) && !string.Equals(tpl.SectReq, sect, StringComparison.Ordinal))
+        {
+            var reqName = cat.SectLabels.GetValueOrDefault(tpl.SectReq, tpl.SectReq);
+            return $"仅限{reqName}穿戴";
+        }
+        if (!string.IsNullOrEmpty(tpl.ArmorClassReq) && cat.Sects.TryGetValue(sect, out var sc)
+            && !string.Equals(sc.ArmorClass, tpl.ArmorClassReq, StringComparison.Ordinal))
+        {
+            return tpl.ArmorClassReq == "heavy" ? "仅限重甲门派" : "仅限轻甲门派";
+        }
+        return null;
+    }
+
+    public static string? GetUnusableReason(ItemTemplate tpl, string sect, int playerLevel)
+    {
+        var sectReason = GetUnusableSectReason(tpl, sect);
+        if (sectReason is not null) return sectReason;
+        if (tpl.LevelReq > 1 && playerLevel < tpl.LevelReq
+            && (tpl.Category.IsEquipment() || tpl.Category == ItemCategory.Consumable))
+        {
+            return $"需要 Lv.{tpl.LevelReq}";
+        }
+        return null;
+    }
+
     public static EnhanceVfxTierSpec GetEnhanceVfxSpec(int enhanceLevel, string faction = "none")
     {
         var tiers = GameDataCatalog.Shared.EnhanceVfxTiers;
@@ -57,6 +86,8 @@ public static partial class GameFormulas
         var val = chosen.Type == AffixType.CritRate
             ? System.Math.Round(System.Math.Max(0.2, chosen.Lv100Max * scale * frac), 1)
             : System.Math.Max(1, System.Math.Round(chosen.Lv100Max * scale * frac));
+        // 新手装气血词缀随装备等级增长，避免单条词缀超过同级基础气血。
+        if (chosen.Type == AffixType.Hp) val = System.Math.Min(val, System.Math.Round((30 + 10 * levelReq) * frac));
         return new Affix { Type = chosen.Type, Value = val };
     }
 
@@ -109,8 +140,8 @@ public static partial class GameFormulas
         return new HotbarConfig
         {
             Slots = slots,
-            HpPotionItemId = GameDataCatalog.Shared.HpPotionIds.FirstOrDefault(),
-            MpPotionItemId = GameDataCatalog.Shared.MpPotionIds.FirstOrDefault(),
+            HpPotionItemId = "hp_potion_small",
+            MpPotionItemId = "mp_potion_small",
         };
     }
 

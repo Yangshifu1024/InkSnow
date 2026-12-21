@@ -36,7 +36,7 @@ public sealed partial class CharacterAndBagModal
         head.AddThemeConstantOverride("separation", 8);
         var icon = new TextureRect
         {
-            Texture = IsoAssetRegistry.Shared.GetItemIcon(it.ItemId, it.SlotType.ToWireName()),
+            Texture = IsoAssetRegistry.Shared.GetItemIcon(it.ItemId, it.SlotType.ToWireName(), s.Faction),
             CustomMinimumSize = new Vector2(36, 36),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,

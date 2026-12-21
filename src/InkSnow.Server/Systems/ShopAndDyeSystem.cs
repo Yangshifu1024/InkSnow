@@ -15,8 +15,7 @@ public static class ShopAndDyeSystem
         qty = System.Math.Clamp(qty, 1, 99);
         var cat = GameDataCatalog.Shared;
         var shopItems = cat.GetNpcShopItems(npcId);
-        // 货单非空时严格校验商品是否属于该 NPC，防止客户端篡改 npcId 跨商铺买低价/受限物资
-        if (shopItems.Count > 0 && !shopItems.Contains(itemId))
+        if (!p.TalkingTo(npcId) || !cat.NpcsById[npcId].Services.Contains("shop") || !shopItems.Contains(itemId))
             return (false, "该掌柜不出售此物");
         if (!cat.Items.TryGetValue(itemId, out var tpl)) return (false, "商品不存在");
         var totalCost = tpl.BuyPrice * qty;
@@ -38,6 +37,7 @@ public static class ShopAndDyeSystem
         var gain = unitPrice * sellQty;
         InventoryHelper.ConsumeByUid(p.Record.Items, itemUid, sellQty);
         p.Record.Row.Gold += gain;
+        QuestSystem.SyncNonKillObjectives(p);
         p.SelfDirty = true;
         repo.SaveCharacterFull(p.Record);
         return (true, $"出售成功，获得碎银 +{gain}");
@@ -54,6 +54,7 @@ public static class ShopAndDyeSystem
             p.Record.Items.Remove(it);
         }
         p.Record.Row.Gold += gain;
+        QuestSystem.SyncNonKillObjectives(p);
         p.SelfDirty = true;
         repo.SaveCharacterFull(p.Record);
         return (true, $"批量出售 {junks.Count} 件，获得碎银 +{gain}");
