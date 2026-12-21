@@ -137,7 +137,8 @@ public sealed partial class ZoneInstance : IAsyncDisposable
             while (await timer.WaitForNextTickAsync(_cts.Token))
             {
                 sw.Restart();
-                while (_inbox.Reader.TryRead(out var action))
+                int budget = 512;
+                while (budget-- > 0 && _inbox.Reader.TryRead(out var action))
                 {
                     try { action(); }
                     catch (Exception ex) { Console.Error.WriteLine($"[Zone:{RoomKey}] inbox err: {ex.Message}"); }
@@ -420,12 +421,22 @@ public sealed partial class ZoneInstance : IAsyncDisposable
         _playerGrid.QueryRadius(p.X, p.Z, r, _queryPlayersBuf);
         _monsterGrid.QueryRadius(p.X, p.Z, r, _queryMonstersBuf);
         _lootGrid.QueryRadius(p.X, p.Z, r, _queryLootsBuf);
-        var pList = new List<ZonePlayerEntityDto>(_queryPlayersBuf.Count);
-        foreach (var x in _queryPlayersBuf) pList.Add(x.ToZoneEntity());
-        var mList = new List<ZoneMonsterEntityDto>(_queryMonstersBuf.Count);
-        foreach (var x in _queryMonstersBuf) mList.Add(x.ToDto());
-        var lList = new List<ZoneLootEntityDto>(_queryLootsBuf.Count);
-        foreach (var x in _queryLootsBuf) lList.Add(x.ToDto());
+        int pCap = System.Math.Min(_queryPlayersBuf.Count, GameConstants.MaxAoiPlayersPerSnapshot);
+        var pList = new List<ZonePlayerEntityDto>(pCap + 1);
+        bool includedSelf = false;
+        for (int i = 0; i < pCap; i++)
+        {
+            var x = _queryPlayersBuf[i];
+            if (x.CharId == p.CharId) includedSelf = true;
+            pList.Add(x.ToZoneEntity());
+        }
+        if (!includedSelf) pList.Add(p.ToZoneEntity());
+        int mCap = System.Math.Min(_queryMonstersBuf.Count, GameConstants.MaxAoiMonstersPerSnapshot);
+        var mList = new List<ZoneMonsterEntityDto>(mCap);
+        for (int i = 0; i < mCap; i++) mList.Add(_queryMonstersBuf[i].ToDto());
+        int lCap = System.Math.Min(_queryLootsBuf.Count, GameConstants.MaxAoiLootsPerSnapshot);
+        var lList = new List<ZoneLootEntityDto>(lCap);
+        for (int i = 0; i < lCap; i++) lList.Add(_queryLootsBuf[i].ToDto());
         var snap = new ZoneSnapshotPacket
         {
             MapId = MapId,
