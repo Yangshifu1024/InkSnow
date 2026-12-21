@@ -54,6 +54,7 @@ public sealed class GameClientSession : IDisposable
 
     public event Action<string, string>? OnNotice;
     public event Action<CombatEventDto>? OnCombatEvent;
+    public event Action<ZoneDeltaPacket>? OnZoneDelta;
     public event Action<ChatMessageDto>? OnChatMessage;
     public event Action<MapTransferPacket>? OnMapTransfer;
     public event Action<string>? OnKicked;
@@ -234,6 +235,10 @@ public sealed class GameClientSession : IDisposable
             case PacketType.ZoneSnapshot:
                 var snap = env.DecodePayload<ZoneSnapshotPacket>();
                 if (snap is not null) LatestSnapshot.Value = snap;
+                break;
+            case PacketType.ZoneDelta:
+                var delta = env.DecodePayload<ZoneDeltaPacket>();
+                if (delta is not null) OnZoneDelta?.Invoke(delta);
                 break;
             case PacketType.PlayerSelf:
                 var self = env.DecodePayload<PlayerSelfSnapshot>();

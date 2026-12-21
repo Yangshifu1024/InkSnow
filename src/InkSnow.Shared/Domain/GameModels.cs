@@ -500,6 +500,7 @@ public partial class ZonePlayerEntityDto
     public string? GuildName { get; set; }
     public string? PartyId { get; set; }
     public string? StallTitle { get; set; }
+    public uint NetId { get; set; }
 }
 
 /// <summary>AOI 视野内广播的怪物实体快照。</summary>
@@ -519,6 +520,7 @@ public partial class ZoneMonsterEntityDto
     public bool IsBoss { get; set; }
     public bool IsAggressive { get; set; } // 新手村强制为 false
     public float Scale { get; set; } = 1.0f;
+    public uint NetId { get; set; }
 }
 
 /// <summary>AOI 视野内广播的地面掉落物快照。</summary>

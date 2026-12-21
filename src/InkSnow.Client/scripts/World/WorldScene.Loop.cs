@@ -59,13 +59,18 @@ public sealed partial class WorldScene
                 {
                     _serverX = serverMe.X;
                     _serverZ = serverMe.Z;
-                    // 偏差超过阈值（传送/拉回/卡顿恢复）时直接瞬移对齐，否则交给停步对账平滑纠偏
-                    if (!_hasInitPos || IsoProjection.Distance2D(_localX, _localZ, _serverX, _serverZ) > GameConstants.ClientSnapThresholdMeters)
-                    {
-                        _hasInitPos = true;
-                        _localX = _camX = _serverX;
-                        _localZ = _camZ = _serverZ;
-                    }
+                }
+                else
+                {
+                    _serverX = self.X;
+                    _serverZ = self.Z;
+                }
+                // 偏差超过阈值（传送/拉回/卡顿恢复）时直接瞬移对齐，否则交给停步对账平滑纠偏
+                if (!_hasInitPos || IsoProjection.Distance2D(_localX, _localZ, _serverX, _serverZ) > GameConstants.ClientSnapThresholdMeters)
+                {
+                    _hasInitPos = true;
+                    _localX = _camX = _serverX;
+                    _localZ = _camZ = _serverZ;
                 }
             }
             if (!ReferenceEquals(self, _lastSyncedSelfForQuests))

@@ -38,16 +38,20 @@ public sealed partial class ZoneInstance : IAsyncDisposable
     private readonly Queue<double> _tickSamplesMs = new();
     private long _tickCount;
     private int _nextSyncPhase;
+    private bool _aoiRosterDirty = true;
+    private long _lastFullSnapshotTick = -100;
     private readonly List<PlayerRuntime> _playersBuffer = new();
     private readonly List<LootRuntime> _expiredLootsBuffer = new();
     private readonly List<CombatEventDto> _eventsBuffer = new();
     private readonly List<PlayerRuntime> _queryPlayersBuf = new(64);
     private readonly List<MonsterRuntime> _queryMonstersBuf = new(64);
     private readonly List<LootRuntime> _queryLootsBuf = new(32);
+    private readonly HashSet<PlayerRuntime> _eventRecipientsBuf = new();
     private readonly Dictionary<string, ZonePlayerEntityDto> _playerDtoCache = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ZoneMonsterEntityDto> _monsterDtoCache = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ZoneLootEntityDto> _lootDtoCache = new(StringComparer.Ordinal);
     private readonly Dictionary<(int Cx, int Cz), byte[]> _cellSnapshots = new();
+    private readonly Dictionary<(int Cx, int Cz), byte[]> _cellDeltas = new();
 
     public int PlayerCount => _players.Count;
     public int MonsterCount => _monsters.Count;
@@ -97,6 +101,8 @@ public sealed partial class ZoneInstance : IAsyncDisposable
         player.SelfSyncPhase = _nextSyncPhase++ % 40;
         player.RecomputeStats(nowMs);
         player.SelfDirty = true;
+        player.MovedOrChangedThisTick = true;
+        _aoiRosterDirty = true;
         _players[player.CharId] = player;
         _playerGrid.Update(player.CharId, player, player.X, player.Z);
         SendSnapshotToPlayer(player, nowMs);
@@ -107,6 +113,7 @@ public sealed partial class ZoneInstance : IAsyncDisposable
     {
         if (!_players.Remove(charId, out var p)) return;
         _playerGrid.Remove(charId);
+        _aoiRosterDirty = true;
         p.Stall = null;
         if (save) _repo.SaveCharacterFull(p.Record);
     });
@@ -192,9 +199,13 @@ public sealed partial class ZoneInstance : IAsyncDisposable
                 {
                     var step = p.Stats.MoveSpeed * dt;
                     var moved = MapCollision.ResolveMapMovement(MapId, p.X, p.Z, p.X + p.MoveDx * step, p.Z + p.MoveDz * step);
-                    p.X = moved.X;
-                    p.Z = moved.Z;
-                    _playerGrid.Update(p.CharId, p, p.X, p.Z);
+                    if (System.Math.Abs(moved.X - p.X) > 1e-4 || System.Math.Abs(moved.Z - p.Z) > 1e-4)
+                    {
+                        p.X = moved.X;
+                        p.Z = moved.Z;
+                        p.MovedOrChangedThisTick = true;
+                        _playerGrid.Update(p.CharId, p, p.X, p.Z);
+                    }
                 }
             }
 
@@ -221,8 +232,8 @@ public sealed partial class ZoneInstance : IAsyncDisposable
             _parties.SyncMemberState(p);
         }
 
-        // 2. Monsters AI tick
-        CombatAndAiSystem.TickMonsters(dt, nowMs, MapId, _monsters, _players, _monsterGrid, _playerGrid, events);
+        // 2. Monsters AI tick (空图休眠 + 被动空闲怪跳过 + 主动怪 5Hz 分帧索敌)
+        CombatAndAiSystem.TickMonsters(dt, nowMs, MapId, _monsters, _players, _monsterGrid, _playerGrid, events, _tickCount);
 
         // 3. Expire old loot
         _expiredLootsBuffer.Clear();
@@ -250,69 +261,148 @@ public sealed partial class ZoneInstance : IAsyncDisposable
             }
         }
 
-        // 跳过每第 4 tick 将快照压至约 15Hz，并按 AOI 网格 cell 复用序列化字节数组，避免人群聚集时 O(N²) 重复查询与编码
+        // 动静分离 15Hz 同步：1Hz（或人员进出图 250ms 节流）发全量 ZoneSnapshot（严格限制实体上限防爆 MTU），其余 14Hz 仅发量化 ZoneDelta
         if (_tickCount % 4 != 0 && _players.Count > 0)
         {
             var r = GameConstants.AoiRadius;
-            _playerDtoCache.Clear();
-            _monsterDtoCache.Clear();
-            _lootDtoCache.Clear();
-            _cellSnapshots.Clear();
+            bool sendFull = (_tickCount - _lastFullSnapshotTick >= GameConstants.FullSnapshotTickInterval)
+                || (_aoiRosterDirty && _tickCount - _lastFullSnapshotTick >= GameConstants.RosterDirtyMinTickInterval);
 
-            foreach (var p in _players.Values)
+            if (sendFull)
             {
-                var cellKey = ((int)System.Math.Floor(p.X / GameConstants.AoiGridCellSize), (int)System.Math.Floor(p.Z / GameConstants.AoiGridCellSize));
-                if (!_cellSnapshots.TryGetValue(cellKey, out var bytes))
+                _lastFullSnapshotTick = _tickCount;
+                _aoiRosterDirty = false;
+                _playerDtoCache.Clear();
+                _monsterDtoCache.Clear();
+                _lootDtoCache.Clear();
+                _cellSnapshots.Clear();
+
+                foreach (var p in _players.Values)
                 {
-                    _playerGrid.QueryRadius(p.X, p.Z, r, _queryPlayersBuf);
-                    var pList = new List<ZonePlayerEntityDto>(_queryPlayersBuf.Count);
-                    foreach (var x in _queryPlayersBuf)
+                    var cellKey = ((int)System.Math.Floor(p.X / GameConstants.AoiGridCellSize), (int)System.Math.Floor(p.Z / GameConstants.AoiGridCellSize));
+                    if (!_cellSnapshots.TryGetValue(cellKey, out var bytes))
                     {
-                        if (!_playerDtoCache.TryGetValue(x.CharId, out var dto))
+                        _playerGrid.QueryRadius(p.X, p.Z, r, _queryPlayersBuf);
+                        int pCap = System.Math.Min(_queryPlayersBuf.Count, GameConstants.MaxAoiPlayersPerSnapshot);
+                        var pList = new List<ZonePlayerEntityDto>(pCap);
+                        for (int i = 0; i < pCap; i++)
                         {
-                            dto = x.ToZoneEntity();
-                            _playerDtoCache[x.CharId] = dto;
+                            var x = _queryPlayersBuf[i];
+                            if (!_playerDtoCache.TryGetValue(x.CharId, out var dto))
+                            {
+                                dto = x.ToZoneEntity();
+                                _playerDtoCache[x.CharId] = dto;
+                            }
+                            pList.Add(dto);
                         }
-                        pList.Add(dto);
-                    }
 
-                    _monsterGrid.QueryRadius(p.X, p.Z, r, _queryMonstersBuf);
-                    var mList = new List<ZoneMonsterEntityDto>(_queryMonstersBuf.Count);
-                    foreach (var x in _queryMonstersBuf)
-                    {
-                        if (!_monsterDtoCache.TryGetValue(x.Id, out var dto))
+                        _monsterGrid.QueryRadius(p.X, p.Z, r, _queryMonstersBuf);
+                        int mCap = System.Math.Min(_queryMonstersBuf.Count, GameConstants.MaxAoiMonstersPerSnapshot);
+                        var mList = new List<ZoneMonsterEntityDto>(mCap);
+                        for (int i = 0; i < mCap; i++)
                         {
-                            dto = x.ToDto();
-                            _monsterDtoCache[x.Id] = dto;
+                            var x = _queryMonstersBuf[i];
+                            if (!_monsterDtoCache.TryGetValue(x.Id, out var dto))
+                            {
+                                dto = x.ToDto();
+                                _monsterDtoCache[x.Id] = dto;
+                            }
+                            mList.Add(dto);
                         }
-                        mList.Add(dto);
-                    }
 
-                    _lootGrid.QueryRadius(p.X, p.Z, r, _queryLootsBuf);
-                    var lList = new List<ZoneLootEntityDto>(_queryLootsBuf.Count);
-                    foreach (var x in _queryLootsBuf)
-                    {
-                        if (!_lootDtoCache.TryGetValue(x.Id, out var dto))
+                        _lootGrid.QueryRadius(p.X, p.Z, r, _queryLootsBuf);
+                        int lCap = System.Math.Min(_queryLootsBuf.Count, GameConstants.MaxAoiLootsPerSnapshot);
+                        var lList = new List<ZoneLootEntityDto>(lCap);
+                        for (int i = 0; i < lCap; i++)
                         {
-                            dto = x.ToDto();
-                            _lootDtoCache[x.Id] = dto;
+                            var x = _queryLootsBuf[i];
+                            if (!_lootDtoCache.TryGetValue(x.Id, out var dto))
+                            {
+                                dto = x.ToDto();
+                                _lootDtoCache[x.Id] = dto;
+                            }
+                            lList.Add(dto);
                         }
-                        lList.Add(dto);
-                    }
 
-                    var snap = new ZoneSnapshotPacket
-                    {
-                        MapId = MapId,
-                        ServerTimeMs = nowMs,
-                        Players = pList,
-                        Monsters = mList,
-                        Loots = lList,
-                    };
-                    bytes = PacketEnvelope.Encode(PacketType.ZoneSnapshot, snap);
-                    _cellSnapshots[cellKey] = bytes;
+                        var snap = new ZoneSnapshotPacket
+                        {
+                            MapId = MapId,
+                            ServerTimeMs = nowMs,
+                            Players = pList,
+                            Monsters = mList,
+                            Loots = lList,
+                        };
+                        bytes = PacketEnvelope.Encode(PacketType.ZoneSnapshot, snap);
+                        _cellSnapshots[cellKey] = bytes;
+                    }
+                    p.SendRaw(PacketType.ZoneSnapshot, bytes);
                 }
-                p.SendRaw(PacketType.ZoneSnapshot, bytes);
             }
+            else
+            {
+                _cellDeltas.Clear();
+                foreach (var p in _players.Values)
+                {
+                    var cellKey = ((int)System.Math.Floor(p.X / GameConstants.AoiGridCellSize), (int)System.Math.Floor(p.Z / GameConstants.AoiGridCellSize));
+                    if (!_cellDeltas.TryGetValue(cellKey, out var bytes))
+                    {
+                        _playerGrid.QueryRadius(p.X, p.Z, r, _queryPlayersBuf);
+                        var pDeltas = new List<EntityDeltaDto>(System.Math.Min(_queryPlayersBuf.Count, GameConstants.MaxAoiPlayersPerSnapshot));
+                        for (int i = 0; i < _queryPlayersBuf.Count && pDeltas.Count < GameConstants.MaxAoiPlayersPerSnapshot; i++)
+                        {
+                            var x = _queryPlayersBuf[i];
+                            if (!x.MovedOrChangedThisTick) continue;
+                            byte flags = (byte)((x.IsDead ? 1 : 0) | (x.IsRageActive ? 2 : 0) | (x.IsQinggongActive ? 4 : 0) | (x.IsMeditating ? 8 : 0));
+                            pDeltas.Add(new EntityDeltaDto
+                            {
+                                NetId = x.NetId,
+                                X100 = Quantize100(x.X),
+                                Z100 = Quantize100(x.Z),
+                                Yaw100 = Quantize100(x.Yaw),
+                                Hp = x.Record.Row.Hp,
+                                Flags = flags,
+                            });
+                        }
+
+                        _monsterGrid.QueryRadius(p.X, p.Z, r, _queryMonstersBuf);
+                        var mDeltas = new List<EntityDeltaDto>(System.Math.Min(_queryMonstersBuf.Count, GameConstants.MaxAoiMonstersPerSnapshot));
+                        for (int i = 0; i < _queryMonstersBuf.Count && mDeltas.Count < GameConstants.MaxAoiMonstersPerSnapshot; i++)
+                        {
+                            var x = _queryMonstersBuf[i];
+                            if (!x.MovedOrChangedThisTick) continue;
+                            byte stBits = (byte)((byte)GameEnumExtensions.ParseWireOrDefault(x.State, MonsterState.Idle) << 4);
+                            mDeltas.Add(new EntityDeltaDto
+                            {
+                                NetId = x.NetId,
+                                X100 = Quantize100(x.X),
+                                Z100 = Quantize100(x.Z),
+                                Yaw100 = Quantize100(x.Yaw),
+                                Hp = x.Hp,
+                                Flags = stBits,
+                            });
+                        }
+
+                        if (pDeltas.Count == 0 && mDeltas.Count == 0)
+                        {
+                            bytes = [];
+                        }
+                        else
+                        {
+                            bytes = PacketEnvelope.Encode(PacketType.ZoneDelta, new ZoneDeltaPacket
+                            {
+                                ServerTimeMs = nowMs,
+                                Players = pDeltas,
+                                Monsters = mDeltas,
+                            });
+                        }
+                        _cellDeltas[cellKey] = bytes;
+                    }
+                    if (bytes.Length > 0) p.SendRaw(PacketType.ZoneDelta, bytes);
+                }
+            }
+
+            foreach (var p in _players.Values) p.MovedOrChangedThisTick = false;
+            foreach (var m in _monsters.Values) m.MovedOrChangedThisTick = false;
         }
         foreach (var p in _players.Values)
         {
@@ -361,14 +451,25 @@ public sealed partial class ZoneInstance : IAsyncDisposable
             Blacklist = _repo.GetBlacklist(p.CharId),
         });
 
+    private static short Quantize100(double v) =>
+        (short)System.Math.Clamp(System.Math.Round(v * 100.0), short.MinValue, short.MaxValue);
+
     private void BroadcastCombatEvents(List<CombatEventDto> events)
     {
-        if (events.Count == 0) return;
-        foreach (var p in _players.Values)
+        if (events.Count == 0 || _players.Count == 0) return;
+        _eventRecipientsBuf.Clear();
+        var radius = GameConstants.AoiRadius + 15;
+        for (int i = 0; i < events.Count; i++)
         {
-            var scoped = events.Where(e => IsoProjection.Distance2D(p.X, p.Z, e.X, e.Z) <= GameConstants.AoiRadius + 15).ToList();
-            if (scoped.Count > 0) p.Send(PacketType.CombatEvents, new CombatEventsPacket { Events = scoped });
+            var ev = events[i];
+            _playerGrid.QueryRadius(ev.X, ev.Z, radius, _queryPlayersBuf);
+            for (int j = 0; j < _queryPlayersBuf.Count; j++)
+                _eventRecipientsBuf.Add(_queryPlayersBuf[j]);
         }
+        if (_eventRecipientsBuf.Count == 0) return;
+        var bytes = PacketEnvelope.Encode(PacketType.CombatEvents, new CombatEventsPacket { Events = events });
+        foreach (var p in _eventRecipientsBuf)
+            p.SendRaw(PacketType.CombatEvents, bytes);
     }
 
     private void BroadcastPartyUpdate(PartyStateDto party)

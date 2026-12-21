@@ -19,14 +19,18 @@ public static partial class CombatAndAiSystem
         Dictionary<string, PlayerRuntime> players,
         SpatialGrid<MonsterRuntime> monsterGrid,
         SpatialGrid<PlayerRuntime> playerGrid,
-        List<CombatEventDto> events)
+        List<CombatEventDto> events,
+        long tickCount = 0)
     {
+        // 空图休眠：无玩家时仅 1Hz 维护复活，其余 19 帧零 AI 开销
+        if (players.Count == 0 && tickCount % 20 != 0) return;
+
         var nearbyPlayers = GetPlayerQueryBuf();
         foreach (var m in monsters.Values)
         {
             if (m.State == "dead")
             {
-                if (nowMs >= m.RespawnAtMs)
+                if ((tickCount + m.AiPhase) % 4 == 0 && nowMs >= m.RespawnAtMs)
                 {
                     m.State = "idle";
                     m.Hp = m.MaxHp;
@@ -34,10 +38,14 @@ public static partial class CombatAndAiSystem
                     m.Z = m.SpawnZ;
                     m.TargetCharId = null;
                     m.DamageByChar.Clear();
+                    m.MovedOrChangedThisTick = true;
                     monsterGrid.Update(m.Id, m, m.X, m.Z);
                 }
                 continue;
             }
+
+            // 被动空闲怪跳过每帧扫描（如青墨镇 617 只被动怪空闲时近乎零开销）
+            if (m.State == "idle" && !m.IsAggressive) continue;
 
             PlayerRuntime? target = null;
             if (!string.IsNullOrEmpty(m.TargetCharId))
@@ -48,10 +56,11 @@ public static partial class CombatAndAiSystem
                 {
                     m.TargetCharId = null;
                     m.State = "return";
+                    m.MovedOrChangedThisTick = true;
                     target = null;
                 }
             }
-            else if (m.IsAggressive && players.Count > 0)
+            else if (m.IsAggressive && players.Count > 0 && (tickCount + m.AiPhase) % 4 == 0)
             {
                 double bestDSq = m.Template.AggroRange * m.Template.AggroRange;
                 playerGrid.QueryRadius(m.X, m.Z, m.Template.AggroRange, nearbyPlayers);
@@ -64,7 +73,7 @@ public static partial class CombatAndAiSystem
                     var dSq = dx * dx + dz * dz;
                     if (dSq < bestDSq) { bestDSq = dSq; target = p; }
                 }
-                if (target is not null) { m.TargetCharId = target.CharId; m.State = "chase"; }
+                if (target is not null) { m.TargetCharId = target.CharId; m.State = "chase"; m.MovedOrChangedThisTick = true; }
             }
 
             if (m.State == "return")
@@ -73,6 +82,7 @@ public static partial class CombatAndAiSystem
                 if (d < 0.8)
                 {
                     m.X = m.SpawnX; m.Z = m.SpawnZ; m.Hp = m.MaxHp; m.State = "idle"; m.DamageByChar.Clear();
+                    m.MovedOrChangedThisTick = true;
                 }
                 else
                 {
@@ -81,6 +91,7 @@ public static partial class CombatAndAiSystem
                     var dz = (m.SpawnZ - m.Z) / d;
                     m.X += dx * step; m.Z += dz * step;
                     m.Yaw = (float)System.Math.Atan2(dx, dz);
+                    m.MovedOrChangedThisTick = true;
                     monsterGrid.Update(m.Id, m, m.X, m.Z);
                 }
                 continue;
@@ -117,6 +128,7 @@ public static partial class CombatAndAiSystem
                     var nz = m.Z + (dz / d) * System.Math.Max(0, step);
                     var moved = MapCollision.ResolveMapMovement(mapId, m.X, m.Z, nx, nz);
                     m.X = moved.X; m.Z = moved.Z;
+                    m.MovedOrChangedThisTick = true;
                     monsterGrid.Update(m.Id, m, m.X, m.Z);
                 }
             }

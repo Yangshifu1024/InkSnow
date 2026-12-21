@@ -8,6 +8,10 @@ namespace InkSnow.Server.World;
 
 public sealed class PlayerRuntime
 {
+    private static int _nextNetId;
+    public uint NetId { get; } = (uint)Interlocked.Increment(ref _nextNetId);
+    public bool MovedOrChangedThisTick { get; set; } = true;
+
     public required string SessionId { get; init; }
     public required string AccountId { get; init; }
     public required FullCharacterRecord Record { get; init; }
@@ -122,6 +126,7 @@ public sealed class PlayerRuntime
             GuildName = GuildName,
             PartyId = PartyId,
             StallTitle = Stall?.Title,
+            NetId = NetId,
         };
     }
 
@@ -199,6 +204,11 @@ public sealed class PlayerRuntime
 
 public sealed class MonsterRuntime
 {
+    private static int _nextNetId;
+    public uint NetId { get; } = (uint)Interlocked.Increment(ref _nextNetId);
+    public int AiPhase { get; init; }
+    public bool MovedOrChangedThisTick { get; set; } = true;
+
     public required string Id { get; init; }
     public required MonsterTemplate Template { get; init; }
     public required string MapId { get; init; }
@@ -234,6 +244,7 @@ public sealed class MonsterRuntime
         IsBoss = Template.IsBoss,
         IsAggressive = IsAggressive,
         Scale = (float)Template.Scale,
+        NetId = NetId,
     };
 }
 

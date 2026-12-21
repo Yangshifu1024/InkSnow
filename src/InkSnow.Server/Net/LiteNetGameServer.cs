@@ -53,7 +53,7 @@ public sealed class LiteNetGameServer : IDisposable
             while (!_cts.IsCancellationRequested)
             {
                 _server.PollEvents();
-                await Task.Delay(5, _cts.Token).ConfigureAwait(false);
+                await Task.Delay(1, _cts.Token).ConfigureAwait(false);
             }
         });
     }
@@ -112,7 +112,7 @@ public sealed class LiteNetGameServer : IDisposable
             Record = rec,
             SendRaw = (type, bytes) =>
             {
-                var dm = type is PacketType.ZoneSnapshot or PacketType.MoveInput
+                var dm = type is PacketType.ZoneSnapshot or PacketType.ZoneDelta or PacketType.MoveInput
                     ? DeliveryMethod.Sequenced
                     : DeliveryMethod.ReliableOrdered;
                 byte ch = dm == DeliveryMethod.Sequenced ? (byte)1 : (byte)0;

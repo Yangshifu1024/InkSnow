@@ -538,6 +538,13 @@ public static class GameConstants
     public const long StarterGold = 200;
     public static readonly int[] JobTierRequiredLevels = [0, 10, 20, 40, 60, 80];
 
+    // AOI 视野上限与动静分离节流常量（严守单包 MTU 避免分片队头阻塞）
+    public const int MaxAoiPlayersPerSnapshot = 48;
+    public const int MaxAoiMonstersPerSnapshot = 48;
+    public const int MaxAoiLootsPerSnapshot = 32;
+    public const int FullSnapshotTickInterval = 20;
+    public const int RosterDirtyMinTickInterval = 5;
+
     // 客户端预测与节流常量
     public const double ClientSnapThresholdMeters = 10.0;
     public const double NpcAutoDeselectDistanceMeters = 25.0;

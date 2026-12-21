@@ -70,6 +70,7 @@ public sealed partial class WorldScene : Node2D
         Camera.MakeCurrent();
 
         _session.OnCombatEvent += HandleCombatEvent;
+        _session.OnZoneDelta += HandleZoneDelta;
         _session.OnMapTransfer += HandleMapTransfer;
         LoadMap(_session.CurrentMapId);
     }
@@ -287,6 +288,24 @@ public sealed partial class WorldScene : Node2D
             m.HitFlashUntilSec = _nowSec + 0.16;
     }
 
+    private void HandleZoneDelta(ZoneDeltaPacket delta)
+    {
+        var self = _session.Self.Value;
+        if (self is null) return;
+        EntityLayer.ApplyDelta(delta, self.Id, out var sx, out var sz);
+        if (sx.HasValue && sz.HasValue)
+        {
+            _serverX = sx.Value;
+            _serverZ = sz.Value;
+            if (!_hasInitPos || IsoProjection.Distance2D(_localX, _localZ, _serverX, _serverZ) > GameConstants.ClientSnapThresholdMeters)
+            {
+                _hasInitPos = true;
+                _localX = _camX = _serverX;
+                _localZ = _camZ = _serverZ;
+            }
+        }
+    }
+
     private void HandleMapTransfer(MapTransferPacket mt)
     {
         LoadMap(mt.TargetMapId);
@@ -299,6 +318,7 @@ public sealed partial class WorldScene : Node2D
     public override void _ExitTree()
     {
         _session.OnCombatEvent -= HandleCombatEvent;
+        _session.OnZoneDelta -= HandleZoneDelta;
         _session.OnMapTransfer -= HandleMapTransfer;
     }
 }

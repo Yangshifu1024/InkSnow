@@ -16,6 +16,7 @@ public enum PacketType : ushort
     // Real-time Movement & Zone Sync (Channel 1 Sequenced / Unreliable-Ordered)
     MoveInput = 10,
     ZoneSnapshot = 11,
+    ZoneDelta = 12,
 
     // Private Self & Combat
     PlayerSelf = 20,
@@ -231,6 +232,28 @@ public partial class ZoneSnapshotPacket
     public List<ZonePlayerEntityDto> Players { get; set; } = [];
     public List<ZoneMonsterEntityDto> Monsters { get; set; } = [];
     public List<ZoneLootEntityDto> Loots { get; set; } = [];
+}
+
+/// <summary>超紧凑量化增量实体状态（零字符串，单个约 15 字节，严守 UDP 单包 MTU）。</summary>
+[MemoryPackable]
+public partial struct EntityDeltaDto
+{
+    public uint NetId;
+    public short X100;
+    public short Z100;
+    public short Yaw100;
+    public int Hp;
+    /// <summary>玩家：bit0=IsDead, bit1=IsRage, bit2=IsQinggong, bit3=IsMeditating；怪物：bits 4..5=MonsterState。</summary>
+    public byte Flags;
+}
+
+/// <summary>动静分离后的高频增量快照（仅同步本帧移动或状态变化的实体）。</summary>
+[MemoryPackable]
+public partial class ZoneDeltaPacket
+{
+    public long ServerTimeMs { get; set; }
+    public List<EntityDeltaDto> Players { get; set; } = [];
+    public List<EntityDeltaDto> Monsters { get; set; } = [];
 }
 
 [MemoryPackable]

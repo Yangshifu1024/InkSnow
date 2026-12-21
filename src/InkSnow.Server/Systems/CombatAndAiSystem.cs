@@ -76,6 +76,7 @@ public static partial class CombatAndAiSystem
                     Hp = tpl.MaxHp,
                     // 玩法红线：新手村（AllMonstersPassive）强制被动反击，避免新人落地即被围攻
                     IsAggressive = !allPassive && tpl.AggroRange > 0,
+                    AiPhase = seq & 3,
                 };
                 monsters[m.Id] = m;
                 grid.Update(m.Id, m, m.X, m.Z);
@@ -269,6 +270,7 @@ public static partial class CombatAndAiSystem
         m.State = "dead";
         m.Hp = 0;
         m.TargetCharId = null;
+        m.MovedOrChangedThisTick = true;
         m.RespawnAtMs = nowMs + (long)(System.Math.Max(4, m.Template.RespawnSec) * 1000);
         events.Add(new CombatEventDto
         {
@@ -402,5 +404,6 @@ public static partial class CombatAndAiSystem
             }
         }
         victim.SelfDirty = true;
+        victim.MovedOrChangedThisTick = true;
     }
 }

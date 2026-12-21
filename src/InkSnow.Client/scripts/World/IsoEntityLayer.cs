@@ -8,6 +8,7 @@ namespace InkSnow.Client.World;
 
 public sealed class PlayerVisual
 {
+    public uint NetId { get; set; }
     public required string CharId { get; init; }
     public required bool IsLocal { get; init; }
     public required Node2D Root { get; init; }
@@ -34,6 +35,7 @@ public sealed class PlayerVisual
 
 public sealed class MonsterVisual
 {
+    public uint NetId { get; set; }
     public required string Id { get; init; }
     public required string TemplateId { get; init; }
     public required Node2D Root { get; init; }
@@ -89,6 +91,8 @@ public sealed class IsoEntityLayer
     public Dictionary<string, MonsterVisual> Monsters { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, NpcVisual> Npcs { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, LootVisual> Loots { get; } = new(StringComparer.Ordinal);
+    private readonly Dictionary<uint, PlayerVisual> _playersByNetId = new();
+    private readonly Dictionary<uint, MonsterVisual> _monstersByNetId = new();
 
     public IsoEntityLayer(Node2D sortableLayer)
     {
@@ -105,6 +109,8 @@ public sealed class IsoEntityLayer
         Monsters.Clear();
         Npcs.Clear();
         Loots.Clear();
+        _playersByNetId.Clear();
+        _monstersByNetId.Clear();
     }
 
     public void BuildNpcs(string mapId)
@@ -218,6 +224,13 @@ public sealed class IsoEntityLayer
             {
                 vis = CreatePlayerVisual(dto, isLocal);
                 Players[dto.CharId] = vis;
+                if (dto.NetId != 0) _playersByNetId[dto.NetId] = vis;
+            }
+            else if (vis.NetId != dto.NetId)
+            {
+                if (vis.NetId != 0) _playersByNetId.Remove(vis.NetId);
+                vis.NetId = dto.NetId;
+                if (dto.NetId != 0) _playersByNetId[dto.NetId] = vis;
             }
             vis.TargetX = dto.X;
             vis.TargetZ = dto.Z;
@@ -256,7 +269,9 @@ public sealed class IsoEntityLayer
         for (int i = 0; i < _removeIds.Count; i++)
         {
             var id = _removeIds[i];
-            Players[id].Root.QueueFree();
+            var rv = Players[id];
+            if (rv.NetId != 0) _playersByNetId.Remove(rv.NetId);
+            rv.Root.QueueFree();
             Players.Remove(id);
         }
 
@@ -268,6 +283,13 @@ public sealed class IsoEntityLayer
             {
                 vis = CreateMonsterVisual(dto);
                 Monsters[dto.Id] = vis;
+                if (dto.NetId != 0) _monstersByNetId[dto.NetId] = vis;
+            }
+            else if (vis.NetId != dto.NetId)
+            {
+                if (vis.NetId != 0) _monstersByNetId.Remove(vis.NetId);
+                vis.NetId = dto.NetId;
+                if (dto.NetId != 0) _monstersByNetId[dto.NetId] = vis;
             }
             vis.TargetX = dto.X; vis.TargetZ = dto.Z;
             vis.Yaw = dto.Yaw; vis.Hp = dto.Hp; vis.MaxHp = dto.MaxHp;
@@ -285,7 +307,9 @@ public sealed class IsoEntityLayer
         for (int i = 0; i < _removeIds.Count; i++)
         {
             var id = _removeIds[i];
-            Monsters[id].Root.QueueFree();
+            var rv = Monsters[id];
+            if (rv.NetId != 0) _monstersByNetId.Remove(rv.NetId);
+            rv.Root.QueueFree();
             Monsters.Remove(id);
         }
 
@@ -326,6 +350,7 @@ public sealed class IsoEntityLayer
         _sortableLayer.AddChild(root);
         return new PlayerVisual
         {
+            NetId = dto.NetId,
             CharId = dto.CharId,
             IsLocal = isLocal,
             Root = root,
@@ -355,6 +380,7 @@ public sealed class IsoEntityLayer
         _sortableLayer.AddChild(root);
         return new MonsterVisual
         {
+            NetId = dto.NetId,
             Id = dto.Id,
             TemplateId = dto.TemplateId,
             Root = root,
@@ -387,6 +413,46 @@ public sealed class IsoEntityLayer
         root.AddChild(MakeWorldLabel(dto.Label, rColor, new Vector2(-60, -36), 120));
         _sortableLayer.AddChild(root);
         return new LootVisual { Id = dto.Id, Root = root, IconNode = iconNode, X = dto.X, Z = dto.Z, Rarity = dto.Rarity.ToWireName(), Label = dto.Label };
+    }
+
+    public void ApplyDelta(InkSnow.Shared.Protocol.ZoneDeltaPacket delta, string localCharId, out double? serverMeX, out double? serverMeZ)
+    {
+        serverMeX = null;
+        serverMeZ = null;
+        for (int i = 0; i < delta.Players.Count; i++)
+        {
+            var d = delta.Players[i];
+            if (!_playersByNetId.TryGetValue(d.NetId, out var vis)) continue;
+            vis.TargetX = d.X100 * 0.01;
+            vis.TargetZ = d.Z100 * 0.01;
+            if (!vis.IsLocal) vis.Yaw = d.Yaw100 * 0.01f;
+            vis.IsDead = (d.Flags & 1) != 0;
+            vis.IsRage = (d.Flags & 2) != 0;
+            vis.IsQinggong = (d.Flags & 4) != 0;
+            vis.IsMeditating = (d.Flags & 8) != 0;
+            if (vis.CharId == localCharId)
+            {
+                serverMeX = vis.TargetX;
+                serverMeZ = vis.TargetZ;
+            }
+        }
+        for (int i = 0; i < delta.Monsters.Count; i++)
+        {
+            var d = delta.Monsters[i];
+            if (!_monstersByNetId.TryGetValue(d.NetId, out var vis)) continue;
+            vis.TargetX = d.X100 * 0.01;
+            vis.TargetZ = d.Z100 * 0.01;
+            vis.Yaw = d.Yaw100 * 0.01f;
+            vis.Hp = d.Hp;
+            var st = (MonsterState)((d.Flags >> 4) & 0x03);
+            vis.State = st.ToWireName();
+            float hpW = 42f * Math.Clamp(vis.Hp / (float)Math.Max(1, vis.MaxHp), 0f, 1f);
+            if (MathF.Abs(hpW - vis.LastHpWidth) > 0.25f)
+            {
+                vis.LastHpWidth = hpW;
+                vis.HpFill.Size = new Vector2(hpW, 4f);
+            }
+        }
     }
 
     public static float ComputeBridgeArchLiftPx(double wx, double wz, IReadOnlyList<(double X, double Z, double W, double D)>? bridges, float maxLiftPx = 22f)
