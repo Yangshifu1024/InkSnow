@@ -48,6 +48,13 @@ public sealed partial class GameHud
 
         _chatScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         _chatLog = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        for (int i = 0; i < _chatSlots.Length; i++)
+        {
+            var l = new Label { AutowrapMode = TextServer.AutowrapMode.Word, Visible = false };
+            l.AddThemeFontSizeOverride("font_size", 11);
+            _chatSlots[i] = l;
+            _chatLog.AddChild(l);
+        }
         _chatScroll.AddChild(_chatLog);
         vb.AddChild(_chatScroll);
 
@@ -80,6 +87,23 @@ public sealed partial class GameHud
         _utilRow.AddThemeConstantOverride("separation", 6);
         vb.AddChild(_skillRow);
         vb.AddChild(_utilRow);
+
+        // 一次性创建持久化动作条槽位，后续 RefreshSelf 仅做差量更新（0 QueueFree、0 new Button）
+        for (int i = 0; i < 5; i++)
+            _skillSlots.Add(CreateSkillSlot((i + 1).ToString()));
+
+        _meditateSlot = CreateUtilSlot("Z", "打坐", () =>
+            _session.Send(PacketType.ToggleMeditate, new BoolTogglePacket { Enabled = !(_session.Self.Value?.IsMeditating ?? false) }));
+        _recallSlot = CreateUtilSlot("X", "回城", () =>
+            { _world.CancelMovementForRecall(); _session.SendEmpty(PacketType.StartRecall); });
+        _mpPotionSlot = CreatePotionSlot("C", Color.FromHtml("#9de1f5"), () =>
+            UsePotionById(!string.IsNullOrEmpty(_session.Self.Value?.Hotbar.MpPotionItemId) ? _session.Self.Value!.Hotbar.MpPotionItemId! : ItemIds.MpPotionSmall));
+        _hpPotionSlot = CreatePotionSlot("V", Color.FromHtml("#f8b4aa"), () =>
+            UsePotionById(!string.IsNullOrEmpty(_session.Self.Value?.Hotbar.HpPotionItemId) ? _session.Self.Value!.Hotbar.HpPotionItemId! : ItemIds.HpPotionSmall));
+        _utilRow.AddChild(new VSeparator());
+        _qinggongSlot = CreateUtilSlot("Q", "轻功", () =>
+            _session.Send(PacketType.ToggleQinggong, new BoolTogglePacket { Enabled = !(_session.Self.Value?.IsQinggongActive ?? false) }));
+        _pickupSlot = CreateUtilSlot("E", "拾取", _world.PickupNearestLoot);
     }
 
     private void BuildBottomRightNav()
@@ -136,25 +160,18 @@ public sealed partial class GameHud
         navBox.AddChild(row2);
     }
 
-    private void AddSkillSlot(string keyLabel, string? skillId)
+    private SkillSlotView CreateSkillSlot(string keyLabel)
     {
         var btn = new Button
         {
             CustomMinimumSize = new Vector2(68, 52),
-            Disabled = string.IsNullOrEmpty(skillId),
-            TooltipText = !string.IsNullOrEmpty(skillId) && GameDataCatalog.Shared.Skills.TryGetValue(skillId, out var def)
-                ? $"{def.Name}\n{def.Description}" : "空武功槽位（按 J 装配）",
+            Disabled = true,
+            ExpandIcon = true,
+            TooltipText = "空武功槽位（按 J 装配）",
         };
-        if (string.IsNullOrEmpty(skillId))
-        {
-            btn.AddThemeStyleboxOverride("disabled", WuxiaTheme.MakePaperButtonStyle(new Color(0.08f, 0.11f, 0.13f, 0.78f), new Color(0.85f, 0.7f, 0.42f, 0.30f), 1, 8));
-        }
-        else
-        {
-            btn.Icon = IsoAssetRegistry.Shared.GetSkillIcon(skillId);
-            btn.ExpandIcon = true;
-            btn.Pressed += () => _world.CastSkill(skillId);
-        }
+        _emptySkillDisabledStyle ??= WuxiaTheme.MakePaperButtonStyle(new Color(0.08f, 0.11f, 0.13f, 0.78f), new Color(0.85f, 0.7f, 0.42f, 0.30f), 1, 8);
+        btn.AddThemeStyleboxOverride("disabled", _emptySkillDisabledStyle);
+
         var keyLbl = new Label { Text = keyLabel, Position = new Vector2(4, 2) };
         keyLbl.AddThemeFontSizeOverride("font_size", 9);
         keyLbl.AddThemeColorOverride("font_color", WuxiaTheme.GoldSoft);
@@ -170,26 +187,60 @@ public sealed partial class GameHud
         cdLbl.AddThemeConstantOverride("outline_size", 3);
         btn.AddChild(cdLbl);
 
+        var slot = new SkillSlotView { Btn = btn, CdLbl = cdLbl };
+        btn.Pressed += () => { if (!string.IsNullOrEmpty(slot.BoundSkillId)) _world.CastSkill(slot.BoundSkillId); };
         _skillRow.AddChild(btn);
-        if (!string.IsNullOrEmpty(skillId)) _skillButtons.Add((skillId, btn, cdLbl));
+        return slot;
     }
 
-    private void AddUtilButton(string key, string label, Action onClick, bool active)
+    private static void UpdateSkillSlot(SkillSlotView slot, string? skillId)
+    {
+        if (skillId == slot.BoundSkillId) return;
+        slot.BoundSkillId = skillId;
+        slot.LastOnCd = false;
+        slot.LastCdText = null;
+        slot.CdLbl.Visible = false;
+        slot.Btn.Modulate = Colors.White;
+
+        if (string.IsNullOrEmpty(skillId))
+        {
+            slot.Btn.Disabled = true;
+            slot.Btn.Icon = null;
+            slot.Btn.TooltipText = "空武功槽位（按 J 装配）";
+        }
+        else
+        {
+            slot.Btn.Disabled = false;
+            slot.Btn.Icon = IsoAssetRegistry.Shared.GetSkillIcon(skillId);
+            slot.Btn.TooltipText = GameDataCatalog.Shared.Skills.TryGetValue(skillId, out var def)
+                ? $"{def.Name}\n{def.Description}" : skillId;
+        }
+    }
+
+    private UtilSlotView CreateUtilSlot(string key, string label, Action onClick)
     {
         var b = new Button { Text = $"{key}\n{label}", CustomMinimumSize = new Vector2(56, 44) };
         b.AddThemeFontSizeOverride("font_size", 10);
-        if (active) WuxiaTheme.StyleGoldButton(b);
-        else WuxiaTheme.StyleLacquerButton(b);
+        WuxiaTheme.StyleLacquerButton(b);
         b.Pressed += onClick;
         _utilRow.AddChild(b);
+        return new UtilSlotView { Btn = b };
     }
 
-    private void AddPotionSlot(string key, string itemId, int count, Color textCol, Action onClick)
+    private static void UpdateUtilSlot(UtilSlotView slot, bool active)
+    {
+        if (slot.Initialized && slot.LastActive == active) return;
+        slot.Initialized = true;
+        slot.LastActive = active;
+        if (active) WuxiaTheme.StyleGoldButton(slot.Btn);
+        else WuxiaTheme.StyleLacquerButton(slot.Btn);
+    }
+
+    private PotionSlotView CreatePotionSlot(string key, Color textCol, Action onClick)
     {
         var b = new Button
         {
-            Text = $"{key}×{count}",
-            Icon = IsoAssetRegistry.Shared.GetItemIcon(itemId, "consumable"),
+            Text = $"{key}×0",
             ExpandIcon = true,
             CustomMinimumSize = new Vector2(68, 44),
         };
@@ -198,6 +249,21 @@ public sealed partial class GameHud
         b.AddThemeColorOverride("font_color", textCol);
         b.Pressed += onClick;
         _utilRow.AddChild(b);
+        return new PotionSlotView { Btn = b, KeyLabel = key };
+    }
+
+    private static void UpdatePotionSlot(PotionSlotView slot, string itemId, int count)
+    {
+        if (itemId != slot.LastItemId)
+        {
+            slot.LastItemId = itemId;
+            slot.Btn.Icon = IsoAssetRegistry.Shared.GetItemIcon(itemId, "consumable");
+        }
+        if (count != slot.LastCount)
+        {
+            slot.LastCount = count;
+            slot.Btn.Text = $"{slot.KeyLabel}×{count}";
+        }
     }
 
     private void UsePotionById(string itemId)
@@ -228,27 +294,56 @@ public sealed partial class GameHud
         _session.Send(PacketType.ChatSend, new ChatSendPacket { Channel = ch, Content = t });
     }
 
+    private static readonly Color ChatCombatColor = Color.FromHtml("#7c4d0e");
+    private static readonly Color ChatWhisperColor = Color.FromHtml("#9e315c");
+    private static readonly Color ChatNormalColor = Color.FromHtml("#261e16");
+
     private void RefreshChat()
     {
-        foreach (var c in _chatLog.GetChildren()) c.QueueFree();
+        int idx = 0;
         if (_chatTab == "combat")
         {
-            foreach (var line in _combatLogs.TakeLast(24))
+            int start = Math.Max(0, _combatLogs.Count - _chatSlots.Length);
+            for (int i = start; i < _combatLogs.Count && idx < _chatSlots.Length; i++, idx++)
             {
-                var l = new Label { Text = line, AutowrapMode = TextServer.AutowrapMode.Word };
-                l.AddThemeFontSizeOverride("font_size", 11);
-                l.AddThemeColorOverride("font_color", Color.FromHtml("#7c4d0e"));
-                _chatLog.AddChild(l);
+                var l = _chatSlots[idx];
+                var txt = _combatLogs[i];
+                if (l.Text != txt) l.Text = txt;
+                l.AddThemeColorOverride("font_color", ChatCombatColor);
+                if (!l.Visible) l.Visible = true;
             }
-            return;
         }
-        foreach (var m in _chatHistory.Where(x => _chatTab == "world" || x.Channel == GameEnumExtensions.ParseWireOrDefault(_chatTab, ChatChannel.World)).TakeLast(24))
+        else
         {
-            var l = new Label { Text = $"[{m.Channel.ToWireName()}] {m.SenderName}: {m.Content}", AutowrapMode = TextServer.AutowrapMode.Word };
-            l.AddThemeFontSizeOverride("font_size", 11);
-            l.AddThemeColorOverride("font_color", m.Channel == ChatChannel.Whisper ? Color.FromHtml("#9e315c") : Color.FromHtml("#261e16"));
-            _chatLog.AddChild(l);
+            bool isWorld = _chatTab == "world";
+            var filterCh = GameEnumExtensions.ParseWireOrDefault(_chatTab, ChatChannel.World);
+            int collected = 0;
+            int startScan = _chatHistory.Count - 1;
+            int matchCount = 0;
+            for (int i = startScan; i >= 0 && matchCount < _chatSlots.Length; i--)
+                if (isWorld || _chatHistory[i].Channel == filterCh) matchCount++;
+
+            int skipped = 0;
+            int totalMatches = 0;
+            for (int i = 0; i < _chatHistory.Count; i++)
+                if (isWorld || _chatHistory[i].Channel == filterCh) totalMatches++;
+            int skipCount = Math.Max(0, totalMatches - matchCount);
+
+            for (int i = 0; i < _chatHistory.Count && collected < _chatSlots.Length; i++)
+            {
+                var m = _chatHistory[i];
+                if (!isWorld && m.Channel != filterCh) continue;
+                if (skipped < skipCount) { skipped++; continue; }
+                var l = _chatSlots[collected++];
+                var txt = $"[{m.Channel.ToWireName()}] {m.SenderName}: {m.Content}";
+                if (l.Text != txt) l.Text = txt;
+                l.AddThemeColorOverride("font_color", m.Channel == ChatChannel.Whisper ? ChatWhisperColor : ChatNormalColor);
+                if (!l.Visible) l.Visible = true;
+            }
+            idx = collected;
         }
+        for (int i = idx; i < _chatSlots.Length; i++)
+            if (_chatSlots[i].Visible) _chatSlots[i].Visible = false;
     }
 
     public override void _UnhandledKeyInput(InputEvent @event)

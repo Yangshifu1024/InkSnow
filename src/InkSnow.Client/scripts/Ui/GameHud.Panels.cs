@@ -124,6 +124,13 @@ public sealed partial class GameHud
         _partyHudCard = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(240, 0), MouseFilter = MouseFilterEnum.Stop };
         _partyHudCard.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperPanelStyle(8));
         _partyHudList = new VBoxContainer();
+        for (int i = 0; i < _partySlots.Length; i++)
+        {
+            var l = new Label { Visible = false };
+            l.AddThemeFontSizeOverride("font_size", 11);
+            _partySlots[i] = l;
+            _partyHudList.AddChild(l);
+        }
         _partyHudCard.AddChild(_partyHudList);
         vb.AddChild(_partyHudCard);
     }
@@ -166,6 +173,15 @@ public sealed partial class GameHud
 
         _targetActions = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, Visible = false };
         _targetActions.AddThemeConstantOverride("separation", 6);
+        var inspBtn = new Button { Text = "查看" };
+        inspBtn.Pressed += () => { if (!string.IsNullOrEmpty(_targetPlayerCharId)) _session.Send(PacketType.InspectPlayer, new StringIdPacket { Id = _targetPlayerCharId }); };
+        var invBtn = new Button { Text = "组队" };
+        invBtn.Pressed += () => { if (!string.IsNullOrEmpty(_targetPlayerCharId)) _session.Send(PacketType.PartyInvite, new StringIdPacket { Id = _targetPlayerCharId }); };
+        var frBtn = new Button { Text = "加好友" };
+        frBtn.Pressed += () => { if (!string.IsNullOrEmpty(_targetPlayerName)) _session.Send(PacketType.FriendAdd, new StringIdPacket { Id = _targetPlayerName }); };
+        var whBtn = new Button { Text = "私聊" };
+        whBtn.Pressed += () => { if (!string.IsNullOrEmpty(_targetPlayerName)) { _chatInput.Text = $"/w {_targetPlayerName} "; _chatInput.GrabFocus(); } };
+        _targetActions.AddChild(inspBtn); _targetActions.AddChild(invBtn); _targetActions.AddChild(frBtn); _targetActions.AddChild(whBtn);
         anchor.AddChild(_targetActions);
 
         _targetThreatLbl = new Label { Visible = false, HorizontalAlignment = HorizontalAlignment.Center };
@@ -218,6 +234,17 @@ public sealed partial class GameHud
         qVb.AddChild(qHead);
         _questTracker = new VBoxContainer();
         _questTracker.AddThemeConstantOverride("separation", 4);
+        for (int i = 0; i < _questSlots.Length; i++)
+        {
+            var slot = new QuestSlotView
+            {
+                Btn = new Button { Alignment = HorizontalAlignment.Left, Visible = false },
+            };
+            slot.Btn.AddThemeFontSizeOverride("font_size", 11);
+            slot.Btn.Pressed += () => { if (!string.IsNullOrEmpty(slot.TargetNpcId)) _world.NavigateToNpc(slot.TargetNpcId); };
+            _questSlots[i] = slot;
+            _questTracker.AddChild(slot.Btn);
+        }
         qVb.AddChild(_questTracker);
         _questCard.AddChild(qVb);
         vb.AddChild(_questCard);
@@ -266,97 +293,168 @@ public sealed partial class GameHud
     private void RefreshSelf(PlayerSelfSnapshot? s)
     {
         if (s is null) return;
-        _selfPortrait.Texture = IsoAssetRegistry.Shared.GetPortraitTexture(s.Sect, s.Gender);
+
+        var portraitKey = $"{s.Sect}_{s.Gender}";
+        if (portraitKey != _lastPortraitKey)
+        {
+            _lastPortraitKey = portraitKey;
+            _selfPortrait.Texture = IsoAssetRegistry.Shared.GetPortraitTexture(s.Sect, s.Gender);
+        }
+        if (s.Name != _lastSelfName)
+        {
+            _lastSelfName = s.Name;
+            _selfNameLbl.Text = s.Name;
+        }
+        var title = string.IsNullOrEmpty(s.ActiveTitle) ? "初涉江湖" : s.ActiveTitle;
+        if (title != _lastSelfTitle)
+        {
+            _lastSelfTitle = title;
+            _selfTitleLbl.Text = title;
+        }
         var sectName = GameDataCatalog.Shared.SectLabels.GetValueOrDefault(s.Sect, s.Sect);
         var facName = GameDataCatalog.Shared.FactionLabels.GetValueOrDefault(s.Faction, s.Faction);
-        _selfNameLbl.Text = s.Name;
-        _selfTitleLbl.Text = string.IsNullOrEmpty(s.ActiveTitle) ? "初涉江湖" : s.ActiveTitle;
-        _selfMetaLbl.Text = $"{sectName} · {s.JobTier}转 · {facName}";
-        _selfGoldLbl.Text = $"{s.Gold:N0} 两";
-        _selfLvLbl.Text = s.Level.ToString();
-
-        SetBar(_selfHpFill, _selfHpLbl, s.Hp, s.MaxHp, "气血");
-        SetBar(_selfMpFill, _selfMpLbl, s.Mp, s.MaxMp, "内力");
-        SetBar(_selfRageFill, _selfRageLbl, s.Rage, 100, s.IsRageActive ? "怒气·爆发" : "怒气");
-        float expPct = s.ExpToNext > 0 ? Math.Clamp(s.Exp / (float)s.ExpToNext, 0f, 1f) : 1f;
-        SetBarAnchor(_selfExpFill, expPct);
-        _selfExpLbl.Text = $"修为 {expPct * 100f:F1}%";
-        _rageArc.Ratio = Math.Clamp(s.Rage / 100f, 0f, 1f);
-        _rageArc.Active = s.IsRageActive;
-        _rageArc.QueueRedraw();
-
-        _pkBtn.Text = s.PkMode ? "PK中" : "和平";
-        if (s.PkMode) WuxiaTheme.StyleDangerButton(_pkBtn);
-        else { _pkBtn.RemoveThemeStyleboxOverride("normal"); _pkBtn.RemoveThemeColorOverride("font_color"); }
-        _autoHuntBtn.Text = s.AutoSettings.Enabled ? "挂机中" : "挂机";
-        if (s.AutoSettings.Enabled) WuxiaTheme.StyleGoldButton(_autoHuntBtn);
-        else { _autoHuntBtn.RemoveThemeStyleboxOverride("normal"); _autoHuntBtn.RemoveThemeColorOverride("font_color"); }
-
-        _deathOverlay.Visible = s.Hp <= 0;
-
-        _partyHudCard.Visible = s.Party is not null;
-        if (s.Party is not null)
+        var meta = $"{sectName} · {s.JobTier}转 · {facName}";
+        if (meta != _lastSelfMeta)
         {
-            foreach (var c in _partyHudList.GetChildren()) c.QueueFree();
-            foreach (var m in s.Party.Members)
+            _lastSelfMeta = meta;
+            _selfMetaLbl.Text = meta;
+        }
+        if (s.Gold != _lastSelfGold)
+        {
+            _lastSelfGold = s.Gold;
+            _selfGoldLbl.Text = $"{s.Gold:N0} 两";
+        }
+        if (s.Level != _lastSelfLv)
+        {
+            _lastSelfLv = s.Level;
+            _selfLvLbl.Text = s.Level.ToString();
+        }
+
+        if (s.Hp != _lastSelfHp || s.MaxHp != _lastSelfMaxHp)
+        {
+            _lastSelfHp = s.Hp; _lastSelfMaxHp = s.MaxHp;
+            SetBar(_selfHpFill, _selfHpLbl, s.Hp, s.MaxHp, "气血");
+        }
+        if (s.Mp != _lastSelfMp || s.MaxMp != _lastSelfMaxMp)
+        {
+            _lastSelfMp = s.Mp; _lastSelfMaxMp = s.MaxMp;
+            SetBar(_selfMpFill, _selfMpLbl, s.Mp, s.MaxMp, "内力");
+        }
+        if (s.Rage != _lastSelfRage || s.IsRageActive != _lastSelfRageActive)
+        {
+            _lastSelfRage = s.Rage; _lastSelfRageActive = s.IsRageActive;
+            SetBar(_selfRageFill, _selfRageLbl, s.Rage, 100, s.IsRageActive ? "怒气·爆发" : "怒气");
+            _rageArc.Ratio = Math.Clamp(s.Rage / 100f, 0f, 1f);
+            _rageArc.Active = s.IsRageActive;
+            _rageArc.QueueRedraw();
+        }
+        float expPct = s.ExpToNext > 0 ? Math.Clamp(s.Exp / (float)s.ExpToNext, 0f, 1f) : 1f;
+        if (MathF.Abs(expPct - _lastExpPct) > 0.0005f)
+        {
+            _lastExpPct = expPct;
+            SetBarAnchor(_selfExpFill, expPct);
+            _selfExpLbl.Text = $"修为 {expPct * 100f:F1}%";
+        }
+
+        if (!_deathOverlayInit || s.PkMode != _lastPkMode)
+        {
+            _lastPkMode = s.PkMode;
+            _pkBtn.Text = s.PkMode ? "PK中" : "和平";
+            if (s.PkMode) WuxiaTheme.StyleDangerButton(_pkBtn);
+            else { _pkBtn.RemoveThemeStyleboxOverride("normal"); _pkBtn.RemoveThemeColorOverride("font_color"); }
+        }
+        if (!_deathOverlayInit || s.AutoSettings.Enabled != _lastAutoEnabled)
+        {
+            _lastAutoEnabled = s.AutoSettings.Enabled;
+            _autoHuntBtn.Text = s.AutoSettings.Enabled ? "挂机中" : "挂机";
+            if (s.AutoSettings.Enabled) WuxiaTheme.StyleGoldButton(_autoHuntBtn);
+            else { _autoHuntBtn.RemoveThemeStyleboxOverride("normal"); _autoHuntBtn.RemoveThemeColorOverride("font_color"); }
+        }
+        bool isDead = s.Hp <= 0;
+        if (!_deathOverlayInit || isDead != _lastIsDead)
+        {
+            _deathOverlayInit = true;
+            _lastIsDead = isDead;
+            _deathOverlay.Visible = isDead;
+        }
+
+        // 队伍列表固定 6 槽复用
+        bool hasParty = s.Party is not null;
+        if (_partyHudCard.Visible != hasParty) _partyHudCard.Visible = hasParty;
+        if (hasParty)
+        {
+            var members = s.Party!.Members;
+            for (int i = 0; i < _partySlots.Length; i++)
             {
-                var l = new Label { Text = $"{(m.IsLeader ? "★ " : "")}{m.Name} Lv.{m.Level} ({m.Hp}/{m.MaxHp})" };
-                l.AddThemeFontSizeOverride("font_size", 11);
-                _partyHudList.AddChild(l);
+                var lbl = _partySlots[i];
+                if (i < members.Count)
+                {
+                    var m = members[i];
+                    var txt = $"{(m.IsLeader ? "★ " : "")}{m.Name} Lv.{m.Level} ({m.Hp}/{m.MaxHp})";
+                    if (lbl.Text != txt) lbl.Text = txt;
+                    if (!lbl.Visible) lbl.Visible = true;
+                }
+                else if (lbl.Visible) lbl.Visible = false;
             }
         }
 
-        // Quest tracker
-        foreach (var c in _questTracker.GetChildren()) c.QueueFree();
-        var activeQ = s.Quests.Where(q => q.Status is QuestStatus.Active or QuestStatus.Ready).Take(3).ToList();
-        _questCard.Visible = activeQ.Count > 0;
-        foreach (var qp in activeQ)
+        // 任务追踪固定 3 槽复用
+        int qSlotIdx = 0;
+        for (int i = 0; i < s.Quests.Count && qSlotIdx < _questSlots.Length; i++)
         {
+            var qp = s.Quests[i];
+            if (qp.Status is not (QuestStatus.Active or QuestStatus.Ready)) continue;
             if (!GameDataCatalog.Shared.Quests.TryGetValue(qp.QuestId, out var qd)) continue;
-            var btn = new Button
-            {
-                Text = $"[{qd.Code}] {qd.Title}{(qp.Status == QuestStatus.Ready ? "（可交）" : "")}",
-                Alignment = HorizontalAlignment.Left,
-            };
-            btn.AddThemeFontSizeOverride("font_size", 11);
-            btn.Pressed += () => _world.NavigateToNpc(qp.Status == QuestStatus.Ready ? qd.TurnInNpcId : qd.GiverNpcId);
-            _questTracker.AddChild(btn);
+            var slot = _questSlots[qSlotIdx++];
+            slot.TargetNpcId = qp.Status == QuestStatus.Ready ? qd.TurnInNpcId : qd.GiverNpcId;
+            var txt = $"[{qd.Code}] {qd.Title}{(qp.Status == QuestStatus.Ready ? "（可交）" : "")}";
+            if (txt != slot.LastText) { slot.LastText = txt; slot.Btn.Text = txt; }
+            if (!slot.Btn.Visible) slot.Btn.Visible = true;
         }
+        bool hasQuest = qSlotIdx > 0;
+        if (_questCard.Visible != hasQuest) _questCard.Visible = hasQuest;
+        for (int i = qSlotIdx; i < _questSlots.Length; i++)
+            if (_questSlots[i].Btn.Visible) _questSlots[i].Btn.Visible = false;
 
-        // Row 1: 1-5 active martial skill slots
-        foreach (var c in _skillRow.GetChildren()) c.QueueFree();
-        _skillButtons.Clear();
-        for (int i = 0; i < 5; i++)
+        // 动作条槽位差量更新（0 QueueFree、0 new Button）
+        for (int i = 0; i < _skillSlots.Count; i++)
         {
             var skId = i < s.Hotbar.Slots.Count ? s.Hotbar.Slots[i] : null;
-            AddSkillSlot((i + 1).ToString(), skId);
+            UpdateSkillSlot(_skillSlots[i], skId);
         }
 
-        // Row 2: Z 打坐 / X 回城 / C 蓝药 / V 红药 | Q 轻功 / E 拾取
-        foreach (var c in _utilRow.GetChildren()) c.QueueFree();
-        AddUtilButton("Z", "打坐", () => _session.Send(PacketType.ToggleMeditate, new BoolTogglePacket { Enabled = !s.IsMeditating }), s.IsMeditating);
-        AddUtilButton("X", "回城", () => { _world.CancelMovementForRecall(); _session.SendEmpty(PacketType.StartRecall); }, s.ActiveCast?.Kind == ActiveCastKind.Recall);
+        UpdateUtilSlot(_meditateSlot, s.IsMeditating);
+        UpdateUtilSlot(_recallSlot, s.ActiveCast?.Kind == ActiveCastKind.Recall);
+        UpdateUtilSlot(_qinggongSlot, s.IsQinggongActive);
+        UpdateUtilSlot(_pickupSlot, _world.GetNearestLootId() is not null);
 
         var mpId = !string.IsNullOrEmpty(s.Hotbar.MpPotionItemId) ? s.Hotbar.MpPotionItemId! : ItemIds.MpPotionSmall;
         var hpId = !string.IsNullOrEmpty(s.Hotbar.HpPotionItemId) ? s.Hotbar.HpPotionItemId! : ItemIds.HpPotionSmall;
-        int mpCnt = s.Inventory.Where(x => x.ItemId == mpId).Sum(x => x.Quantity);
-        int hpCnt = s.Inventory.Where(x => x.ItemId == hpId).Sum(x => x.Quantity);
-        AddPotionSlot("C", mpId, mpCnt, Color.FromHtml("#9de1f5"), () => UsePotionById(mpId));
-        AddPotionSlot("V", hpId, hpCnt, Color.FromHtml("#f8b4aa"), () => UsePotionById(hpId));
+        int mpCnt = 0, hpCnt = 0;
+        for (int i = 0; i < s.Inventory.Count; i++)
+        {
+            var it = s.Inventory[i];
+            if (it.ItemId == mpId) mpCnt += it.Quantity;
+            else if (it.ItemId == hpId) hpCnt += it.Quantity;
+        }
+        UpdatePotionSlot(_mpPotionSlot, mpId, mpCnt);
+        UpdatePotionSlot(_hpPotionSlot, hpId, hpCnt);
 
-        _utilRow.AddChild(new VSeparator());
-        AddUtilButton("Q", "轻功", () => _session.Send(PacketType.ToggleQinggong, new BoolTogglePacket { Enabled = !s.IsQinggongActive }), s.IsQinggongActive);
-        AddUtilButton("E", "拾取", _world.PickupNearestLoot, _world.GetNearestLootId() is not null);
         RefreshTarget();
     }
 
     private void RefreshTarget()
     {
         var st = _world.SelectedTarget;
-        if (st is null) { _targetOuter.Visible = false; _targetActions.Visible = false; _targetThreatLbl.Visible = false; return; }
-        foreach (var c in _targetActions.GetChildren()) c.QueueFree();
-        _targetActions.Visible = false;
-        _targetThreatLbl.Visible = false;
+        if (st is null)
+        {
+            if (_targetOuter.Visible) _targetOuter.Visible = false;
+            if (_targetActions.Visible) _targetActions.Visible = false;
+            if (_targetThreatLbl.Visible) _targetThreatLbl.Visible = false;
+            return;
+        }
+        if (_targetActions.Visible) _targetActions.Visible = false;
+        if (_targetThreatLbl.Visible) _targetThreatLbl.Visible = false;
         var selfLv = _session.Self.Value?.Level ?? 1;
 
         if (st.Value.Kind == "monster" && _world.EntityLayer.Monsters.TryGetValue(st.Value.Id, out var m))
@@ -387,12 +485,9 @@ public sealed partial class GameHud
             _targetNameLbl.Text = p.NameLabel.Text;
             _targetLvLbl.Text = "";
             SetBar(_targetHpFill, _targetHpLbl, 1, 1, "气血");
+            _targetPlayerCharId = p.CharId;
+            _targetPlayerName = p.NameLabel.Text;
             _targetActions.Visible = true;
-            var insp = new Button { Text = "查看" }; insp.Pressed += () => _session.Send(PacketType.InspectPlayer, new StringIdPacket { Id = p.CharId });
-            var inv = new Button { Text = "组队" }; inv.Pressed += () => _session.Send(PacketType.PartyInvite, new StringIdPacket { Id = p.CharId });
-            var fr = new Button { Text = "加好友" }; fr.Pressed += () => _session.Send(PacketType.FriendAdd, new StringIdPacket { Id = p.NameLabel.Text });
-            var wh = new Button { Text = "私聊" }; wh.Pressed += () => { _chatInput.Text = $"/w {p.NameLabel.Text} "; _chatInput.GrabFocus(); };
-            _targetActions.AddChild(insp); _targetActions.AddChild(inv); _targetActions.AddChild(fr); _targetActions.AddChild(wh);
         }
         else _targetOuter.Visible = false;
     }

@@ -106,11 +106,18 @@ public static class WuxiaTheme
         return theme;
     }
 
+    private static StyleBoxFlat? _lacquerNormal, _lacquerHover, _lacquerPressed;
+    private static StyleBoxFlat? _goldNormal, _goldHover, _goldPressed;
+    private static readonly Dictionary<Color, (StyleBoxFlat Normal, StyleBoxFlat Hover, StyleBoxFlat Pressed)> PrimaryBtnCache = new();
+
     public static void StyleLacquerButton(Button btn)
     {
-        btn.AddThemeStyleboxOverride("normal", MakePaperButtonStyle(new Color(0.11f, 0.15f, 0.18f, 0.88f), new Color(Gold, 0.45f), 1, 8));
-        btn.AddThemeStyleboxOverride("hover", MakePaperButtonStyle(new Color(0.16f, 0.22f, 0.26f, 0.94f), GoldSoft, 1, 8));
-        btn.AddThemeStyleboxOverride("pressed", MakePaperButtonStyle(new Color(0.08f, 0.11f, 0.13f, 0.96f), Gold, 1, 8));
+        _lacquerNormal ??= MakePaperButtonStyle(new Color(0.11f, 0.15f, 0.18f, 0.88f), new Color(Gold, 0.45f), 1, 8);
+        _lacquerHover ??= MakePaperButtonStyle(new Color(0.16f, 0.22f, 0.26f, 0.94f), GoldSoft, 1, 8);
+        _lacquerPressed ??= MakePaperButtonStyle(new Color(0.08f, 0.11f, 0.13f, 0.96f), Gold, 1, 8);
+        btn.AddThemeStyleboxOverride("normal", _lacquerNormal);
+        btn.AddThemeStyleboxOverride("hover", _lacquerHover);
+        btn.AddThemeStyleboxOverride("pressed", _lacquerPressed);
         btn.AddThemeColorOverride("font_color", TextLight);
         btn.AddThemeColorOverride("font_hover_color", Colors.White);
         btn.AddThemeColorOverride("font_pressed_color", GoldSoft);
@@ -173,9 +180,17 @@ public static class WuxiaTheme
     public static void StylePrimaryButton(Button btn, Color? bg = null)
     {
         var fill = bg ?? Celadon;
-        btn.AddThemeStyleboxOverride("normal", MakePaperButtonStyle(fill, fill.Darkened(0.25f), 1, 6));
-        btn.AddThemeStyleboxOverride("hover", MakePaperButtonStyle(fill.Lightened(0.12f), GoldSoft, 1, 6));
-        btn.AddThemeStyleboxOverride("pressed", MakePaperButtonStyle(fill.Darkened(0.18f), Gold, 1, 6));
+        if (!PrimaryBtnCache.TryGetValue(fill, out var styles))
+        {
+            styles = (
+                MakePaperButtonStyle(fill, fill.Darkened(0.25f), 1, 6),
+                MakePaperButtonStyle(fill.Lightened(0.12f), GoldSoft, 1, 6),
+                MakePaperButtonStyle(fill.Darkened(0.18f), Gold, 1, 6));
+            PrimaryBtnCache[fill] = styles;
+        }
+        btn.AddThemeStyleboxOverride("normal", styles.Normal);
+        btn.AddThemeStyleboxOverride("hover", styles.Hover);
+        btn.AddThemeStyleboxOverride("pressed", styles.Pressed);
         btn.AddThemeColorOverride("font_color", TextLight);
         btn.AddThemeColorOverride("font_hover_color", Colors.White);
         btn.AddThemeColorOverride("font_pressed_color", TextLight);
@@ -184,9 +199,12 @@ public static class WuxiaTheme
     public static void StyleDangerButton(Button btn) => StylePrimaryButton(btn, Vermilion);
     public static void StyleGoldButton(Button btn)
     {
-        btn.AddThemeStyleboxOverride("normal", MakePaperButtonStyle(Gold, Brass, 1, 6));
-        btn.AddThemeStyleboxOverride("hover", MakePaperButtonStyle(GoldSoft, Brass, 1, 6));
-        btn.AddThemeStyleboxOverride("pressed", MakePaperButtonStyle(Brass, BambooDark, 1, 6));
+        _goldNormal ??= MakePaperButtonStyle(Gold, Brass, 1, 6);
+        _goldHover ??= MakePaperButtonStyle(GoldSoft, Brass, 1, 6);
+        _goldPressed ??= MakePaperButtonStyle(Brass, BambooDark, 1, 6);
+        btn.AddThemeStyleboxOverride("normal", _goldNormal);
+        btn.AddThemeStyleboxOverride("hover", _goldHover);
+        btn.AddThemeStyleboxOverride("pressed", _goldPressed);
         btn.AddThemeColorOverride("font_color", Ink);
         btn.AddThemeColorOverride("font_hover_color", Ink);
     }

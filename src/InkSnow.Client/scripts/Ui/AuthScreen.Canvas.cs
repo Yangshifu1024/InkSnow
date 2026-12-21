@@ -18,6 +18,25 @@ public sealed partial class AuthScreen
         new(5, "陆", 0.66f, 0.68f, 0.87f, 1),
     ];
 
+    private static readonly StageSeatSpec[] StageSeatsAsc = StageSeats.OrderBy(s => s.YPct).ThenBy(s => s.Index).ToArray();
+    private static readonly StageSeatSpec[] StageSeatsDesc = StageSeats.OrderByDescending(s => s.YPct).ThenBy(s => s.Index).ToArray();
+    private static readonly int[] PreviewTierLevels = [1, 10, 20, 40, 60, 100];
+    private static readonly Vector2[] UnitEllipse24 = BuildUnitEllipse(24);
+    private static readonly Vector2[] UnitEllipse25 = BuildUnitEllipse(25);
+    private static readonly Color ColHoverGoldText = Color.FromHtml("#fff8ea");
+    private static readonly Color ColHoverRingGold = Color.FromHtml("#f6dfad");
+
+    private static Vector2[] BuildUnitEllipse(int count)
+    {
+        var pts = new Vector2[count];
+        for (int i = 0; i < count; i++)
+        {
+            float a = i * Mathf.Tau / 24f;
+            pts[i] = new Vector2(MathF.Cos(a), MathF.Sin(a));
+        }
+        return pts;
+    }
+
     private sealed partial class PetalsOverlay : Control
     {
         private readonly (float X, float Y, float SpeedY, float DriftX, float Phase, float R, Color Col)[] _petals;
@@ -75,6 +94,8 @@ public sealed partial class AuthScreen
         private string _lastClickId = "";
         private double _lastClickTime;
         private double _time;
+        private readonly Vector2[] _ellipseBuf24 = new Vector2[24];
+        private readonly Vector2[] _ellipseBuf25 = new Vector2[25];
 
         public override void _Process(double delta)
         {
@@ -97,7 +118,7 @@ public sealed partial class AuthScreen
             if (TryOnMode) return -1;
             var chars = OwnerScreen._session.Characters;
             bool hasRight = chars.Count > 0;
-            foreach (var seat in StageSeats.OrderByDescending(s => s.YPct).ThenBy(s => s.Index))
+            foreach (var seat in StageSeatsDesc)
             {
                 var (foot, drawSize) = GetSeatMetric(seat, hasRight);
                 bool occupied = seat.Index < chars.Count;
@@ -208,7 +229,7 @@ public sealed partial class AuthScreen
             float drawSize = Math.Clamp(Math.Min(Size.X * 0.42f, Size.Y * 0.62f), 200f, 310f);
             int tier = OwnerScreen._previewTier;
             string faction = tier == 0 ? "none" : OwnerScreen._previewFaction;
-            int tierLv = new[] { 1, 10, 20, 40, 60, 100 }[Math.Clamp(tier, 0, 5)];
+            int tierLv = PreviewTierLevels[Math.Clamp(tier, 0, 5)];
             string candWp = $"{OwnerScreen._selectedSect}_wp_lv{tierLv}";
             string? weaponId = tier >= 1 && GameDataCatalog.Shared.Items.ContainsKey(candWp)
                 ? candWp
@@ -227,7 +248,7 @@ public sealed partial class AuthScreen
             var font = WuxiaTheme.CreateChineseFont(true);
             bool slashActive = _time < OwnerScreen._slashShowcaseUntil;
 
-            foreach (var seat in StageSeats.OrderBy(s => s.YPct).ThenBy(s => s.Index))
+            foreach (var seat in StageSeatsAsc)
             {
                 var (foot, drawSize) = GetSeatMetric(seat, hasRight);
                 bool hovered = _hoveredSeat == seat.Index;
@@ -264,7 +285,7 @@ public sealed partial class AuthScreen
                 var textSz = font.GetStringSize(tag, HorizontalAlignment.Left, -1, 13);
                 var pillRect = new Rect2(foot.X - textSz.X * 0.5f - 14f, plateY - 26f, textSz.X + 28f, 26f);
                 DrawStyleBox(pillRect, selected ? new Color(0.11f, 0.16f, 0.19f, 0.94f) : new Color(0.08f, 0.11f, 0.13f, 0.82f), selected ? WuxiaTheme.GoldSoft : new Color(WuxiaTheme.Gold, hovered ? 0.7f : 0.35f), selected ? 2f : 1f);
-                DrawString(font, new Vector2(pillRect.Position.X + 14f, pillRect.Position.Y + 18f), tag, HorizontalAlignment.Left, -1, 13, selected ? Color.FromHtml("#fff8ea") : WuxiaTheme.TextLight);
+                DrawString(font, new Vector2(pillRect.Position.X + 14f, pillRect.Position.Y + 18f), tag, HorizontalAlignment.Left, -1, 13, selected ? ColHoverGoldText : WuxiaTheme.TextLight);
             }
         }
 
@@ -273,7 +294,7 @@ public sealed partial class AuthScreen
             float rx = drawSize * 0.24f, ry = rx * 0.44f;
             float pulse = 0.55f + MathF.Sin((float)_time * 2.2f + seatIdx * 0.9f) * 0.18f;
             DrawEllipse(foot, rx, ry, hovered ? new Color(0.95f, 0.81f, 0.51f, 0.24f) : new Color(0.09f, 0.12f, 0.13f, 0.22f));
-            var ringCol = hovered ? Color.FromHtml("#f6dfad") : new Color(0.91f, 0.77f, 0.48f, 0.42f * pulse + 0.20f);
+            var ringCol = hovered ? ColHoverRingGold : new Color(0.91f, 0.77f, 0.48f, 0.42f * pulse + 0.20f);
             for (int i = 0; i < 24; i += 2)
             {
                 float a0 = i * Mathf.Tau / 24f;
@@ -288,7 +309,7 @@ public sealed partial class AuthScreen
             var tsz = font.GetStringSize(lbl, HorizontalAlignment.Left, -1, 12);
             var pill = new Rect2(foot.X - tsz.X * 0.5f - 12f, foot.Y - drawSize * 0.16f - 24f, tsz.X + 24f, 24f);
             DrawStyleBox(pill, hovered ? new Color(0.11f, 0.16f, 0.19f, 0.92f) : new Color(0.08f, 0.11f, 0.13f, 0.78f), hovered ? WuxiaTheme.GoldSoft : new Color(WuxiaTheme.Gold, 0.45f), hovered ? 1.8f : 1f);
-            DrawString(font, new Vector2(pill.Position.X + 12f, pill.Position.Y + 17f), lbl, HorizontalAlignment.Left, -1, 12, hovered ? Color.FromHtml("#fff8ea") : WuxiaTheme.GoldSoft);
+            DrawString(font, new Vector2(pill.Position.X + 12f, pill.Position.Y + 17f), lbl, HorizontalAlignment.Left, -1, 12, hovered ? ColHoverGoldText : WuxiaTheme.GoldSoft);
         }
 
         private void DrawLayeredCharacter(Vector2 foot, float drawSize, string sect, string gender, int tier, string faction, string? weaponId, string? cloakId, string cloakDye, bool hideCloak, int dir, string anim, double tSec)
@@ -329,16 +350,16 @@ public sealed partial class AuthScreen
 
         private void DrawEllipse(Vector2 ctr, float rx, float ry, Color col)
         {
-            var pts = new Vector2[24];
-            for (int i = 0; i < 24; i++) { float a = i * Mathf.Tau / 24f; pts[i] = ctr + new Vector2(MathF.Cos(a) * rx, MathF.Sin(a) * ry); }
-            DrawColoredPolygon(pts, col);
+            for (int i = 0; i < 24; i++)
+                _ellipseBuf24[i] = new Vector2(ctr.X + UnitEllipse24[i].X * rx, ctr.Y + UnitEllipse24[i].Y * ry);
+            DrawColoredPolygon(_ellipseBuf24, col);
         }
 
         private void DrawArcEllipse(Vector2 ctr, float rx, float ry, Color col, float w)
         {
-            var pts = new Vector2[25];
-            for (int i = 0; i <= 24; i++) { float a = i * Mathf.Tau / 24f; pts[i] = ctr + new Vector2(MathF.Cos(a) * rx, MathF.Sin(a) * ry); }
-            DrawPolyline(pts, col, w, true);
+            for (int i = 0; i < 25; i++)
+                _ellipseBuf25[i] = new Vector2(ctr.X + UnitEllipse25[i].X * rx, ctr.Y + UnitEllipse25[i].Y * ry);
+            DrawPolyline(_ellipseBuf25, col, w, true);
         }
 
         private void DrawStyleBox(Rect2 rect, Color bg, Color border, float borderW)

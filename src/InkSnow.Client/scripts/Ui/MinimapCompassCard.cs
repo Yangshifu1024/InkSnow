@@ -33,6 +33,32 @@ public sealed partial class MinimapCompassCard : Control
     private TextureRect _mapBgRect = null!;
     private CompassOverlay _overlay = null!;
     private int _viewMode = 1; // 0 close (85m), 1 medium (130m), 2 full
+    private string? _lastMapId, _lastCoordText;
+    private int _lastFps = -1, _lastFpsTier = -1, _lastFpsCap = -1;
+
+    private static readonly Color ColFpsGood = Color.FromHtml("#2d6a4f");
+    private static readonly Color ColFpsMid = Color.FromHtml("#b45309");
+    private static readonly Color ColFpsBad = Color.FromHtml("#b91c1c");
+    private static readonly Color ColNpcDot = Color.FromHtml("#e0a42b");
+    private static readonly Color ColNpcStroke = Color.FromHtml("#3b240c");
+    private static readonly Color ColPlayerDot = Color.FromHtml("#277fa2");
+    private static readonly Color ColPlayerStroke = new(1f, 0.98f, 0.93f, 0.7f);
+    private static readonly Color ColBossDot = Color.FromHtml("#c43a24");
+    private static readonly Color ColAggroDot = Color.FromHtml("#cf4f38");
+    private static readonly Color ColPassiveDot = Color.FromHtml("#3f8a62");
+    private static readonly Color ColMonStroke = new(0.08f, 0.14f, 0.09f, 0.85f);
+    private static readonly Color ColNavBorder = new(0.11f, 0.21f, 0.18f, 0.6f);
+    private static readonly Color ColNavFill = Color.FromHtml("#63e5b8");
+    private static readonly Color ColSelfCone = new(0.84f, 0.60f, 0.18f, 0.42f);
+    private static readonly Color ColSelfFill = Color.FromHtml("#fffaf0");
+    private static readonly Color ColSelfStroke = Color.FromHtml("#b83324");
+    private static readonly Color ColCompassN = Color.FromHtml("#9e2a1f");
+    private static readonly Color ColCompassOther = Color.FromHtml("#4a3c2b");
+    private static readonly Color ColSafeRing = new(0.21f, 0.51f, 0.57f, 0.56f);
+    private static readonly Color ColBossGlow = new(0.82f, 0.29f, 0.18f, 0.30f);
+    private static readonly Color ColNavGoalGlow = new(0.39f, 0.9f, 0.72f, 0.35f);
+    private static readonly Color ColCompassOutN = new(1f, 0.98f, 0.92f, 0.9f);
+    private static readonly Color ColCompassOutOther = new(1f, 0.98f, 0.92f, 0.85f);
 
     public Rect2 LastMapBgRect => new(_mapBgRect.Position, _mapBgRect.Size);
 
@@ -44,6 +70,9 @@ public sealed partial class MinimapCompassCard : Control
         public List<(float X, float Z, Color Color, Color? Stroke, float Size, bool IsBoss)> Dots = [];
         public IReadOnlyList<IsoWorldPoint> NavPath = [];
         public event Action<double, double>? OnClickMove;
+        private readonly Vector2[] _coneBuf = new Vector2[3];
+        private readonly Vector2[] _arrowBuf = new Vector2[4];
+        private readonly Vector2[] _arrowOutlineBuf = new Vector2[5];
 
         public override void _GuiInput(InputEvent @event)
         {
@@ -86,7 +115,7 @@ public sealed partial class MinimapCompassCard : Control
                     var p0 = sp + new Vector2(MathF.Cos(a0), MathF.Sin(a0)) * sr;
                     var p1 = sp + new Vector2(MathF.Cos(a1), MathF.Sin(a1)) * sr;
                     if (p0.DistanceTo(center) <= DialRadius - 2f && p1.DistanceTo(center) <= DialRadius - 2f)
-                        DrawLine(p0, p1, new Color(0.21f, 0.51f, 0.57f, 0.56f), 1.1f, true);
+                        DrawLine(p0, p1, ColSafeRing, 1.1f, true);
                 }
             }
 
@@ -99,14 +128,14 @@ public sealed partial class MinimapCompassCard : Control
                     var cur = Project(wp.X, wp.Z);
                     if (cur.DistanceTo(center) <= DialRadius - 3f || prev.DistanceTo(center) <= DialRadius - 3f)
                     {
-                        DrawLine(prev, cur, new Color(0.11f, 0.21f, 0.18f, 0.6f), 3.0f, true);
-                        DrawLine(prev, cur, Color.FromHtml("#63e5b8"), 1.6f, true);
+                        DrawLine(prev, cur, ColNavBorder, 3.0f, true);
+                        DrawLine(prev, cur, ColNavFill, 1.6f, true);
                     }
                     prev = cur;
                 }
                 if (prev.DistanceTo(center) <= DialRadius - 4f)
                 {
-                    DrawCircle(prev, 3.6f, new Color(0.39f, 0.9f, 0.72f, 0.35f));
+                    DrawCircle(prev, 3.6f, ColNavGoalGlow);
                     DrawCircle(prev, 1.8f, WuxiaTheme.GoldSoft);
                 }
             }
@@ -116,7 +145,7 @@ public sealed partial class MinimapCompassCard : Control
             {
                 var pt = Project(dx, dz);
                 if (pt.DistanceTo(center) > DialRadius - 4f) continue;
-                if (isBoss) DrawCircle(pt, 5.2f, new Color(0.82f, 0.29f, 0.18f, 0.30f));
+                if (isBoss) DrawCircle(pt, 5.2f, ColBossGlow);
                 DrawCircle(pt, sz, col);
                 if (stroke.HasValue) DrawArc(pt, sz, 0, Mathf.Tau, 12, stroke.Value, 0.7f, true);
             }
@@ -126,20 +155,30 @@ public sealed partial class MinimapCompassCard : Control
             float ang = MapProjection.YawToIsoHeadingRad(SelfYaw);
             var dir = new Vector2(MathF.Cos(ang), MathF.Sin(ang));
             var perp = new Vector2(-dir.Y, dir.X);
-            DrawColoredPolygon([selfPt, selfPt + dir * 20f - perp * 10f, selfPt + dir * 20f + perp * 10f], new Color(0.84f, 0.60f, 0.18f, 0.42f));
-            DrawColoredPolygon([selfPt + dir * 6f, selfPt - dir * 4f + perp * 4.3f, selfPt - dir * 1.8f, selfPt - dir * 4f - perp * 4.3f], Color.FromHtml("#fffaf0"));
-            DrawPolyline([selfPt + dir * 6f, selfPt - dir * 4f + perp * 4.3f, selfPt - dir * 1.8f, selfPt - dir * 4f - perp * 4.3f, selfPt + dir * 6f], Color.FromHtml("#b83324"), 1.3f, true);
+            _coneBuf[0] = selfPt;
+            _coneBuf[1] = selfPt + dir * 20f - perp * 10f;
+            _coneBuf[2] = selfPt + dir * 20f + perp * 10f;
+            DrawColoredPolygon(_coneBuf, ColSelfCone);
+
+            var tip = selfPt + dir * 6f;
+            var left = selfPt - dir * 4f + perp * 4.3f;
+            var notch = selfPt - dir * 1.8f;
+            var right = selfPt - dir * 4f - perp * 4.3f;
+            _arrowBuf[0] = tip; _arrowBuf[1] = left; _arrowBuf[2] = notch; _arrowBuf[3] = right;
+            _arrowOutlineBuf[0] = tip; _arrowOutlineBuf[1] = left; _arrowOutlineBuf[2] = notch; _arrowOutlineBuf[3] = right; _arrowOutlineBuf[4] = tip;
+            DrawColoredPolygon(_arrowBuf, ColSelfFill);
+            DrawPolyline(_arrowOutlineBuf, ColSelfStroke, 1.3f, true);
 
             // 45° isometric compass letters
             var font = WuxiaTheme.CreateChineseFont(true);
-            DrawStringOutline(font, center + new Vector2(44, -44), "北", HorizontalAlignment.Center, -1, 10, 2, new Color(1, 0.98f, 0.92f, 0.9f));
-            DrawString(font, center + new Vector2(44, -44), "北", HorizontalAlignment.Center, -1, 10, Color.FromHtml("#9e2a1f"));
-            DrawStringOutline(font, center + new Vector2(44, 52), "东", HorizontalAlignment.Center, -1, 10, 2, new Color(1, 0.98f, 0.92f, 0.85f));
-            DrawString(font, center + new Vector2(44, 52), "东", HorizontalAlignment.Center, -1, 10, Color.FromHtml("#4a3c2b"));
-            DrawStringOutline(font, center + new Vector2(-52, 52), "南", HorizontalAlignment.Center, -1, 10, 2, new Color(1, 0.98f, 0.92f, 0.85f));
-            DrawString(font, center + new Vector2(-52, 52), "南", HorizontalAlignment.Center, -1, 10, Color.FromHtml("#4a3c2b"));
-            DrawStringOutline(font, center + new Vector2(-52, -44), "西", HorizontalAlignment.Center, -1, 10, 2, new Color(1, 0.98f, 0.92f, 0.85f));
-            DrawString(font, center + new Vector2(-52, -44), "西", HorizontalAlignment.Center, -1, 10, Color.FromHtml("#4a3c2b"));
+            DrawStringOutline(font, center + new Vector2(44, -44), "北", HorizontalAlignment.Center, -1, 10, 2, ColCompassOutN);
+            DrawString(font, center + new Vector2(44, -44), "北", HorizontalAlignment.Center, -1, 10, ColCompassN);
+            DrawStringOutline(font, center + new Vector2(44, 52), "东", HorizontalAlignment.Center, -1, 10, 2, ColCompassOutOther);
+            DrawString(font, center + new Vector2(44, 52), "东", HorizontalAlignment.Center, -1, 10, ColCompassOther);
+            DrawStringOutline(font, center + new Vector2(-52, 52), "南", HorizontalAlignment.Center, -1, 10, 2, ColCompassOutOther);
+            DrawString(font, center + new Vector2(-52, 52), "南", HorizontalAlignment.Center, -1, 10, ColCompassOther);
+            DrawStringOutline(font, center + new Vector2(-52, -44), "西", HorizontalAlignment.Center, -1, 10, 2, ColCompassOutOther);
+            DrawString(font, center + new Vector2(-52, -44), "西", HorizontalAlignment.Center, -1, 10, ColCompassOther);
         }
     }
 
@@ -267,17 +306,39 @@ public sealed partial class MinimapCompassCard : Control
 
     public void UpdateMetrics(string mapId, float x, float z, float yaw, int fps, int fpsCapMode, IReadOnlyList<IsoWorldPoint> navPath)
     {
-        if (GameDataCatalog.Shared.Maps.TryGetValue(mapId, out var cfg))
-            _plaqueBtn.Text = cfg.Name;
+        var cfg = GameDataCatalog.Shared.Maps.GetValueOrDefault(mapId);
+        if (mapId != _lastMapId)
+        {
+            _lastMapId = mapId;
+            if (cfg is not null) _plaqueBtn.Text = cfg.Name;
+            var texPath = MapProjection.GetMapTexturePath(mapId);
+            _mapBgRect.Texture = IsoAssetRegistry.Shared.GetTexture(texPath) ?? IsoAssetRegistry.Shared.GetTexture("res://assets/iso/ui/xuan_paper_map_bg.png");
+        }
+
         var snap = _session.LatestSnapshot.Value;
         int visCount = Math.Max(1, snap?.Players.Count ?? 1);
-        _coordsLbl.Text = $"({x:F0}, {z:F0}) · 同屏 {visCount} 人";
-        _fpsBadgeLbl.Text = $"{fps} FPS";
-        _fpsBadgeLbl.AddThemeColorOverride("font_color", fps >= 50 ? Color.FromHtml("#2d6a4f") : fps >= 30 ? Color.FromHtml("#b45309") : Color.FromHtml("#b91c1c"));
-        _fpsBtn.Text = fpsCapMode == 0 ? "原刷" : fpsCapMode.ToString();
-
-        var texPath = MapProjection.GetMapTexturePath(mapId);
-        _mapBgRect.Texture = IsoAssetRegistry.Shared.GetTexture(texPath) ?? IsoAssetRegistry.Shared.GetTexture("res://assets/iso/ui/xuan_paper_map_bg.png");
+        var coordText = $"({x:F0}, {z:F0}) · 同屏 {visCount} 人";
+        if (coordText != _lastCoordText)
+        {
+            _lastCoordText = coordText;
+            _coordsLbl.Text = coordText;
+        }
+        if (fps != _lastFps)
+        {
+            _lastFps = fps;
+            _fpsBadgeLbl.Text = $"{fps} FPS";
+            int tier = fps >= 50 ? 2 : fps >= 30 ? 1 : 0;
+            if (tier != _lastFpsTier)
+            {
+                _lastFpsTier = tier;
+                _fpsBadgeLbl.AddThemeColorOverride("font_color", tier == 2 ? ColFpsGood : tier == 1 ? ColFpsMid : ColFpsBad);
+            }
+        }
+        if (fpsCapMode != _lastFpsCap)
+        {
+            _lastFpsCap = fpsCapMode;
+            _fpsBtn.Text = fpsCapMode == 0 ? "原刷" : fpsCapMode.ToString();
+        }
 
         // CRUCIAL FIX: pan & scale the painted map texture synchronously with the radar projection so monsters NEVER drift!
         double ext = cfg?.HalfExtent ?? 320.0;
@@ -295,15 +356,22 @@ public sealed partial class MinimapCompassCard : Control
         _overlay.Dots.Clear();
 
         foreach (var npc in GameDataCatalog.Shared.GetNpcsForMap(mapId))
-            _overlay.Dots.Add(((float)npc.X, (float)npc.Z, Color.FromHtml("#e0a42b"), Color.FromHtml("#3b240c"), 2.8f, false));
+            _overlay.Dots.Add(((float)npc.X, (float)npc.Z, ColNpcDot, ColNpcStroke, 2.8f, false));
         if (snap is not null)
         {
-            foreach (var p in snap.Players)
-                if (p.CharId != _session.Self.Value?.Id)
-                    _overlay.Dots.Add((p.X, p.Z, Color.FromHtml("#277fa2"), new Color(1, 0.98f, 0.93f, 0.7f), 2.4f, false));
-            foreach (var m in snap.Monsters)
+            var selfId = _session.Self.Value?.Id;
+            for (int i = 0; i < snap.Players.Count; i++)
+            {
+                var p = snap.Players[i];
+                if (p.CharId != selfId)
+                    _overlay.Dots.Add((p.X, p.Z, ColPlayerDot, ColPlayerStroke, 2.4f, false));
+            }
+            for (int i = 0; i < snap.Monsters.Count; i++)
+            {
+                var m = snap.Monsters[i];
                 if (m.State != MonsterState.Dead)
-                    _overlay.Dots.Add((m.X, m.Z, m.IsBoss ? Color.FromHtml("#c43a24") : m.IsAggressive ? Color.FromHtml("#cf4f38") : Color.FromHtml("#3f8a62"), m.IsBoss ? Color.FromHtml("#3b240c") : new Color(0.08f, 0.14f, 0.09f, 0.85f), m.IsBoss ? 3.4f : 2.3f, m.IsBoss));
+                    _overlay.Dots.Add((m.X, m.Z, m.IsBoss ? ColBossDot : m.IsAggressive ? ColAggroDot : ColPassiveDot, m.IsBoss ? ColNpcStroke : ColMonStroke, m.IsBoss ? 3.4f : 2.3f, m.IsBoss));
+            }
         }
         _overlay.QueueRedraw();
     }

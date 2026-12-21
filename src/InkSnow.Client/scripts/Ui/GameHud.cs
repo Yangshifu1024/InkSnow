@@ -57,7 +57,54 @@ public sealed partial class GameHud : Control
 
     private HBoxContainer _skillRow = null!;
     private HBoxContainer _utilRow = null!;
-    private readonly List<(string SkillId, Button Btn, Label CdLbl)> _skillButtons = [];
+    private readonly List<SkillSlotView> _skillSlots = new(5);
+    private UtilSlotView _meditateSlot = null!, _recallSlot = null!, _qinggongSlot = null!, _pickupSlot = null!;
+    private PotionSlotView _mpPotionSlot = null!, _hpPotionSlot = null!;
+    private readonly Label[] _partySlots = new Label[6];
+    private readonly QuestSlotView[] _questSlots = new QuestSlotView[3];
+    private readonly Label[] _chatSlots = new Label[24];
+    private string? _targetPlayerCharId, _targetPlayerName;
+
+    // 脏检查缓存，消除相同数值下对 Godot Label/Style/Texture 的冗余 Interop 写入
+    private string? _lastPortraitKey, _lastSelfName, _lastSelfTitle, _lastSelfMeta;
+    private long _lastSelfGold = long.MinValue, _lastSelfHp = -1, _lastSelfMaxHp = -1, _lastSelfMp = -1, _lastSelfMaxMp = -1;
+    private int _lastSelfLv = -1, _lastSelfRage = -1;
+    private bool _lastSelfRageActive, _lastPkMode, _lastAutoEnabled, _lastIsDead;
+    private float _lastExpPct = -1f;
+    private bool _deathOverlayInit;
+    private static StyleBoxFlat? _emptySkillDisabledStyle;
+
+    private sealed class SkillSlotView
+    {
+        public required Button Btn { get; init; }
+        public required Label CdLbl { get; init; }
+        public string? BoundSkillId;
+        public string? LastCdText;
+        public bool LastOnCd;
+    }
+
+    private sealed class UtilSlotView
+    {
+        public required Button Btn { get; init; }
+        public bool LastActive;
+        public bool Initialized;
+    }
+
+    private sealed class PotionSlotView
+    {
+        public required Button Btn { get; init; }
+        public required string KeyLabel { get; init; }
+        public string? LastItemId;
+        public int LastCount = -1;
+    }
+
+    private sealed class QuestSlotView
+    {
+        public required Button Btn { get; init; }
+        public string? TargetNpcId;
+        public string? LastText;
+    }
+
     private Control _modalHost = null!;
     private WuxiaModalBase? _activeModal;
     private PanelContainer _deathOverlay = null!;
@@ -186,18 +233,33 @@ public sealed partial class GameHud : Control
             var self = _session.Self.Value;
             if (self is not null)
             {
-                foreach (var (skId, btn, cdLbl) in _skillButtons)
+                for (int i = 0; i < _skillSlots.Count; i++)
                 {
-                    if (self.Cooldowns.TryGetValue(skId, out var cdEnd) && cdEnd > nowMs)
+                    var slot = _skillSlots[i];
+                    var skId = slot.BoundSkillId;
+                    bool onCd = !string.IsNullOrEmpty(skId) && self.Cooldowns.TryGetValue(skId, out var cdEnd) && cdEnd > nowMs;
+                    if (onCd)
                     {
-                        cdLbl.Text = $"{(cdEnd - nowMs) / 1000.0:F1}s";
-                        cdLbl.Visible = true;
-                        btn.Modulate = new Color(0.62f, 0.62f, 0.62f, 0.92f);
+                        var cdEndVal = self.Cooldowns[skId!];
+                        var txt = $"{(cdEndVal - nowMs) / 1000.0:F1}s";
+                        if (txt != slot.LastCdText)
+                        {
+                            slot.LastCdText = txt;
+                            slot.CdLbl.Text = txt;
+                        }
+                        if (!slot.LastOnCd)
+                        {
+                            slot.LastOnCd = true;
+                            slot.CdLbl.Visible = true;
+                            slot.Btn.Modulate = new Color(0.62f, 0.62f, 0.62f, 0.92f);
+                        }
                     }
-                    else
+                    else if (slot.LastOnCd)
                     {
-                        cdLbl.Visible = false;
-                        btn.Modulate = Colors.White;
+                        slot.LastOnCd = false;
+                        slot.LastCdText = null;
+                        slot.CdLbl.Visible = false;
+                        slot.Btn.Modulate = Colors.White;
                     }
                 }
                 if (self.ActiveCast is not null && self.ActiveCast.EndsAt > nowMs)
