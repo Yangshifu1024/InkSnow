@@ -363,7 +363,11 @@ public sealed partial class GameHud : Control
         _toastErrorStyle ??= WuxiaTheme.MakePaperButtonStyle(new Color(0.24f, 0.08f, 0.07f, 0.86f), WuxiaTheme.VermilionBright, 1, 8);
         _toastInfoStyle ??= WuxiaTheme.MakePaperButtonStyle(new Color(0.06f, 0.09f, 0.11f, 0.84f), new Color(WuxiaTheme.Gold, 0.65f), 1, 8);
         while (_toastBox.GetChildCount() >= 4)
-            _toastBox.GetChild(0).QueueFree();
+        {
+            var oldest = _toastBox.GetChild(0);
+            _toastBox.RemoveChild(oldest);
+            oldest.QueueFree();
+        }
 
         var p = new PanelContainer { Modulate = new Color(1f, 1f, 1f, 0f) };
         p.AddThemeStyleboxOverride("panel", isErr ? _toastErrorStyle : _toastInfoStyle);
@@ -378,7 +382,7 @@ public sealed partial class GameHud : Control
 
         GetTree().CreateTimer(3.2).Timeout += () =>
         {
-            if (!IsInstanceValid(p)) return;
+            if (!IsInsideTree() || !IsInstanceValid(p)) return;
             var exitTw = CreateTween();
             exitTw.TweenProperty(p, "modulate:a", 0f, 0.24);
             exitTw.TweenCallback(Callable.From(() => { if (IsInstanceValid(p)) p.QueueFree(); }));
