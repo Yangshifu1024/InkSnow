@@ -2,6 +2,7 @@ using Godot;
 using InkSnow.Client.Net;
 using InkSnow.Client.World;
 using InkSnow.Shared.Data;
+using InkSnow.Shared.Domain;
 using InkSnow.Shared.Protocol;
 
 namespace InkSnow.Client.Ui.Modals;
@@ -40,18 +41,18 @@ public sealed partial class QuestModal : WuxiaModalBase
             _list.AddChild(new Label { Text = "当前暂无已接任务，请前往青墨镇寻访头顶「!」的 NPC。" });
             return;
         }
-        foreach (var qp in s.Quests.OrderByDescending(q => q.Status == "ready").ThenBy(q => q.Status == "completed"))
+        foreach (var qp in s.Quests.OrderByDescending(q => q.Status == QuestStatus.Ready).ThenBy(q => q.Status == QuestStatus.Completed))
         {
             if (!cat.Quests.TryGetValue(qp.QuestId, out var def)) continue;
             var card = new PanelContainer();
-            card.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperButtonStyle(WuxiaTheme.PaperBg, qp.Status == "ready" ? WuxiaTheme.Gold : WuxiaTheme.Bamboo, 1, 8));
+            card.AddThemeStyleboxOverride("panel", WuxiaTheme.MakePaperButtonStyle(WuxiaTheme.PaperBg, qp.Status == QuestStatus.Ready ? WuxiaTheme.Gold : WuxiaTheme.Bamboo, 1, 8));
             var vb = new VBoxContainer();
             var h = new HBoxContainer();
             h.AddChild(WuxiaTheme.MakeTitleLabel($"[{def.Code}] {def.Title} ({qp.Status})", 15));
-            if (qp.Status is "active" or "ready")
+            if (qp.Status is QuestStatus.Active or QuestStatus.Ready)
             {
-                var navNpc = qp.Status == "ready" ? def.TurnInNpcId : def.GiverNpcId;
-                var navBtn = new Button { Text = qp.Status == "ready" ? "前往交付" : "寻路NPC" };
+                var navNpc = qp.Status == QuestStatus.Ready ? def.TurnInNpcId : def.GiverNpcId;
+                var navBtn = new Button { Text = qp.Status == QuestStatus.Ready ? "前往交付" : "寻路NPC" };
                 WuxiaTheme.StylePrimaryButton(navBtn);
                 navBtn.Pressed += () => { _onNavigateNpc(navNpc); CloseModal(); };
                 h.AddChild(navBtn);

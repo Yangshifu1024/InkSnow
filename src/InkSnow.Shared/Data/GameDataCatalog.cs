@@ -188,8 +188,8 @@ public sealed class ItemTemplate
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public FactionNames? FactionNames { get; set; }
-    public string Category { get; set; } = string.Empty;
-    public string Rarity { get; set; } = "common";
+    public InkSnow.Shared.Domain.ItemCategory Category { get; set; }
+    public InkSnow.Shared.Domain.ItemRarity Rarity { get; set; } = InkSnow.Shared.Domain.ItemRarity.Common;
     public int LevelReq { get; set; }
     public long BuyPrice { get; set; }
     public long SellPrice { get; set; }
@@ -217,11 +217,11 @@ public sealed class ItemTemplate
 
 public sealed class AffixPoolEntry
 {
-    public string Type { get; set; } = string.Empty;
+    public InkSnow.Shared.Domain.AffixType Type { get; set; }
     public string Label { get; set; } = string.Empty;
     public double Lv100Min { get; set; }
     public double Lv100Max { get; set; }
-    public List<string> Slots { get; set; } = [];
+    public List<InkSnow.Shared.Domain.ItemCategory> Slots { get; set; } = [];
     public double Weight { get; set; } = 1.0;
 }
 
@@ -235,7 +235,7 @@ public sealed class LegendaryAffixDef
 
 public sealed class QuestObjectiveDef
 {
-    public string Type { get; set; } = string.Empty;
+    public InkSnow.Shared.Domain.QuestObjectiveType Type { get; set; }
     public string? TargetId { get; set; }
     public int Required { get; set; } = 1;
     public string Label { get; set; } = string.Empty;
@@ -245,7 +245,7 @@ public sealed class QuestRewardItem
 {
     public string ItemId { get; set; } = string.Empty;
     public int Count { get; set; } = 1;
-    public string? Rarity { get; set; }
+    public InkSnow.Shared.Domain.ItemRarity? Rarity { get; set; }
 }
 
 public sealed class QuestDef
@@ -503,6 +503,49 @@ public static class GameConstants
     public const double StallTaxRate = 0.02;
     public const int StallTitleMaxLen = 16;
     public const long MailExpireMs = 7L * 24 * 60 * 60 * 1000;
+
+    // 数值公式常量
+    public const double BaseCritDamageMult = 1.65;
+    public const double MaxCooldownReduction = 0.40;
+    public const double MaxDamageReduction = 0.75;
+    public const double ArmorDefenseFactor = 0.55;
+    public const double BaseHitChance = 0.92;
+    public const double DefaultMinHitChance = 0.72;
+    public const double MaxHitChance = 0.99;
+    public const double DeathExpPenaltyRate = 0.01;
+    public const int MaxRage = 100;
+    public const double RageStatBonusPct = 0.25;
+    public const double BattleShoutDamageReduction = 0.20;
+    public const int SafeEnhanceNoDowngradeLevel = 5;
+    public const double EnhanceAtkDefScalePerLevel = 0.12;
+    public const double EnhanceHpMpScalePerLevel = 0.08;
+    public const double LuckCharmSmallBonus = 0.05;
+    public const double LuckCharmMidBonus = 0.10;
+    public const double LuckCharmLargeBonus = 0.18;
+
+    // 服务端模拟与系统常量
+    public const double RageBaseDurationSec = 15.0;
+    public const long ShieldDurationMs = 8_000;
+    public const long BattleShoutDurationMs = 10_000;
+    public const long MoveInputTimeoutMs = 180;
+    public const long RegenIntervalMs = 1_000;
+    public const double OutOfCombatRegenRate = 0.03;
+    public const double MeditateRegenRate = 0.08;
+    public const long AutoSaveIntervalMs = 30_000;
+    public const int AutoSaveTickStride = 5;
+    public const long AutoPotionCooldownMs = 1_200;
+    public const long AutoAttackIntervalMs = 800;
+    public const long StarterGold = 200;
+    public static readonly int[] JobTierRequiredLevels = [0, 10, 20, 40, 60, 80];
+
+    // 客户端预测与节流常量
+    public const double ClientSnapThresholdMeters = 10.0;
+    public const double NpcAutoDeselectDistanceMeters = 25.0;
+    public const double RightHoldRepathIntervalSec = 0.11;
+    public const double MoveSendIntervalSec = 0.05;
+    public const double MoveSendDirChangeMinSec = 0.02;
+    public const float MoveSendDirDotThreshold = 0.96f;
+    public const double HudMetricsEmitIntervalSec = 0.12;
 }
 
 public sealed class GameDataCatalog
@@ -512,6 +555,7 @@ public sealed class GameDataCatalog
         PropertyNameCaseInsensitive = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         NumberHandling = JsonNumberHandling.AllowReadingFromString,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) },
     };
 
     private static GameDataCatalog? _shared;

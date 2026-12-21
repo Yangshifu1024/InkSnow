@@ -3,6 +3,7 @@ using InkSnow.Client.Audio;
 using InkSnow.Client.Net;
 using InkSnow.Client.World;
 using InkSnow.Shared.Data;
+using InkSnow.Shared.Domain;
 using InkSnow.Shared.Math;
 
 namespace InkSnow.Client.Ui;
@@ -301,7 +302,7 @@ public sealed partial class MinimapCompassCard : Control
                 if (p.CharId != _session.Self.Value?.Id)
                     _overlay.Dots.Add((p.X, p.Z, Color.FromHtml("#277fa2"), new Color(1, 0.98f, 0.93f, 0.7f), 2.4f, false));
             foreach (var m in snap.Monsters)
-                if (m.State != "dead")
+                if (m.State != MonsterState.Dead)
                     _overlay.Dots.Add((m.X, m.Z, m.IsBoss ? Color.FromHtml("#c43a24") : m.IsAggressive ? Color.FromHtml("#cf4f38") : Color.FromHtml("#3f8a62"), m.IsBoss ? Color.FromHtml("#3b240c") : new Color(0.08f, 0.14f, 0.09f, 0.85f), m.IsBoss ? 3.4f : 2.3f, m.IsBoss));
         }
         _overlay.QueueRedraw();

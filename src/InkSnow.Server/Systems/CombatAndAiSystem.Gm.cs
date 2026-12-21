@@ -1,5 +1,6 @@
 using InkSnow.Server.World;
 using InkSnow.Shared.Data;
+using InkSnow.Shared.Domain;
 using InkSnow.Shared.Formulas;
 
 namespace InkSnow.Server.Systems;
@@ -41,7 +42,7 @@ public static partial class CombatAndAiSystem
                 if (parts.Length >= 2)
                 {
                     var qty = parts.Length >= 3 && int.TryParse(parts[2], out var q) ? System.Math.Clamp(q, 1, 99) : 1;
-                    var rarity = parts.Length >= 4 ? parts[3] : null;
+                    var rarity = parts.Length >= 4 && GameEnumExtensions.TryParseWire<ItemRarity>(parts[3], out var r) ? r : (ItemRarity?)null;
                     if (!InventoryHelper.AddItem(p.Record.Items, parts[1], qty, rarity)) return "物品不存在或背包已满";
                     p.SelfDirty = true;
                     return $"已发放 {parts[1]}×{qty}";

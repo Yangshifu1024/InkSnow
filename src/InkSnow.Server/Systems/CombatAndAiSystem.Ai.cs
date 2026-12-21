@@ -98,7 +98,7 @@ public static partial class CombatAndAiSystem
                         ApplyDamageToPlayer(target, dmg, nowMs);
                         events.Add(new CombatEventDto
                         {
-                            Id = Guid.NewGuid().ToString("N")[..8], MapId = mapId, Kind = "damage",
+                            Id = Guid.NewGuid().ToString("N")[..8], MapId = mapId, Kind = CombatEventKind.Damage,
                             SourceId = m.Id, TargetId = target.CharId,
                             X = (float)target.X, Z = (float)target.Z, Amount = dmg,
                         });
@@ -135,7 +135,7 @@ public static partial class CombatAndAiSystem
         var cfg = p.Record.AutoSettings;
 
         // Auto potions
-        if (nowMs - p.LastPotionAtMs >= 1200)
+        if (nowMs - p.LastPotionAtMs >= GameConstants.AutoPotionCooldownMs)
         {
             if (p.Record.Row.Hp * 100.0 / System.Math.Max(1, p.Stats.MaxHp) <= cfg.HpPotionPct)
             {
@@ -179,7 +179,7 @@ public static partial class CombatAndAiSystem
         if (target is null) return;
 
         var dist = IsoProjection.Distance2D(p.X, p.Z, target.X, target.Z);
-        var basicId = GameDataCatalog.Shared.SkillOrderBySect.GetValueOrDefault(p.Record.Row.Sect)?.FirstOrDefault() ?? "blade_putong_zhanji";
+        var basicId = GameDataCatalog.Shared.SkillOrderBySect.GetValueOrDefault(p.Record.Row.Sect)?.FirstOrDefault() ?? SkillIds.DefaultBasicAttack;
         string chosenSkill = basicId;
         if (cfg.UseSkills)
         {
@@ -205,7 +205,7 @@ public static partial class CombatAndAiSystem
             p.X = moved.X; p.Z = moved.Z;
             p.Yaw = (float)System.Math.Atan2(dx, dz);
         }
-        else if (nowMs - p.LastAutoAttackAtMs >= 800)
+        else if (nowMs - p.LastAutoAttackAtMs >= GameConstants.AutoAttackIntervalMs)
         {
             p.LastAutoAttackAtMs = nowMs;
             HandleAttack(p, "monster", target.Id, chosenSkill, players, monsters, loots, monsterGrid, lootGrid, nowMs, out var atkEvents);
@@ -233,7 +233,7 @@ public static partial class CombatAndAiSystem
     public static bool PickupLoot(PlayerRuntime p, LootRuntime loot, Dictionary<string, LootRuntime> loots, SpatialGrid<LootRuntime> lootGrid, long nowMs)
     {
         if (loot.OwnerCharId is not null && loot.OwnerCharId != p.CharId && nowMs < loot.ProtectedUntilMs) return false;
-        if (loot.Kind == "gold")
+        if (loot.Kind == LootKind.Gold)
         {
             p.Record.Row.Gold += loot.GoldAmount;
         }

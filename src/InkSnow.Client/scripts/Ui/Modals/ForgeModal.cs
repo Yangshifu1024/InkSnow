@@ -66,7 +66,7 @@ public sealed partial class ForgeModal : WuxiaModalBase
         foreach (var c in _itemList.GetChildren()) c.QueueFree();
         foreach (var c in _detailBox.GetChildren()) c.QueueFree();
 
-        var allEquips = s.Equipped.Values.Concat(s.Inventory.Where(i => i.SlotType is "weapon" or "armor" or "gloves" or "boots" or "accessory" or "cloak")).ToList();
+        var allEquips = s.Equipped.Values.Concat(s.Inventory.Where(i => i.SlotType.IsEquipment())).ToList();
         foreach (var it in allEquips)
         {
             var name = GameDataCatalog.Shared.GetItemDisplayName(it.ItemId, s.Faction);
@@ -87,8 +87,8 @@ public sealed partial class ForgeModal : WuxiaModalBase
 
         if (_tab == 3)
         {
-            var fragCount = s.Inventory.Where(i => i.ItemId == "enhance_fragment").Sum(i => i.Quantity);
-            var stoneCount = s.Inventory.Where(i => i.ItemId == "enhance_stone").Sum(i => i.Quantity);
+            var fragCount = s.Inventory.Where(i => i.ItemId == ItemIds.EnhanceFragment).Sum(i => i.Quantity);
+            var stoneCount = s.Inventory.Where(i => i.ItemId == ItemIds.EnhanceStone).Sum(i => i.Quantity);
             _detailBox.AddChild(new Label { Text = $"淬锋碎片: {fragCount}  |  淬锋石: {stoneCount}  |  碎银: {s.Gold}" });
             var craftBtn = new Button { Text = "5 碎片合成 1 淬锋石" };
             WuxiaTheme.StylePrimaryButton(craftBtn);
@@ -96,9 +96,9 @@ public sealed partial class ForgeModal : WuxiaModalBase
             _detailBox.AddChild(craftBtn);
 
             var batchCommon = new Button { Text = "批量拆解普通(白)装备" };
-            batchCommon.Pressed += () => _session.Send(PacketType.BatchSalvage, new BatchSalvagePacket { MaxRarity = "common" });
+            batchCommon.Pressed += () => _session.Send(PacketType.BatchSalvage, new BatchSalvagePacket { MaxRarity = ItemRarity.Common });
             var batchUnc = new Button { Text = "批量拆解精良以下(白+绿)装备" };
-            batchUnc.Pressed += () => _session.Send(PacketType.BatchSalvage, new BatchSalvagePacket { MaxRarity = "uncommon" });
+            batchUnc.Pressed += () => _session.Send(PacketType.BatchSalvage, new BatchSalvagePacket { MaxRarity = ItemRarity.Uncommon });
             _detailBox.AddChild(batchCommon);
             _detailBox.AddChild(batchUnc);
             if (sel is not null && sel.EquippedSlot is null)

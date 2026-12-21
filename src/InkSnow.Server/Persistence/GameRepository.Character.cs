@@ -80,19 +80,19 @@ public sealed partial class GameRepository
         {
             Uid = Guid.NewGuid().ToString(),
             ItemId = sectCfg.StarterWeaponId,
-            SlotType = "weapon",
-            EquippedSlot = "weapon",
+            SlotType = ItemCategory.Weapon,
+            EquippedSlot = ItemCategory.Weapon,
             Quantity = 1,
-            Rarity = "common",
+            Rarity = ItemRarity.Common,
         };
         var starterArmor = new ItemInstance
         {
             Uid = Guid.NewGuid().ToString(),
             ItemId = sectCfg.StarterArmorId,
-            SlotType = "armor",
-            EquippedSlot = "armor",
+            SlotType = ItemCategory.Armor,
+            EquippedSlot = ItemCategory.Armor,
             Quantity = 1,
-            Rarity = "common",
+            Rarity = ItemRarity.Common,
         };
         var stats = GameFormulas.ComputeDerivedStats(sect, 1, 0, qigong, paragon, [starterWeapon, starterArmor]);
         var charId = Guid.NewGuid().ToString();
@@ -112,7 +112,7 @@ public sealed partial class GameRepository
             ParagonJson = JsonSerializer.Serialize(paragon, JsonOpts),
             QigongPoints = 1,
             QigongJson = JsonSerializer.Serialize(qigong, JsonOpts),
-            Gold = 200,
+            Gold = GameConstants.StarterGold,
             MapId = defaultMap.Id,
             X = defaultMap.SpawnPoint.X,
             Z = defaultMap.SpawnPoint.Z,
@@ -154,9 +154,9 @@ public sealed partial class GameRepository
                 InsertItem(conn, tx, charId, it, now);
             }
             // Starter healing/mana potions + 2 enhance stones
-            InsertItem(conn, tx, charId, new ItemInstance { Uid = Guid.NewGuid().ToString(), ItemId = "hp_potion_small", SlotType = "consumable", Quantity = 10, Rarity = "common" }, now);
-            InsertItem(conn, tx, charId, new ItemInstance { Uid = Guid.NewGuid().ToString(), ItemId = "mp_potion_small", SlotType = "consumable", Quantity = 10, Rarity = "common" }, now);
-            InsertItem(conn, tx, charId, new ItemInstance { Uid = Guid.NewGuid().ToString(), ItemId = "enhance_stone", SlotType = "material", Quantity = 2, Rarity = "uncommon" }, now);
+            InsertItem(conn, tx, charId, new ItemInstance { Uid = Guid.NewGuid().ToString(), ItemId = ItemIds.HpPotionSmall, SlotType = ItemCategory.Consumable, Quantity = 10, Rarity = ItemRarity.Common }, now);
+            InsertItem(conn, tx, charId, new ItemInstance { Uid = Guid.NewGuid().ToString(), ItemId = ItemIds.MpPotionSmall, SlotType = ItemCategory.Consumable, Quantity = 10, Rarity = ItemRarity.Common }, now);
+            InsertItem(conn, tx, charId, new ItemInstance { Uid = Guid.NewGuid().ToString(), ItemId = ItemIds.EnhanceStone, SlotType = ItemCategory.Material, Quantity = 2, Rarity = ItemRarity.Uncommon }, now);
         });
 
         return new CharacterSummary
@@ -222,7 +222,7 @@ public sealed partial class GameRepository
             Quests = questRows.Select(q => new QuestProgressDto
             {
                 QuestId = q.QuestId,
-                Status = q.Status,
+                Status = GameEnumExtensions.ParseWireOrDefault(q.Status, QuestStatus.Available),
                 Progress = SafeDeserialize(q.ProgressJson, new Dictionary<string, int>()),
                 CompletedCount = q.CompletedCount,
             }).ToList(),
@@ -265,7 +265,7 @@ public sealed partial class GameRepository
                 {
                     cid = rec.Row.Id,
                     qid = q.QuestId,
-                    status = q.Status,
+                    status = q.Status.ToWireName(),
                     pjson = JsonSerializer.Serialize(q.Progress, JsonOpts),
                     cnt = q.CompletedCount,
                     now,
@@ -300,10 +300,10 @@ public sealed partial class GameRepository
             it.Uid,
             CharId = charId,
             it.ItemId,
-            it.SlotType,
-            it.EquippedSlot,
+            SlotType = it.SlotType.ToWireName(),
+            EquippedSlot = it.EquippedSlot?.ToWireName(),
             it.Quantity,
-            it.Rarity,
+            Rarity = it.Rarity.ToWireName(),
             it.EnhanceLevel,
             it.Blessing,
             AffixesJson = JsonSerializer.Serialize(it.Affixes, JsonOpts),
@@ -319,10 +319,10 @@ public sealed partial class GameRepository
     {
         Uid = r.Uid,
         ItemId = r.ItemId,
-        SlotType = r.SlotType,
-        EquippedSlot = r.EquippedSlot,
+        SlotType = GameEnumExtensions.ParseWireOrDefault(r.SlotType, ItemCategory.Material),
+        EquippedSlot = GameEnumExtensions.TryParseWire<ItemCategory>(r.EquippedSlot, out var eq) ? eq : null,
         Quantity = r.Quantity,
-        Rarity = r.Rarity,
+        Rarity = GameEnumExtensions.ParseWireOrDefault(r.Rarity, ItemRarity.Common),
         EnhanceLevel = r.EnhanceLevel,
         Blessing = r.Blessing,
         Affixes = SafeDeserialize(r.AffixesJson, new List<Affix>()),

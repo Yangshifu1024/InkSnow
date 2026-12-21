@@ -32,7 +32,7 @@ public static partial class GameFormulas
     /// 单条随机词缀：优先避开已存在词缀类型以降低废词缀重复率；若池子不足则逐级放宽兜底，保证不抛空集合异常。
     /// 数值按装备需求等级线性缩放并保留 0.55–1.0 随机区间，使同级装备仍有极品追求空间。
     /// </summary>
-    public static Affix RollSingleAffix(string slot, int levelReq, ISet<string>? excludeTypes = null, Random? rng = null)
+    public static Affix RollSingleAffix(ItemCategory slot, int levelReq, ISet<AffixType>? excludeTypes = null, Random? rng = null)
     {
         rng ??= Random.Shared;
         var cat = GameDataCatalog.Shared;
@@ -54,16 +54,16 @@ public static partial class GameFormulas
         }
         var scale = 0.25 + 0.75 * (System.Math.Clamp(levelReq, 1, 100) / 100.0);
         var frac = 0.55 + rng.NextDouble() * 0.45;
-        var val = chosen.Type == "crit_rate"
+        var val = chosen.Type == AffixType.CritRate
             ? System.Math.Round(System.Math.Max(0.2, chosen.Lv100Max * scale * frac), 1)
             : System.Math.Max(1, System.Math.Round(chosen.Lv100Max * scale * frac));
         return new Affix { Type = chosen.Type, Value = val };
     }
 
-    public static List<Affix> RollItemAffixes(string slot, string rarity, int levelReq, Random? rng = null)
+    public static List<Affix> RollItemAffixes(ItemCategory slot, ItemRarity rarity, int levelReq, Random? rng = null)
     {
-        var count = GameDataCatalog.Shared.RarityAffixCount.TryGetValue(rarity, out var c) ? c : 0;
-        var used = new HashSet<string>(StringComparer.Ordinal);
+        var count = GameDataCatalog.Shared.RarityAffixCount.TryGetValue(rarity.ToWireName(), out var c) ? c : 0;
+        var used = new HashSet<AffixType>();
         var list = new List<Affix>(count);
         for (int i = 0; i < count; i++)
         {
@@ -83,14 +83,14 @@ public static partial class GameFormulas
         var tpl = cat.Items.GetValueOrDefault(item.ItemId);
         var levelReq = tpl?.LevelReq ?? 1;
         var tier = System.Math.Max(1, (int)System.Math.Ceiling(levelReq / 10.0));
-        var spec = cat.SalvageYields.GetValueOrDefault(item.Rarity)
-                   ?? cat.SalvageYields.GetValueOrDefault("common")
+        var spec = cat.SalvageYields.GetValueOrDefault(item.Rarity.ToWireName())
+                   ?? cat.SalvageYields.GetValueOrDefault(ItemRarity.Common.ToWireName())
                    ?? new SalvageYieldSpec { Fragments = 1, SilverPerTier = 10 };
         var extraFragments = item.EnhanceLevel > 0 ? item.EnhanceLevel * 2 : 0;
         return new SalvageYieldResult(
             spec.Fragments + extraFragments,
             spec.RerollStones,
-            levelReq >= 40 || item.Rarity == "legendary" ? spec.RefinedIron : 0,
+            levelReq >= 40 || item.Rarity == ItemRarity.Legendary ? spec.RefinedIron : 0,
             spec.ColdCrystal,
             spec.FlatSilver > 0 ? spec.FlatSilver : spec.SilverPerTier * tier);
     }

@@ -182,7 +182,7 @@ public sealed partial class WorldScene : Node2D
         var self = _session.Self.Value;
         var basicId = self is not null && GameDataCatalog.Shared.SkillOrderBySect.TryGetValue(self.Sect, out var ord)
             ? ord.FirstOrDefault()
-            : "blade_putong_zhanji";
+            : SkillIds.DefaultBasicAttack;
         if (!string.IsNullOrEmpty(basicId)) CastSkill(basicId);
     }
 
@@ -279,7 +279,7 @@ public sealed partial class WorldScene : Node2D
     private void HandleCombatEvent(CombatEventDto ev)
     {
         VfxLayer.SpawnCombatEvent(ev);
-        if (ev.Kind == "damage" && !string.IsNullOrEmpty(ev.TargetId) && EntityLayer.Monsters.TryGetValue(ev.TargetId, out var m))
+        if (ev.Kind == CombatEventKind.Damage && !string.IsNullOrEmpty(ev.TargetId) && EntityLayer.Monsters.TryGetValue(ev.TargetId, out var m))
             m.HitFlashUntilSec = _nowSec + 0.16;
     }
 

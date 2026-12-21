@@ -20,22 +20,22 @@ public sealed class IsoVfxLayer
     public void SpawnCombatEvent(CombatEventDto ev)
     {
         var pos = IsoMapRenderer.ToIso(ev.X, ev.Z);
-        if (ev.Kind == "damage")
+        if (ev.Kind == CombatEventKind.Damage)
         {
             string txt = ev.IsMiss ? "闪避" : ev.IsCrit ? $"暴击 {ev.Amount}" : $"{ev.Amount}";
             var col = ev.IsMiss ? Colors.LightGray : ev.IsCrit ? Color.FromHtml("#fde047") : Color.FromHtml("#ff8a65");
             SpawnFloatingText(pos + new Vector2(0, -68), txt, col, ev.IsCrit ? 22 : 16);
         }
-        else if (ev.Kind == "heal")
+        else if (ev.Kind == CombatEventKind.Heal)
         {
             SpawnFloatingText(pos + new Vector2(0, -68), $"+{ev.Amount}", Color.FromHtml("#4ade80"), 17);
         }
-        else if (ev.Kind == "levelup")
+        else if (ev.Kind == CombatEventKind.Levelup)
         {
             SpawnFloatingText(pos + new Vector2(0, -96), $"突破 {ev.Label}", WuxiaTheme.GoldSoft, 24);
             SpawnRingBurst(pos, 72f, WuxiaTheme.GoldSoft);
         }
-        else if (ev.Kind == "skill")
+        else if (ev.Kind == CombatEventKind.Skill)
         {
             var col = ev.Faction == "evil" ? Color.FromHtml("#ff5722") : Color.FromHtml("#38bdf8");
             SpawnRingBurst(pos, Math.Max(42f, (ev.Radius ?? 2f) * 24f), col);

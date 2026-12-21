@@ -96,7 +96,7 @@ public sealed class ZoneManager : IAsyncDisposable
     {
         switch (msg.Channel)
         {
-            case "whisper":
+            case ChatChannel.Whisper:
                 if (string.IsNullOrEmpty(msg.RecipientName)) return;
                 var target = FindOnlinePlayerByName(msg.RecipientName);
                 if (target is null) { sender.SendNotice("error", "对方不在线"); return; }
@@ -104,7 +104,7 @@ public sealed class ZoneManager : IAsyncDisposable
                 target.Send(PacketType.ChatMessage, msg);
                 sender.Send(PacketType.ChatMessage, msg);
                 break;
-            case "party":
+            case ChatChannel.Party:
                 var party = _parties.GetPartyForChar(sender.CharId);
                 if (party is null) { sender.SendNotice("error", "你尚未加入队伍"); return; }
                 foreach (var m in party.Members)
@@ -112,7 +112,7 @@ public sealed class ZoneManager : IAsyncDisposable
                     if (_onlinePlayers.TryGetValue(m.CharacterId, out var mp)) mp.Send(PacketType.ChatMessage, msg);
                 }
                 break;
-            case "guild":
+            case ChatChannel.Guild:
                 if (string.IsNullOrEmpty(sender.GuildName)) { sender.SendNotice("error", "你尚未加入帮派"); return; }
                 foreach (var p in _onlinePlayers.Values.Where(x => x.GuildName == sender.GuildName))
                     p.Send(PacketType.ChatMessage, msg);

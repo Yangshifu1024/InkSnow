@@ -36,11 +36,11 @@ public static class ForgeSystem
 
         if (p.Record.Row.Gold < step.SilverCost)
             return Fail(itemUid, item.EnhanceLevel, item.Blessing, $"碎银不足（需要 {step.SilverCost}）");
-        if (InventoryHelper.CountItem(p.Record.Items, "enhance_stone") < step.Stones)
+        if (InventoryHelper.CountItem(p.Record.Items, ItemIds.EnhanceStone) < step.Stones)
             return Fail(itemUid, item.EnhanceLevel, item.Blessing, $"淬锋石不足（需要 {step.Stones}）");
-        if (step.RefinedIron > 0 && InventoryHelper.CountItem(p.Record.Items, "refined_iron") < step.RefinedIron)
+        if (step.RefinedIron > 0 && InventoryHelper.CountItem(p.Record.Items, ItemIds.RefinedIron) < step.RefinedIron)
             return Fail(itemUid, item.EnhanceLevel, item.Blessing, $"精炼玄铁不足（需要 {step.RefinedIron}）");
-        if (step.ColdCrystal > 0 && InventoryHelper.CountItem(p.Record.Items, "cold_crystal") < step.ColdCrystal)
+        if (step.ColdCrystal > 0 && InventoryHelper.CountItem(p.Record.Items, ItemIds.ColdCrystal) < step.ColdCrystal)
             return Fail(itemUid, item.EnhanceLevel, item.Blessing, $"寒玉晶不足（需要 {step.ColdCrystal}）");
 
         double luckBonus = 0;
@@ -51,9 +51,9 @@ public static class ForgeSystem
             {
                 luckBonus = cTpl.ConsumableEffect switch
                 {
-                    "luck_charm_small" => 0.05,
-                    "luck_charm_mid" => 0.10,
-                    "luck_charm_large" => 0.18,
+                    "luck_charm_small" => GameConstants.LuckCharmSmallBonus,
+                    "luck_charm_mid" => GameConstants.LuckCharmMidBonus,
+                    "luck_charm_large" => GameConstants.LuckCharmLargeBonus,
                     _ => 0,
                 };
                 if (luckBonus > 0) InventoryHelper.ConsumeByUid(p.Record.Items, charm.Uid, 1);
@@ -72,9 +72,9 @@ public static class ForgeSystem
         }
 
         p.Record.Row.Gold -= step.SilverCost;
-        InventoryHelper.ConsumeItem(p.Record.Items, "enhance_stone", step.Stones);
-        if (step.RefinedIron > 0) InventoryHelper.ConsumeItem(p.Record.Items, "refined_iron", step.RefinedIron);
-        if (step.ColdCrystal > 0) InventoryHelper.ConsumeItem(p.Record.Items, "cold_crystal", step.ColdCrystal);
+        InventoryHelper.ConsumeItem(p.Record.Items, ItemIds.EnhanceStone, step.Stones);
+        if (step.RefinedIron > 0) InventoryHelper.ConsumeItem(p.Record.Items, ItemIds.RefinedIron, step.RefinedIron);
+        if (step.ColdCrystal > 0) InventoryHelper.ConsumeItem(p.Record.Items, ItemIds.ColdCrystal, step.ColdCrystal);
 
         bool guaranteed = item.Blessing >= GameConstants.MaxBlessing;
         double rate = System.Math.Min(1.0, step.BaseChance + luckBonus);
@@ -100,7 +100,7 @@ public static class ForgeSystem
         }
 
         // 失败兜底红线：永不碎装；仅 +6 及以上且未使用护符时降 1 级，并累加保底祝福值
-        if (step.DowngradeOnFail && !hasProtect && item.EnhanceLevel > 5)
+        if (step.DowngradeOnFail && !hasProtect && item.EnhanceLevel > GameConstants.SafeEnhanceNoDowngradeLevel)
         {
             item.EnhanceLevel--;
         }
@@ -153,32 +153,30 @@ public static class ForgeSystem
         var it = p.Record.Items.FirstOrDefault(i => i.Uid == itemUid && i.EquippedSlot is null);
         if (it is null) return (false, "未找到可拆解的背包装备");
         if (it.Locked) return (false, "已锁定装备不可拆解");
-        if (!GameDataCatalog.Shared.Items.TryGetValue(it.ItemId, out var tpl) || !InventoryHelper.IsEquipmentCategory(tpl.Category))
+        if (!GameDataCatalog.Shared.Items.TryGetValue(it.ItemId, out var tpl) || !tpl.Category.IsEquipment())
             return (false, "仅可拆解装备");
 
         var yld = GameFormulas.ComputeSalvageYield(it);
         p.Record.Items.Remove(it);
-        if (yld.Fragments > 0) InventoryHelper.AddItem(p.Record.Items, "enhance_fragment", yld.Fragments);
-        if (yld.RerollStones > 0) InventoryHelper.AddItem(p.Record.Items, "reroll_stone", yld.RerollStones);
-        if (yld.RefinedIron > 0) InventoryHelper.AddItem(p.Record.Items, "refined_iron", yld.RefinedIron);
-        if (yld.ColdCrystal > 0) InventoryHelper.AddItem(p.Record.Items, "cold_crystal", yld.ColdCrystal);
+        if (yld.Fragments > 0) InventoryHelper.AddItem(p.Record.Items, ItemIds.EnhanceFragment, yld.Fragments);
+        if (yld.RerollStones > 0) InventoryHelper.AddItem(p.Record.Items, ItemIds.RerollStone, yld.RerollStones);
+        if (yld.RefinedIron > 0) InventoryHelper.AddItem(p.Record.Items, ItemIds.RefinedIron, yld.RefinedIron);
+        if (yld.ColdCrystal > 0) InventoryHelper.AddItem(p.Record.Items, ItemIds.ColdCrystal, yld.ColdCrystal);
         p.Record.Row.Gold += yld.Silver;
         p.SelfDirty = true;
         repo.SaveCharacterFull(p.Record);
         return (true, $"拆解获得：碎片×{yld.Fragments}，碎银 +{yld.Silver}");
     }
 
-    public static (bool Ok, string Message) BatchSalvage(PlayerRuntime p, GameRepository repo, string maxRarity, bool otherSectOnly)
+    public static (bool Ok, string Message) BatchSalvage(PlayerRuntime p, GameRepository repo, ItemRarity maxRarity, bool otherSectOnly)
     {
-        int maxRank = maxRarity switch { "rare" => 2, "uncommon" => 1, _ => 0 };
         var ownArmor = GameDataCatalog.Shared.Sects.GetValueOrDefault(p.Record.Row.Sect)?.ArmorClass ?? "heavy";
         // 批量分解强制跳过已穿戴、锁定、已淬锋和带绝世词缀的装备，防止误手滑一键毁掉毕业装
         var targets = p.Record.Items.Where(it =>
         {
             if (it.EquippedSlot is not null || it.Locked || it.EnhanceLevel > 0 || it.LegendaryAffixId is not null) return false;
-            if (!GameDataCatalog.Shared.Items.TryGetValue(it.ItemId, out var tpl) || !InventoryHelper.IsEquipmentCategory(tpl.Category)) return false;
-            int rank = it.Rarity switch { "common" => 0, "uncommon" => 1, "rare" => 2, _ => 99 };
-            if (rank > maxRank) return false;
+            if (!GameDataCatalog.Shared.Items.TryGetValue(it.ItemId, out var tpl) || !tpl.Category.IsEquipment()) return false;
+            if (it.Rarity > maxRarity) return false;
             if (otherSectOnly)
             {
                 bool isOther = (!string.IsNullOrEmpty(tpl.SectReq) && tpl.SectReq != p.Record.Row.Sect)
@@ -201,10 +199,10 @@ public static class ForgeSystem
             totalSilver += y.Silver;
             p.Record.Items.Remove(it);
         }
-        if (totalFrag > 0) InventoryHelper.AddItem(p.Record.Items, "enhance_fragment", totalFrag);
-        if (totalReroll > 0) InventoryHelper.AddItem(p.Record.Items, "reroll_stone", totalReroll);
-        if (totalIron > 0) InventoryHelper.AddItem(p.Record.Items, "refined_iron", totalIron);
-        if (totalCrystal > 0) InventoryHelper.AddItem(p.Record.Items, "cold_crystal", totalCrystal);
+        if (totalFrag > 0) InventoryHelper.AddItem(p.Record.Items, ItemIds.EnhanceFragment, totalFrag);
+        if (totalReroll > 0) InventoryHelper.AddItem(p.Record.Items, ItemIds.RerollStone, totalReroll);
+        if (totalIron > 0) InventoryHelper.AddItem(p.Record.Items, ItemIds.RefinedIron, totalIron);
+        if (totalCrystal > 0) InventoryHelper.AddItem(p.Record.Items, ItemIds.ColdCrystal, totalCrystal);
         p.Record.Row.Gold += totalSilver;
         p.SelfDirty = true;
         repo.SaveCharacterFull(p.Record);
@@ -213,9 +211,9 @@ public static class ForgeSystem
 
     public static (bool Ok, string Message) CraftEnhanceStone(PlayerRuntime p, GameRepository repo)
     {
-        if (!InventoryHelper.ConsumeItem(p.Record.Items, "enhance_fragment", GameConstants.FragmentsPerStone))
+        if (!InventoryHelper.ConsumeItem(p.Record.Items, ItemIds.EnhanceFragment, GameConstants.FragmentsPerStone))
             return (false, $"淬锋碎片不足（需要 {GameConstants.FragmentsPerStone}）");
-        InventoryHelper.AddItem(p.Record.Items, "enhance_stone", 1);
+        InventoryHelper.AddItem(p.Record.Items, ItemIds.EnhanceStone, 1);
         p.SelfDirty = true;
         repo.SaveCharacterFull(p.Record);
         return (true, "成功合成 1 颗淬锋石");
@@ -230,13 +228,13 @@ public static class ForgeSystem
         if (!GameDataCatalog.Shared.Items.TryGetValue(it.ItemId, out var tpl)) return (false, "物品配置异常");
         var cost = GameFormulas.GetRerollCost(tpl.LevelReq, lockIndex.HasValue);
         if (p.Record.Row.Gold < cost) return (false, $"碎银不足（需要 {cost}）");
-        if (InventoryHelper.CountItem(p.Record.Items, "reroll_stone") < 1)
+        if (InventoryHelper.CountItem(p.Record.Items, ItemIds.RerollStone) < 1)
             return (false, "洗练石不足（需要 1）");
 
         p.Record.Row.Gold -= cost;
-        InventoryHelper.ConsumeItem(p.Record.Items, "reroll_stone", 1);
+        InventoryHelper.ConsumeItem(p.Record.Items, ItemIds.RerollStone, 1);
         // 锁定某条词缀时将其类型加入 used 集合，确保重铸后的其他词缀不会撞出重复类型
-        var used = new HashSet<string>(StringComparer.Ordinal);
+        var used = new HashSet<AffixType>();
         if (lockIndex is >= 0 && lockIndex.Value < it.Affixes.Count)
             used.Add(it.Affixes[lockIndex.Value].Type);
         for (int i = 0; i < it.Affixes.Count; i++)

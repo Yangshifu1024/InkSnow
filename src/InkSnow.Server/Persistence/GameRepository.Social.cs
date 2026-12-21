@@ -150,7 +150,7 @@ public sealed partial class GameRepository
             """, new { gid }).Select(x => new GuildMemberDto
         {
             CharacterId = x.CharacterId, Name = x.Name, Sect = x.Sect, Level = x.Level,
-            ParagonLevel = x.ParagonLevel, Rank = x.Rank, Contribution = x.Contribution,
+            ParagonLevel = x.ParagonLevel, Rank = GameEnumExtensions.ParseWireOrDefault(x.Rank, GuildRank.Member), Contribution = x.Contribution,
             Online = isOnline(x.CharacterId), CheckedInToday = x.LastCheckinDay == today,
         }).ToList();
         return new GuildInfoDto
@@ -161,11 +161,11 @@ public sealed partial class GameRepository
     }
 
     // Leaderboards & Mails
-    public LeaderboardSnapshotDto GetLeaderboard(string category) => WithConn(conn =>
+    public LeaderboardSnapshotDto GetLeaderboard(LeaderboardCategory category) => WithConn(conn =>
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var entries = new List<LeaderboardEntryDto>();
-        if (category == "enhance")
+        if (category == LeaderboardCategory.Enhance)
         {
             var rows = conn.Query<(string Id, string Name, string Sect, string Faction, int Level, int ParagonLevel, int JobTier, int MaxEnh)>("""
                 SELECT c.id, c.name, c.sect, c.faction, c.level, c.paragon_level, c.job_tier, COALESCE(MAX(i.enhance_level), 0) AS max_enh
@@ -185,7 +185,7 @@ public sealed partial class GameRepository
         }
         else
         {
-            var where = category == "faction" ? "WHERE faction != 'none'" : "";
+            var where = category == LeaderboardCategory.Faction ? "WHERE faction != 'none'" : "";
             var rows = conn.Query<CharacterRow>($"SELECT * FROM characters {where} ORDER BY level DESC, paragon_level DESC, exp DESC LIMIT 50").ToList();
             for (int i = 0; i < rows.Count; i++)
             {

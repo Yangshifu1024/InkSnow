@@ -3,6 +3,7 @@ using InkSnow.Client.Audio;
 using InkSnow.Client.Ui.Modals;
 using InkSnow.Client.World;
 using InkSnow.Shared.Data;
+using InkSnow.Shared.Domain;
 using InkSnow.Shared.Protocol;
 
 namespace InkSnow.Client.Ui;
@@ -219,11 +220,12 @@ public sealed partial class GameHud
         if (t.StartsWith("/w ", StringComparison.OrdinalIgnoreCase))
         {
             var sp = t[3..].Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-            if (sp.Length == 2) _session.Send(PacketType.ChatSend, new ChatSendPacket { Channel = "whisper", RecipientName = sp[0], Content = sp[1] });
+            if (sp.Length == 2) _session.Send(PacketType.ChatSend, new ChatSendPacket { Channel = ChatChannel.Whisper, RecipientName = sp[0], Content = sp[1] });
             return;
         }
         if (t.StartsWith('/')) { _session.Send(PacketType.GmCommand, new GmCommandPacket { Command = t }); return; }
-        _session.Send(PacketType.ChatSend, new ChatSendPacket { Channel = _chatTab == "combat" ? "world" : _chatTab, Content = t });
+        var ch = _chatTab == "combat" ? ChatChannel.World : GameEnumExtensions.ParseWireOrDefault(_chatTab, ChatChannel.World);
+        _session.Send(PacketType.ChatSend, new ChatSendPacket { Channel = ch, Content = t });
     }
 
     private void RefreshChat()
@@ -240,11 +242,11 @@ public sealed partial class GameHud
             }
             return;
         }
-        foreach (var m in _chatHistory.Where(x => _chatTab == "world" || x.Channel == _chatTab).TakeLast(24))
+        foreach (var m in _chatHistory.Where(x => _chatTab == "world" || x.Channel == GameEnumExtensions.ParseWireOrDefault(_chatTab, ChatChannel.World)).TakeLast(24))
         {
-            var l = new Label { Text = $"[{m.Channel}] {m.SenderName}: {m.Content}", AutowrapMode = TextServer.AutowrapMode.Word };
+            var l = new Label { Text = $"[{m.Channel.ToWireName()}] {m.SenderName}: {m.Content}", AutowrapMode = TextServer.AutowrapMode.Word };
             l.AddThemeFontSizeOverride("font_size", 11);
-            l.AddThemeColorOverride("font_color", m.Channel == "whisper" ? Color.FromHtml("#9e315c") : Color.FromHtml("#261e16"));
+            l.AddThemeColorOverride("font_color", m.Channel == ChatChannel.Whisper ? Color.FromHtml("#9e315c") : Color.FromHtml("#261e16"));
             _chatLog.AddChild(l);
         }
     }
@@ -292,10 +294,10 @@ public sealed partial class GameHud
                 _session.SendEmpty(PacketType.StartRecall);
                 break;
             case Key.C:
-                UsePotionById(s?.Hotbar.MpPotionItemId ?? "mp_potion_small");
+                UsePotionById(s?.Hotbar.MpPotionItemId ?? ItemIds.MpPotionSmall);
                 break;
             case Key.V:
-                UsePotionById(s?.Hotbar.HpPotionItemId ?? "hp_potion_small");
+                UsePotionById(s?.Hotbar.HpPotionItemId ?? ItemIds.HpPotionSmall);
                 break;
             case Key.E or Key.Space:
                 _world.PickupNearestLoot();

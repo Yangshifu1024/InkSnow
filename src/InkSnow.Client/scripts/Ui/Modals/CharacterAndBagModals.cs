@@ -128,7 +128,7 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
                     SizeFlagsHorizontal = SizeFlags.ExpandFill,
                     Alignment = HorizontalAlignment.Left,
                 };
-                btn.AddThemeColorOverride("font_color", WuxiaTheme.RarityColor(eq.Rarity));
+                btn.AddThemeColorOverride("font_color", WuxiaTheme.RarityColor(eq.Rarity.ToWireName()));
                 btn.Pressed += () => { _selectedItemUid = eq.Uid; RefreshDetail(s, eq); };
                 row.AddChild(btn);
                 var un = new Button { Text = "卸下" };
@@ -148,8 +148,8 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
         var filtered = s.Inventory.Where(it =>
         {
             if (_filter == "all") return true;
-            if (_filter == "equip") return it.SlotType is "weapon" or "armor" or "gloves" or "boots" or "accessory" or "cloak";
-            return it.SlotType == _filter;
+            if (_filter == "equip") return it.SlotType.IsEquipment();
+            return it.SlotType.ToWireName() == _filter;
         }).ToList();
 
         foreach (var it in filtered)
@@ -159,12 +159,12 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
             {
                 CustomMinimumSize = new Vector2(88, 60),
                 Text = $"{(it.Locked ? "🔒" : "")}{(it.EnhanceLevel > 0 ? $"+{it.EnhanceLevel} " : "")}×{it.Quantity}",
-                Icon = IsoAssetRegistry.Shared.GetItemIcon(it.ItemId, it.SlotType),
+                Icon = IsoAssetRegistry.Shared.GetItemIcon(it.ItemId, it.SlotType.ToWireName()),
                 ExpandIcon = true,
                 TooltipText = $"{name} ×{it.Quantity}",
             };
             cell.AddThemeFontSizeOverride("font_size", 11);
-            cell.AddThemeStyleboxOverride("normal", WuxiaTheme.MakePaperButtonStyle(WuxiaTheme.PaperBg, WuxiaTheme.RarityColor(it.Rarity), it.Uid == _selectedItemUid ? 2 : 1, 6));
+            cell.AddThemeStyleboxOverride("normal", WuxiaTheme.MakePaperButtonStyle(WuxiaTheme.PaperBg, WuxiaTheme.RarityColor(it.Rarity.ToWireName()), it.Uid == _selectedItemUid ? 2 : 1, 6));
             cell.Pressed += () => { _selectedItemUid = it.Uid; RefreshDetail(s, it); };
             _bagGrid.AddChild(cell);
         }
@@ -178,19 +178,20 @@ public sealed partial class CharacterAndBagModal : WuxiaModalBase
         var tpl = cat.Items.GetValueOrDefault(it.ItemId);
         var name = cat.GetItemDisplayName(it.ItemId, s.Faction);
         var affixStr = it.Affixes.Count > 0 ? " | 词条: " + string.Join("、", it.Affixes.Select(a => $"{a.Type}+{a.Value}")) : "";
-        _detailLbl.Text = $"{name} {(it.EnhanceLevel > 0 ? $"+{it.EnhanceLevel}" : "")} [{cat.RarityLabels.GetValueOrDefault(it.Rarity, it.Rarity)}]{affixStr}\n{tpl?.Description ?? ""}";
+        var rarityKey = it.Rarity.ToWireName();
+        _detailLbl.Text = $"{name} {(it.EnhanceLevel > 0 ? $"+{it.EnhanceLevel}" : "")} [{cat.RarityLabels.GetValueOrDefault(rarityKey, rarityKey)}]{affixStr}\n{tpl?.Description ?? ""}";
         foreach (var c in _detailActions.GetChildren()) c.QueueFree();
 
         if (it.EquippedSlot is null)
         {
-            if (it.SlotType is "weapon" or "armor" or "gloves" or "boots" or "accessory" or "cloak")
+            if (it.SlotType.IsEquipment())
             {
                 var eqBtn = new Button { Text = "穿戴" };
                 WuxiaTheme.StylePrimaryButton(eqBtn);
                 eqBtn.Pressed += () => _session.Send(PacketType.EquipItem, new StringIdPacket { Id = it.Uid });
                 _detailActions.AddChild(eqBtn);
             }
-            if (it.SlotType == "consumable")
+            if (it.SlotType == ItemCategory.Consumable)
             {
                 var useBtn = new Button { Text = "使用" };
                 WuxiaTheme.StylePrimaryButton(useBtn);

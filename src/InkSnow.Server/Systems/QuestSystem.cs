@@ -21,7 +21,7 @@ public static class QuestSystem
             {
                 if (def.TurnInNpcId == npcId || def.GiverNpcId == npcId)
                 {
-                    if (existing.Status is "active" or "ready" || (existing.Status == "completed" && def.Repeatable))
+                    if (existing.Status is QuestStatus.Active or QuestStatus.Ready || (existing.Status == QuestStatus.Completed && def.Repeatable))
                         result.Add(existing);
                 }
                 continue;
@@ -31,9 +31,9 @@ public static class QuestSystem
             if (!string.IsNullOrEmpty(def.PrereqQuestId))
             {
                 var pre = p.Record.Quests.FirstOrDefault(q => q.QuestId == def.PrereqQuestId);
-                if (pre is null || pre.Status != "completed") continue;
+                if (pre is null || pre.Status != QuestStatus.Completed) continue;
             }
-            result.Add(new QuestProgressDto { QuestId = qid, Status = "available", Progress = [] });
+            result.Add(new QuestProgressDto { QuestId = qid, Status = QuestStatus.Available, Progress = [] });
         }
         return result;
     }
@@ -47,43 +47,43 @@ public static class QuestSystem
         if (!string.IsNullOrEmpty(def.PrereqQuestId))
         {
             var pre = p.Record.Quests.FirstOrDefault(q => q.QuestId == def.PrereqQuestId);
-            if (pre is null || pre.Status != "completed") return (false, "尚未完成前置任务");
+            if (pre is null || pre.Status != QuestStatus.Completed) return (false, "尚未完成前置任务");
         }
         var existing = p.Record.Quests.FirstOrDefault(q => q.QuestId == questId);
         if (existing is not null)
         {
-            if (existing.Status is "active" or "ready") return (false, "任务已在进行中");
-            if (!def.Repeatable && existing.Status == "completed") return (false, "该任务已完成");
-            existing.Status = "active";
+            if (existing.Status is QuestStatus.Active or QuestStatus.Ready) return (false, "任务已在进行中");
+            if (!def.Repeatable && existing.Status == QuestStatus.Completed) return (false, "该任务已完成");
+            existing.Status = QuestStatus.Active;
             existing.Progress = [];
         }
         else
         {
-            p.Record.Quests.Add(new QuestProgressDto { QuestId = questId, Status = "active", Progress = [] });
+            p.Record.Quests.Add(new QuestProgressDto { QuestId = questId, Status = QuestStatus.Active, Progress = [] });
         }
         SyncNonKillObjectives(p);
         p.SelfDirty = true;
         return (true, null);
     }
 
-    public static void OnTalkNpc(PlayerRuntime p, string npcId) => AdvanceObjectives(p, "talk", npcId, 1);
-    public static void OnKillMonster(PlayerRuntime p, string monsterTemplateId) => AdvanceObjectives(p, "kill", monsterTemplateId, 1);
-    public static void OnEnhanceSuccess(PlayerRuntime p, int newLevel) => AdvanceObjectives(p, "enhance", null, 1, newLevel);
-    public static void OnFactionJoined(PlayerRuntime p, string faction) => AdvanceObjectives(p, "faction", faction, 1);
+    public static void OnTalkNpc(PlayerRuntime p, string npcId) => AdvanceObjectives(p, QuestObjectiveType.Talk, npcId, 1);
+    public static void OnKillMonster(PlayerRuntime p, string monsterTemplateId) => AdvanceObjectives(p, QuestObjectiveType.Kill, monsterTemplateId, 1);
+    public static void OnEnhanceSuccess(PlayerRuntime p, int newLevel) => AdvanceObjectives(p, QuestObjectiveType.Enhance, null, 1, newLevel);
+    public static void OnFactionJoined(PlayerRuntime p, string faction) => AdvanceObjectives(p, QuestObjectiveType.Faction, faction, 1);
 
-    private static void AdvanceObjectives(PlayerRuntime p, string type, string? targetId, int delta, int setVal = -1)
+    private static void AdvanceObjectives(PlayerRuntime p, QuestObjectiveType type, string? targetId, int delta, int setVal = -1)
     {
         var cat = GameDataCatalog.Shared;
         bool changed = false;
         foreach (var qp in p.Record.Quests)
         {
-            if (qp.Status is not ("active" or "ready")) continue;
+            if (qp.Status is not (QuestStatus.Active or QuestStatus.Ready)) continue;
             if (!cat.Quests.TryGetValue(qp.QuestId, out var def)) continue;
             for (int i = 0; i < def.Objectives.Count; i++)
             {
                 var obj = def.Objectives[i];
                 if (obj.Type != type) continue;
-                if (type is "kill" or "talk" && !string.IsNullOrEmpty(obj.TargetId) && obj.TargetId != targetId) continue;
+                if (type is QuestObjectiveType.Kill or QuestObjectiveType.Talk && !string.IsNullOrEmpty(obj.TargetId) && obj.TargetId != targetId) continue;
                 var key = i.ToString();
                 var cur = qp.Progress.GetValueOrDefault(key);
                 var next = setVal >= 0 ? System.Math.Max(cur, setVal) : System.Math.Min(obj.Required, cur + delta);
@@ -93,9 +93,9 @@ public static class QuestSystem
                     changed = true;
                 }
             }
-            if (IsReadyToTurnIn(p, def, qp) && qp.Status != "ready")
+            if (IsReadyToTurnIn(p, def, qp) && qp.Status != QuestStatus.Ready)
             {
-                qp.Status = "ready";
+                qp.Status = QuestStatus.Ready;
                 changed = true;
                 p.SendNotice("info", $"任务「{def.Title}」已完成目标，请前往交付！");
             }
@@ -111,27 +111,27 @@ public static class QuestSystem
         var cat = GameDataCatalog.Shared;
         foreach (var qp in p.Record.Quests)
         {
-            if (qp.Status is not ("active" or "ready")) continue;
+            if (qp.Status is not (QuestStatus.Active or QuestStatus.Ready)) continue;
             if (!cat.Quests.TryGetValue(qp.QuestId, out var def)) continue;
             for (int i = 0; i < def.Objectives.Count; i++)
             {
                 var obj = def.Objectives[i];
                 var key = i.ToString();
-                if (obj.Type == "collect" && !string.IsNullOrEmpty(obj.TargetId))
+                if (obj.Type == QuestObjectiveType.Collect && !string.IsNullOrEmpty(obj.TargetId))
                 {
                     qp.Progress[key] = System.Math.Min(obj.Required, InventoryHelper.CountItem(p.Record.Items, obj.TargetId));
                 }
-                else if (obj.Type == "faction" && p.Record.Row.Faction != "none")
+                else if (obj.Type == QuestObjectiveType.Faction && p.Record.Row.Faction != FactionIds.None)
                 {
                     qp.Progress[key] = obj.Required;
                 }
-                else if (obj.Type == "enhance")
+                else if (obj.Type == QuestObjectiveType.Enhance)
                 {
                     var maxEnh = p.Record.Items.Count > 0 ? p.Record.Items.Max(it => it.EnhanceLevel) : 0;
                     if (maxEnh > 0) qp.Progress[key] = System.Math.Min(obj.Required, maxEnh);
                 }
             }
-            qp.Status = IsReadyToTurnIn(p, def, qp) ? "ready" : "active";
+            qp.Status = IsReadyToTurnIn(p, def, qp) ? QuestStatus.Ready : QuestStatus.Active;
         }
     }
 
@@ -140,7 +140,7 @@ public static class QuestSystem
         for (int i = 0; i < def.Objectives.Count; i++)
         {
             var obj = def.Objectives[i];
-            var cur = obj.Type == "collect" && !string.IsNullOrEmpty(obj.TargetId)
+            var cur = obj.Type == QuestObjectiveType.Collect && !string.IsNullOrEmpty(obj.TargetId)
                 ? InventoryHelper.CountItem(p.Record.Items, obj.TargetId)
                 : qp.Progress.GetValueOrDefault(i.ToString());
             if (cur < obj.Required) return false;
@@ -157,11 +157,11 @@ public static class QuestSystem
         var cat = GameDataCatalog.Shared;
         if (!cat.Quests.TryGetValue(questId, out var def)) return (false, "任务不存在");
         var qp = p.Record.Quests.FirstOrDefault(q => q.QuestId == questId);
-        if (qp is null || qp.Status is not ("active" or "ready")) return (false, "任务未接取");
+        if (qp is null || qp.Status is not (QuestStatus.Active or QuestStatus.Ready)) return (false, "任务未接取");
         SyncNonKillObjectives(p);
         if (!IsReadyToTurnIn(p, def, qp)) return (false, "任务目标尚未全部完成");
 
-        foreach (var obj in def.Objectives.Where(o => o.Type == "collect" && !string.IsNullOrEmpty(o.TargetId)))
+        foreach (var obj in def.Objectives.Where(o => o.Type == QuestObjectiveType.Collect && !string.IsNullOrEmpty(o.TargetId)))
         {
             if (!InventoryHelper.ConsumeItem(p.Record.Items, obj.TargetId!, obj.Required))
                 return (false, "任务所需物品不足");
@@ -184,7 +184,7 @@ public static class QuestSystem
             ProgressionSystem.GrantExp(p, def.RewardExp, nowMs, out var lvEvents);
             events.AddRange(lvEvents);
         }
-        qp.Status = "completed";
+        qp.Status = QuestStatus.Completed;
         qp.CompletedCount++;
         p.SelfDirty = true;
         p.SendNotice("info", $"完成任务「{def.Title}」！经验 +{def.RewardExp}，碎银 +{def.RewardGold}");
@@ -194,7 +194,7 @@ public static class QuestSystem
     public static bool AbandonQuest(PlayerRuntime p, string questId)
     {
         var qp = p.Record.Quests.FirstOrDefault(q => q.QuestId == questId);
-        if (qp is null || qp.Status == "completed") return false;
+        if (qp is null || qp.Status == QuestStatus.Completed) return false;
         p.Record.Quests.Remove(qp);
         p.SelfDirty = true;
         return true;

@@ -180,7 +180,7 @@ public partial class HandshakeOkPacket
 [MemoryPackable]
 public partial class SystemNoticePacket
 {
-    public string Level { get; set; } = "info";
+    public NoticeLevel Level { get; set; } = NoticeLevel.Info;
     public string Message { get; set; } = string.Empty;
 }
 
@@ -240,7 +240,7 @@ public partial class SellItemPacket
 [MemoryPackable]
 public partial class BatchSalvagePacket
 {
-    public string MaxRarity { get; set; } = "common";
+    public ItemRarity MaxRarity { get; set; } = ItemRarity.Common;
     public bool OtherSectOnly { get; set; }
 }
 
@@ -370,7 +370,7 @@ public partial class GuildListPacket
 [MemoryPackable]
 public partial class ChatSendPacket
 {
-    public string Channel { get; set; } = "world";
+    public ChatChannel Channel { get; set; } = ChatChannel.World;
     public string Content { get; set; } = string.Empty;
     public string? RecipientName { get; set; }
 }

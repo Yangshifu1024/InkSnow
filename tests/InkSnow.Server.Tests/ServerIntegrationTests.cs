@@ -187,7 +187,7 @@ public class ServerIntegrationTests : IDisposable
         InventoryHelper.AddItem(p.Record.Items, "refined_iron", 50);
         InventoryHelper.AddItem(p.Record.Items, "cold_crystal", 50);
 
-        var weapon = p.Record.Items.First(i => i.EquippedSlot == "weapon");
+        var weapon = p.Record.Items.First(i => i.EquippedSlot == ItemCategory.Weapon);
         // Guaranteed +1
         var r1 = ForgeSystem.EnhanceItem(p, _repo, weapon.Uid, null, null, 0, new Random(1));
         Assert.True(r1.Success);
@@ -201,7 +201,7 @@ public class ServerIntegrationTests : IDisposable
         Assert.Equal(7, weapon.EnhanceLevel);
 
         // 0 silver lossless inherit
-        var newWp = new ItemInstance { Uid = Guid.NewGuid().ToString(), ItemId = weapon.ItemId, SlotType = "weapon", Quantity = 1, Rarity = "rare" };
+        var newWp = new ItemInstance { Uid = Guid.NewGuid().ToString(), ItemId = weapon.ItemId, SlotType = ItemCategory.Weapon, Quantity = 1, Rarity = ItemRarity.Rare };
         p.Record.Items.Add(newWp);
         var goldBefore = p.Record.Row.Gold;
         var (ok, _) = ForgeSystem.InheritEnhance(p, _repo, weapon.Uid, newWp.Uid, 0);
@@ -250,7 +250,7 @@ public class ServerIntegrationTests : IDisposable
         QuestSystem.OnTalkNpc(p, "qian_manguan");
         var (compOk, _) = QuestSystem.CompleteQuest(p, "Q1", 0, out _);
         Assert.True(compOk);
-        Assert.Equal("completed", p.Record.Quests.First(q => q.QuestId == "Q1").Status);
+        Assert.Equal(QuestStatus.Completed, p.Record.Quests.First(q => q.QuestId == "Q1").Status);
 
         // GM level 10 locks at tier 0 until transfer 1
         CombatAndAiSystem.ExecuteGmCommand(p, "/lv 10", 0, (_, _, _) => { });
@@ -289,7 +289,7 @@ public class ServerIntegrationTests : IDisposable
         Assert.NotNull(claimed);
         Assert.Null(_repo.ClaimMail(c1.Id, mails[0].Id)); // cannot double claim
 
-        var lb = _repo.GetLeaderboard("level");
+        var lb = _repo.GetLeaderboard(LeaderboardCategory.Level);
         Assert.True(lb.Entries.Count >= 2);
     }
 
@@ -319,13 +319,13 @@ public class ServerIntegrationTests : IDisposable
         var (_, c) = CreateAccountAndChar("u_lock", "铁锁侠客");
         var rec = _repo.LoadCharacterById(c.Id)!;
         var p = new PlayerRuntime { SessionId = "sl", AccountId = rec.Row.AccountId, Record = rec, SendRaw = (_, _) => { }, DisconnectAsync = (_, _) => Task.CompletedTask };
-        var wp = p.Record.Items.First(i => i.EquippedSlot == "weapon");
+        var wp = p.Record.Items.First(i => i.EquippedSlot == ItemCategory.Weapon);
         wp.Locked = true;
         Assert.False(ForgeSystem.EnhanceItem(p, _repo, wp.Uid, null, null, 0).Success);
 
-        var bagWp = new ItemInstance { Uid = Guid.NewGuid().ToString(), ItemId = wp.ItemId, SlotType = "weapon", Quantity = 1, Rarity = "common", Locked = true };
-        var bagUnlocked = new ItemInstance { Uid = Guid.NewGuid().ToString(), ItemId = wp.ItemId, SlotType = "weapon", Quantity = 1, Rarity = "common", Locked = false };
-        var bagEpic = new ItemInstance { Uid = Guid.NewGuid().ToString(), ItemId = wp.ItemId, SlotType = "weapon", Quantity = 1, Rarity = "epic", Locked = false };
+        var bagWp = new ItemInstance { Uid = Guid.NewGuid().ToString(), ItemId = wp.ItemId, SlotType = ItemCategory.Weapon, Quantity = 1, Rarity = ItemRarity.Common, Locked = true };
+        var bagUnlocked = new ItemInstance { Uid = Guid.NewGuid().ToString(), ItemId = wp.ItemId, SlotType = ItemCategory.Weapon, Quantity = 1, Rarity = ItemRarity.Common, Locked = false };
+        var bagEpic = new ItemInstance { Uid = Guid.NewGuid().ToString(), ItemId = wp.ItemId, SlotType = ItemCategory.Weapon, Quantity = 1, Rarity = ItemRarity.Epic, Locked = false };
         p.Record.Items.AddRange([bagWp, bagUnlocked, bagEpic]);
         Assert.False(ShopAndDyeSystem.SellItem(p, _repo, bagWp.Uid, 1).Ok);
         Assert.False(ForgeSystem.SalvageItem(p, _repo, bagWp.Uid).Ok);
@@ -333,7 +333,7 @@ public class ServerIntegrationTests : IDisposable
         Assert.False(StallSystem.AddSlot(p, bagWp.Uid, 100).Ok);
 
         // 4. Batch salvage removes ONLY unlocked common/uncommon non-enhanced non-legendary items
-        var (salOk, _) = ForgeSystem.BatchSalvage(p, _repo, "uncommon", false);
+        var (salOk, _) = ForgeSystem.BatchSalvage(p, _repo, ItemRarity.Uncommon, false);
         Assert.True(salOk);
         Assert.Contains(p.Record.Items, i => i.Uid == bagWp.Uid);
         Assert.Contains(p.Record.Items, i => i.Uid == bagEpic.Uid);

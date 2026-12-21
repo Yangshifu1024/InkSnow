@@ -3,6 +3,7 @@ using InkSnow.Server.Auth;
 using InkSnow.Server.Persistence;
 using InkSnow.Server.World;
 using InkSnow.Shared.Data;
+using InkSnow.Shared.Domain;
 using InkSnow.Shared.Protocol;
 using LiteNetLib;
 
@@ -90,14 +91,14 @@ public sealed class LiteNetGameServer : IDisposable
         var claims = JwtHelper.VerifyToken(hs.Token, _jwtSecret);
         if (claims is null)
         {
-            SendToPeer(peer, PacketEnvelope.Encode(PacketType.Kicked, new SystemNoticePacket { Level = "error", Message = "登录凭证无效" }), DeliveryMethod.ReliableOrdered, 0);
+            SendToPeer(peer, PacketEnvelope.Encode(PacketType.Kicked, new SystemNoticePacket { Level = NoticeLevel.Error, Message = "登录凭证无效" }), DeliveryMethod.ReliableOrdered, 0);
             peer.Disconnect();
             return;
         }
         var rec = _repo.LoadCharacterForAccount(claims.AccountId, hs.CharacterId);
         if (rec is null)
         {
-            SendToPeer(peer, PacketEnvelope.Encode(PacketType.Kicked, new SystemNoticePacket { Level = "error", Message = "角色不存在" }), DeliveryMethod.ReliableOrdered, 0);
+            SendToPeer(peer, PacketEnvelope.Encode(PacketType.Kicked, new SystemNoticePacket { Level = NoticeLevel.Error, Message = "角色不存在" }), DeliveryMethod.ReliableOrdered, 0);
             peer.Disconnect();
             return;
         }
@@ -119,7 +120,7 @@ public sealed class LiteNetGameServer : IDisposable
             },
             DisconnectAsync = async (reason, code) =>
             {
-                SendToPeer(peer, PacketEnvelope.Encode(PacketType.Kicked, new SystemNoticePacket { Level = "error", Message = $"[{code}] {reason}" }), DeliveryMethod.ReliableOrdered, 0);
+                SendToPeer(peer, PacketEnvelope.Encode(PacketType.Kicked, new SystemNoticePacket { Level = NoticeLevel.Error, Message = $"[{code}] {reason}" }), DeliveryMethod.ReliableOrdered, 0);
                 _server.TriggerUpdate();
                 await Task.Delay(60);
                 peer.Disconnect();

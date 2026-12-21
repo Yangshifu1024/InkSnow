@@ -6,21 +6,21 @@ namespace InkSnow.Shared.Domain;
 [MemoryPackable]
 public partial class Affix
 {
-    public string Type { get; set; } = string.Empty; // 如 atk / crit_rate / crit_dmg / hit / hp / def / dodge / move_speed / drop_bonus
+    public AffixType Type { get; set; }
     public double Value { get; set; }
     public bool IsAncient { get; set; } // 是否为高阶古纹词缀
 }
 
-/// <summary>背包或已穿戴的物品实例（EquipSlot 非空表示穿戴中）。</summary>
+/// <summary>背包或已穿戴的物品实例（EquippedSlot 非空表示穿戴中）。</summary>
 [MemoryPackable]
 public partial class ItemInstance
 {
     public string Uid { get; set; } = string.Empty; // 全局唯一实例 ID（数据库主键）
     public string ItemId { get; set; } = string.Empty; // 静态物品模板 ID
-    public string SlotType { get; set; } = string.Empty; // 所属类别或装备部位：weapon/armor/gloves/boots/accessory/cloak/consumable/material
-    public string? EquippedSlot { get; set; } // 当前穿戴槽位；为 null 表示位于背包中
+    public ItemCategory SlotType { get; set; } // 所属类别或装备部位
+    public ItemCategory? EquippedSlot { get; set; } // 当前穿戴槽位；为 null 表示位于背包中
     public int Quantity { get; set; } = 1;
-    public string Rarity { get; set; } = "common"; // 品质：common / uncommon / rare / epic / legendary
+    public ItemRarity Rarity { get; set; } = ItemRarity.Common;
     public int EnhanceLevel { get; set; } // 百炼淬锋等级（0..15，永不碎装）
     public int Blessing { get; set; } // 淬锋失败累加的保底祝福值（满 100 下次必成）
     public List<Affix> Affixes { get; set; } = [];
@@ -120,7 +120,7 @@ public partial class AutoSettings
 public partial class QuestProgressDto
 {
     public string QuestId { get; set; } = string.Empty;
-    public string Status { get; set; } = "available"; // available / active / ready / completed
+    public QuestStatus Status { get; set; } = QuestStatus.Available;
     public Dictionary<string, int> Progress { get; set; } = []; // key 为目标数组下标字符串（"0","1"...）
     public int CompletedCount { get; set; }
 }
@@ -129,7 +129,7 @@ public partial class QuestProgressDto
 [MemoryPackable]
 public partial class ActiveCastDto
 {
-    public string Kind { get; set; } = "recall";
+    public ActiveCastKind Kind { get; set; } = ActiveCastKind.Recall;
     public string Label { get; set; } = string.Empty;
     public long StartedAt { get; set; }
     public long EndsAt { get; set; }
@@ -237,7 +237,7 @@ public partial class StallSummaryDto
 public partial class ChatMessageDto
 {
     public string Id { get; set; } = string.Empty;
-    public string Channel { get; set; } = "world"; // world / party / guild / whisper
+    public ChatChannel Channel { get; set; } = ChatChannel.World;
     public string SenderId { get; set; } = string.Empty;
     public string SenderName { get; set; } = string.Empty;
     public string? RecipientId { get; set; }
@@ -279,7 +279,7 @@ public partial class GuildMemberDto
     public string Sect { get; set; } = "blade";
     public int Level { get; set; }
     public int ParagonLevel { get; set; }
-    public string Rank { get; set; } = "member"; // leader / vice / member
+    public GuildRank Rank { get; set; } = GuildRank.Member;
     public int Contribution { get; set; }
     public bool Online { get; set; }
     public bool CheckedInToday { get; set; }
@@ -330,7 +330,7 @@ public partial class LeaderboardEntryDto
 [MemoryPackable]
 public partial class LeaderboardSnapshotDto
 {
-    public string Category { get; set; } = "level"; // level / faction / enhance
+    public LeaderboardCategory Category { get; set; } = LeaderboardCategory.Level;
     public long UpdatedAt { get; set; } // UTC 毫秒时间戳
     public List<LeaderboardEntryDto> Entries { get; set; } = [];
 }
@@ -341,7 +341,7 @@ public partial class MailAttachmentItem
 {
     public string ItemId { get; set; } = string.Empty;
     public int Quantity { get; set; }
-    public string? Rarity { get; set; }
+    public ItemRarity? Rarity { get; set; }
 }
 
 /// <summary>飞鸽邮件详情。</summary>
@@ -365,7 +365,7 @@ public partial class CombatEventDto
 {
     public string Id { get; set; } = string.Empty;
     public string MapId { get; set; } = string.Empty;
-    public string Kind { get; set; } = string.Empty; // skill / damage / heal / death / levelup
+    public CombatEventKind Kind { get; set; }
     public string SourceId { get; set; } = string.Empty;
     public string? TargetId { get; set; }
     public string? SkillId { get; set; }
@@ -515,7 +515,7 @@ public partial class ZoneMonsterEntityDto
     public float Yaw { get; set; } // 朝向弧度
     public int Hp { get; set; }
     public int MaxHp { get; set; }
-    public string State { get; set; } = "idle"; // idle / chase / return / dead
+    public MonsterState State { get; set; } = MonsterState.Idle;
     public bool IsBoss { get; set; }
     public bool IsAggressive { get; set; } // 新手村强制为 false
     public float Scale { get; set; } = 1.0f;
@@ -526,11 +526,11 @@ public partial class ZoneMonsterEntityDto
 public partial class ZoneLootEntityDto
 {
     public string Id { get; set; } = string.Empty;
-    public string Kind { get; set; } = "item"; // gold / item
+    public LootKind Kind { get; set; } = LootKind.Item;
     public string? ItemId { get; set; }
     public string Label { get; set; } = string.Empty;
     public int Quantity { get; set; } = 1;
-    public string Rarity { get; set; } = "common";
+    public ItemRarity Rarity { get; set; } = ItemRarity.Common;
     public float X { get; set; }
     public float Z { get; set; }
     public string? OwnerCharId { get; set; } // 保护期内的归属角色 ID

@@ -23,7 +23,7 @@ public sealed partial class WorldScene
             if (_pendingSkillCdUntil.TryGetValue(skId, out var pEnd) && pEnd > _nowSec) continue;
             return skId;
         }
-        return cat.SkillOrderBySect.TryGetValue(self.Sect, out var ord) ? ord.FirstOrDefault() : "blade_putong_zhanji";
+        return cat.SkillOrderBySect.TryGetValue(self.Sect, out var ord) ? ord.FirstOrDefault() : SkillIds.DefaultBasicAttack;
     }
 
     public override void _Process(double delta)
@@ -53,8 +53,8 @@ public sealed partial class WorldScene
             {
                 _serverX = serverMe.X;
                 _serverZ = serverMe.Z;
-                // 偏差超过 10m（传送/拉回/卡顿恢复）时直接瞬移对齐，否则交给停步对账平滑纠偏
-                if (!_hasInitPos || IsoProjection.Distance2D(_localX, _localZ, _serverX, _serverZ) > 10.0)
+                // 偏差超过阈值（传送/拉回/卡顿恢复）时直接瞬移对齐，否则交给停步对账平滑纠偏
+                if (!_hasInitPos || IsoProjection.Distance2D(_localX, _localZ, _serverX, _serverZ) > GameConstants.ClientSnapThresholdMeters)
                 {
                     _hasInitPos = true;
                     _localX = _camX = _serverX;
@@ -128,9 +128,9 @@ public sealed partial class WorldScene
         MapRenderer.UpdateNavPath(Waypoints.Count > 0 ? localIso : null, Waypoints, (float)_nowSec);
         UpdateTargetRing();
 
-        // HUD 指标按 ~8Hz（120ms）节流推送，避免高频刷新 UI 文本和小地图罗盘拖慢渲染帧
+        // HUD 指标按 ~8Hz（HudMetricsEmitIntervalSec）节流推送，避免高频刷新 UI 文本和小地图罗盘拖慢渲染帧
         _hudEmitAccum += delta;
-        if (_hudEmitAccum >= 0.12)
+        if (_hudEmitAccum >= GameConstants.HudMetricsEmitIntervalSec)
         {
             _hudEmitAccum = 0;
             OnHudMetrics?.Invoke((float)_localX, (float)_localZ, _measuredFps);
@@ -258,20 +258,20 @@ public sealed partial class WorldScene
             lp.LocalMoving = false;
         }
 
-        // Clear stale NPC target when walking >25m away
+        // Clear stale NPC target when walking >NpcAutoDeselectDistanceMeters away
         if (SelectedTarget is { Kind: "npc" } ns && EntityLayer.Npcs.TryGetValue(ns.Id, out var npcV) &&
-            IsoProjection.Distance2D(_localX, _localZ, npcV.Def.X, npcV.Def.Z) > 25.0)
+            IsoProjection.Distance2D(_localX, _localZ, npcV.Def.X, npcV.Def.Z) > GameConstants.NpcAutoDeselectDistanceMeters)
         {
             SelectedTarget = null;
             OnTargetChanged?.Invoke(null, null);
         }
 
-        // 移动包按 20Hz（50ms）节流上报，但转向显著变化（dot < 0.96）时允许提前到 20ms 立即同步以减少拐弯拖影
+        // 移动包按 20Hz（MoveSendIntervalSec）节流上报，转向显著变化时允许提前到 MoveSendDirChangeMinSec 立即同步以减少拐弯拖影
         if (isMovingLocal)
         {
             float fdx = (float)mdx, fdz = (float)mdz;
-            bool dirChanged = _lastSentMoving && (fdx * _lastSentDx + fdz * _lastSentDz < 0.96f) && (_nowSec - _lastMoveSentSec >= 0.02);
-            if (!_lastSentMoving || dirChanged || (_nowSec - _lastMoveSentSec >= 0.05))
+            bool dirChanged = _lastSentMoving && (fdx * _lastSentDx + fdz * _lastSentDz < GameConstants.MoveSendDirDotThreshold) && (_nowSec - _lastMoveSentSec >= GameConstants.MoveSendDirChangeMinSec);
+            if (!_lastSentMoving || dirChanged || (_nowSec - _lastMoveSentSec >= GameConstants.MoveSendIntervalSec))
             {
                 _lastMoveSentSec = _nowSec;
                 _lastSentMoving = true; _lastSentDx = fdx; _lastSentDz = fdz;

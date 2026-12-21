@@ -196,7 +196,7 @@ public sealed partial class ZoneInstance
                 var targetId = env.DecodePayload<StringIdPacket>()?.Id;
                 var target = targetId is not null ? _manager.FindOnlinePlayerById(targetId) : null;
                 if (target is null) { p.SendNotice("error", "对方已离去"); return; }
-                var eq = target.Record.Items.Where(i => i.EquippedSlot is not null).ToDictionary(i => i.EquippedSlot!, i => i);
+                var eq = target.Record.Items.Where(i => i.EquippedSlot is not null).ToDictionary(i => i.EquippedSlot!.Value.ToWireName(), i => i);
                 p.Send(PacketType.PlayerInspectData, new PlayerInspectDto
                 {
                     CharacterId = target.CharId, Name = target.Name, Sect = target.Record.Row.Sect,
@@ -323,7 +323,7 @@ public sealed partial class ZoneInstance
             }
             case PacketType.RequestLeaderboard:
             {
-                var cat = env.DecodePayload<StringIdPacket>()?.Id ?? "level";
+                var cat = GameEnumExtensions.ParseWireOrDefault(env.DecodePayload<StringIdPacket>()?.Id, LeaderboardCategory.Level);
                 p.Send(PacketType.LeaderboardData, _repo.GetLeaderboard(cat));
                 break;
             }

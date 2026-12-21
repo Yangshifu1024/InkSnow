@@ -148,8 +148,8 @@ public sealed partial class GameHud : Control
         };
         _session.OnCombatEvent += ev =>
         {
-            if (ev.Kind == "skill") AudioManager.Instance?.PlaySfx($"slash_{Random.Shared.Next(3)}.ogg");
-            else if (ev.Kind == "damage")
+            if (ev.Kind == CombatEventKind.Skill) AudioManager.Instance?.PlaySfx($"slash_{Random.Shared.Next(3)}.ogg");
+            else if (ev.Kind == CombatEventKind.Damage)
             {
                 AudioManager.Instance?.PlaySfx(ev.IsCrit ? "crit.ogg" : "hit.ogg");
                 var skName = !string.IsNullOrEmpty(ev.SkillId) && GameDataCatalog.Shared.Skills.TryGetValue(ev.SkillId, out var skDef) ? skDef.Name : "";
@@ -157,13 +157,13 @@ public sealed partial class GameHud : Control
                 if (_combatLogs.Count > 200) _combatLogs.RemoveAt(0);
                 if (_chatTab == "combat") RefreshChat();
             }
-            else if (ev.Kind == "heal")
+            else if (ev.Kind == CombatEventKind.Heal)
             {
                 AudioManager.Instance?.PlaySfx("heal.ogg");
                 _combatLogs.Add($"[疗] 恢复 {ev.Amount} 点气血");
                 if (_chatTab == "combat") RefreshChat();
             }
-            else if (ev.Kind == "levelup") AudioManager.Instance?.PlaySfx("levelup.ogg");
+            else if (ev.Kind == CombatEventKind.Levelup) AudioManager.Instance?.PlaySfx("levelup.ogg");
         };
         _session.OnChatMessage += msg => { _chatHistory.Add(msg); if (_chatHistory.Count > 80) _chatHistory.RemoveAt(0); RefreshChat(); };
     }

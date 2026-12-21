@@ -71,10 +71,10 @@ public sealed partial class ZoneInstance
             }
             case PacketType.TriggerBurst:
             {
-                if (p.IsDead || p.Record.Row.Rage < 100) { p.SendNotice("error", "怒气未满（需 100）"); return true; }
+                if (p.IsDead || p.Record.Row.Rage < GameConstants.MaxRage) { p.SendNotice("error", "怒气未满（需 100）"); return true; }
                 p.Record.Row.Rage = 0;
                 p.IsRageActive = true;
-                p.RageEndsAtMs = nowMs + (long)((15.0 + p.Stats.RageDurationBonusSec) * 1000);
+                p.RageEndsAtMs = nowMs + (long)((GameConstants.RageBaseDurationSec + p.Stats.RageDurationBonusSec) * 1000);
                 p.RecomputeStats(nowMs);
                 p.SelfDirty = true;
                 p.SendNotice("info", "气血沸腾，怒气爆发！");

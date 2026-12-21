@@ -1,6 +1,7 @@
 using Godot;
 using InkSnow.Client.Net;
 using InkSnow.Shared.Data;
+using InkSnow.Shared.Domain;
 using InkSnow.Shared.Protocol;
 
 namespace InkSnow.Client.Ui.Modals;
@@ -44,14 +45,14 @@ public sealed partial class NpcModal : WuxiaModalBase
                 if (!GameDataCatalog.Shared.Quests.TryGetValue(qp.QuestId, out var qd)) continue;
                 var row = new HBoxContainer();
                 row.AddChild(new Label { Text = $"[{qd.Code}] {qd.Title} ({qp.Status})", SizeFlagsHorizontal = SizeFlags.ExpandFill });
-                if (qp.Status == "available")
+                if (qp.Status == QuestStatus.Available)
                 {
                     var acc = new Button { Text = "接取任务" };
                     WuxiaTheme.StylePrimaryButton(acc);
                     acc.Pressed += () => { _session.Send(PacketType.AcceptQuest, new StringIdPacket { Id = qp.QuestId }); _session.Send(PacketType.InteractNpc, new StringIdPacket { Id = dlg.NpcId }); };
                     row.AddChild(acc);
                 }
-                else if (qp.Status == "ready")
+                else if (qp.Status == QuestStatus.Ready)
                 {
                     var comp = new Button { Text = "交付领奖" };
                     WuxiaTheme.StyleGoldButton(comp);

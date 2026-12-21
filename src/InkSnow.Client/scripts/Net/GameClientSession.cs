@@ -229,7 +229,7 @@ public sealed class GameClientSession : IDisposable
                 break;
             case PacketType.SystemNotice:
                 var n = env.DecodePayload<SystemNoticePacket>();
-                if (n is not null) OnNotice?.Invoke(n.Level, n.Message);
+                if (n is not null) OnNotice?.Invoke(n.Level.ToWireName(), n.Message);
                 break;
             case PacketType.ZoneSnapshot:
                 var snap = env.DecodePayload<ZoneSnapshotPacket>();

@@ -36,7 +36,7 @@ public static class ProgressionSystem
                 p.SendNotice("info", $"巅峰突破！当前巅峰 {row.ParagonLevel}，获得 {pgGained} 点星盘点");
                 events.Add(new CombatEventDto
                 {
-                    Id = Guid.NewGuid().ToString("N")[..8], MapId = p.MapId, Kind = "levelup",
+                    Id = Guid.NewGuid().ToString("N")[..8], MapId = p.MapId, Kind = CombatEventKind.Levelup,
                     SourceId = p.CharId, X = (float)p.X, Z = (float)p.Z, Label = $"巅峰 {row.ParagonLevel}",
                 });
             }
@@ -83,7 +83,7 @@ public static class ProgressionSystem
             p.SendNotice("info", $"修为精进！升至 Lv.{row.Level}，当前气功点 {row.QigongPoints}");
             events.Add(new CombatEventDto
             {
-                Id = Guid.NewGuid().ToString("N")[..8], MapId = p.MapId, Kind = "levelup",
+                Id = Guid.NewGuid().ToString("N")[..8], MapId = p.MapId, Kind = CombatEventKind.Levelup,
                 SourceId = p.CharId, X = (float)p.X, Z = (float)p.Z, Label = $"Lv.{row.Level}",
             });
         }
@@ -116,11 +116,10 @@ public static class ProgressionSystem
         var row = p.Record.Row;
         var targetTier = row.JobTier + 1;
         if (targetTier > 5) return (false, "已达五转墨雪大宗师");
-        int[] reqLevels = [0, 10, 20, 40, 60, 80];
-        if (row.Level < reqLevels[targetTier]) return (false, $"需要达到 Lv.{reqLevels[targetTier]} 方可进行 {targetTier} 转");
+        if (row.Level < GameConstants.JobTierRequiredLevels[targetTier]) return (false, $"需要达到 Lv.{GameConstants.JobTierRequiredLevels[targetTier]} 方可进行 {targetTier} 转");
         if (targetTier == 1)
         {
-            if (factionChoice is not ("righteous" or "evil"))
+            if (factionChoice is not (FactionIds.Righteous or FactionIds.Evil))
                 return (false, "一转分宗须选择青云正盟或赤霄豪盟");
             row.Faction = factionChoice;
         }

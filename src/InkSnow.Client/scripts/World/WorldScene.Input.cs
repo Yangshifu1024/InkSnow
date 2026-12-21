@@ -164,7 +164,7 @@ public sealed partial class WorldScene
                     _pendingWaypointId = null;
                     _autoAttackTarget = null;
                     var self = _session.Self.Value;
-                    var basicId = self is not null && GameDataCatalog.Shared.SkillOrderBySect.TryGetValue(self.Sect, out var o) ? o[0] : "blade_putong_zhanji";
+                    var basicId = self is not null && GameDataCatalog.Shared.SkillOrderBySect.TryGetValue(self.Sect, out var o) ? o[0] : SkillIds.DefaultBasicAttack;
                     double range = GameDataCatalog.Shared.Skills.TryGetValue(basicId, out var bsk) ? bsk.Range : 3.2;
                     _pursueRequest = new PursueRequest("player", hit.Id, basicId, range);
                     break;
@@ -191,10 +191,10 @@ public sealed partial class WorldScene
         }
         else if (@event is InputEventMouseMotion)
         {
-            // 右键长按按 110ms 节流重算 A* 路径，既保持丝滑跟手又避免每帧重算寻路造成抖动
+            // 右键长按按节流间隔重算 A* 路径，既保持丝滑跟手又避免每帧重算寻路造成抖动
             if (_isRightGroundHeld)
             {
-                if (_nowSec - _lastHoldPickSec >= 0.11)
+                if (_nowSec - _lastHoldPickSec >= GameConstants.RightHoldRepathIntervalSec)
                 {
                     _lastHoldPickSec = _nowSec;
                     var iso = GetGlobalMousePosition();

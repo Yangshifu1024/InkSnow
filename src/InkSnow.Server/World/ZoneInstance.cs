@@ -180,8 +180,8 @@ public sealed partial class ZoneInstance : IAsyncDisposable
 
             if (p.HasPendingMove && !p.IsDead && p.Stall is null)
             {
-                // 超过 180ms 未收到移动续帧即停步，防止客户端断流/丢包时角色在服务端持续滑行
-                if (nowMs - p.MoveUpdatedAtMs > 180)
+                // 超过 MoveInputTimeoutMs 未收到移动续帧即停步，防止客户端断流/丢包时角色在服务端持续滑行
+                if (nowMs - p.MoveUpdatedAtMs > GameConstants.MoveInputTimeoutMs)
                 {
                     p.HasPendingMove = false;
                 }
@@ -196,13 +196,13 @@ public sealed partial class ZoneInstance : IAsyncDisposable
             }
 
             // Out-of-combat / meditation regen
-            if (!p.IsDead && nowMs - p.LastRegenAtMs >= 1000)
+            if (!p.IsDead && nowMs - p.LastRegenAtMs >= GameConstants.RegenIntervalMs)
             {
                 p.LastRegenAtMs = nowMs;
                 bool outOfCombat = nowMs >= p.CombatEndsAtMs;
                 if (outOfCombat || p.IsMeditating)
                 {
-                    double rate = p.IsMeditating ? 0.08 : 0.03;
+                    double rate = p.IsMeditating ? GameConstants.MeditateRegenRate : GameConstants.OutOfCombatRegenRate;
                     int hpGain = (int)System.Math.Max(1, p.Stats.MaxHp * rate);
                     int mpGain = (int)System.Math.Max(1, p.Stats.MaxMp * rate);
                     if (p.Record.Row.Hp < p.Stats.MaxHp || p.Record.Row.Mp < p.Stats.MaxMp)
@@ -233,12 +233,12 @@ public sealed partial class ZoneInstance : IAsyncDisposable
 
         if (events.Count > 0) BroadcastCombatEvents(events);
 
-        // 定时存盘摊销至每 5 tick 最多写 1 名玩家，避免百人同图同时落库阻塞 20Hz 模拟主循环
-        if (_tickCount % 5 == 0)
+        // 定时存盘摊销至每 AutoSaveTickStride tick 最多写 1 名玩家，避免百人同图同时落库阻塞 20Hz 模拟主循环
+        if (_tickCount % GameConstants.AutoSaveTickStride == 0)
         {
             foreach (var p in _players.Values)
             {
-                if (nowMs - p.LastSaveAtMs >= 30_000)
+                if (nowMs - p.LastSaveAtMs >= GameConstants.AutoSaveIntervalMs)
                 {
                     p.LastSaveAtMs = nowMs;
                     _repo.SaveCharacterFull(p.Record);

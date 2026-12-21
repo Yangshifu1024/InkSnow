@@ -308,18 +308,18 @@ public sealed partial class GameHud
 
         // Quest tracker
         foreach (var c in _questTracker.GetChildren()) c.QueueFree();
-        var activeQ = s.Quests.Where(q => q.Status is "active" or "ready").Take(3).ToList();
+        var activeQ = s.Quests.Where(q => q.Status is QuestStatus.Active or QuestStatus.Ready).Take(3).ToList();
         _questCard.Visible = activeQ.Count > 0;
         foreach (var qp in activeQ)
         {
             if (!GameDataCatalog.Shared.Quests.TryGetValue(qp.QuestId, out var qd)) continue;
             var btn = new Button
             {
-                Text = $"[{qd.Code}] {qd.Title}{(qp.Status == "ready" ? "（可交）" : "")}",
+                Text = $"[{qd.Code}] {qd.Title}{(qp.Status == QuestStatus.Ready ? "（可交）" : "")}",
                 Alignment = HorizontalAlignment.Left,
             };
             btn.AddThemeFontSizeOverride("font_size", 11);
-            btn.Pressed += () => _world.NavigateToNpc(qp.Status == "ready" ? qd.TurnInNpcId : qd.GiverNpcId);
+            btn.Pressed += () => _world.NavigateToNpc(qp.Status == QuestStatus.Ready ? qd.TurnInNpcId : qd.GiverNpcId);
             _questTracker.AddChild(btn);
         }
 
@@ -335,10 +335,10 @@ public sealed partial class GameHud
         // Row 2: Z 打坐 / X 回城 / C 蓝药 / V 红药 | Q 轻功 / E 拾取
         foreach (var c in _utilRow.GetChildren()) c.QueueFree();
         AddUtilButton("Z", "打坐", () => _session.Send(PacketType.ToggleMeditate, new BoolTogglePacket { Enabled = !s.IsMeditating }), s.IsMeditating);
-        AddUtilButton("X", "回城", () => { _world.CancelMovementForRecall(); _session.SendEmpty(PacketType.StartRecall); }, s.ActiveCast?.Kind == "recall");
+        AddUtilButton("X", "回城", () => { _world.CancelMovementForRecall(); _session.SendEmpty(PacketType.StartRecall); }, s.ActiveCast?.Kind == ActiveCastKind.Recall);
 
-        var mpId = !string.IsNullOrEmpty(s.Hotbar.MpPotionItemId) ? s.Hotbar.MpPotionItemId! : "mp_potion_small";
-        var hpId = !string.IsNullOrEmpty(s.Hotbar.HpPotionItemId) ? s.Hotbar.HpPotionItemId! : "hp_potion_small";
+        var mpId = !string.IsNullOrEmpty(s.Hotbar.MpPotionItemId) ? s.Hotbar.MpPotionItemId! : ItemIds.MpPotionSmall;
+        var hpId = !string.IsNullOrEmpty(s.Hotbar.HpPotionItemId) ? s.Hotbar.HpPotionItemId! : ItemIds.HpPotionSmall;
         int mpCnt = s.Inventory.Where(x => x.ItemId == mpId).Sum(x => x.Quantity);
         int hpCnt = s.Inventory.Where(x => x.ItemId == hpId).Sum(x => x.Quantity);
         AddPotionSlot("C", mpId, mpCnt, Color.FromHtml("#9de1f5"), () => UsePotionById(mpId));

@@ -15,7 +15,7 @@ public sealed partial class ZoneInstance
             {
                 var uid = env.DecodePayload<StringIdPacket>()?.Id;
                 var it = p.Record.Items.FirstOrDefault(i => i.Uid == uid && i.EquippedSlot is null);
-                if (it is null || !GameDataCatalog.Shared.Items.TryGetValue(it.ItemId, out var tpl) || !InventoryHelper.IsEquipmentCategory(tpl.Category)) return true;
+                if (it is null || !GameDataCatalog.Shared.Items.TryGetValue(it.ItemId, out var tpl) || !tpl.Category.IsEquipment()) return true;
                 if (p.Record.Row.Level < tpl.LevelReq) { p.SendNotice("error", $"需要 Lv.{tpl.LevelReq} 方可穿戴"); return true; }
                 var cur = p.Record.Items.FirstOrDefault(i => i.EquippedSlot == tpl.Category);
                 if (cur is not null) cur.EquippedSlot = null;
@@ -27,7 +27,8 @@ public sealed partial class ZoneInstance
             }
             case PacketType.UnequipItem:
             {
-                var slot = env.DecodePayload<StringIdPacket>()?.Id;
+                var slot = GameEnumExtensions.TryParseWire<ItemCategory>(env.DecodePayload<StringIdPacket>()?.Id, out var cat) ? cat : (ItemCategory?)null;
+                if (slot is null) return true;
                 var cur = p.Record.Items.FirstOrDefault(i => i.EquippedSlot == slot);
                 if (cur is null) return true;
                 if (InventoryHelper.UsedBagSlots(p.Record.Items) >= GameConstants.MaxInventorySlots) { p.SendNotice("error", "背包已满"); return true; }
@@ -84,9 +85,9 @@ public sealed partial class ZoneInstance
             {
                 var co = env.DecodePayload<CosmeticOverridePacket>();
                 if (co is null) return true;
-                if (co.Slot == "weapon") p.Record.CosmeticOverrides.WeaponVisualId = co.VisualId;
-                else if (co.Slot == "cloak") p.Record.CosmeticOverrides.CloakVisualId = co.VisualId;
-                else if (co.Slot == "character") p.Record.CosmeticOverrides.CharacterModelKey = co.VisualId;
+                if (co.Slot == CosmeticKeys.SlotWeapon) p.Record.CosmeticOverrides.WeaponVisualId = co.VisualId;
+                else if (co.Slot == CosmeticKeys.SlotCloak) p.Record.CosmeticOverrides.CloakVisualId = co.VisualId;
+                else if (co.Slot == CosmeticKeys.SlotCharacter) p.Record.CosmeticOverrides.CharacterModelKey = co.VisualId;
                 p.SelfDirty = true;
                 _repo.SaveCharacterFull(p.Record);
                 return true;
@@ -169,9 +170,9 @@ public sealed partial class ZoneInstance
                 if (req is null) return true;
                 var amt = System.Math.Clamp(req.Amount, 1, p.Record.Row.ParagonPoints);
                 if (amt <= 0 || p.Record.Row.ParagonPoints < amt) return true;
-                if (req.Key == "vitality") p.Record.Paragon.Vitality += amt;
-                else if (req.Key == "might") p.Record.Paragon.Might += amt;
-                else if (req.Key == "fortune") p.Record.Paragon.Fortune += amt;
+                if (req.Key == ParagonStatKeys.Vitality) p.Record.Paragon.Vitality += amt;
+                else if (req.Key == ParagonStatKeys.Might) p.Record.Paragon.Might += amt;
+                else if (req.Key == ParagonStatKeys.Fortune) p.Record.Paragon.Fortune += amt;
                 else return true;
                 p.Record.Row.ParagonPoints -= amt;
                 p.RecomputeStats(nowMs);

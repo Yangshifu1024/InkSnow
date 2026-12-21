@@ -108,15 +108,15 @@ public static partial class CombatAndAiSystem
             {
                 var heal = (int)System.Math.Round(attacker.Stats.MaxHp * skill.HealSelfPct.Value / 100.0);
                 attacker.Record.Row.Hp = System.Math.Min(attacker.Stats.MaxHp, attacker.Record.Row.Hp + heal);
-                events.Add(new CombatEventDto { Id = Guid.NewGuid().ToString("N")[..8], MapId = attacker.MapId, Kind = "heal", SourceId = attacker.CharId, TargetId = attacker.CharId, SkillId = skillId, X = (float)attacker.X, Z = (float)attacker.Z, Amount = heal });
+                events.Add(new CombatEventDto { Id = Guid.NewGuid().ToString("N")[..8], MapId = attacker.MapId, Kind = CombatEventKind.Heal, SourceId = attacker.CharId, TargetId = attacker.CharId, SkillId = skillId, X = (float)attacker.X, Z = (float)attacker.Z, Amount = heal });
             }
             if (skill.ShieldMaxHpPct is > 0)
             {
                 var shield = (int)System.Math.Round(attacker.Stats.MaxHp * skill.ShieldMaxHpPct.Value / 100.0);
                 attacker.ShieldHp = System.Math.Max(attacker.ShieldHp, shield);
-                attacker.ShieldEndsAtMs = nowMs + 8_000;
+                attacker.ShieldEndsAtMs = nowMs + GameConstants.ShieldDurationMs;
             }
-            if (skillId == "blade_zhenyue_zhanhou") attacker.BattleShoutEndsAtMs = nowMs + 10_000;
+            if (skillId == SkillIds.BladeBattleShout) attacker.BattleShoutEndsAtMs = nowMs + GameConstants.BattleShoutDurationMs;
         }
         if (skill.GuaranteedCritSec is > 0) attacker.GuaranteedCritEndsAtMs = nowMs + (long)(skill.GuaranteedCritSec.Value * 1000);
         if (skill.DodgeCounterSec is > 0) attacker.DodgeCounterEndsAtMs = nowMs + (long)(skill.DodgeCounterSec.Value * 1000);
@@ -124,7 +124,7 @@ public static partial class CombatAndAiSystem
         // Emit skill visual event
         events.Add(new CombatEventDto
         {
-            Id = Guid.NewGuid().ToString("N")[..8], MapId = attacker.MapId, Kind = "skill",
+            Id = Guid.NewGuid().ToString("N")[..8], MapId = attacker.MapId, Kind = CombatEventKind.Skill,
             SourceId = attacker.CharId, TargetId = targetId, SkillId = skillId,
             Sect = attacker.Record.Row.Sect, Faction = attacker.Record.Row.Faction,
             X = (float)attacker.X, Z = (float)attacker.Z,
@@ -151,7 +151,7 @@ public static partial class CombatAndAiSystem
             ApplyDamageToPlayer(victim, dmg.Damage, nowMs);
             events.Add(new CombatEventDto
             {
-                Id = Guid.NewGuid().ToString("N")[..8], MapId = attacker.MapId, Kind = "damage",
+                Id = Guid.NewGuid().ToString("N")[..8], MapId = attacker.MapId, Kind = CombatEventKind.Damage,
                 SourceId = attacker.CharId, TargetId = victim.CharId, SkillId = skillId,
                 X = (float)victim.X, Z = (float)victim.Z, Amount = dmg.Damage, IsCrit = dmg.IsCrit, IsMiss = dmg.IsMiss,
             });
@@ -202,7 +202,7 @@ public static partial class CombatAndAiSystem
                 {
                     m.Hp = System.Math.Max(0, m.Hp - dmg.Damage);
                     m.DamageByChar[attacker.CharId] = m.DamageByChar.GetValueOrDefault(attacker.CharId) + dmg.Damage;
-                    attacker.Record.Row.Rage = System.Math.Min(100, attacker.Record.Row.Rage + (int)System.Math.Round(6 * attacker.Stats.RageGainMult));
+                    attacker.Record.Row.Rage = System.Math.Min(GameConstants.MaxRage, attacker.Record.Row.Rage + (int)System.Math.Round(6 * attacker.Stats.RageGainMult));
                     if (attacker.Stats.LifestealPct > 0)
                     {
                         attacker.Record.Row.Hp = System.Math.Min(attacker.Stats.MaxHp, attacker.Record.Row.Hp + (int)System.Math.Max(1, System.Math.Round(dmg.Damage * attacker.Stats.LifestealPct)));
@@ -210,7 +210,7 @@ public static partial class CombatAndAiSystem
                 }
                 events.Add(new CombatEventDto
                 {
-                    Id = Guid.NewGuid().ToString("N")[..8], MapId = attacker.MapId, Kind = "damage",
+                    Id = Guid.NewGuid().ToString("N")[..8], MapId = attacker.MapId, Kind = CombatEventKind.Damage,
                     SourceId = attacker.CharId, TargetId = m.Id, SkillId = skillId,
                     X = (float)m.X, Z = (float)m.Z, Amount = dmg.Damage, IsCrit = dmg.IsCrit, IsMiss = dmg.IsMiss,
                 });
@@ -238,7 +238,7 @@ public static partial class CombatAndAiSystem
         m.RespawnAtMs = nowMs + (long)(System.Math.Max(4, m.Template.RespawnSec) * 1000);
         events.Add(new CombatEventDto
         {
-            Id = Guid.NewGuid().ToString("N")[..8], MapId = m.MapId, Kind = "death",
+            Id = Guid.NewGuid().ToString("N")[..8], MapId = m.MapId, Kind = CombatEventKind.Death,
             SourceId = killer.CharId, TargetId = m.Id, X = (float)m.X, Z = (float)m.Z, Label = m.Template.Name,
         });
 
@@ -280,11 +280,11 @@ public static partial class CombatAndAiSystem
             var gLoot = new LootRuntime
             {
                 Id = $"l_{Guid.NewGuid():N}"[..12],
-                Kind = "gold",
+                Kind = LootKind.Gold,
                 GoldAmount = goldFinal,
                 Label = $"{goldFinal} 碎银",
                 Quantity = (int)goldFinal,
-                Rarity = "uncommon",
+                Rarity = ItemRarity.Uncommon,
                 X = m.X + (rng.NextDouble() - 0.5) * 2.2,
                 Z = m.Z + (rng.NextDouble() - 0.5) * 2.2,
                 OwnerCharId = killer.CharId,
@@ -308,8 +308,8 @@ public static partial class CombatAndAiSystem
             var qty = rng.Next(drop.MinQty ?? 1, System.Math.Max(drop.MinQty ?? 1, drop.MaxQty ?? 1) + 1);
             var rarity = drop.RarityRoll switch
             {
-                "epic_or_legendary" => rng.NextDouble() < 0.3 ? "legendary" : "epic",
-                "rare_or_epic" => rng.NextDouble() < 0.35 ? "epic" : "rare",
+                "epic_or_legendary" => rng.NextDouble() < 0.3 ? ItemRarity.Legendary : ItemRarity.Epic,
+                "rare_or_epic" => rng.NextDouble() < 0.35 ? ItemRarity.Epic : ItemRarity.Rare,
                 _ => tpl.Rarity,
             };
             var owner = killer.CharId;
@@ -322,7 +322,7 @@ public static partial class CombatAndAiSystem
             var iLoot = new LootRuntime
             {
                 Id = $"l_{Guid.NewGuid():N}"[..12],
-                Kind = "item",
+                Kind = LootKind.Item,
                 ItemId = pickedId,
                 Label = GameDataCatalog.Shared.GetItemDisplayName(pickedId, killer.Record.Row.Faction),
                 Quantity = qty,

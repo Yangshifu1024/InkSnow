@@ -190,7 +190,7 @@ public static partial class GameFormulas
     public static long ComputeDeathExpPenalty(int level)
     {
         if (level >= GameConstants.MaxLevel) return 0;
-        return (long)System.Math.Floor(ExpToNextLevel(level) * 0.01);
+        return (long)System.Math.Floor(ExpToNextLevel(level) * GameConstants.DeathExpPenaltyRate);
     }
 
     /// <summary>
@@ -217,7 +217,7 @@ public static partial class GameFormulas
             return (false, "当前区域禁止切磋交手");
         if (MapCollision.IsInsideSafeZone(mapId, ax, az) || MapCollision.IsInsideSafeZone(mapId, bx, bz))
             return (false, "安全区内禁止交手");
-        if (aJobTier < 1 || bJobTier < 1 || aFaction == "none" || bFaction == "none")
+        if (aJobTier < 1 || bJobTier < 1 || aFaction == FactionIds.None || bFaction == FactionIds.None)
             return (false, "双方须完成一转分宗后方可交手");
         if (aFaction == bFaction)
             return (false, "同盟侠客不可互相攻击");
@@ -248,20 +248,20 @@ public static partial class GameFormulas
         double? extraCritPct = null,
         double extraDamageMult = 1.0,
         double hitChanceBonus = 0,
-        double minHitChance = 0.72,
+        double minHitChance = GameConstants.DefaultMinHitChance,
         double finalDamageMult = 1.0,
         Random? rng = null)
     {
         rng ??= Random.Shared;
-        var hitChance = System.Math.Clamp(0.92 + (attacker.Hit - targetDodge) * 0.002 + hitChanceBonus, minHitChance, 0.99);
+        var hitChance = System.Math.Clamp(GameConstants.BaseHitChance + (attacker.Hit - targetDodge) * 0.002 + hitChanceBonus, minHitChance, GameConstants.MaxHitChance);
         if (rng.NextDouble() > hitChance) return new DamageResult(0, false, true, false);
 
         var rawRoll = attacker.AtkMin + rng.NextDouble() * System.Math.Max(0, attacker.AtkMax - attacker.AtkMin);
         var penChance = System.Math.Min(1.0, attacker.ArmorPenChance + (skill?.ExtraArmorPenPct ?? 0) / 100.0);
         var armorPenTriggered = forceArmorPen || rng.NextDouble() < penChance;
-        var effectiveDef = armorPenTriggered ? 0 : targetDef * 0.55;
+        var effectiveDef = armorPenTriggered ? 0 : targetDef * GameConstants.ArmorDefenseFactor;
 
-        var isBasic = skill is null || skill.Hotkey == "A" || skill.Id == "blade_putong_zhanji";
+        var isBasic = skill is null || skill.Hotkey == "A" || skill.Id == SkillIds.DefaultBasicAttack;
         var mult = skill is not null ? skill.Multiplier * (isBasic ? 1.0 : 1.0 + attacker.SkillDamageBonus) : 1.0;
 
         var baseDmg = System.Math.Max(2.0, (rawRoll - effectiveDef) * mult);
@@ -272,7 +272,7 @@ public static partial class GameFormulas
         var isCrit = forceCrit || rng.NextDouble() < critChance;
         if (isCrit) baseDmg *= attacker.CritDamage;
 
-        if (targetDamageReduction > 0) baseDmg *= 1.0 - System.Math.Min(0.75, targetDamageReduction);
+        if (targetDamageReduction > 0) baseDmg *= 1.0 - System.Math.Min(GameConstants.MaxDamageReduction, targetDamageReduction);
         if (isPvp) baseDmg *= GameConstants.PvpDamageMult;
         if (finalDamageMult != 1.0) baseDmg *= finalDamageMult;
 

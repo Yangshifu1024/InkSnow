@@ -137,7 +137,7 @@ public sealed class IsoEntityLayer
             bool hasReady = false, hasAvail = false;
             foreach (var q in quests)
             {
-                if (q.Status == "ready" && cat.Quests.TryGetValue(q.QuestId, out var qd) && qd.TurnInNpcId == nv.Def.Id)
+                if (q.Status == QuestStatus.Ready && cat.Quests.TryGetValue(q.QuestId, out var qd) && qd.TurnInNpcId == nv.Def.Id)
                     hasReady = true;
             }
             if (!hasReady)
@@ -221,7 +221,7 @@ public sealed class IsoEntityLayer
             }
             vis.TargetX = dto.X; vis.TargetZ = dto.Z;
             vis.Yaw = dto.Yaw; vis.Hp = dto.Hp; vis.MaxHp = dto.MaxHp;
-            vis.State = dto.State;
+            vis.State = dto.State.ToWireName();
             vis.HpFill.Size = new Vector2(42f * Math.Clamp(dto.Hp / (float)Math.Max(1, dto.MaxHp), 0f, 1f), 4f);
         }
         foreach (var id in Monsters.Keys.Where(k => !seenM.Contains(k)).ToList())
@@ -300,14 +300,14 @@ public sealed class IsoEntityLayer
             HpFill = hpFill,
             X = dto.X, Z = dto.Z, TargetX = dto.X, TargetZ = dto.Z, Yaw = dto.Yaw,
             Scale = dto.Scale, Hp = dto.Hp, MaxHp = dto.MaxHp,
-            IsBoss = dto.IsBoss, IsAggressive = dto.IsAggressive, State = dto.State,
+            IsBoss = dto.IsBoss, IsAggressive = dto.IsAggressive, State = dto.State.ToWireName(),
         };
     }
 
     private LootVisual CreateLootVisual(ZoneLootEntityDto dto)
     {
         var root = new Node2D { Name = dto.Id, Position = IsoMapRenderer.ToIso(dto.X, dto.Z) };
-        var rColor = WuxiaTheme.RarityLightColor(dto.Rarity);
+        var rColor = WuxiaTheme.RarityLightColor(dto.Rarity.ToWireName());
         var beam = new Polygon2D
         {
             Polygon = [new Vector2(-4, 0), new Vector2(4, 0), new Vector2(10, -48), new Vector2(-10, -48)],
@@ -323,7 +323,7 @@ public sealed class IsoEntityLayer
         root.AddChild(iconNode);
         root.AddChild(MakeWorldLabel(dto.Label, rColor, new Vector2(-60, -36), 120));
         _sortableLayer.AddChild(root);
-        return new LootVisual { Id = dto.Id, Root = root, IconNode = iconNode, X = dto.X, Z = dto.Z, Rarity = dto.Rarity, Label = dto.Label };
+        return new LootVisual { Id = dto.Id, Root = root, IconNode = iconNode, X = dto.X, Z = dto.Z, Rarity = dto.Rarity.ToWireName(), Label = dto.Label };
     }
 
     public static float ComputeBridgeArchLiftPx(double wx, double wz, IReadOnlyList<(double X, double Z, double W, double D)>? bridges, float maxLiftPx = 22f)

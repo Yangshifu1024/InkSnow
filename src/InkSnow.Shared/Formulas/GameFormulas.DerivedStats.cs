@@ -45,12 +45,13 @@ public static partial class GameFormulas
         double hit = System.Math.Round(sectCfg.BaseHit + (l - 1) * sectCfg.HitPerLv, 2);
         double dodge = System.Math.Round(sectCfg.BaseDodge + (l - 1) * sectCfg.DodgePerLv, 2);
         double critRate = sectCfg.BaseCritPct;
-        double critDamage = 1.65;
+        double critDamage = GameConstants.BaseCritDamageMult;
         double moveSpeedBonusPct = 0;
         double damageReduction = 0;
         double dropBonusPct = 0;
         double goldBonusPct = 0;
 
+        // 1. 武器/防具属性与词缀
         ApplyEquipmentStats(
             cat, enhItems,
             ref maxHp, ref maxMp, ref atkMin, ref atkMax, ref def, ref hit, ref dodge,
@@ -93,22 +94,22 @@ public static partial class GameFormulas
 
         if (isRageActive)
         {
-            var extraRageAtk = sect == "blade" ? Qg("bl_sihai_zhenyue") * 0.006 : sect == "spear" ? Qg("sp_lingtian") * 0.008 : 0;
-            var rageBonus = 0.25 + extraRageAtk;
+            var extraRageAtk = sect == SectIds.Blade ? Qg("bl_sihai_zhenyue") * 0.006 : sect == SectIds.Spear ? Qg("sp_lingtian") * 0.008 : 0;
+            var rageBonus = GameConstants.RageStatBonusPct + extraRageAtk;
             atkMin = System.Math.Round(atkMin * (1 + rageBonus));
             atkMax = System.Math.Round(atkMax * (1 + rageBonus));
-            def = System.Math.Round(def * 1.25);
-            if (sect == "sword") { dodge += 15; cooldownReduction += 0.2; }
-            else if (sect == "spear") { critRate += Qg("sp_mori") * 0.7; comboChance = System.Math.Min(0.95, comboChance + Qg("sp_mori") * 0.007); }
-            else if (sect == "bow") { critRate += 15; }
-            else if (sect == "twinblade") { critDamage += 0.25; dodge += 15; }
-            if (enhItems.Any(x => x.LegendaryAffixId == "xuezhan_bafang"))
+            def = System.Math.Round(def * (1 + GameConstants.RageStatBonusPct));
+            if (sect == SectIds.Sword) { dodge += 15; cooldownReduction += 0.2; }
+            else if (sect == SectIds.Spear) { critRate += Qg("sp_mori") * 0.7; comboChance = System.Math.Min(0.95, comboChance + Qg("sp_mori") * 0.007); }
+            else if (sect == SectIds.Bow) { critRate += 15; }
+            else if (sect == SectIds.Twinblade) { critDamage += 0.25; dodge += 15; }
+            if (enhItems.Any(x => x.LegendaryAffixId == LegendaryAffixIds.XuezhanBafang))
                 reflectChance = System.Math.Min(0.95, reflectChance + 0.15);
         }
 
-        if (hasBattleShoutBuff) damageReduction += 0.2;
-        cooldownReduction = System.Math.Min(0.4, cooldownReduction);
-        damageReduction = System.Math.Min(0.75, damageReduction);
+        if (hasBattleShoutBuff) damageReduction += GameConstants.BattleShoutDamageReduction;
+        cooldownReduction = System.Math.Min(GameConstants.MaxCooldownReduction, cooldownReduction);
+        damageReduction = System.Math.Min(GameConstants.MaxDamageReduction, damageReduction);
 
         return new DerivedStats
         {
@@ -147,14 +148,14 @@ public static partial class GameFormulas
         double aoeRadiusBonus = 0;
         foreach (var inst in enhItems)
         {
-            if (inst.LegendaryAffixId is "daohun_rusheng" or "jianyi_tongxuan" or "qiangwang_gaishi"
-                or "xinglin_shengxin" or "jianshen_guiwei" or "anying_zongshi")
+            if (inst.LegendaryAffixId is LegendaryAffixIds.DaohunRusheng or LegendaryAffixIds.JianyiTongxuan or LegendaryAffixIds.QiangwangGaishi
+                or LegendaryAffixIds.XinglinShengxin or LegendaryAffixIds.JianshenGuiwei or LegendaryAffixIds.AnyingZongshi)
             {
                 extraQigongLevels = System.Math.Max(extraQigongLevels, 2);
             }
-            if (inst.LegendaryAffixId == "kuanglan_juanxue")
+            if (inst.LegendaryAffixId == LegendaryAffixIds.KuanglanJuanxue)
                 aoeRadiusBonus = System.Math.Max(aoeRadiusBonus, 1.5);
-            else if (inst.LegendaryAffixId is "chunfeng_shili" or "xingluo_wujin")
+            else if (inst.LegendaryAffixId is LegendaryAffixIds.ChunfengShili or LegendaryAffixIds.XingluoWujin)
                 aoeRadiusBonus = System.Math.Max(aoeRadiusBonus, 2.0);
         }
         return (extraQigongLevels, aoeRadiusBonus);
@@ -181,10 +182,10 @@ public static partial class GameFormulas
         {
             if (!cat.Items.TryGetValue(inst.ItemId, out var tpl)) continue;
             var enh = tpl.Enhanceable ? System.Math.Clamp(inst.EnhanceLevel, 0, GameConstants.MaxEnhanceLevel) : 0;
-            var scaleAtkDef = 1.0 + 0.12 * enh;
-            var scaleHpMp = 1.0 + 0.08 * enh;
+            var scaleAtkDef = 1.0 + GameConstants.EnhanceAtkDefScalePerLevel * enh;
+            var scaleHpMp = 1.0 + GameConstants.EnhanceHpMpScalePerLevel * enh;
 
-            if (tpl.Category == "weapon")
+            if (tpl.Category == ItemCategory.Weapon)
             {
                 atkMin += System.Math.Round((tpl.AtkMin ?? 0) * scaleAtkDef) + 2 * enh;
                 atkMax += System.Math.Round((tpl.AtkMax ?? 0) * scaleAtkDef) + 3 * enh;
@@ -218,15 +219,15 @@ public static partial class GameFormulas
             {
                 switch (affix.Type)
                 {
-                    case "atk": atkMin += System.Math.Round(affix.Value * 0.8); atkMax += System.Math.Round(affix.Value); break;
-                    case "crit_rate": critRate += affix.Value; break;
-                    case "crit_dmg": critDamage += affix.Value / 100.0; break;
-                    case "hit": hit += affix.Value; break;
-                    case "hp": maxHp += affix.Value; break;
-                    case "def": def += affix.Value; break;
-                    case "dodge": dodge += affix.Value; break;
-                    case "move_speed": moveSpeedBonusPct += affix.Value; break;
-                    case "drop_bonus": dropBonusPct += affix.Value; goldBonusPct += affix.Value; break;
+                    case AffixType.Atk: atkMin += System.Math.Round(affix.Value * 0.8); atkMax += System.Math.Round(affix.Value); break;
+                    case AffixType.CritRate: critRate += affix.Value; break;
+                    case AffixType.CritDmg: critDamage += affix.Value / 100.0; break;
+                    case AffixType.Hit: hit += affix.Value; break;
+                    case AffixType.Hp: maxHp += affix.Value; break;
+                    case AffixType.Def: def += affix.Value; break;
+                    case AffixType.Dodge: dodge += affix.Value; break;
+                    case AffixType.MoveSpeed: moveSpeedBonusPct += affix.Value; break;
+                    case AffixType.DropBonus: dropBonusPct += affix.Value; goldBonusPct += affix.Value; break;
                 }
             }
         }

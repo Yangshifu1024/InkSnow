@@ -62,7 +62,7 @@ public sealed class PlayerRuntime
 
     public void Send<T>(PacketType type, T payload) => SendRaw(type, PacketEnvelope.Encode(type, payload));
     public void SendNotice(string level, string message) =>
-        Send(PacketType.SystemNotice, new SystemNoticePacket { Level = level, Message = message });
+        Send(PacketType.SystemNotice, new SystemNoticePacket { Level = GameEnumExtensions.ParseWireOrDefault(level, NoticeLevel.Info), Message = message });
 
     public void RecomputeStats(long nowMs, bool clampHpMp = true)
     {
@@ -86,8 +86,8 @@ public sealed class PlayerRuntime
 
     public ZonePlayerEntityDto ToZoneEntity()
     {
-        var wp = Record.Items.FirstOrDefault(i => i.EquippedSlot == "weapon");
-        var clk = Record.Items.FirstOrDefault(i => i.EquippedSlot == "cloak");
+        var wp = Record.Items.FirstOrDefault(i => i.EquippedSlot == ItemCategory.Weapon);
+        var clk = Record.Items.FirstOrDefault(i => i.EquippedSlot == ItemCategory.Cloak);
         var wpVisual = Record.CosmeticOverrides.WeaponVisualId ?? wp?.ItemId;
         var clkVisual = Record.CosmeticOverrides.CloakVisualId ?? clk?.ItemId;
         return new ZonePlayerEntityDto
@@ -134,7 +134,7 @@ public sealed class PlayerRuntime
         var inv = new List<ItemInstance>();
         foreach (var it in Record.Items)
         {
-            if (it.EquippedSlot is not null) equipped[it.EquippedSlot] = it;
+            if (it.EquippedSlot is not null) equipped[it.EquippedSlot.Value.ToWireName()] = it;
             else inv.Add(it);
         }
 
@@ -172,7 +172,7 @@ public sealed class PlayerRuntime
             IsMeditating = IsMeditating,
             IsDancing = IsDancing,
             ActiveCast = RecallEndsAtMs > nowMs
-                ? new ActiveCastDto { Kind = "recall", Label = "回城调息", StartedAt = RecallStartedAtMs, EndsAt = RecallEndsAtMs }
+                ? new ActiveCastDto { Kind = ActiveCastKind.Recall, Label = "回城调息", StartedAt = RecallStartedAtMs, EndsAt = RecallEndsAtMs }
                 : null,
             RecallCooldownEndsAt = RecallCooldownEndsAtMs,
             CombatEndsAt = CombatEndsAtMs,
@@ -230,7 +230,7 @@ public sealed class MonsterRuntime
         Yaw = Yaw,
         Hp = Hp,
         MaxHp = MaxHp,
-        State = State,
+        State = GameEnumExtensions.ParseWireOrDefault(State, MonsterState.Idle),
         IsBoss = Template.IsBoss,
         IsAggressive = IsAggressive,
         Scale = (float)Template.Scale,
@@ -240,13 +240,13 @@ public sealed class MonsterRuntime
 public sealed class LootRuntime
 {
     public required string Id { get; init; }
-    public required string Kind { get; init; } // gold | item
+    public required LootKind Kind { get; init; }
     public string? ItemId { get; init; }
     public ItemInstance? ItemInstance { get; init; }
     public long GoldAmount { get; init; }
     public string Label { get; init; } = string.Empty;
     public int Quantity { get; init; } = 1;
-    public string Rarity { get; init; } = "common";
+    public ItemRarity Rarity { get; init; } = ItemRarity.Common;
     public double X { get; init; }
     public double Z { get; init; }
     public string? OwnerCharId { get; init; }

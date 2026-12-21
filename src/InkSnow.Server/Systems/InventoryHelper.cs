@@ -12,7 +12,7 @@ public static class InventoryHelper
     public static int UsedBagSlots(List<ItemInstance> items) =>
         items.Count(i => i.EquippedSlot is null);
 
-    public static bool AddItem(List<ItemInstance> items, string itemId, int qty = 1, string? rarityOverride = null, Random? rng = null)
+    public static bool AddItem(List<ItemInstance> items, string itemId, int qty = 1, ItemRarity? rarityOverride = null, Random? rng = null)
     {
         var cat = GameDataCatalog.Shared;
         if (!cat.Items.TryGetValue(itemId, out var tpl)) return false;
@@ -50,12 +50,12 @@ public static class InventoryHelper
         {
             if (UsedBagSlots(items) >= GameConstants.MaxInventorySlots) return false;
             var rarity = rarityOverride ?? tpl.Rarity;
-            var isEquip = IsEquipmentCategory(tpl.Category);
+            var isEquip = tpl.Category.IsEquipment();
             var affixes = isEquip
                 ? GameFormulas.RollItemAffixes(tpl.Category, rarity, tpl.LevelReq, rng)
                 : [];
             string? legAffix = null;
-            if (isEquip && rarity == "legendary")
+            if (isEquip && rarity == ItemRarity.Legendary)
             {
                 var sect = tpl.SectReq ?? "blade";
                 if (cat.LegendaryAffixesBySect.TryGetValue(sect, out var pool) && pool.Count > 0)
@@ -108,8 +108,7 @@ public static class InventoryHelper
         return true;
     }
 
-    public static bool IsEquipmentCategory(string cat) =>
-        cat is "weapon" or "armor" or "gloves" or "boots" or "accessory" or "cloak";
+    public static bool IsEquipmentCategory(ItemCategory cat) => cat.IsEquipment();
 
     /// <summary>
     /// 仅将“未穿戴、未锁定、未淬锋、无绝世词缀的普通装备”视为可一键出售杂物，避免误卖高价值装备。
@@ -119,6 +118,6 @@ public static class InventoryHelper
         if (it.EquippedSlot is not null || it.Locked || it.EnhanceLevel > 0 || it.LegendaryAffixId is not null)
             return false;
         if (!GameDataCatalog.Shared.Items.TryGetValue(it.ItemId, out var tpl)) return false;
-        return IsEquipmentCategory(tpl.Category) && it.Rarity == "common";
+        return tpl.Category.IsEquipment() && it.Rarity == ItemRarity.Common;
     }
 }

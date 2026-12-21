@@ -213,7 +213,7 @@ public sealed partial class AuthScreen
             string? weaponId = tier >= 1 && GameDataCatalog.Shared.Items.ContainsKey(candWp)
                 ? candWp
                 : GameDataCatalog.Shared.Sects.GetValueOrDefault(OwnerScreen._selectedSect)?.StarterWeaponId;
-            string? cloakId = tier == 0 ? null : tier >= 5 ? "cloak_lv80" : tier >= 3 ? "cloak_lv40" : "cloak_lv10";
+            string? cloakId = tier == 0 ? null : tier >= 5 ? ItemIds.CloakLv80 : tier >= 3 ? ItemIds.CloakLv40 : ItemIds.CloakLv10;
 
             DrawEllipse(foot + new Vector2(0, 4), drawSize * 0.24f, drawSize * 0.085f, new Color(0.08f, 0.1f, 0.1f, 0.34f));
             DrawArcEllipse(foot, drawSize * 0.27f, drawSize * 0.095f, new Color(WuxiaTheme.GoldSoft, 0.65f), 2.2f);
@@ -255,7 +255,7 @@ public sealed partial class AuthScreen
 
                 string anim = selected ? (slashActive ? "slash" : OwnerScreen._previewAnim) : "idle";
                 int dir = selected ? OwnerScreen._previewDir : seat.DefaultDir;
-                string? clk = !string.IsNullOrEmpty(ch.CloakId) ? ch.CloakId : (ch.JobTier >= 1 ? "cloak_lv10" : null);
+                string? clk = !string.IsNullOrEmpty(ch.CloakId) ? ch.CloakId : (ch.JobTier >= 1 ? ItemIds.CloakLv10 : null);
                 DrawLayeredCharacter(foot, ds, ch.Sect, ch.Gender, ch.JobTier, ch.Faction, ch.WeaponItemId, clk, ch.CloakDye, ch.HideCloak, dir, anim, selected ? _time : _time + seat.Index * 0.73);
 
                 // Floating lacquer pill nameplate above head
