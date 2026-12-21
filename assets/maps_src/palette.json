@@ -1,0 +1,14 @@
+{
+  "entries": [
+    { "id": 0, "name": "Grass", "hex": "#6abe30" },
+    { "id": 1, "name": "Dirt", "hex": "#a0522d" },
+    { "id": 2, "name": "Stone", "hex": "#c0c0c0" },
+    { "id": 3, "name": "DeepWater", "hex": "#3c8dd8" },
+    { "id": 4, "name": "ShallowWater", "hex": "#7fd0ff" },
+    { "id": 5, "name": "DenseForest", "hex": "#1e6b2e" },
+    { "id": 6, "name": "SparseForest", "hex": "#9bd36a" },
+    { "id": 7, "name": "Cliff", "hex": "#303030" },
+    { "id": 8, "name": "Wall", "hex": "#7b2cbf" },
+    { "id": 9, "name": "Exit", "hex": "#ff00ff" }
+  ]
+}

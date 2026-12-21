@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using InkSnow.Tools.PaintMap;
 
 namespace InkSnow.Tools;
 
@@ -25,6 +26,7 @@ internal static class Program
             "check-assets" => RunCheckAssets(root),
             "compile-maps" => RunCompileMaps(root, checkOnly),
             "gen-tables" => RunGenTables(root),
+            "paint-map" => PaintMapCommand.Run(root, args),
             _ => PrintHelp(),
         };
     }
@@ -35,6 +37,7 @@ internal static class Program
         Console.WriteLine("  check-assets           Validate runtime assets naming, forbidden formats, and manifests.");
         Console.WriteLine("  compile-maps [--check] Validate/compile Tiled .tmj maps and check compiled JSON parity.");
         Console.WriteLine("  gen-tables             Generate strongly-typed C# table registry from data/luban/ schema.");
+        Console.WriteLine("  paint-map <id> [opts]  Bake semantic layout.png -> splat/collision/props (--init-from-legacy, --ref, --probe, --force, --check).");
         return 0;
     }
 
@@ -338,6 +341,7 @@ internal static class Program
         Console.WriteLine($"[compile-maps{(checkOnly ? " --check" : "")}] Validated {validated}/{tmjFiles.Count} Tiled maps:");
         foreach (var row in summaryRows) Console.WriteLine(row);
         foreach (var e in errors) Console.Error.WriteLine($"  ERROR: {e}");
-        return errors.Count == 0 ? 0 : 1;
+        if (errors.Count != 0) return 1;
+        return checkOnly ? PaintMapCommand.RunCheck(root) : 0;
     }
 }

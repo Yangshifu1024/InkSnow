@@ -5,6 +5,8 @@
     <AssemblyName>InkSnow.Tools</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/InkSnow.Shared/Data/IconPaths.cs" Link="IconPaths.cs" />
+    <ProjectReference Include="../../src/InkSnow.Shared/InkSnow.Shared.csproj" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SkiaSharp.NativeAssets.macOS" />
   </ItemGroup>
 </Project>
