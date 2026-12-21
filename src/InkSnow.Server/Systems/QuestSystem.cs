@@ -4,6 +4,9 @@ using InkSnow.Shared.Domain;
 
 namespace InkSnow.Server.Systems;
 
+/// <summary>
+/// 任务进度与交付系统：击杀/对话类为事件驱动推进，收集/阵营/淬锋类在接取与交付前动态重算，避免背包变动导致进度不同步。
+/// </summary>
 public static class QuestSystem
 {
     public static List<QuestProgressDto> GetAvailableAndActiveForNpc(PlayerRuntime p, string npcId)
@@ -100,6 +103,9 @@ public static class QuestSystem
         if (changed) p.SelfDirty = true;
     }
 
+    /// <summary>
+    /// 同步非事件累积型目标（收集、分宗、最高淬锋等级），保证玩家先拿到物品或先强化再接任务也能立即识别。
+    /// </summary>
     public static void SyncNonKillObjectives(PlayerRuntime p)
     {
         var cat = GameDataCatalog.Shared;
@@ -142,6 +148,9 @@ public static class QuestSystem
         return true;
     }
 
+    /// <summary>
+    /// 交付校验先重新同步动态目标再扣材料、发奖励，并兼容旧任务表里通过任务直接解锁转职阶数的路径。
+    /// </summary>
     public static (bool Ok, string? Error) CompleteQuest(PlayerRuntime p, string questId, long nowMs, out List<CombatEventDto> events)
     {
         events = [];

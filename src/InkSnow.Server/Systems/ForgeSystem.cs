@@ -6,6 +6,10 @@ using InkSnow.Shared.Formulas;
 
 namespace InkSnow.Server.Systems;
 
+/// <summary>
+/// 百炼淬锋与锻造系统：严格执行 +15 上限、永不碎装、+1~+5 不降级、祝福满 100 必成、同部位继承 0 碎银 100% 无损。
+/// 每次状态变更均即时落库并写审计日志，杜绝断线回档刷材料。
+/// </summary>
 public static class ForgeSystem
 {
     public static EnhanceResultDto EnhanceItem(
@@ -95,7 +99,7 @@ public static class ForgeSystem
             };
         }
 
-        // Fail: NEVER destroy item; +1..+5 never downgrade
+        // 失败兜底红线：永不碎装；仅 +6 及以上且未使用护符时降 1 级，并累加保底祝福值
         if (step.DowngradeOnFail && !hasProtect && item.EnhanceLevel > 5)
         {
             item.EnhanceLevel--;
@@ -117,6 +121,9 @@ public static class ForgeSystem
         };
     }
 
+    /// <summary>
+    /// 同部位无损继承：0 碎银将源装备淬锋等级与祝福值 100% 转移至目标装备并清零源装备，鼓励玩家随时换新装不留负担。
+    /// </summary>
     public static (bool Ok, string Message) InheritEnhance(PlayerRuntime p, GameRepository repo, string srcUid, string dstUid, long nowMs)
     {
         if (srcUid == dstUid) return (false, "源装备与目标装备不可相同");
@@ -165,6 +172,7 @@ public static class ForgeSystem
     {
         int maxRank = maxRarity switch { "rare" => 2, "uncommon" => 1, _ => 0 };
         var ownArmor = GameDataCatalog.Shared.Sects.GetValueOrDefault(p.Record.Row.Sect)?.ArmorClass ?? "heavy";
+        // 批量分解强制跳过已穿戴、锁定、已淬锋和带绝世词缀的装备，防止误手滑一键毁掉毕业装
         var targets = p.Record.Items.Where(it =>
         {
             if (it.EquippedSlot is not null || it.Locked || it.EnhanceLevel > 0 || it.LegendaryAffixId is not null) return false;
@@ -227,6 +235,7 @@ public static class ForgeSystem
 
         p.Record.Row.Gold -= cost;
         InventoryHelper.ConsumeItem(p.Record.Items, "reroll_stone", 1);
+        // 锁定某条词缀时将其类型加入 used 集合，确保重铸后的其他词缀不会撞出重复类型
         var used = new HashSet<string>(StringComparer.Ordinal);
         if (lockIndex is >= 0 && lockIndex.Value < it.Affixes.Count)
             used.Add(it.Affixes[lockIndex.Value].Type);

@@ -6,6 +6,9 @@ using InkSnow.Shared.Math;
 
 namespace InkSnow.Server.Systems;
 
+/// <summary>
+/// 服务端权威战斗、刷怪与掉落结算系统：客户端只上报意图，伤害/暴击/掉落/死亡惩罚全部在此裁决。
+/// </summary>
 public static partial class CombatAndAiSystem
 {
     public static void SpawnMonstersForMap(
@@ -44,6 +47,7 @@ public static partial class CombatAndAiSystem
                     WanderX = safe.X,
                     WanderZ = safe.Z,
                     Hp = tpl.MaxHp,
+                    // 玩法红线：新手村（AllMonstersPassive）强制被动反击，避免新人落地即被围攻
                     IsAggressive = !allPassive && tpl.AggroRange > 0,
                 };
                 monsters[m.Id] = m;
@@ -131,6 +135,7 @@ public static partial class CombatAndAiSystem
         bool isSelfAoe = cat.SelfCenteredAoeSkillIds.Contains(skillId);
         double aoeR = skill.AoeRadius + attacker.Stats.AoeRadiusBonus;
 
+        // 仅允许同一地图内且符合自愿 PK 矩阵的敌对侠客交手，避免跨队/安全区误伤
         if (targetType == "player" && !string.IsNullOrEmpty(targetId))
         {
             var victim = players.Values.FirstOrDefault(p => p.CharId == targetId || p.SessionId == targetId);
@@ -310,7 +315,7 @@ public static partial class CombatAndAiSystem
             var owner = killer.CharId;
             if (m.Template.IsBoss)
             {
-                // Boss participation >=3% check
+                // Boss 宝箱归属需达到最低伤害参与占比（BossChestMinDamagePct），防止蹭一刀摸奖
                 var valid = m.DamageByChar.Where(kv => (double)kv.Value / totalDmg >= GameConstants.BossChestMinDamagePct).Select(kv => kv.Key).ToList();
                 if (valid.Count > 0) owner = valid[rng.Next(valid.Count)];
             }
@@ -337,6 +342,9 @@ public static partial class CombatAndAiSystem
 
     private static double BOSS_CHEST_MIN_DAMAGE_PCT_Compat() => GameConstants.BossChestMinDamagePct;
 
+    /// <summary>
+    /// 统一承伤入口：护盾优先吸收，且任意受击都会立即打断回城读条与打坐状态，防止脱战偷回城。
+    /// </summary>
     public static void ApplyDamageToPlayer(PlayerRuntime victim, int rawDamage, long nowMs)
     {
         if (victim.IsDead || rawDamage <= 0) return;

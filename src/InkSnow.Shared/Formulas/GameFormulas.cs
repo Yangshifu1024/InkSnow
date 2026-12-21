@@ -26,6 +26,9 @@ public sealed record SalvageYieldResult(
     int ColdCrystal,
     long Silver);
 
+/// <summary>
+/// 共享数值公式真值源：服务端权威结算与客户端界面预览共用同一套实现，避免双端数值漂移。
+/// </summary>
 public static partial class GameFormulas
 {
     public static Dictionary<string, int> CreateDefaultQigongForSect(string sect = "blade")
@@ -40,6 +43,10 @@ public static partial class GameFormulas
 
     public static ParagonAllocation CreateDefaultParagon() => new();
 
+    /// <summary>
+    /// 经验曲线按转职阶段分段（1-9 / 10-19 / 20-39 / 40-59 / 60-79 / 80-99），避免单指数爆炸导致后期断层。
+    /// 满级返回 0，溢出经验由 ProgressionSystem 转入巅峰星盘。
+    /// </summary>
     public static long ExpToNextLevel(int level)
     {
         if (level >= GameConstants.MaxLevel) return 0;
@@ -84,6 +91,9 @@ public static partial class GameFormulas
         return 0;
     }
 
+    /// <summary>
+    /// 在 10/20/40/60/80 级强制卡住升级，要求先完成对应转职突破，确保分宗与武功解锁节奏不被跳过。
+    /// </summary>
     public static bool IsLevelLockedByTier(int level, int jobTier)
     {
         if (level >= GameConstants.MaxLevel) return true;
@@ -105,6 +115,9 @@ public static partial class GameFormulas
         _ => 1,
     };
 
+    /// <summary>
+    /// 累计气功点按每级所处理论转数与当前实际转数的较小值累加，防止跳级/补转后多发或少发点数。
+    /// </summary>
     public static int TotalQigongPointsForLevel(int level, int jobTier)
     {
         var l = System.Math.Clamp(level, 1, GameConstants.MaxLevel);
@@ -125,6 +138,9 @@ public static partial class GameFormulas
         return "normal";
     }
 
+    /// <summary>
+    /// 玩法红线：角色等级高于怪物超过 ZeroRewardLevelDelta（5 级）时严格零经验、零碎银、零掉落，杜绝高等级霸占低级图刷资源。
+    /// </summary>
     public static bool IsZeroRewardDelta(int playerLevel, int monsterLevel) =>
         playerLevel - monsterLevel > GameConstants.ZeroRewardLevelDelta;
 
@@ -137,6 +153,9 @@ public static partial class GameFormulas
         return 1.0;
     }
 
+    /// <summary>
+    /// 越级挑战压制系数：轻微越级仅降命中与伤害以拉开成长感，严重越级（>=UnderlevelSevereDelta）则显著提高受击风险。
+    /// </summary>
     public static UnderlevelSuppression ComputeUnderlevelSuppression(int playerLevel, int monsterLevel)
     {
         var overLevel = System.Math.Max(0, monsterLevel - playerLevel);
@@ -165,18 +184,30 @@ public static partial class GameFormulas
             System.Math.Min(3.5, 1.55 + 0.28 * severe));
     }
 
+    /// <summary>
+    /// 玩法红线：阵亡仅扣除当前升级经验槽的 1%，绝不掉级、绝不掉装；满级不再扣经验。
+    /// </summary>
     public static long ComputeDeathExpPenalty(int level)
     {
         if (level >= GameConstants.MaxLevel) return 0;
         return (long)System.Math.Floor(ExpToNextLevel(level) * 0.01);
     }
 
+    /// <summary>
+    /// 组队经验池加成：每多 1 名同图存活队友提升 10% 总池（最多 5 名队友），鼓励结伴刷怪而不致单人失衡。
+    /// </summary>
     public static double PartyPoolMultiplier(int memberCount) =>
         1.0 + System.Math.Clamp(memberCount - 1, 0, 5) * 0.10;
 
+    /// <summary>
+    /// PVP 治疗与护盾统一按 PvpShieldHealMult（0.60）衰减，防止双人拉锯时无限续航打不动。
+    /// </summary>
     public static double ScalePvpHealOrShield(double amount, bool isPvp) =>
         isPvp ? System.Math.Max(1.0, System.Math.Round(amount * GameConstants.PvpShieldHealMult)) : amount;
 
+    /// <summary>
+    /// 自愿 PK 判定矩阵（唯一真值源）：仅允许在开放 PK 地图的非安全区内，双方均已一转分宗、阵营对立、非同队且同时开启 PK 模式时交手。
+    /// </summary>
     public static (bool Allowed, string? Reason) CanPlayerAttackPlayer(
         string mapId,
         double ax, double az, string aFaction, int aJobTier, bool aPkMode, string? aPartyId,
@@ -200,6 +231,10 @@ public static partial class GameFormulas
     public static bool IsSkillUnlocked(SkillDef skill, int level, int jobTier) =>
         level >= skill.UnlockLevel && jobTier >= skill.RequiredJobTier;
 
+    /// <summary>
+    /// 统一伤害结算管线：命中 → 随机攻区间与破甲 → 技能/Boss/暴击加成 → 减伤 → PVP 全局衰减（0.45）。
+    /// 普攻不吃 SkillDamageBonus，保证门派武功与平砍的定位区分。
+    /// </summary>
     public static DamageResult CalculateDamage(
         DerivedStats attacker,
         double targetDef,

@@ -5,6 +5,9 @@ using InkSnow.Server.World;
 
 namespace InkSnow.Server.Systems;
 
+/// <summary>
+/// 角色成长、转职突破与死亡惩罚系统：满级后经验无缝转入巅峰星盘，卡转级别（10/20/40/60/80）蓄满封顶等待突破。
+/// </summary>
 public static class ProgressionSystem
 {
     public static (bool LeveledUp, int LevelsGained) GrantExp(
@@ -41,6 +44,7 @@ public static class ProgressionSystem
             return (pgGained > 0, pgGained);
         }
 
+        // 到达转职卡级点时经验封顶于当前升级槽上限，防止提前囤积海量经验一口气跳过后续转职节奏
         if (GameFormulas.IsLevelLockedByTier(row.Level, row.JobTier))
         {
             var cap = GameFormulas.ExpToNextLevel(row.Level);
@@ -66,7 +70,7 @@ public static class ProgressionSystem
             p.RecomputeStats(nowMs, false);
             row.Hp = p.Stats.MaxHp;
             row.Mp = p.Stats.MaxMp;
-            // Auto-fill newly unlocked hotbar slots
+            // 升级解锁新武功时自动填入空闲快捷栏，减少新人还要手动打开武功面板拖拽的门槛
             var activeSkills = GameDataCatalog.Shared.GetActiveMartialSkillsForSect(row.Sect);
             foreach (var skId in activeSkills)
             {
@@ -87,6 +91,9 @@ public static class ProgressionSystem
         return (gained > 0, gained);
     }
 
+    /// <summary>
+    /// 死亡惩罚：仅扣当前升级经验槽 1%，绝不掉级、绝不掉装，并清空挂机/打坐/回城/移动等持续态防止复活瞬间错乱。
+    /// </summary>
     public static void ApplyDeathPenalty(PlayerRuntime p)
     {
         var row = p.Record.Row;

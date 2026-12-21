@@ -13,6 +13,7 @@ public sealed partial class WorldScene
     {
         var cat = GameDataCatalog.Shared;
         long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        // 同时校验服务端权威冷却与本地预判冷却（_pendingSkillCdUntil），防止弱网往返期间自动连击重复发包
         foreach (var skId in self.Hotbar.Slots)
         {
             if (string.IsNullOrEmpty(skId) || !cat.Skills.TryGetValue(skId, out var sk)) continue;
@@ -52,6 +53,7 @@ public sealed partial class WorldScene
             {
                 _serverX = serverMe.X;
                 _serverZ = serverMe.Z;
+                // 偏差超过 10m（传送/拉回/卡顿恢复）时直接瞬移对齐，否则交给停步对账平滑纠偏
                 if (!_hasInitPos || IsoProjection.Distance2D(_localX, _localZ, _serverX, _serverZ) > 10.0)
                 {
                     _hasInitPos = true;
@@ -126,6 +128,7 @@ public sealed partial class WorldScene
         MapRenderer.UpdateNavPath(Waypoints.Count > 0 ? localIso : null, Waypoints, (float)_nowSec);
         UpdateTargetRing();
 
+        // HUD 指标按 ~8Hz（120ms）节流推送，避免高频刷新 UI 文本和小地图罗盘拖慢渲染帧
         _hudEmitAccum += delta;
         if (_hudEmitAccum >= 0.12)
         {
@@ -263,7 +266,7 @@ public sealed partial class WorldScene
             OnTargetChanged?.Invoke(null, null);
         }
 
-        // 20Hz UDP MoveInput sync
+        // 移动包按 20Hz（50ms）节流上报，但转向显著变化（dot < 0.96）时允许提前到 20ms 立即同步以减少拐弯拖影
         if (isMovingLocal)
         {
             float fdx = (float)mdx, fdz = (float)mdz;

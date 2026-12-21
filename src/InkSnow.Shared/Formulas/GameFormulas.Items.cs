@@ -28,6 +28,10 @@ public static partial class GameFormulas
         return System.Math.Max(1, tpl.SellPrice + item.EnhanceLevel * 20);
     }
 
+    /// <summary>
+    /// 单条随机词缀：优先避开已存在词缀类型以降低废词缀重复率；若池子不足则逐级放宽兜底，保证不抛空集合异常。
+    /// 数值按装备需求等级线性缩放并保留 0.55–1.0 随机区间，使同级装备仍有极品追求空间。
+    /// </summary>
     public static Affix RollSingleAffix(string slot, int levelReq, ISet<string>? excludeTypes = null, Random? rng = null)
     {
         rng ??= Random.Shared;
@@ -70,6 +74,9 @@ public static partial class GameFormulas
         return list;
     }
 
+    /// <summary>
+    /// 分解收益：每级淬锋额外返还 2 个淬锋碎片，让玩家更换淘汰装备时能平滑回血而非心理落差过大。
+    /// </summary>
     public static SalvageYieldResult ComputeSalvageYield(ItemInstance item)
     {
         var cat = GameDataCatalog.Shared;
@@ -107,6 +114,9 @@ public static partial class GameFormulas
         };
     }
 
+    /// <summary>
+    /// 巅峰秘境 T 阶怪物缩放：血量涨幅高于攻防（0.35 vs 0.22 / 0.15），偏向拉长战斗节奏而非一击秒杀。
+    /// </summary>
     public static MonsterTemplate ScaleMonsterForParagonTier(MonsterTemplate tpl, int paragonTier)
     {
         if (paragonTier <= 0) return tpl;

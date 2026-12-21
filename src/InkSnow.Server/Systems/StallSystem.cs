@@ -5,6 +5,9 @@ using InkSnow.Shared.Domain;
 
 namespace InkSnow.Server.Systems;
 
+/// <summary>
+/// 玩家摆摊系统：仅允许在安全区开摊，交易时先扣减/移除卖家物品并落库、再保存买家，杜绝物品 UID 主键冲突与双花复制。
+/// </summary>
 public static class StallSystem
 {
     public static (bool Ok, string Message) OpenStall(PlayerRuntime seller, string title)
@@ -89,7 +92,7 @@ public static class StallSystem
         buyer.Record.Items.Add(item);
         seller.Stall.Slots.Remove(slot);
 
-        // Save seller first so the unique item UID is removed before inserting into buyer
+        // 防刷装关键顺序：先落库卖家（移除唯一 item UID），再落库买家（插入同一 UID），避免数据库主键冲突或中断复制
         repo.SaveCharacterFull(seller.Record);
         repo.SaveCharacterFull(buyer.Record);
         repo.AddAuditLog(buyer.CharId, "stall_buy", new { seller = seller.CharId, item = item.ItemId, price = slot.Price, tax });

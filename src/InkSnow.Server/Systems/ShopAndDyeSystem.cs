@@ -5,6 +5,9 @@ using InkSnow.Shared.Formulas;
 
 namespace InkSnow.Server.Systems;
 
+/// <summary>
+/// NPC 商店、回收与披风染坊系统：所有购销与换色均即时落库，并强制校验掌柜货单与阵营染料归属，防止伪造发包越权。
+/// </summary>
 public static class ShopAndDyeSystem
 {
     public static (bool Ok, string Message) BuyFromNpc(PlayerRuntime p, GameRepository repo, string npcId, string itemId, int qty)
@@ -12,6 +15,7 @@ public static class ShopAndDyeSystem
         qty = System.Math.Clamp(qty, 1, 99);
         var cat = GameDataCatalog.Shared;
         var shopItems = cat.GetNpcShopItems(npcId);
+        // 货单非空时严格校验商品是否属于该 NPC，防止客户端篡改 npcId 跨商铺买低价/受限物资
         if (shopItems.Count > 0 && !shopItems.Contains(itemId))
             return (false, "该掌柜不出售此物");
         if (!cat.Items.TryGetValue(itemId, out var tpl)) return (false, "商品不存在");

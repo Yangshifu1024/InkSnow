@@ -68,7 +68,7 @@ public sealed partial class WorldScene
         var picked = EntityLayer.PickAt(worldIso, MapRenderer.CurrentMapData?.GameObjects);
         if (button == MouseButton.Left)
         {
-            // Legacy rule: Left click ONLY selects NPC / alive monster / player / stall. Ground is no-op (sticky target).
+            // 交互约定（复刻旧版手感）：左键仅用于粘性选中 NPC/怪物/玩家/摊位，点击地面不清空当前目标
             if (picked is { } hit && hit.Kind is "npc" or "monster" or "player" or "stall")
             {
                 var normKind = hit.Kind == "stall" ? "player" : hit.Kind;
@@ -191,6 +191,7 @@ public sealed partial class WorldScene
         }
         else if (@event is InputEventMouseMotion)
         {
+            // 右键长按按 110ms 节流重算 A* 路径，既保持丝滑跟手又避免每帧重算寻路造成抖动
             if (_isRightGroundHeld)
             {
                 if (_nowSec - _lastHoldPickSec >= 0.11)

@@ -7,6 +7,9 @@ using InkSnow.Shared.Protocol;
 
 namespace InkSnow.Client.World;
 
+/// <summary>
+/// 客户端 2.5D 世界场景主控：管理地图/实体/特效层与本地预测坐标，并通过 ≤8Hz 节流事件向 HUD 推送坐标与帧率指标。
+/// </summary>
 public sealed partial class WorldScene : Node2D
 {
     public event Action<string?, string?>? OnTargetChanged; // (kind, id)
@@ -204,6 +207,9 @@ public sealed partial class WorldScene : Node2D
         OnTargetChanged?.Invoke(null, null);
     }
 
+    /// <summary>
+    /// 施法前先做本地目标合法性预检以立即反馈提示；自身 AOE 与增益/护盾技能无需目标直接释放，其他技能自动追击至射程内。
+    /// </summary>
     public void CastSkill(string skillId)
     {
         var self = _session.Self.Value;

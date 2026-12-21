@@ -8,6 +8,9 @@ namespace InkSnow.Server.Systems;
 
 public static partial class CombatAndAiSystem
 {
+    /// <summary>
+    /// 怪物 AI 帧循环：安全区与超出 LeashRange 立即脱战回位并满血重置，防止把高阶怪拉回新手安全区无限卡地形。
+    /// </summary>
     public static void TickMonsters(
         double dt,
         long nowMs,
@@ -114,6 +117,9 @@ public static partial class CombatAndAiSystem
         }
     }
 
+    /// <summary>
+    /// 服务端托管自动挂机：摆摊或倒地时暂停；药水设 1.2s 冷却防瞬时连喝，普攻设 0.8s 节奏防包风暴。
+    /// </summary>
     public static void TickAutoHunt(
         PlayerRuntime p,
         double dt,
@@ -221,6 +227,9 @@ public static partial class CombatAndAiSystem
         return false;
     }
 
+    /// <summary>
+    /// 掉落拾取受 ProtectedUntilMs 归属保护期约束，保护期内仅击杀/中奖者可拾取，过期后转为自由拾取。
+    /// </summary>
     public static bool PickupLoot(PlayerRuntime p, LootRuntime loot, Dictionary<string, LootRuntime> loots, SpatialGrid<LootRuntime> lootGrid, long nowMs)
     {
         if (loot.OwnerCharId is not null && loot.OwnerCharId != p.CharId && nowMs < loot.ProtectedUntilMs) return false;

@@ -10,6 +10,10 @@ using InkSnow.Shared.Protocol;
 
 namespace InkSnow.Server.World;
 
+/// <summary>
+/// 地图分线实例（单线程 Actor 模型）：所有网络包与进出图操作经由无界单读 Channel 串行执行，
+/// 彻底消除实体容器与战斗结算的锁竞争；每帧 20Hz 模拟，AOI 快照约 15Hz 按网格分格缓存广播。
+/// </summary>
 public sealed partial class ZoneInstance : IAsyncDisposable
 {
     public string MapId { get; }
@@ -86,6 +90,7 @@ public sealed partial class ZoneInstance : IAsyncDisposable
         player.PartyId = _parties.GetPartyIdForChar(player.CharId);
         var nowMs = NowMs();
         player.LastSaveAtMs = nowMs;
+        // 错峰分配 SelfSyncPhase（0..39），避免大量玩家同一 tick 集中触发全量个人快照造成带宽尖峰
         player.SelfSyncPhase = _nextSyncPhase++ % 40;
         player.RecomputeStats(nowMs);
         player.SelfDirty = true;
@@ -175,6 +180,7 @@ public sealed partial class ZoneInstance : IAsyncDisposable
 
             if (p.HasPendingMove && !p.IsDead && p.Stall is null)
             {
+                // 超过 180ms 未收到移动续帧即停步，防止客户端断流/丢包时角色在服务端持续滑行
                 if (nowMs - p.MoveUpdatedAtMs > 180)
                 {
                     p.HasPendingMove = false;
@@ -227,7 +233,7 @@ public sealed partial class ZoneInstance : IAsyncDisposable
 
         if (events.Count > 0) BroadcastCombatEvents(events);
 
-        // Periodic save check moved off hot broadcast path: save only 1 player per 5 ticks (amortized)
+        // 定时存盘摊销至每 5 tick 最多写 1 名玩家，避免百人同图同时落库阻塞 20Hz 模拟主循环
         if (_tickCount % 5 == 0)
         {
             foreach (var p in _players.Values)
@@ -241,7 +247,7 @@ public sealed partial class ZoneInstance : IAsyncDisposable
             }
         }
 
-        // 4. Broadcast AOI snapshots at ~15Hz (every tick skips redundant 4th tick) with lazy per-entity DTO caching
+        // 跳过每第 4 tick 将快照压至约 15Hz，并按 AOI 网格 cell 复用序列化字节数组，避免人群聚集时 O(N²) 重复查询与编码
         if (_tickCount % 4 != 0 && _players.Count > 0)
         {
             var r = GameConstants.AoiRadius;

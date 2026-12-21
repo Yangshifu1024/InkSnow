@@ -4,6 +4,9 @@ using InkSnow.Shared.Formulas;
 
 namespace InkSnow.Server.Systems;
 
+/// <summary>
+/// 背包容器操作辅助：统一处理堆叠上限、随机词缀生成、绝世词缀抽取与锁定保护，保证全系统入包/扣除语义一致。
+/// </summary>
 public static class InventoryHelper
 {
     public static int UsedBagSlots(List<ItemInstance> items) =>
@@ -83,6 +86,7 @@ public static class InventoryHelper
         var available = items.Where(i => i.EquippedSlot is null && i.ItemId == itemId && (!skipLocked || !i.Locked)).Sum(i => i.Quantity);
         if (available < qty) return false;
         var rem = qty;
+        // 倒序遍历扣除可避免 RemoveAt 后跳过下一项；默认跳过已锁定物品防止任务/锻造误吞珍藏道具
         for (int i = items.Count - 1; i >= 0 && rem > 0; i--)
         {
             var it = items[i];
@@ -107,6 +111,9 @@ public static class InventoryHelper
     public static bool IsEquipmentCategory(string cat) =>
         cat is "weapon" or "armor" or "gloves" or "boots" or "accessory" or "cloak";
 
+    /// <summary>
+    /// 仅将“未穿戴、未锁定、未淬锋、无绝世词缀的普通装备”视为可一键出售杂物，避免误卖高价值装备。
+    /// </summary>
     public static bool IsJunk(ItemInstance it)
     {
         if (it.EquippedSlot is not null || it.Locked || it.EnhanceLevel > 0 || it.LegendaryAffixId is not null)

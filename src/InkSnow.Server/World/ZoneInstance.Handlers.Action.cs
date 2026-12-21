@@ -83,6 +83,7 @@ public sealed partial class ZoneInstance
             case PacketType.StartRecall:
             {
                 if (p.IsDead) return true;
+                // 回城强制要求脱战且受冷却约束，避免野外遇险时瞬间脱身
                 if (nowMs < p.RecallCooldownEndsAtMs) { p.SendNotice("error", "回城调息冷却中"); return true; }
                 if (nowMs < p.CombatEndsAtMs) { p.SendNotice("error", "战斗状态无法回城，请先脱战"); return true; }
                 p.RecallStartedAtMs = nowMs;
@@ -116,6 +117,7 @@ public sealed partial class ZoneInstance
             case PacketType.TogglePkMode:
             {
                 var want = env.DecodePayload<BoolTogglePacket>()?.Enabled ?? (p.Record.Row.PkMode == 0);
+                // 开启 PK 后强制 10 分钟冷却才允许切回和平，防止偷袭完立刻关 PK 逃避反击
                 if (!want && p.Record.Row.PkMode == 1 && nowMs - p.Record.Row.PkEnabledAt < GameConstants.PkCooldownMs)
                 {
                     p.SendNotice("error", "开启 PK 后需等待 10 分钟方可关闭");

@@ -5,6 +5,10 @@ namespace InkSnow.Shared.Formulas;
 
 public static partial class GameFormulas
 {
+    /// <summary>
+    /// 派生属性汇总（单向流水线）：门派基础 → 装备与百炼淬锋/词缀 → 门派气功 → 巅峰星盘 → 轻功/怒气爆发/战吼临时态。
+    /// 冷却缩减封顶 40%、减伤封顶 75%，避免叠加出无限技能或免伤极端组合。
+    /// </summary>
     public static DerivedStats ComputeDerivedStats(
         string sect,
         int level,
@@ -25,6 +29,7 @@ public static partial class GameFormulas
 
         var (extraQigongLevels, aoeRadiusBonus) = ResolveLegendaryBonuses(enhItems);
 
+        // 绝世气功加成仅对已投入至少 1 点的气功生效，避免白送未学习的高阶气功效果
         int Qg(string id)
         {
             if (!qigong.TryGetValue(id, out var v)) return 0;
@@ -133,6 +138,9 @@ public static partial class GameFormulas
         };
     }
 
+    /// <summary>
+    /// 绝世词缀提供的额外气功等级与 AOE 半径只取装备池最大值（不叠加），防止双持/多件同名绝世词缀数值膨胀。
+    /// </summary>
     private static (int ExtraQigongLevels, double AoeRadiusBonus) ResolveLegendaryBonuses(List<ItemInstance> enhItems)
     {
         int extraQigongLevels = 0;
@@ -152,6 +160,9 @@ public static partial class GameFormulas
         return (extraQigongLevels, aoeRadiusBonus);
     }
 
+    /// <summary>
+    /// 装备与词缀加成按“先累加固定值、再统一乘以武器/防具 +10/+15 阶梯乘区”结算，使高阶淬锋对后期词缀同样保值。
+    /// </summary>
     private static void ApplyEquipmentStats(
         GameDataCatalog cat,
         List<ItemInstance> enhItems,
